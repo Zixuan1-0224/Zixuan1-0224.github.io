@@ -305,15 +305,15 @@ function buildGround(mask) {
 /* ═════════ [T05] Unity 模型（FBX → GLB）：倍率 = Unity 匯入的 Scale Factor ═════════ */
 const TREE_R = 1.7;   /* 大樹幹碰撞半徑（模型單位，調大＝擋更遠） */
 const MODELS = {
-  ping: { s: .8 }, blip: { s: .11 }, rowan: { s: .13 }, mouse: { s: .32 }, shop: { s: 1.5 }, cheese: { s: .5 },
+  ping: { s: .8 }, blip: { s: .11 }, rowan: { s: .13 }, mouse: { s: .32 }, shop: { s: 1.5 }, cheese: { s: .5 }, frog: { s: .8 },
   tree: { s: 2.5 }, conifer: { s: 1 }, bench: { s: 1 }, stone: { s: .5 }, flower: { s: .08 }, bush: { s: 1 }, bird1: { s: .3 }, bird2: { s: .4 },
   home1: { s: 1 }, home2: { s: 1 }, mush1: { s: 1 }, mush2: { s: 1 },   // 房子、蘑菇：大小依 town_layout.json 的 props 外框高度決定
   mountain0: { s: 1 }, mountain1: { s: 1 }, mountain2: { s: 1 }   // 山：大小由 town_layout.json 的外框高度決定（見 placeMountains）
 };
-const TEXS = { ping: ['ping_base'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
+const TEXS = { ping: ['ping_base'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], frog: ['frog', 'frogrod'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
 const FALLBACK = { conifer: '#4FAE6C', flower: '#FFB5C1', mouse: '#F2DCC4', ping: '#FFB5C1' };
 const P_MOUNT = SOFT({ sh: C(.62, .68, .82), thr: .5, soft: .25, str: .7, amb: .4, rim: C(1, 1, 1), rimS: .12 });   // 山（Moutain_Toon.mat 近似）
-const PBY = { mountain0: P_MOUNT, mountain1: P_MOUNT, mountain2: P_MOUNT, blip: P_BLIP, bird1: P_MOUSE, bird2: P_MOUSE, ping: P_PING, rowan: P_ROWAN, mouse: P_MOUSE, shop: P_HOUSE, cheese: P_HOUSE, home1: P_HOUSE, home2: P_HOUSE, mush1: P_HOUSE, mush2: P_HOUSE, bench: P_HARD, stone: P_HARD, flower: P_BLOSSOM, conifer: P_CONIFER, bush: P_BUSH2 };
+const PBY = { mountain0: P_MOUNT, mountain1: P_MOUNT, mountain2: P_MOUNT, blip: P_BLIP, bird1: P_MOUSE, bird2: P_MOUSE, ping: P_PING, rowan: P_ROWAN, mouse: P_MOUSE, frog: P_MOUSE, shop: P_HOUSE, cheese: P_HOUSE, home1: P_HOUSE, home2: P_HOUSE, mush1: P_HOUSE, mush2: P_HOUSE, bench: P_HARD, stone: P_HARD, flower: P_BLOSSOM, conifer: P_CONIFER, bush: P_BUSH2 };
 const M = {}, T = {};
 const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
 const tl = new THREE.TextureLoader();
@@ -357,6 +357,7 @@ function lambertize(root, texKey, tex, pcol) {
     let map = old.map || null;
     if (map && map.image && map.image.width <= 2) map = null;      // FBX2glTF 的 1×1 佔位圖
     if (!map && tex && /_Mat$/.test(old.name || '')) map = tex;
+    if (texKey === 'frog') map = /Rod_Line/.test(old.name || '') ? null : /Rod_Mat/.test(old.name || '') ? T.frogrod : T.frog;   /* [S2] 青蛙：身體 Frog_Color、釣竿 Rod_Color、釣線純色 */
     if (texKey === 'tree') map = /Leaf/i.test(old.name || '') ? T.treeleaf : T.tree;     // 樹：樹幹／球狀葉簇用 Tree_Color，葉片用 Leaf_Color
     if ((texKey === 'ping' || texKey === 'blip' || texKey === 'rowan' || texKey === 'bird1' || texKey === 'bird2' || texKey === 'shop' || texKey === 'cheese') && tex) map = tex;                       // Ping 全身都用同一張貼圖（Unity 的 Player_Toon）
     const hat = texKey === 'ping' && /Ping_Pink/.test(old.name || '');   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
@@ -782,7 +783,7 @@ function nameTag(text, bg, big) {   // 和 Unity WorldTags 一致：淡色圓角
 }
 function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */
-const FACE = { ping: 0, blip: 0, rowan: 0, mouse: 0, bird1: 0, bird2: 0 };
+const FACE = { ping: 0, blip: 0, rowan: 0, mouse: 0, frog: 0, bird1: 0, bird2: 0 };
 function actor(name, pcol) {
   const root = SkeletonUtils.clone(M[name].scene), g = new THREE.Group(), inner = new THREE.Group();
   lambertize(root, name, T[name === 'ping' ? 'ping_base' : name], pcol);
@@ -880,6 +881,33 @@ function buildNpcs() {
   });
 }
 
+/* [S2] 釣魚的青蛙（Unity Assets/Frog → models/frog.glb＋tex_frog／tex_frogrod.webp；位置／朝向來自 town_layout.json landmarks.frog＝[x, z, 朝向度]）
+   平常釣魚；我走進 6 公尺內：轉向我、招手一輪（4 秒）；走出 9 公尺外，下次走近再招手。和 Unity FrogAnimDriver 同一套規則。沒載到模型就不放。 */
+const FROG = { on: false, x: -83.67, z: 25.14, face: 0, g: null, mixer: null, acts: {}, cur: '', hello: 0, near: false, rot: null };
+function buildFrog(L) {
+  try {
+    const LMk = (L && L.landmarks) || {}; if (LMk.frog) { FROG.x = LMk.frog[0]; FROG.z = LMk.frog[1]; FROG.face = (LMk.frog[2] || 0) * Math.PI / 180; }
+    if (!M.frog) return;
+    const root = SkeletonUtils.clone(M.frog.scene), g = new THREE.Group(), inner = new THREE.Group();
+    lambertize(root, 'frog', T.frog, null); root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+    inner.add(root); inner.scale.setScalar(MODELS.frog.s); inner.rotation.y = FACE.frog; g.add(inner); g.add(shadowDisc(1.2));
+    g.position.copy(U(FROG.x, 0, FROG.z)); FROG.rot = Math.PI - FROG.face; g.rotation.y = FROG.rot;
+    const mx = new THREE.AnimationMixer(root); (M.frog.animations || []).forEach(a => { const k = /fishing/i.test(a.name) ? 'fish' : /happy/i.test(a.name) ? 'happy' : /talk/i.test(a.name) ? 'talk' : /gloomy/i.test(a.name) ? 'gloomy' : ''; if (k) FROG.acts[k] = mx.clipAction(a); });
+    if (FROG.acts.fish) { FROG.acts.fish.play(); FROG.cur = 'fish'; }
+    FROG.g = g; FROG.mixer = mx; FROG.on = true; scene.add(g); colliders.push({ x: FROG.x, z: FROG.z, r: 1.2 });
+  } catch (e) { console.warn('frog', e); }
+}
+function frogPlay(k) { if (!FROG.acts[k] || FROG.cur === k) return; const a = FROG.acts[k], b = FROG.acts[FROG.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .25, false); FROG.cur = k; }
+function frogFrame(now, dt) {
+  if (!FROG.on || !me) return;
+  const dx = me.x - FROG.x, dz = me.z - FROG.z, d = Math.hypot(dx, dz);
+  if (d <= 6 && !FROG.near) { FROG.near = true; FROG.hello = now + 4000; } else if (d >= 9) FROG.near = false;
+  frogPlay(now < FROG.hello ? 'happy' : 'fish');
+  let want = Math.PI - FROG.face; if (d <= 6) want = Math.atan2(dx, -dz);
+  let df = want - FROG.rot; df = Math.atan2(Math.sin(df), Math.cos(df)); FROG.rot += Math.sign(df) * Math.min(Math.abs(df), dt * 2.6);   /* 轉身速度約 150°/秒（同 FrogAnimDriver.turnSpeed） */
+  FROG.g.rotation.y = FROG.rot; FROG.mixer.update(dt);
+}
+
 /* ═════════ [T10] 聲音（交給 play.html 播）：每 250 ms 回報附近的花與距離 ═════════ */
 const TRK = [['降頻啾聲', 'down1'], ['慢慢鯨歌', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙掃過', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
 const sndKey = tr => { for (const [w, k] of TRK) if (String(tr || '').includes(w)) return k; return ''; };
@@ -924,6 +952,7 @@ function voiceTick() {
   if (VOICE.nQ && now - VOICE.nQ > 5000) { VOICE.nQ = 0; if (VOICE.npc && VOICE.npc.who === '靜靜聽') VOICE.npc = null; }
   // 青蛙：站在釣魚碼頭 7 公尺內
   let near = false; if (WATER.on && WATER.fish) for (const h of WATER.fish) { if (Math.hypot(h.x - me.x, h.z - me.z) < 7) { near = true; break; } }
+  if (!near && FROG.on && Math.hypot(FROG.x - me.x, FROG.z - me.z) < 7) near = true;   /* [S2] 青蛙在場景裡有位置：靠近牠 7 公尺也念線索 */
   if (near) { if (now - VOICE.tF > 7000) { VOICE.tF = now; const L = voicePool('frog'); if (L.length) { VOICE.npc = { who: '釣魚的青蛙', text: L[VOICE.fi++ % L.length][0] }; VOICE.nT = now; } } else if (VOICE.npc && now - VOICE.tF > 5500) VOICE.npc = null; }
   else if (VOICE.npc && VOICE.npc.who === '釣魚的青蛙') VOICE.npc = null;
 }
@@ -1612,7 +1641,7 @@ function frame(now) {
   blipFrame(dt);
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e * (t < 1 ? 1 : plantBeat(q.p.rh, now, +k)))); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
-  NPCS.forEach(n => { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); }); mkFxFrame(now);
+  NPCS.forEach(n => { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); }); try { frogFrame(now, dt); } catch (e) {} mkFxFrame(now);
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
@@ -1635,7 +1664,7 @@ async function boot() {
   const pGrass = fetch('grass_points.bin?v=' + (Date.now() / 6e5 | 0)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), pState = api('/state').catch(() => null), pMask = loadMask(), pLayout = loadLayout(), pModels = loadModels();   // 狀態、地圖遮罩、配置、模型 同時開始載入（以前是一個等一個）
   let L; try { L = await pLayout; } catch (e) { lt.textContent = '小鎮資料載入失敗：' + e.message; return; }
   await pModels; mark('models'); buildGround(await pMask); mark('ground');
-  buildWorld(L); buildNpcs(); buildSpots(L); { const gb = await pGrass; if (!(gb && buildStaticGrass(gb))) buildGrass(); } buildBirds(); buildRain(); mark('built');
+  buildWorld(L); buildNpcs(); buildFrog(L); buildSpots(L); { const gb = await pGrass; if (!(gb && buildStaticGrass(gb))) buildGrass(); } buildBirds(); buildRain(); mark('built');
   me = { x: 6.37, z: -18.48, yaw: 0, moving: false, obj: null };
   { const tp = (QP.get('tp') || '').split(',').map(Number); if (tp.length === 2 && isFinite(tp[0]) && isFinite(tp[1])) { me.x = tp[0]; me.z = tp[1]; } }   /* 測試用：?tp=x,z 直接站到 Unity 座標（例：?tp=23,120） */
   me.obj = makePing('flower', ''); scene.add(me.obj);
