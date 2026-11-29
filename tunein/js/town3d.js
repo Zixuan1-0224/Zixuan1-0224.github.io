@@ -139,6 +139,7 @@ const P_PING = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), to
 const P_PINGHAT = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59) });   // Ping_Pink.mat：帽子固定色
 const P_BLIP = SOFT({ sh: C(.659, .725, .847), thr: .55, soft: .2, str: .85, amb: .25, rim: C(1, .92, .95), rimP: 3, rimS: .15 });   // Blip_Toon.mat
 const P_ROWAN = SOFT({ sh: C(.85, .88, .94), thr: .535, rim: C(.59, .59, .59) });
+const P_FISH = SOFT({ sh: C(.668, .761, .912), thr: .535, rim: C(.591, .591, .591), rimS: .2, str: .85, soft: .2 });   /* [S4] Unity Fish_Toon（BlipSoftToon）：陰影藍 (.67,.76,.91)、門檻 .535、邊緣光 .2 */
 const P_MOUSE = SOFT({ sh: C(.66, .73, .85), thr: .535, rim: C(.59, .59, .59) });
 const P_HOUSE = SOFT({ thr: .5, amb: .35, rimS: .4, gd: .22, gh: 2.5 });
 const P_HARD = SOFT({ sh: C(.70, .73, .77), thr: .744 });
@@ -538,7 +539,7 @@ async function fishInit() {
     const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
     if (md) {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
-      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = new THREE.MeshBasicMaterial({ map: md.tex || null, color: md.tex ? '#f4f4f4' : '#F6A04D' }); } });
+      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D') }); o.receiveShadow = false; } });   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
       inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
       let mouth = null, tl2 = null; root.traverse(o => { if (o.name === 'Mouth.C' || o.name === 'Lip.Up') mouth = o; else if (o.name === 'Bone.001') tl2 = o; });
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
@@ -596,7 +597,7 @@ function buildWater(W) {
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   };
   // 水面 Shader：照 Unity Fuwa/ToonRiver（ToonRiver.shader）移植——淺青岸邊→藍色河心、慢飄色塊、細光紋、小漣漪圈、貼岸細亮邊、水往 Unity -Z 流（沒有倒影）
-  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 }, uWK: { value: new THREE.Vector3(.28, .66, .76) } },
+  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 }, uWK: { value: new THREE.Vector3(.36, .84, .84) } },
     vertexShader: 'attribute float aE; varying float vE; varying vec2 vW; void main(){ vE=aE; vW=vec2(position.x,-position.z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float uTime, uWG, uWF, uWR, uWC, uWD; uniform vec3 uWS, uWK; varying float vE; varying vec2 vW;
       float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -605,7 +606,7 @@ function buildWater(W) {
       void main(){
         float edge = 1.-vE, t = uTime; vec2 w = vW; vec2 flow = vec2(0.,-t*.5*uWF);
         vec3 col = mix(vec3(.50,.72,.74), vec3(.33,.60,.66), smoothstep(.02,.5,edge));   /* [P92c] 原本太亮太青、像發光：壓暗、降飽和 */   /* 照 Unity 截圖：淡青綠、很平 */
-        col = mix(col, mix(vec3(.50,.58,.60), vec3(.34,.42,.48), smoothstep(.02,.5,edge)), uWG);   col = mix(col, uWS * vec3(.82,.9,.95), uWG * .5); col *= 1. - uWD;   col = mix(col, uWK * (.80 + .45 * dot(col, vec3(.333))), .72);   /* [P134] 水色直接跟天氣走：晴＝青綠、陰＝灰藍、雨＝深灰藍、霧＝奶灰、夜＝深藍 */   /* [P131] 河水吃天空色：陰雨變灰藍變深、霧變淺灰 */   /* [P92] 陰雨霧天：水色變灰藍 */
+        col = mix(col, mix(vec3(.50,.58,.60), vec3(.34,.42,.48), smoothstep(.02,.5,edge)), uWG);   col = mix(col, uWS * vec3(.82,.9,.95), uWG * .5); col *= 1. - uWD;   col = mix(col, uWK * (.92 + .45 * dot(col, vec3(.333))), .78);   /* [P134] 水色直接跟天氣走：晴＝青綠、陰＝灰藍、雨＝深灰藍、霧＝奶灰、夜＝深藍 */   /* [P131] 河水吃天空色：陰雨變灰藍變深、霧變淺灰 */   /* [P92] 陰雨霧天：水色變灰藍 */
         float n1=vn((w+flow*.6)*.07), n2=vn((w+flow)*.18+11.), n3=vn((w+flow*1.7)*.45+3.);
         float shade=n1*.5+n2*.33+n3*.17; col *= 1.+(shade-.5)*.5*.45; col = mix(col, vec3(.30,.70,.80), smoothstep(.55,.85,n1)*.22);   /* 慢飄的深青色雲狀塊 */
         vec2 wp=w*.22+flow*.5; wp+=(vec2(vn(wp*.9+4.),vn(wp*.9+9.))-.5)*1.6;
@@ -1248,7 +1249,7 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  UN.uWxDim.value = c.dim; UN.uFogK.value = .2 + .8 * Math.min(1, c.fog);   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .2 + c.dim * .4 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.9, .45 + .35 * rK + .25 * fK), dk = 1 - Math.min(.7, .42 * rK + .6 * c.dim); __WU.uWK.value.set(Math.min(1, (.28 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14), Math.min(1, (.66 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14), Math.min(1, (.76 * (1 - k) + c.mid.b * k) * dk + fK * .14)); } } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  UN.uWxDim.value = c.dim; UN.uFogK.value = .2 + .8 * Math.min(1, c.fog);   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top); SKY_MID.copy(c.mid); HOR.copy(c.hor);
   SUN_COL.copy(WX_BASE.sun).multiplyScalar(c.sun); sun.intensity = Math.max(.15, c.sun);
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb);
