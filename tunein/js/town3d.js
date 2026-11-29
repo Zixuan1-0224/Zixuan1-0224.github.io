@@ -595,16 +595,16 @@ function buildWater(W) {
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   };
   // 水面 Shader：照 Unity Fuwa/ToonRiver（ToonRiver.shader）移植——淺青岸邊→藍色河心、慢飄色塊、細光紋、小漣漪圈、貼岸細亮邊、水往 Unity -Z 流（沒有倒影）
-  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 } },
+  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 }, uWK: { value: new THREE.Vector3(.28, .66, .76) } },
     vertexShader: 'attribute float aE; varying float vE; varying vec2 vW; void main(){ vE=aE; vW=vec2(position.x,-position.z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uTime, uWG, uWF, uWR, uWC, uWD; uniform vec3 uWS; varying float vE; varying vec2 vW;
+    fragmentShader: `uniform float uTime, uWG, uWF, uWR, uWC, uWD; uniform vec3 uWS, uWK; varying float vE; varying vec2 vW;
       float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       vec2 h22(vec2 p){ float a=h21(p); return vec2(a,h21(p+a*17.3)); }
       float vn(vec2 p){ vec2 i=floor(p),f=fract(p); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); vec2 u=f*f*(3.-2.*f); return mix(mix(a,b,u.x),mix(c,d,u.x),u.y); }
       void main(){
         float edge = 1.-vE, t = uTime; vec2 w = vW; vec2 flow = vec2(0.,-t*.5*uWF);
         vec3 col = mix(vec3(.50,.72,.74), vec3(.33,.60,.66), smoothstep(.02,.5,edge));   /* [P92c] 原本太亮太青、像發光：壓暗、降飽和 */   /* 照 Unity 截圖：淡青綠、很平 */
-        col = mix(col, mix(vec3(.50,.58,.60), vec3(.34,.42,.48), smoothstep(.02,.5,edge)), uWG);   col = mix(col, uWS * vec3(.82,.9,.95), uWG * .5); col *= 1. - uWD;   /* [P131] 河水吃天空色：陰雨變灰藍變深、霧變淺灰 */   /* [P92] 陰雨霧天：水色變灰藍 */
+        col = mix(col, mix(vec3(.50,.58,.60), vec3(.34,.42,.48), smoothstep(.02,.5,edge)), uWG);   col = mix(col, uWS * vec3(.82,.9,.95), uWG * .5); col *= 1. - uWD;   col = mix(col, uWK * (.80 + .45 * dot(col, vec3(.333))), .72);   /* [P134] 水色直接跟天氣走：晴＝青綠、陰＝灰藍、雨＝深灰藍、霧＝奶灰、夜＝深藍 */   /* [P131] 河水吃天空色：陰雨變灰藍變深、霧變淺灰 */   /* [P92] 陰雨霧天：水色變灰藍 */
         float n1=vn((w+flow*.6)*.07), n2=vn((w+flow)*.18+11.), n3=vn((w+flow*1.7)*.45+3.);
         float shade=n1*.5+n2*.33+n3*.17; col *= 1.+(shade-.5)*.5*.45; col = mix(col, vec3(.30,.70,.80), smoothstep(.55,.85,n1)*.22);   /* 慢飄的深青色雲狀塊 */
         vec2 wp=w*.22+flow*.5; wp+=(vec2(vn(wp*.9+4.),vn(wp*.9+9.))-.5)*1.6;
@@ -1219,7 +1219,7 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  UN.uWxDim.value = c.dim; { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .2 + c.dim * .4 - c.fog * .06; } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  UN.uWxDim.value = c.dim; { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .2 + c.dim * .4 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.9, .45 + .35 * rK + .25 * fK), dk = 1 - Math.min(.7, .42 * rK + .6 * c.dim); __WU.uWK.value.set(Math.min(1, (.28 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14), Math.min(1, (.66 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14), Math.min(1, (.76 * (1 - k) + c.mid.b * k) * dk + fK * .14)); } } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top); SKY_MID.copy(c.mid); HOR.copy(c.hor);
   SUN_COL.copy(WX_BASE.sun).multiplyScalar(c.sun); sun.intensity = Math.max(.15, c.sun);
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb);
@@ -1353,6 +1353,8 @@ function pushOutSpawn() {   /* 出現點保險：萬一伺服器給的位置落�
     for (const c of colliders) { const dx = me.x - c.x, dz = me.z - c.z, rr = c.r + PR + .3, d2 = dx * dx + dz * dz; if (d2 < rr * rr) { const d = Math.sqrt(d2); if (d > 1e-3) { me.x = c.x + dx / d * rr; me.z = c.z + dz / d * rr; } else me.x = c.x + rr; } }
     for (const b of boxes) { const m = PR + .3; if (me.x > b.x0 - m && me.x < b.x1 + m && me.z > b.z0 - m && me.z < b.z1 + m) { const l = me.x - (b.x0 - m), r = (b.x1 + m) - me.x, t = me.z - (b.z0 - m), u = (b.z1 + m) - me.z, mn = Math.min(l, r, t, u); if (mn === l) me.x = b.x0 - m; else if (mn === r) me.x = b.x1 + m; else if (mn === t) me.z = b.z0 - m; else me.z = b.z1 + m; } }
   }
+  /* [P134] 站在水裡（河／池塘）就往外找最近的乾地（離水 ≥3 m），Ping 不會出生在河中 */
+  try { if (WATER.on && waterDist(me.x, me.z) < 3 && !onBridge(me.x, me.z)) { for (let r = 2; r <= 60; r += 2) { let hit = false; for (let a = 0; a < 16; a++) { const x = me.x + Math.cos(a / 16 * 6.2832) * r, z = me.z + Math.sin(a / 16 * 6.2832) * r; if (waterDist(x, z) >= 3 && freeAt(x, z)) { me.x = x; me.z = z; hit = true; break; } } if (hit) break; } } } catch (e) {}
 }
 /* [P93] 卡住保險：按著前進 1.2 秒幾乎沒位移（出生或走進碰撞／水面阻擋的死角）→ 先推出碰撞體，還是卡就找最近空地；連續卡兩次時搬到 3 公尺外 */
 function freeAt(x, z) {

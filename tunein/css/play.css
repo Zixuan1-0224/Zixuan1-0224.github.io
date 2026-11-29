@@ -1848,3 +1848,31 @@ body.ufull #myName[hidden]{display:none}
 
 /* [P132] 開啟音樂提示改放上方：原本固定在下方，蓋住「下一頁」「加入」等主按鈕 */
 #bgmHint{bottom:auto !important;top:calc(14px + env(safe-area-inset-top)) !important}
+
+/* ═════ [P134] 下方操作區重排（直式）：Hick／Fitts／格式塔——一張卡、一行提示、兩顆等大主按鈕（探測器｜種花）、圖鑑有文字 ═════ */
+.dl-t{display:block;font-size:17px;font-weight:800;line-height:1.15}
+.dl-s{display:block;font-size:14px;font-weight:600;line-height:1.2;margin-top:2px}
+@media (orientation:portrait){
+  #trayTg{display:none !important}
+  body.ufull .dockbar{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 12px max(10px,env(safe-area-inset-bottom,0px)) !important;padding:12px !important;background:#FFF9F3;border:0 !important;border-radius:24px;box-shadow:0 4px 18px rgba(62,42,90,.16) !important}
+  body.ufull .dockbar.min>#guide,body.ufull .dockbar>#guide{display:flex !important;align-items:center;gap:10px;grid-column:1/-1;min-height:48px !important;padding:0 2px !important}
+  body.ufull .dockbar>#guide .tk-main{flex:1;min-width:0;gap:0}
+  body.ufull .dockbar>#guide .tk-h{font-size:18px !important;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.ufull .dockbar>#guide .tk-p{display:block !important;font-size:14px !important;line-height:1.35;font-weight:600;color:#5A4770 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:1}
+  body.ufull .dockbar>#guide .tk-main{order:0}body.ufull .dockbar>#guide .tk-top{order:1;margin-left:0;flex:none;gap:8px}body.ufull .dockbar>#guide .tk-eye{display:none}
+  body.ufull .dockbar>#guide .tkb[data-open="q"]{width:auto;height:44px;min-width:44px;padding:0 14px 0 10px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:#3E2A5A}
+  body.ufull .dockbar>#guide .tkb[data-open="q"]::before{content:"圖鑑";order:2;font-size:14px;font-weight:800}
+  body.ufull .dockbar>#guide .tkb[data-open="q"] svg{width:22px;height:22px}
+  body.ufull .dockbar #btnDet,body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{display:flex !important;flex-direction:column;align-items:center;justify-content:center;width:100% !important;height:60px !important;min-height:60px !important;padding:0 8px;margin:0 !important;border:0 !important;border-radius:22px !important;box-shadow:0 3px 0 rgba(62,42,90,.22) !important;color:#3E2A5A;text-align:center}
+  body.ufull .dockbar #btnDet::before{display:none}
+  body.ufull .dockbar #btnDet{order:-1;background:#F3AAB1 !important}
+  body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{background:#3E2A5A !important;color:#FFF9F3 !important}
+  body.ufull .dockbar #btnDet.cool,body.ufull .dockbar #btnDet:disabled{background:#E7DFF3 !important;color:#3E2A5A !important}
+  body.ufull .dockbar #seedTray:not(.open){order:0;display:block;min-width:0;grid-column:auto !important}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#B9CAE8 !important}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big.empty{background:#EDEAF2 !important;color:#5A4770 !important}
+  body.ufull .dockbar:has(>#btnMain[hidden]) #btnDet{grid-column:auto}
+  body.ufull .dockbar #btnMain:not([hidden]){grid-column:1/-1;order:5}
+}
+/* 教學「跳過」：次要按鈕，清楚可點（≥44） */
+.sdx-tms{opacity:1 !important;min-height:44px;padding:0 20px;font-size:15px;font-weight:700;color:#3E2A5A;text-decoration:underline;text-underline-offset:4px}
