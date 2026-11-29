@@ -880,7 +880,7 @@ const SPOT = { cfg: null, list: [], got: {}, t: 0 };
 /* [T23] 開場教學：教學中只開「一個」離玩家 10～22 公尺的教學聲音點，活動範圍限縮在它附近；做完（play.html 送 tut off）才解鎖全圖 */
 const TUT = { on: false, id: '', cx: 0, cz: 0, R: 28, edgeT: 0 };
 SPOT.unl = {};   // 已跟哪些居民聊過（flower／house）；有 gate 的聲音點要聊過才出現
-const spotAct = o => (!TUT.on || o.sp.id === TUT.id) && (!o.sp.gate || !!SPOT.unl[o.sp.gate]);
+const spotAct = o => (!TUT.on || o.sp.id === TUT.id) && (!o.sp.gate || !!SPOT.unl[o.sp.gate]) && !(SPOT.off && SPOT.off.has(o.sp.id));   /* [P128] 今天資料不合的聲音點（伺服器 spotOff）整個休息 */
 function tutBird() {   /* 教學一律用鳥聲（s01 樹梢的鳥）：不在 9～24 公尺就搬到玩家附近，已收過也重來 */
   const o = SPOT.list.find(q => q.sp.id === 's01'); if (!o || !me) return null;
   const d0 = Math.hypot(o.x - me.x, o.z - me.z);
@@ -1419,6 +1419,7 @@ function blipFrame(dt) {
 let RES = null;
 function applyState(j) {
   if (!j || !me) return;
+  try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
   try { spotAdopt(j.spots); } catch (e) {}
   if (j.now) SRVOFF = j.now - Date.now();
   if (j.residents) RES = j.residents;

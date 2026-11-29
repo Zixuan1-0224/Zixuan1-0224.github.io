@@ -633,10 +633,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openQuests() {
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), n = L.filter(x => b[x.id]).length, PC = ['#F3AAB1', '#F6CDC9', '#B9CAE8'];
     let sel = L.findIndex(x => !b[x.id]); if (sel < 0) sel = 0;
-    const tiles = L.map((x, i) => { const on = !!b[x.id], ic = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (on ? (BKI[x.k] || BKI.bird) : '<path d="M9.5 9a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 1.8M12 17h.01"/>') + '</svg>';
-      return '<button type="button" class="bk-t' + (on ? ' on' : '') + (i === sel ? ' sel' : '') + '" data-i="' + i + '" style="--c:' + PC[i % 3] + '" aria-label="' + (on ? x.name : '還沒找到') + '"><i>' + ic + '</i><b>' + (on ? x.name.replace(/的/g, '').slice(0, 5) : '？？？') + '</b></button>'; }).join('');
+    const tiles = L.map((x, i) => { const on = !!b[x.id], off = !on && spotIsOff(x.id), ic = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (on ? (BKI[x.k] || BKI.bird) : off ? '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>' : '<path d="M9.5 9a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 1.8M12 17h.01"/>') + '</svg>';
+      return '<button type="button" class="bk-t' + (on ? ' on' : '') + (off ? ' off' : '') + (i === sel ? ' sel' : '') + '" data-i="' + i + '" style="--c:' + PC[i % 3] + '" aria-label="' + (on ? x.name : '還沒找到') + '"><i>' + ic + '</i><b>' + (on ? x.name.replace(/的/g, '').slice(0, 5) : off ? '今天沒有' : '？？？') + '</b></button>'; }).join('');
     openSheet('<div class="sh-h"><span></span><div><h2>聲音圖鑑</h2></div>' + CLOSE + '</div><div class="bk-p"><div class="bk-bar"><i style="width:' + Math.round(n / Math.max(1, L.length) * 100) + '%"></i></div><b>' + n + '／' + L.length + '</b></div><div class="bk-g">' + tiles + '</div><div class="bk-d" id="bkDet" aria-live="polite"></div>');
-    const det = () => { const x = L[sel]; if (!x) return; const on = !!b[x.id]; $('#bkDet').innerHTML = '<b>' + (on ? x.name : '還沒找到') + '</b><span>' + (x.npc ? '<em>' + x.npc + '</em>' : '') + (on ? x.egg : x.clue) + '</span>'; $$('#sheetBody .bk-t').forEach((e, i) => e.classList.toggle('sel', i === sel)); };
+    const det = () => { const x = L[sel]; if (!x) return; const on = !!b[x.id]; const off = !on && spotIsOff(x.id); $('#bkDet').innerHTML = '<b>' + (on ? x.name : off ? '今天沒有這個聲音' : '還沒找到') + '</b><span>' + (off ? '<em>' + x.name + '</em>' + (x.condText || '') : (x.npc ? '<em>' + x.npc + '</em>' : '') + (on ? x.egg : x.clue)) + '</span>'; $$('#sheetBody .bk-t').forEach((e, i) => e.classList.toggle('sel', i === sel)); };
     $$('#sheetBody .bk-t').forEach(e => e.addEventListener('click', () => { sel = +e.getAttribute('data-i'); det(); try { sfx.tap(); } catch (x) {} })); det();
   }
   function openQuestsOld() {   // 舊的任務單（已停用）：頂端一句「下一步」，下面每位居民一行（在哪、想聽什麼、醒了沒），最後是我的種子
@@ -1036,6 +1036,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let seen = ''; try { seen = sessionStorage.getItem('tunein.wx') || ''; } catch (e) {}
     if (S.started && !S.ended && seen !== w.kind) { try { sessionStorage.setItem('tunein.wx', w.kind); } catch (e) {} toast('Blip：' + WX_SAY[w.kind] + (WXA.say() ? '　' + WXA.say() : ''), 'info'); }
   }
+  /* [P128] 真實資料決定今天有哪些聲音：伺服器 spotOff＝今天休息的聲音點；圖鑑／結算頁顯示「今天沒有」和原因；開場 Blip 說一句 */
+  function spotOffSync(o) {
+    S.spotOff = Array.isArray(o) ? o : []; if (!S.started || S.ended || S.offSaid || !S.spotOff.length || !(CODEX && CODEX.cfg)) return;
+    const x = CODEX.cfg.spots.find(q => q.id === S.spotOff[0]); if (!x) return; S.offSaid = 1;
+    toast('Blip：今天沒有「' + x.name + '」。' + (x.condText || '') + (S.spotOff.length > 1 ? '（還有 ' + (S.spotOff.length - 1) + ' 個在休息）' : ''), 'info', 5200);
+  }
+  const spotIsOff = id => (S.spotOff || []).includes(id);
   function gardenSync(g) {   // 每次輪詢 /state 都呼叫：熱鬧度等級變高時提醒一次
     if (g) { GP = g; gardenPill(); }
     if (!g) return; const lv = g.lv | 0; if (lv === NET.lv) return; const up = lv > (NET.lv | 0); NET.lv = lv; if (!S.started || S.ended || !up) return;
@@ -1096,13 +1103,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const rsStat = (ic, n, l) => '<span class="rs-s"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></span>';
   function openSettle() {
     if (S.ended) return; S.ended = true; try { localStorage.removeItem('tunein.sess'); } catch (e) {} closeSheet(); clearInterval(S.settleTimer);
-    const bk = bookGet(), SPL = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), a = SPL.filter(x => bk[x.id]).length, kinds = new Set(S.planted.map(x => x.name)).size, aq = S.planted.length ? S.planted.reduce((t, x) => t + (x.q || 0), 0) / S.planted.length : 0;
-    let E = (a >= 9 || (NET.lv | 0) >= 2) ? ['小鎮好熱鬧', 'Blip 坐到你身邊，耳朵輕輕晃'] : a >= 5 ? ['小鎮熱鬧起來了', '好多聲音疊在一起了。'] : a >= 2 ? ['小鎮慢慢熱鬧起來', '你找到的聲音，讓小鎮更熱鬧。'] : ['小鎮靜悄悄', '下次再來，一起找聲音吧。'];   /* [P105] 結局改看找到幾種聲音（原本看叫醒幾位居民） */
+    const bk = bookGet(), SPL = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), a = SPL.filter(x => bk[x.id]).length, avail = SPL.filter(x => bk[x.id] || !spotIsOff(x.id)).length, kinds = new Set(S.planted.map(x => x.name)).size, aq = S.planted.length ? S.planted.reduce((t, x) => t + (x.q || 0), 0) / S.planted.length : 0;
+    let E = (a >= Math.ceil(avail * .75) || (NET.lv | 0) >= 2) ? ['小鎮好熱鬧', 'Blip 坐到你身邊，耳朵輕輕晃'] : a >= Math.ceil(avail * .42) ? ['小鎮熱鬧起來了', '好多聲音疊在一起了。'] : a >= 2 ? ['小鎮慢慢熱鬧起來', '你找到的聲音，讓小鎮更熱鬧。'] : ['小鎮靜悄悄', '下次再來，一起找聲音吧。'];   /* [P105] 結局改看找到幾種聲音（原本看叫醒幾位居民） */
     if (S.planted.length) E = [E[0], E[1] + '\n' + (aq >= .75 ? '你聽得很專心。' : '你種下的聲音也來幫忙了。')];
     S.end = E; $('#stRound').textContent = '時間到'; $('#stAll').textContent = E[0];
-    const N7 = SPL.length || 7, PC = ['#F3AAB1', '#F6CDC9', '#B9CAE8'], R = 38, CIR = 2 * Math.PI * R, lay = ensTier(GP && GP.kinds);
+    const N7 = avail || 7, PC = ['#F3AAB1', '#F6CDC9', '#B9CAE8'], R = 38, CIR = 2 * Math.PI * R, lay = ensTier(GP && GP.kinds);
     const ring = '<div class="rs-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + R + '" class="bg"/><circle cx="50" cy="50" r="' + R + '" class="fg" stroke-dasharray="' + (CIR * a / Math.max(1, N7)).toFixed(1) + ' ' + CIR.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + a + '<small>/' + N7 + '</small></b></div>';
-    const grid = SPL.map((x, i) => { const on = !!bk[x.id]; return '<div class="rs-t' + (on ? ' on' : '') + '" style="--c:' + PC[i % 3] + '" aria-label="' + (on ? x.name : '還沒找到') + '"><i>' + bkSvg(x.k, on, 28) + '</i><b>' + (on ? x.name.replace(/的/g, '').slice(0, 4) : '？') + '</b></div>'; }).join('');
+    const grid = SPL.map((x, i) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return '<div class="rs-t' + (on ? ' on' : '') + (off ? ' off' : '') + '" style="--c:' + PC[i % 3] + '" aria-label="' + (on ? x.name : '還沒找到') + '"><i>' + (off ? '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>' : bkSvg(x.k, on, 28)) + '</i><b>' + (on ? x.name.replace(/的/g, '').slice(0, 4) : off ? '休息' : '？') + '</b></div>'; }).join('');
     $('#stTiles').innerHTML = '<div class="rs-top">' + ring + '<div class="rs-st">' + rsStat(bkSvg('bird', 1, 22), a, '找到聲音') + rsStat(IC_PLANT, S.planted.length, '種下聲音') + rsStat(IC_LAYER, lay + '/12', '合奏層') + '</div></div><div class="rs-g">' + grid + '</div>';   /* [P125] 結果頁圖像化：環形進度＋三個數字＋圖示牆（沒找到＝灰色問號） */
     $('#stLine').textContent = E[1]; $('#stMine').hidden = true; const pr = $('#stProg'); pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run');
     let left = SETTLE_MS / 1000; $('#stCount').textContent = left + ' 秒後換離場卡'; $('#stCards').hidden = false;
@@ -1113,7 +1120,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     clearInterval(S.settleTimer); const E = S.end || ENDS[0]; $('#lvName').textContent = E[0];
     $('#lvLine').textContent = E[1].replace(new RegExp('^' + E[0] + '[。，,]?\\s*'), '') || E[1];
     const bk2 = bookGet(), SPL2 = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), aw = SPL2.filter(x => bk2[x.id]).length, fr = FR.filter((f, i) => S.friends[i]).length;
-    $('#lvLittle').innerHTML = '<div class="lv2-s">' + rsStat(bkSvg('bird', 1, 22), aw + '/' + (SPL2.length || 7), '找到') + rsStat(IC_PLANT, S.planted.length, '種下') + (fr ? rsStat('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="16" cy="10" r="2.4"/><path d="M4 19c0-3 2.5-5 5-5s5 2 5 5M14 15c3-.5 6 1 6 4"/></svg>', fr, '朋友') : '') + '</div>';
+    $('#lvLittle').innerHTML = '<div class="lv2-s">' + rsStat(bkSvg('bird', 1, 22), aw + '/' + (SPL2.filter(x => bk2[x.id] || !spotIsOff(x.id)).length || 7), '找到') + rsStat(IC_PLANT, S.planted.length, '種下') + (fr ? rsStat('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="16" cy="10" r="2.4"/><path d="M4 19c0-3 2.5-5 5-5s5 2 5 5M14 15c3-.5 6 1 6 4"/></svg>', fr, '朋友') : '') + '</div>';
     $('#lvSounds').innerHTML = '<div class="lv2-r">' + SPL2.map((x, i) => '<i class="' + (bk2[x.id] ? 'on' : '') + '">' + bkSvg(x.k, !!bk2[x.id], 20) + '</i>').join('') + '</div>';   /* [P125] 離場卡：三個數字＋一排小圖示，不再列文字名稱（結果頁已有） */
     $('#lvSounds').hidden = false;
     NetLeave();   // 看結果時 Ping 先離場，不留在小鎮裡；再玩一次時才重新加入（會有出現動畫）
@@ -1349,7 +1356,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (now - NET.lastPoll < 500 || NET.busy) return; NET.lastPoll = now; NET.busy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3000);
     try {
-      const tq = Date.now(), s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store', signal: ac.signal })).json(); if (!s2) return; try { gardenSync(s2.garden); } catch (e) {} try { window.__env = (s2.weather && s2.weather.env) || null; window.__envRaw = (s2.weather && s2.weather.raw) || null; window.__fin = !!s2.finale; } catch (e) {} try { ensSync(s2.garden); } catch (e) {} try { weatherSync(s2.weather); } catch (e) {} try { if (s2.residents) resSync(s2.residents); } catch (e) {}
+      const tq = Date.now(), s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store', signal: ac.signal })).json(); if (!s2) return; try { gardenSync(s2.garden); } catch (e) {} try { spotOffSync(s2.spotOff); } catch (e) {} try { window.__env = (s2.weather && s2.weather.env) || null; window.__envRaw = (s2.weather && s2.weather.raw) || null; window.__fin = !!s2.finale; } catch (e) {} try { ensSync(s2.garden); } catch (e) {} try { weatherSync(s2.weather); } catch (e) {} try { if (s2.residents) resSync(s2.residents); } catch (e) {}
       if (s2.active && s2.roundEnd && s2.now && S.started && !S.ended) {   // 每次輪詢都對一次伺服器的剩餘時間：後來加入的人、手機時鐘不準，倒數都會一致
         const left = s2.roundEnd - s2.now - (Date.now() - tq) / 2, mine = S.roundEnd - Date.now();
         if (left > 0 && left <= ROUND_MS + 2000 && Math.abs(mine - left) > 1500) { S.roundEnd = Date.now() + left; try { tickRound(); } catch (e) {} }
@@ -1380,7 +1387,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=135&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=136&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1686,17 +1693,22 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const nb = AC.createBuffer(1, sr * 2, sr), ch = nb.getChannelData(0); let b = 0; for (let i = 0; i < ch.length; i++) { b = b * .96 + (Math.random() * 2 - 1) * .1; ch[i] = b * 3; }
       const src = AC.createBufferSource(); src.buffer = nb; src.loop = true; this.bp = AC.createBiquadFilter(); this.bp.type = 'bandpass'; this.bp.frequency.value = 520; this.bp.Q.value = .6;
       this.wg = AC.createGain(); this.wg.gain.value = 0; this.lg = AC.createGain(); this.lg.gain.value = 0; const lfo = AC.createOscillator(); lfo.frequency.value = .13; lfo.connect(this.lg); this.lg.connect(this.wg.gain);
-      src.connect(this.bp); this.bp.connect(this.wg); this.wg.connect(AC.destination); src.start(); lfo.start();
+      src.connect(this.bp); this.bp.connect(this.wg); this.pn = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); this.wg.connect(this.pn); this.pn.connect(AC.destination); src.start(); lfo.start();
+      { const wb = AC.createBuffer(1, sr * 2, sr), wd0 = wb.getChannelData(0); for (let i = 0; i < wd0.length; i++) wd0[i] = Math.random() * 2 - 1; const rs = AC.createBufferSource(); rs.buffer = wb; rs.loop = true; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; this.rg = AC.createGain(); this.rg.gain.value = 0; rs.connect(hp); hp.connect(this.rg); this.rg.connect(AC.destination); rs.start(); }   /* [P127] 雨聲底：高頻白噪音 */
+      { const ws = AC.createBufferSource(); ws.buffer = nb; ws.loop = true; ws.playbackRate.value = .6; const lp2 = AC.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 380; this.wvg = AC.createGain(); this.wvg.gain.value = 0; const lf2 = AC.createOscillator(), lg2 = AC.createGain(); lf2.frequency.value = .09; lg2.gain.value = .5; lf2.connect(lg2); lg2.connect(this.wvg.gain); ws.connect(lp2); lp2.connect(this.wvg); this.wvg.connect(AC.destination); ws.start(); lf2.start(); }   /* [P126] 浪聲底：慢速低通噪音，約 11 秒一波 */
     },
     tap(node, spot) { if (!AC) return; this.init(); const s = AC.createGain(); s.gain.value = spot ? .5 : 1; node.connect(s); s.connect(this.rv); },
     tick() {
       if (!AC) return; this.init(); const e = this.env(), t = AC.currentTime, rh = e.rh != null ? e.rh : .55, at = e.at != null ? e.at : .55, uv = e.uv != null ? e.uv : .5, wd = e.wd != null ? e.wd : .3, pm = e.pm || 0, cl = e.cl || 0, pf = this.pf();
       this.k = Math.pow(2, (at - .55) * 2 / 12);
-      const dull = Math.max(pm, cl * .5); if (ENS.lp) ENS.lp.frequency.setTargetAtTime(Math.max(2200, (13000 - 10500 * dull) * (.85 + .3 * uv)), t, .5);
-      this.wet.gain.setTargetAtTime(Math.max(.12, (rh - .35) * 1.1) * (1 - .4 * pf), t, .6);
+      const nt = e.nt || 0, mn = e.mn != null ? e.mn : .5, wave = e.wv != null ? e.wv : .2, dull = Math.min(1, Math.max(pm, cl * .5) + nt * .22); if (ENS.lp) ENS.lp.frequency.setTargetAtTime(Math.max(2200, (13000 - 10500 * dull) * (.85 + .3 * uv + nt * mn * .25)), t, .5);   /* [P126] 夜晚更柔、滿月夜稍亮 */
+      if (this.wvg) this.wvg.gain.setTargetAtTime(wave * .16 * (1 - .8 * pf), t, 1);   /* [P126] 海邊浪高→遠遠的浪聲 */
+      try { if (this.pn && this.pn.pan) this.pn.pan.setTargetAtTime(Math.sin((e.wdr != null ? e.wdr : .25) * 2 * Math.PI) * .7, t, 1.2); } catch (x) {}   /* [P127] 風向：東風偏右耳、西風偏左耳 */
+      if (this.rg) this.rg.gain.setTargetAtTime(Math.min(.16, (e.rn || 0) * .2) * (1 - .8 * pf), t, 1);   /* [P127] 降水量→雨打葉子的細沙沙聲 */
+      this.wet.gain.setTargetAtTime((Math.max(.12, (rh - .35) * 1.1) + nt * .15) * (1 - .4 * pf), t, .6);   /* [P126] 夜裡回音多一點 */
       const wv = Math.max(0, (wd - .15) * .2) * (1 - .8 * pf); this.wg.gain.setTargetAtTime(wv, t, .5); this.lg.gain.setTargetAtTime(wv * .7, t, .5); this.bp.frequency.setTargetAtTime(380 + 600 * wd, t, .5);
     },
-    say() { const e = this.env(); if ((e.qk || 0) > .02) return '地底有一聲咚'; if ((e.pm || 0) > .6) return '空氣悶，聲音也悶'; if ((e.wd || 0) > .5) return '風大，多了風聲'; if ((e.rh || 0) > .8) return '空氣潮，回音多'; if ((e.at || .55) < .3) return '天冷，聲音偏低'; if ((e.at || .55) > .8) return '天熱，聲音偏高'; if ((e.pm || 0) < .15) return '空氣乾淨，聲音亮'; return ''; }
+    say() { const e = this.env(); if ((e.qk || 0) > .02) return '地底有一聲咚'; if ((e.nt || 0) > .7) return (e.mn || 0) > .7 ? '夜深了，月亮很亮' : '夜深了，聲音變柔'; if ((e.rn || 0) > .08) return (e.rn || 0) > .5 ? '雨下得大，嘩嘩的' : '細雨沙沙，落在葉子上'; if ((e.wd || 0) > .3) { const d = (e.wdr || 0) * 360; return d > 20 && d < 70 ? '東北風，涼涼的' : d >= 70 && d < 160 ? '東風吹來' : d >= 160 && d < 250 ? '南風，暖暖的' : d >= 250 && d < 340 ? '西風，吹過屋頂' : '北風，涼涼的'; } if ((e.wv || 0) > .5) return '海邊浪大，遠遠有浪聲'; if ((e.pm || 0) > .6) return '空氣悶，聲音也悶'; if ((e.wd || 0) > .5) return '風大，多了風聲'; if ((e.rh || 0) > .8) return '空氣潮，回音多'; if ((e.at || .55) < .3) return '天冷，聲音偏低'; if ((e.at || .55) > .8) return '天熱，聲音偏高'; if ((e.pm || 0) < .15) return '空氣乾淨，聲音亮'; return ''; }
   };
   window.__wxa = WXA;
   const ENS = { tier: 0, out: null, nextK: 0, tm: 0, on: false };
