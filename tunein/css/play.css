@@ -1921,3 +1921,26 @@ body.ufull #myName[hidden]{display:none}
 #s-settle .foot{padding-top:12px}
 #s-settle .foot .prog2{order:3;margin-top:2px}
 #s-settle #lvHome{min-height:56px;order:1}#s-settle #lvAgain{order:2}
+
+/* ═════ [S6] 依兩張參考圖整理直式探索畫面 ═════
+   ① Mobile UI Grid：左右邊距統一 20、4 欄、底部讓出安全區（手勢條）；Android 窄螢幕（≤360）縮成 16
+   ② 低保真參考（柔和大圓角卡＋浮動膠囊操作列）：提示＝一張圓角卡；探測器｜種花＝懸浮在底部的一條膠囊，按鈕在膠囊裡內縮 6，兩顆等大 ≥60；「收聲音」主按鈕在膠囊上方獨立一列
+   ③ 一次一個重點：提示卡（看什麼）→ 主動作（收聲音）→ 常駐工具（膠囊），由上而下 */
+:root{--g-m:20px;--r-card:24px;--r-pill:36px}
+@media (max-width:360px){:root{--g-m:16px}}
+@media (orientation:portrait){
+  body.ufull{padding-left:max(var(--g-m),env(safe-area-inset-left,0px)) !important;padding-right:max(var(--g-m),env(safe-area-inset-right,0px)) !important}   /* 邊距統一由 body 給，內部元件不再各自留邊 */
+  body.ufull #mapWrap.ufull{margin-inline:0 !important;width:auto !important;border-radius:var(--r-card) !important}
+  body.ufull #dockbar{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;grid-template-rows:auto auto auto !important;gap:0 8px !important;margin:12px 0 max(14px,env(safe-area-inset-bottom,0px)) !important;padding:0 !important;background:none !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;position:relative}
+  body.ufull #dockbar::before{content:"";grid-row:3 !important;grid-column:1/-1 !important;border-radius:var(--r-pill);background:rgba(255,249,243,.96);box-shadow:0 6px 22px rgba(62,42,90,.16),inset 0 0 0 1px rgba(255,255,255,.8);pointer-events:none}
+  body.ufull #dockbar>#guide{grid-row:1 !important;grid-column:1/-1 !important;margin:0 0 10px !important;padding:10px 12px 10px 16px !important;min-height:64px !important;background:rgba(255,255,255,.96) !important;border-radius:var(--r-card) !important;box-shadow:0 4px 16px rgba(62,42,90,.12) !important}
+  body.ufull #dockbar #btnMain:not([hidden]){grid-row:2 !important;grid-column:1/-1 !important;order:0;margin:0 0 10px !important;min-height:56px;border-radius:28px;font-size:18px;font-weight:800}
+  body.ufull #dockbar #btnDet{grid-row:3 !important;grid-column:1 !important;order:0;margin:6px 3px 6px 6px !important;width:auto !important;min-width:0;z-index:1}
+  body.ufull #dockbar #seedTray:not(.open){grid-row:3 !important;grid-column:2 !important;order:0;margin:0 !important;z-index:1}
+  body.ufull #dockbar #seedTray:not(.open) .sdx-go.big{margin:6px 6px 6px 3px !important;width:calc(100% - 9px) !important}
+  body.ufull #dockbar #seedTray.open{grid-row:2 !important;grid-column:1/-1 !important;margin:0 0 10px !important;z-index:1}
+  body.ufull #dockbar>#trayTg{display:none !important}
+}
+@media (orientation:portrait){
+  body:not(.ufull){padding-left:max(var(--g-m),env(safe-area-inset-left,0px)) !important;padding-right:max(var(--g-m),env(safe-area-inset-right,0px)) !important}   /* [S6] 其他頁面同一條 20 邊線（窄螢幕 16） */
+}
