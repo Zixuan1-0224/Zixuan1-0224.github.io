@@ -537,7 +537,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (DETS.on && I && I.left <= 0 && I.locked > 0) { t.h = '找居民聊聊'; t.p = '他們知道更多聲音'; return t; }
       const pn = S.planted.length, pg = pn ? '已種 ' + pn + '／5　' : '';
       if (DETS.on) { t.h = '跟著箭頭'; t.p = pg + '靠近聲音再調頻'; return t; }
-      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛，或幫別人找' : pg + '打開探測器，聽聽哪裡有聲音'; return t;
+      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '打開探測器聽聽看'; return t;
     } } catch (e) {}
     if (awake >= 4) { t.h = '四位居民都醒了'; t.p = '等時間到，看小鎮的結局'; return t; }
     if (!S.quest || S.woke[S.quest]) { const gv = giver(), gn = N[gv]; t.id = gv; t.h = rname(gv) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
@@ -1113,7 +1113,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const N7 = avail || 7, PC = ['#F3AAB1', '#F6CDC9', '#B9CAE8'], R = 38, CIR = 2 * Math.PI * R, lay = ensTier(GP && GP.kinds);
     const ring = '<div class="rs-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + R + '" class="bg"/><circle cx="50" cy="50" r="' + R + '" class="fg" stroke-dasharray="' + (CIR * a / Math.max(1, N7)).toFixed(1) + ' ' + CIR.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + a + '<small>/' + N7 + '</small></b></div>';
     const grid = SPL.map((x, i) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return '<span class="rs-d' + (on ? ' on' : '') + (off ? ' off' : '') + '" style="--c:' + PC[i % 3] + '" role="img" aria-label="' + (on ? x.name : off ? '今天休息' : '還沒找到') + '">' + (off ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>' : on ? bkSvg(x.k, on, 24) : '<b aria-hidden="true">?</b>') + '</span>'; }).join('');   /* [P131] 結果頁：只留圖示圓點（找到＝彩色、沒找到＝灰問號、休息＝月亮），不再列名字、不用捲動 */
-    $('#stTiles').innerHTML = '<div class="rs-top">' + ring + '<div class="rs-st">' + rsStat(bkSvg('bird', 1, 22), a, '找到聲音') + rsStat(IC_PLANT, S.planted.length, '種下聲音') + rsStat(IC_LAYER, lay + '/12', '合奏層') + '</div></div><div class="rs-g">' + grid + '</div><p class="rs-lg">彩色＝找到　？＝還沒　月亮＝今天休息</p>';   /* [P125] 結果頁圖像化：環形進度＋三個數字＋圖示牆（沒找到＝灰色問號） */
+    $('#stTiles').innerHTML = '<div class="rs-top">' + ring + '<div class="rs-st">' + rsStat(bkSvg('bird', 1, 22), a, '找到聲音') + rsStat(IC_PLANT, S.planted.length, '種下聲音') + rsStat(IC_LAYER, lay + '/12', '合奏層') + '</div></div><div class="rs-g">' + grid + '</div>';   /* [P125] 結果頁圖像化：環形進度＋三個數字＋圖示牆（沒找到＝灰色問號） */
     /* [P129] 結算頁合併成一頁並個人化：頭像（玩家色）＋名字＋稱號＋進度＋圖示牆＋專屬一句 */
     const fr = FR.filter((f, i) => S.friends[i]).length, nm = (typeof pnameNow === 'function' && pnameNow()) || '你', hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     const cnt = {}; S.planted.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; }); const topP = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0];
@@ -1126,8 +1126,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     else if (a >= 2) { chip = '愛找聲音'; mine = firstSpot ? '你第一個找到的是「' + firstSpot.name + '」。' : '你找到了 ' + a + ' 個聲音。'; }
     else if (S.planted.length) { chip = '種下第一朵'; mine = '「' + topP + '」已經留在小鎮裡了。'; }
     const av = $('#finAv'); if (av) av.style.setProperty('--pc', hx);
-    $('#stRound').textContent = '時間到'; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip;
-    $('#stLine').textContent = mine + '\n' + E[1].split('\n')[0]; $('#stMine').hidden = true;
+    $('#stRound').textContent = ''; $('#stRound').hidden = true; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip;
+    $('#stLine').textContent = ''; $('#stLine').hidden = true; $('#stMine').hidden = true;   /* [P136] 結果頁只留：頭像＋稱號＋進度＋三數字＋圖示牆，不放說明文字 */
     const pr = $('#stProg'); pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
     NetLeave();   // 看結果時 Ping 先離場；再玩一次才重新加入
     show('settle'); if (a >= 4) sfx.wake();
@@ -1480,8 +1480,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (tutActive()) return { h: .11, hold: 1.4, amp: 0, spd: 0, hop: 0, time: 0 };
     const lv = sp.lv || 2;   /* 難度分級：1 簡單（寬、短、不跳頻、無假位置）／2 普通／3 較難 */
     if (lv === 1) { T.h *= 1.25; T.hold *= .85; T.hop = 0; T.decoy = 0; } else if (lv >= 3) { T.h *= .9; T.hold *= 1.1; }
-    /* [P135] 收集太容易 → 全面加難：容許範圍 ×.68（最小 .03）、要穩住 ×1.5、目標擺動更大更快、普通以上會跳頻（教學不受影響） */
-    T.h = Math.max(.03, T.h * .68); T.hold *= 1.5; T.amp = Math.max(T.amp * 1.6, .1); T.spd *= 1.3; if (lv >= 2 && !T.hop) T.hop = 9; if (T.time) T.time = Math.max(T.time, 35);
+    /* [P136] 難度回調＋會幫忙：基本容許 ×.85、穩住 ×1.15；只有較難(lv≥3)才跳頻；失敗過的聲音每次再放寬 25%（教學不受影響）；調太久容許範圍也慢慢變大（見 tnLoop） */
+    { const fl = (TNC.fail && TNC.fail[sp.id]) | 0; T.h = Math.max(.035, T.h * .85 * (1 + .25 * Math.min(fl, 4))); T.hold *= 1.15; T.amp = Math.max(T.amp * 1.2, .08); T.spd *= 1.15; if (lv >= 3 && !T.hop) T.hop = 14; if (T.time) T.time = Math.max(T.time, 40); }
     return T;
   }
   function tnOpen(id) {
@@ -1505,13 +1505,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function toStopLost(id) { try { toTown({ tunein: 'spotLost', id }); } catch (e) {} }   /* 調頻失敗：小鎮那邊讓這個聲音點消失，過幾秒在別處重生 */
   function tnFlee() {   // 太久沒調好：聲音害羞溜走一會兒（冷卻 8 秒），走開再靠近或等一下會再出現
-    const id = TN.id; tnClose(); TNC.cool[id] = Date.now() + 8000; toStopLost(id); toast('聲音溜走了，它會換個地方', '', 2800); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} dtTone(500, 300, .08, .4);
+    const id = TN.id; tnClose(); TNC.fail = TNC.fail || {}; TNC.fail[id] = (TNC.fail[id] | 0) + 1; TNC.cool[id] = Date.now() + 8000; toStopLost(id); toast('聲音溜走了，它會換個地方', '', 2800); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} dtTone(500, 300, .08, .4);
   }
   function tnLoop(now) {
     if (!TN.on) return; const dt = Math.min(.1, (now - TN.last) / 1000); TN.last = now; const T = TN.T;
     if (TN.hopAt && now >= TN.hopAt) { TN.base = Math.max(.15, Math.min(.85, TN.base + (Math.random() < .5 ? -1 : 1) * (.18 + Math.random() * .12))); TN.hopAt = now + T.hop * 1000 * (.8 + Math.random() * .4); dtTone(900, 700, .05, .2); }   // 頻率突然跳一下，要重新追
-    const target = Math.max(.1, Math.min(.9, TN.base + T.amp * Math.sin(now / 1000 * T.spd + TN.ph))), v = tnEl.querySelector('input').value / 1000, diff = Math.abs(v - target);
-    TN.c = Math.max(0, 1 - diff / .3); const ok = diff <= T.h;
+    const target = Math.max(.1, Math.min(.9, TN.base + T.amp * Math.sin(now / 1000 * T.spd + TN.ph))), v = tnEl.querySelector('input').value / 1000, diff = Math.abs(v - target), hh = T.h * (1 + Math.min(.8, ((now - TN.t0) / 1000) / (T.time || 40)));   /* [P136] 越久越寬 */
+    TN.c = Math.max(0, 1 - diff / .3); const ok = diff <= hh;
     if (T.decoy) { if (TN.dc == null || TN.dcFor !== TN.base) { TN.dcFor = TN.base; TN.dc = TN.base < .5 ? TN.base + .34 : TN.base - .34; } TN.c = Math.max(TN.c, .72 * Math.max(0, 1 - Math.abs(v - TN.dc) / .1)); }   // [P28] 假的清楚位置：看起來也很整齊，但穩不住
     TN.hold = ok ? TN.hold + dt : Math.max(0, TN.hold - dt * 1.5);
     tnEl.querySelector('.sdx-tn-h i').style.width = Math.round(Math.min(1, TN.hold / T.hold) * 100) + '%';
@@ -1558,14 +1558,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function npcPages(text) {   /* [P111] 長句拆段：依句號切，每頁約 26 字內，一次只顯示一小段 */
     const sn = String(text || '').split(/(?<=[。！？!?])\s*/).map(x => x.trim()).filter(Boolean), pg = []; let cur = '';
-    sn.forEach(x => { if (cur && (cur + x).length > 26) { pg.push(cur); cur = x; } else cur += x; }); if (cur) pg.push(cur); return pg.length ? pg : [String(text || '')];
+    sn.forEach(x => { if (cur && (cur + x).length > 15) { pg.push(cur); cur = x; } else cur += x; }); if (cur) pg.push(cur); return pg.length ? pg : [String(text || '')];
   }
   function npcSay(who, text, tag) {   // NPC 說話卡：名字、一個氣泡（分段）、一顆按鈕（下一句／好）
-    if (TN.on || S.talkOn) return; const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0;
+    if (TN.on || S.talkOn) return; const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');
     try { $('#sheet').classList.add('dlgmode'); } catch (x) {}
-    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.textContent = pg[i]; g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; };
-    draw(); const k = $('#dlgOk'); if (k) k.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} if (i < pg.length - 1) { i++; draw(); } else closeSheet(); });
+    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.textContent = pg[i]; g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
+    draw(); const k = $('#dlgOk'); if (k) k.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} if (i < pg.length - 1) { i++; draw(); } else closeSheet(); clearTimeout(tmA); });
     try { navigator.vibrate && navigator.vibrate(20); } catch (x) {}
   }
   function tnDone() {
@@ -2310,7 +2310,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button, .btn, .tkb, .dk, [role="button"]'); if (!b || b.disabled || b.closest('#dpad')) return; try { ensureAudio(); sfx.pop(); burst(e.clientX, e.clientY, 6, 46); } catch (err) {} }, { passive: true });
   $('#btnNext').addEventListener('click', () => { S.introDone = true; joinPage(2); });
   $('#btnPrev').addEventListener('click', () => joinPage(1));
-  $('#consent').addEventListener('change', function () { $('#btnJoin').disabled = !this.checked; $('#joinHint').textContent = this.checked ? '約 6 分鐘，錄音展後刪除' : '約 6 分鐘，錄音展後刪除'; });
+  /* [P136] 已拿掉「讓 Ping 聽聽身邊的聲音」勾選，開始鈕直接可按 */
   $('#btnJoin').addEventListener('click', () => { ensureAudio(); sfx.tap(); startRound(); });   // 說明只留一套：進小鎮後的場景教學（P30）
   $('#btnSkip').addEventListener('click', () => { ensureAudio(); S.taught = true; startRound(); });
   $('#pMic').addEventListener('click', () => openMic('explore'));

@@ -1889,3 +1889,8 @@ body.ufull #myName[hidden]{display:none}
 #s-settle .rs-top{margin:0 0 4px;justify-content:center}
 #s-settle .rs-lg{margin-top:10px}
 #s-settle .sline{margin-top:6px}
+
+/* [P136] 結果頁精簡：拿掉說明字後置中、留白放鬆；對話卡字大一點行距鬆 */
+#s-settle .fin-t .eyebrow,#s-settle .sline{display:none !important}
+#s-settle .fin-h{margin-bottom:6px}
+.dlg-bub{font-size:18px;line-height:1.6}
