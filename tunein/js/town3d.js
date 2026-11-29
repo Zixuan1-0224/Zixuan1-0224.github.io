@@ -530,14 +530,14 @@ async function fishModel(k) {   // Unity 的魚（Assets/Fish → models/fishN.g
   } catch (e) { return null; }
 }
 async function fishInit() {
-  if (FISH.on || !WATER.on || WATER.river.length < 4) return; FISH.on = true; const WYF = -.85;
+  if (FISH.on || !WATER.on || WATER.river.length < 4) return; FISH.on = true; { const Rv = WATER.river; FISH.flow = Rv[Rv.length - 1][1] >= Rv[0][1] ? 1 : -1; }   /* 水紋往 +z 流：魚順流游（以河頭尾的 z 判斷方向） */ const WYF = -.85;
   const MD = [await fishModel('fish1'), await fishModel('fish2')];
-  const body = new THREE.SphereGeometry(.5, 14, 10), tail = new THREE.ConeGeometry(.3, .55, 8), mo = new THREE.MeshLambertMaterial({ color: '#F6A04D' }), mw = new THREE.MeshLambertMaterial({ color: '#FFF1D6' });
+  const body = new THREE.SphereGeometry(.5, 14, 10), tail = new THREE.ConeGeometry(.3, .55, 8), mo = new THREE.MeshBasicMaterial({ color: '#F6A04D' }), mw = new THREE.MeshBasicMaterial({ color: '#FFF1D6' });
   for (let k = 0; k < 4; k++) {
     const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
     if (md) {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
-      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = new THREE.MeshLambertMaterial({ map: md.tex || null, color: md.tex ? '#ffffff' : (old && old.color ? old.color : '#F6A04D'), skinning: !!o.isSkinnedMesh }); } });
+      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = new THREE.MeshBasicMaterial({ map: md.tex || null, color: md.tex ? '#f4f4f4' : '#F6A04D' }); } });
       inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
       let mouth = null, tl2 = null; root.traverse(o => { if (o.name === 'Mouth.C' || o.name === 'Lip.Up') mouth = o; else if (o.name === 'Bone.001') tl2 = o; });
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
@@ -552,13 +552,13 @@ async function fishInit() {
       g.add(b, tl, bl); g.scale.setScalar(1.6);
     }
     g.frustumCulled = false; scene.add(g);
-    FISH.list.push({ g, mixer, swim, jump, i: 2 + Math.random() * (WATER.river.length - 5), dir: k % 2 ? -1 : 1, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
+    FISH.list.push({ g, mixer, swim, jump, i: 2 + Math.random() * (WATER.river.length - 5), dir: FISH.flow, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
   }
 }
 function fishFrame(dt, now) {
   if (!FISH.on) return; const R = WATER.river, n = R.length;
   for (const f of FISH.list) {
-    f.i += f.dir * f.sp * dt * 1.1; if (f.i < 1.5) { f.i = 1.5; f.dir = 1; } else if (f.i > n - 2.5) { f.i = n - 2.5; f.dir = -1; }
+    f.i += f.dir * f.sp * dt * 1.1; if (f.i < 1.5 && f.dir < 0) f.i = n - 2.6; else if (f.i > n - 2.5 && f.dir > 0) f.i = 1.6;   /* 游到河尾就回河頭，不逆流 */
     const i0 = Math.floor(f.i), u = f.i - i0, A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     let tx = B[0] - A[0], tz = B[1] - A[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
     const w = Math.sin(now / 1000 * .6 + f.ph) * .4 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;

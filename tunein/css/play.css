@@ -1807,3 +1807,10 @@ body[data-tut="1"] #mapWrap .dgrp .dk,body[data-tut="1"] .dpad .dk{animation:p12
 
 body{font-weight:400}
 b,strong,h1,h2,h3,.btn{font-weight:600}
+
+/* [P130] 全站圓體、不跳字型；教學略過鈕；說話鈕固定在畫面座標 */
+html,body,button,input,select,textarea,.chip,.btn,.btn-text,.toast,.sheet,.sdx-gp,.sdx-sh,.sdx-tm,.sdx-pf,.bk-t,.rs-t,svg text{font-family:var(--font-body) !important}
+h1,h2,h3,.sum h2,.fin-t h2,.sh-h h2{font-family:var(--font-display) !important}
+.sdx-tms{display:block;margin:6px auto 0;min-height:44px;font-size:14px;opacity:.75}
+.sdx-tms[hidden]{display:none}
+body.ufull #t3talk{position:fixed;transform:translateX(-50%);z-index:60}
