@@ -60,7 +60,7 @@ vec3 uNeutral(vec3 c){
 }
 vec3 uGrade(vec3 c){
   { float l0 = uLum(c); c = mix(vec3(l0), c, 1. + uWxSat); c *= 1. + uWxTint; c = mix(c, vec3(.8,.84,.85), uWxLift) * (1. - uWxDim*.5); }   // [W03] 天氣：飽和／色偏／霧白／變暗（預設 0＝不變）
-  c = max(c, vec3(0.)) * exp2(-.5) * vec3(1.0, 1., 1.0);
+  c = max(c, vec3(0.)) * exp2(-.78) * vec3(1.0, 1., 1.0);   /* [S7] 曝光 -.5→-.78EV：手機畫面過曝（天空近白、草地發白） */
   c = .18 * pow(max(c, vec3(1e-4))/.18, vec3(1.36));
   float l = uLum(c); c = max(vec3(l) + (c - vec3(l))*1.16, vec3(0.));
   c = clamp(uNeutral(c), 0., 1.);
@@ -69,8 +69,8 @@ vec3 uGrade(vec3 c){
   g = uSoftLight(g, mix(vec3(.5), vec3(1.,.925,.80), t));   /* [P124] 暖色回到中間值（不藍也不黃） */   /* [P121] 暖色疊光減半，去黃霧 */
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
   g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, 1.0); } { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.08,1.0,.96) + vec3(.045,.03,.0), gw); }   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
-  g = (g - .58)*1.34 + .58;
-  g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
+  g = (g - .58)*1.28 + .56;
+  g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
   return pow(clamp(g, 0., 1.), vec3(2.2));
 }
@@ -539,7 +539,7 @@ async function fishInit() {
     const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
     if (md) {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
-      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D') }); o.receiveShadow = false; } });   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
+      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D'), transparent: true, opacity: .6, depthWrite: false }); o.renderOrder = 3; o.receiveShadow = false; (g.userData.mats = g.userData.mats || []).push(o.material); } });   /* [S7] 水下半透明（游的時候整隻在水面下，跳出水面才不透明） */   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
       inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
       let mouth = null, tl2 = null; root.traverse(o => { if (o.name === 'Mouth.C' || o.name === 'Lip.Up') mouth = o; else if (o.name === 'Bone.001') tl2 = o; });
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
@@ -582,7 +582,7 @@ function splashFrame(dt, wy) {
 function jumpingNow(f) { return f.jc >= 0; }
 /* [S6] 魚的行為對照 Unity FishSwim／FishFX：水裡游（半身在水面下，被不透明水面自然遮住）→ 隔 6–14 秒跳一次（Fish_Jump 動畫約 2.7 秒，第 8～48 格往前 4 m，第 11 格出水、第 46 格入水各噴一次水花）；
    四隻魚一順流一逆流（交錯），到河端會緩緩轉身，不瞬移 */
-const FSH = { sub: -.16, arc: 1.2, EX: 11 / 24, EN: 46 / 24, MS: 8 / 24, ME: 48 / 24, JD: 4 };
+const FSH = { sub: -.36, arc: 1.2, EX: 11 / 24, EN: 46 / 24, MS: 8 / 24, ME: 48 / 24, JD: 4 };
 window.__FSH = FSH; window.__FISH = FISH;
 function fishFrame(dt, now) {
   if (!FISH.on) return; const R = WATER.river, n = R.length;
@@ -608,7 +608,8 @@ function fishFrame(dt, now) {
       if (f.jc >= (f.jl || 64 / 24)) { f.jc = -1; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .25, false); } }
     }
     if (f.mixer) f.mixer.update(dt);
-    f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = .4 * (1 - air * .5); f.sh.visible = !!WATER.on;
+    { const dp = Math.max(0, Math.min(1, (y - (f.wy + FSH.sub)) / -FSH.sub)), op = .55 + .45 * dp; if (f.g.userData.mats) for (const m of f.g.userData.mats) m.opacity = op; f.shO = 1 - dp * .6; }
+    f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = .3 * (f.shO == null ? 1 : f.shO) * (1 - air * .5); f.sh.visible = !!WATER.on;
     if (f.rt >= 0) { f.rt += dt / .9; const k = Math.min(1, f.rt); f.rg.visible = k < 1; f.rg.position.set(px, f.wy + .04, -pz); f.rg.scale.setScalar(.5 + k * 2.6); f.rg.material.opacity = (1 - k) * .85; if (k >= 1) f.rt = -1; } else f.rg.visible = false;
     f.g.position.set(px, y, -pz); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
@@ -635,7 +636,7 @@ function buildWater(W) {
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   };
   // 水面 Shader：照 Unity Fuwa/ToonRiver（ToonRiver.shader）移植——淺青岸邊→藍色河心、慢飄色塊、細光紋、小漣漪圈、貼岸細亮邊、水往 Unity -Z 流（沒有倒影）
-  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 }, uWK: { value: new THREE.Vector3(.36, .84, .84) } },
+  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 }, uWK: { value: new THREE.Vector3(.36, .84, .84) } },
     vertexShader: 'attribute float aE; varying float vE; varying vec2 vW; void main(){ vE=aE; vW=vec2(position.x,-position.z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float uTime, uWG, uWF, uWR, uWC, uWD; uniform vec3 uWS, uWK; varying float vE; varying vec2 vW;
       float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -933,7 +934,7 @@ function buildFrog(L) {
     g.position.copy(U(FROG.x, 0, FROG.z)); FROG.rot = Math.PI - FROG.face; g.rotation.y = FROG.rot;
     const mx = new THREE.AnimationMixer(root); (M.frog.animations || []).forEach(a => { const k = /fishing/i.test(a.name) ? 'fish' : /happy/i.test(a.name) ? 'happy' : /talk/i.test(a.name) ? 'talk' : /gloomy/i.test(a.name) ? 'gloomy' : ''; if (k) FROG.acts[k] = mx.clipAction(a); });
     if (FROG.acts.fish) { FROG.acts.fish.play(); FROG.cur = 'fish'; }
-    FROG.g = g; FROG.mixer = mx; FROG.on = true; scene.add(g); colliders.push({ x: FROG.x, z: FROG.z, r: 1.2 });
+    FROG.g = g; FROG.mixer = mx; FROG.on = true; scene.add(g); colliders.push({ x: FROG.x, z: FROG.z, r: 1.2 }); NPCS.push({ id: 'frog', name: '釣魚的青蛙', x: FROG.x, z: FROG.z, kind: 'frog', h: 4, r: 1.2, obj: g, m: { visible: false } });   /* [S7] 青蛙也能對話：加進 NPC 名單（靠近出現「和青蛙說話」、對話卡、線索） */
   } catch (e) { console.warn('frog', e); }
 }
 function frogPlay(k) { if (!FROG.acts[k] || FROG.cur === k) return; const a = FROG.acts[k], b = FROG.acts[FROG.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .25, false); FROG.cur = k; }
@@ -941,7 +942,7 @@ function frogFrame(now, dt) {
   if (!FROG.on || !me) return;
   const dx = me.x - FROG.x, dz = me.z - FROG.z, d = Math.hypot(dx, dz);
   if (d <= 6 && !FROG.near) { FROG.near = true; FROG.hello = now + 4000; } else if (d >= 9) FROG.near = false;
-  frogPlay(now < FROG.hello ? 'happy' : 'fish');
+  frogPlay(TK.on && TK.id === 'frog' ? (FROG.acts.talk ? 'talk' : 'happy') : now < FROG.hello ? 'happy' : 'fish');
   let want = Math.PI - FROG.face; if (d <= 6) want = Math.atan2(dx, -dz);
   let df = want - FROG.rot; df = Math.atan2(Math.sin(df), Math.cos(df)); FROG.rot += Math.sign(df) * Math.min(Math.abs(df), dt * 2.6);   /* 轉身速度約 150°/秒（同 FrogAnimDriver.turnSpeed） */
   FROG.g.rotation.y = FROG.rot; FROG.mixer.update(dt);
@@ -1604,15 +1605,17 @@ function applyState(j) {
 
 /* ═════════ [T18] 對話（Unity Detector 的 ModernDialogue／GrandmaLines）：鏡頭切到兩人側面，點一下換下一句 ═════════ */
 const SNDN = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨聲', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風聲', bell: '鐘聲' };
-const SPK = { 老闆: '花店老闆', 奶奶: '老鼠奶奶' };
-function talkLines(id) {   /* [P106] 只用新台詞（sound_spots.json 的 _npc_hello）：不再讀舊的居民任務（想聽什麼聲音） */
-  const who = id === 'house' ? '老鼠奶奶' : '花店老闆', nm = id === 'house' ? '奶奶' : '老闆', H = SPOT.cfg && SPOT.cfg._npc_hello && SPOT.cfg._npc_hello[who];
-  return [nm + '：' + (H || (id === 'house' ? '我們老鼠的耳朵呀，從小就能聽見草地和泥土裡的悄悄話呢。' : '歡迎來到小鎮！每一個調清楚的聲音，都能在這裡種成一朵花喔。'))];
+const SPK = { 老闆: '花店老闆', 奶奶: '老鼠奶奶', 青蛙: '釣魚的青蛙' };
+const NPC_WHO = { flower: ['花店老闆', '老闆'], house: ['老鼠奶奶', '奶奶'], frog: ['釣魚的青蛙', '青蛙'] };
+const NPC_FALL = { flower: '歡迎來玩！聽到喜歡的聲音，就把它種成一朵花吧～', house: '嗯？你也聽到了嗎？草和泥土一直在小聲聊天呢。', frog: '噓——我在釣魚。不過今天水面好安靜，剛好可以聽聲音。' };
+function talkLines(id) {   /* [P106/S7] 只用新台詞（sound_spots.json 的 _npc_hello），青蛙也能聊 */
+  const w = NPC_WHO[id] || NPC_WHO.flower, H = SPOT.cfg && SPOT.cfg._npc_hello && SPOT.cfg._npc_hello[w[0]];
+  return [w[1] + '：' + (H || NPC_FALL[id] || NPC_FALL.flower)];
 }
-function hintLines(id) {   /* [P98] 這位居民的聲音線索：sound_spots.json 每點的 npc／clue（老鼠奶奶＝小草、蘑菇、土裡；花店老闆＝大樹、花瓣、雲朵） */
-  const who = id === 'house' ? '老鼠奶奶' : id === 'flower' ? '花店老闆' : '', nm = id === 'house' ? '奶奶' : '老闆';
-  const L = (SPOT.cfg && SPOT.cfg.spots || []).filter(x => x.npc === who && x.clue); if (!L.length) return [];
-  return L.map(x => nm + '：' + x.clue).concat([nm + '：打開探測器，說不定就聽到了。']);
+function hintLines(id) {   /* [P98/S7] 這位居民的聲音線索：sound_spots.json 每點的 npc／clue */
+  const w = NPC_WHO[id]; if (!w) return [];
+  const L = (SPOT.cfg && SPOT.cfg.spots || []).filter(x => x.npc === w[0] && x.clue); if (!L.length) return [];
+  return L.map(x => w[1] + '：' + x.clue).concat([w[1] + '：打開探測器，說不定馬上就聽到了。']);
 }
 const TK = { on: false, id: '', lines: [], i: 0 };
 function talkShow() {
@@ -1625,7 +1628,7 @@ function talkStart(id) {
   const n = NPCS.find(x => x.id === id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
    TK.on = true; TK.id = id; TK.lines = talkLines(id).concat(hintLines(id)); TK.i = 0;
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
-  const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
+  const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
   const ux = dx / d, uz = dz / d, bk = id === 'flower' ? 6 : 4; shot = { p: U(me.x - ux * bk + sx * 2.6, id === 'flower' ? 3.8 : 2.6, me.z - uz * bk + sz * 2.6), l: U(mx + ux * 1.2, id === 'flower' ? 1.0 : .5, mz + uz * 1.2), until: 1e15 };
   document.getElementById('dlg').hidden = EMBED; talkShow();   // 手機頁裡：對話卡在 play.html；單獨開啟時才用這裡的對話框

@@ -1944,3 +1944,42 @@ body.ufull #myName[hidden]{display:none}
 @media (orientation:portrait){
   body:not(.ufull){padding-left:max(var(--g-m),env(safe-area-inset-left,0px)) !important;padding-right:max(var(--g-m),env(safe-area-inset-right,0px)) !important}   /* [S6] 其他頁面同一條 20 邊線（窄螢幕 16） */
 }
+
+/* ═══ [S7] 精簡膠囊文字／種花面板改底部抽屜／對話卡片 ═══ */
+body.ufull #btnDet .dl-t,body.ufull #seedTray .sdx-go.big .dl-t{display:inline-flex;align-items:center;gap:8px;font-size:17px;font-weight:800;line-height:1}
+body.ufull #btnDet .dl-i,body.ufull #seedTray .sdx-go.big .dl-i{width:22px;height:22px;flex:none}
+body.ufull #btnDet .dl-s{font-size:12px;font-weight:700;opacity:.75;margin-left:6px}
+body.ufull #btnDet:has(.dl-s){flex-direction:column;gap:2px}body.ufull #btnDet:has(.dl-s) .dl-s{margin-left:0}
+body.ufull #seedTray .sdx-go.big{position:relative}
+body.ufull #seedTray .sdx-go.big .dl-n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;margin-left:8px;border-radius:999px;background:#3E2A5A;color:#fff;font-size:13px;font-weight:800}
+/* 種花：固定在螢幕最底的抽屜，蓋過下方膠囊與方向鍵，不被任何東西擋住 */
+body.ufull #dockbar #seedTray.open,body.ufull #seedTray.open{position:fixed !important;left:0 !important;right:0 !important;bottom:0 !important;top:auto !important;transform:none !important;width:auto !important;max-width:none !important;margin:0 !important;z-index:60 !important;border-radius:24px 24px 0 0 !important;border:0 !important;border-top:3px solid #3E2A5A !important;box-shadow:0 -10px 30px rgba(62,42,90,.22) !important;padding:16px max(20px,env(safe-area-inset-left,0px)) max(18px,env(safe-area-inset-bottom,0px)) !important;background:#FFF9F3 !important;grid-row:auto !important;grid-column:auto !important;animation:s7Up .22s ease-out}
+body.ufull #seedTray.open::before{content:"";position:fixed;inset:0;bottom:var(--s7h,200px);background:rgba(62,42,90,.28);z-index:-1}
+body.ufull #seedTray.open .sdx-hd{padding-bottom:4px}
+@keyframes s7Up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+/* 對話按鈕：卡片（頭像＋名字＋聊聊天＋箭頭），整張可點、≥56px */
+#t3talk.t3card{display:flex;align-items:center;gap:12px;min-height:60px;min-width:220px;max-width:min(320px,calc(100vw - 40px));padding:8px 14px 8px 8px;border:0;border-radius:30px;background:#FFF9F3;color:#3E2A5A;box-shadow:0 6px 20px rgba(62,42,90,.22),inset 0 0 0 2px #3E2A5A;font-family:var(--font-body);text-align:left;white-space:nowrap}
+#t3talk.t3card:active{transform:translateX(-50%) scale(.97) !important}
+#t3talk .tk-av{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#F3AAB1;color:#3E2A5A;flex:none}
+#t3talk .tk-av svg{width:24px;height:24px}
+#t3talk .tk-tx{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+#t3talk .tk-tx b{font-size:17px;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
+#t3talk .tk-tx small{font-size:13px;font-weight:700;opacity:.65;line-height:1}
+#t3talk .tk-ar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#3E2A5A;color:#fff;flex:none}
+#t3talk .tk-ar svg{width:18px;height:18px}
+#t3talk.t3card:not([hidden]){animation:s7Pop .28s cubic-bezier(.2,1.2,.4,1)}
+@keyframes s7Pop{from{opacity:0;margin-top:10px}to{opacity:1;margin-top:0}}
+/* 對話卡「下一句」鈕：同色系圓角、右側箭頭 */
+.dlg-go{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:26px;background:#3E2A5A;color:#FFF9F3;font:800 17px/1 var(--font-body);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.dlg-go::after{content:"";width:9px;height:9px;border-right:3px solid currentColor;border-top:3px solid currentColor;transform:rotate(45deg);margin-left:2px}
+.dlg-go:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+@media (prefers-reduced-motion:reduce){#t3talk.t3card:not([hidden]),body.ufull #seedTray.open{animation:none !important}}
+/* [S7] 選 Ping 頁「還在準備中」遮罩 */
+.pvbox{position:relative}
+.pvprep{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;border-radius:inherit;background:rgba(255,249,243,.94);color:#3E2A5A}
+.pvprep[hidden]{display:none}
+.pvprep b{font-size:17px;font-weight:800}.pvprep small{font-size:13px;font-weight:700;opacity:.7;max-width:260px}
+.pvprep .btn{min-height:48px;padding:0 20px;border-radius:24px;font-size:16px;font-weight:800;margin-top:4px}
+.pvsp{width:34px;height:34px;border-radius:50%;border:4px solid rgba(62,42,90,.18);border-top-color:#3E2A5A;animation:pvspin 1s linear infinite}
+@keyframes pvspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pvsp{animation:none}}

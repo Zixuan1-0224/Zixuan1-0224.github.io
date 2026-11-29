@@ -1139,7 +1139,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function showLeave() { openSettle(); }
   const LEAVE_AUTO = CONFIG.leaveAutoSec;
   function NetLeave() { if (NET.on && NET.joined) { NET.joined = false; NET.left = true; netPost('/leave', { pid: NET.pid }); } }
-  function playAgain() { clearInterval(S.leaveTimer); { const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次'; } if (NET.stale) { location.reload(); return; } const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.round = 2; S.introDone = true; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); newRoundReset(); show('join'); }
+  function playAgain() { clearInterval(S.leaveTimer); { const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次'; } if (NET.stale) { location.reload(); return; } try { const fr0 = $('#uFrame'); if (fr0 && fr0.getAttribute('src')) { fr0.src = 'about:blank'; fr0.removeAttribute('src'); } } catch (x) {}   /* [S7] 離場時釋放 3D 小鎮（WebGL＋貼圖），回選 Ping 頁不再背著它；開始時 uLoad 會重新載入 */
+    const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.round = 2; S.introDone = true; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); newRoundReset(); show('join'); }
 
   /* ═════════ [P18] 練習（3 步）與聲音測試 ═════════ */
   const T = { step: 1, ok: false, cal: false };
@@ -1207,7 +1208,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openMic(from) { S.micFrom = from; A.init(); show('mic'); renderMic(); }
 
   /* ═════════ [P19] 組裝 ═════════ */
-  function joinPage(n) { $('#jp1').hidden = n !== 1; $('#jp2').hidden = n !== 2; }
+  function joinPage(n) { $('#jp1').hidden = n !== 1; $('#jp2').hidden = n !== 2; if (n === 2) { try { window.__pvWatch && window.__pvWatch(); } catch (x) {} } }
   /* ═════════ [P25] 新一輪重置 ═════════ 手機端：種子、3D 小鎮（對話、種下的花、其他玩家、事件）一起清掉，和伺服器／Unity 的重置同步 */
   function tutMark() { try { localStorage.setItem('tunein.tutdone', String(Date.now())); } catch (e) {} }
   function tutSeen() { try { const q = new URLSearchParams(location.search).get('tut'); if (q === '1') return false; if (q === '0') return true; } catch (e) {} return false; }   /* [P134] 每次進場都有教學（可按「跳過教學」）；同一次連線內「再玩一次」不重教（S.tutDone 保留） */
@@ -1251,7 +1252,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (TR.sel >= sd.length) TR.sel = -1;
     if (!sd.length) TR.open = false;
     el.classList.toggle('open', !!TR.open);
-    if (!TR.open) { const h0 = '<button type="button" class="sdx-go big' + (sd.length ? '' : ' empty') + '" data-open="1"><span class="dl-t">種花</span><span class="dl-s">' + (sd.length ? '口袋 ' + sd.length + ' 個聲音' : '先去找聲音') + '</span></button>'; if (TR.h !== h0) { TR.h = h0; el.innerHTML = h0; } el.hidden = false; return; }
+    if (!TR.open) { const h0 = '<button type="button" class="sdx-go big' + (sd.length ? '' : ' empty') + '" data-open="1" aria-label="種花，口袋裡有 ' + sd.length + ' 個聲音"><span class="dl-t"><svg class="dl-i" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5.8" r="3"/><circle cx="18" cy="10.3" r="3"/><circle cx="15.7" cy="17.3" r="3"/><circle cx="8.3" cy="17.3" r="3"/><circle cx="6" cy="10.3" r="3"/></g><circle cx="12" cy="12" r="2.4" fill="#FFF9F3"/></svg>種花</span>' + (sd.length ? '<b class="dl-n" aria-hidden="true">' + sd.length + '</b>' : '') + '</button>'; if (TR.h !== h0) { TR.h = h0; el.innerHTML = h0; } el.hidden = false; return; }
     const k0 = TR.sel >= 0 && sd[TR.sel] ? sd[TR.sel].k : '', rb = (S.rs || []).filter(r => k0 && r.met && !r.done && (r.want || []).includes(k0) && !(r.got || []).includes(k0)).map(r => '<button type="button" class="sdx-go res" data-at="resident" data-res="' + r.id + '">給' + r.name + '</button>').join('');
     const h = '<div class="sdx-hd"><b>種在小鎮</b><span>' + (TR.sel >= 0 ? '選好了，種下去' : '選一顆聲音') + '</span></div><div class="sdx-seeds">' + sd.map((s, i) => '<button type="button" class="sdx-seed" data-i="' + i + '" aria-pressed="' + (TR.sel === i) + '">' + seedDot(s.k) + SNAME[s.k] + '</button>').join('') + '</div><div class="sdx-acts"><button type="button" class="sdx-go main" data-at="ground"' + (TR.sel >= 0 ? '' : ' disabled') + '>種在這裡</button>' + rb + '<button type="button" class="sdx-go ghost" data-open="1">收起</button></div>';
     if (TR.h !== h) { TR.h = h; el.innerHTML = h; }
@@ -1410,7 +1411,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=154&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=155&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1421,7 +1422,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const DET_FULL = SCANMODE ? 3 : 18, DET_RECH = SCANMODE ? 4 : 9, DET_MIN = SCANMODE ? .999 : .25, DET_ON_MS = 10000, DET_COOL_MS = 12000, BANDS = ['平常聽', '放慢聽', '變調聽'];   // [P39] 探測器只能開 10 秒，之後充電 12 秒；三種聽法各聽得到不同的聲音
   function detLabel() {
     const b = $('#btnDet'); if (!b) return; const now = Date.now(), lim = S.tutDone, en = DETS.en == null ? 1 : DETS.en, cool = lim && !DETS.on && en < DET_MIN;   /* [P101] 能量制：開著會耗電、關著慢慢充，沒電只要關著等一下；要選擇什麼時候開 */
-    { const t2 = !lim ? (DETS.on ? '開著' : '關著') : DETS.on ? '開著・剩 ' + Math.max(1, Math.ceil(en * DET_FULL)) + ' 秒' : en >= .995 ? '關著・電量滿' : '充電 ' + Math.round(en * 100) + '%'; const h2 = '<span class="dl-t">探測器</span><span class="dl-s">' + t2 + '</span>'; if (b.__h !== h2) { b.__h = h2; b.innerHTML = h2; } }   /* [P134] 兩行：標題＋狀態，按鈕寬度固定不跳 */
+    { const t2 = !lim ? (DETS.on ? '開著' : '') : DETS.on ? '剩 ' + Math.max(1, Math.ceil(en * DET_FULL)) + ' 秒' : en >= .995 ? '' : '充電 ' + Math.round(en * 100) + '%'; const h2 = '<span class="dl-t"><svg class="dl-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13a7.5 7.5 0 0 1 15 0M8 13a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="13.5" r="1.8" fill="currentColor"/></svg>探測器</span>' + (t2 ? '<span class="dl-s">' + t2 + '</span>' : '');   /* [S7] 文字精簡 */ if (b.__h !== h2) { b.__h = h2; b.innerHTML = h2; } }   /* [P134] 兩行：標題＋狀態，按鈕寬度固定不跳 */
     b.disabled = !!cool && !DETS.on; b.classList.toggle('cool', !!cool && !DETS.on); b.classList.toggle('on', DETS.on);
     document.body.classList.toggle('deton', !!DETS.on); const row = $('#bandRow'); if (row) { const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null; if (r0 && r0.width > 40) row.style.top = (r0.top + 58) + 'px'; const multi = !!(CODEX.cfg && CODEX.cfg.spots.some(x => x.type && x.type !== 'env')); if (!multi) DETS.band = 0; const show = multi && lim && DETS.on && U.m === 1 && S.started && !S.ended && !!CODEX.cfg;   /* [P98] 聲音點全是日常聲音時不顯示聽法切換（放慢／變調沒東西可聽，會讓人困惑） */ if (row.hidden === show) row.hidden = !show; if (show) bandIntro(); $$('#bandRow button').forEach((x, i) => x.classList.toggle('on', i === DETS.band)); }
   }
@@ -1911,8 +1912,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const d = e.data; if (!d || !d.tunein || (d.tunein !== 'near' && d.tunein !== 'far')) return;
     let b = $('#t3talk');
     if (d.tunein === 'far') { if (b) b.hidden = true; return; }
-    if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 'btn btn-ink'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }
-    b.textContent = '和' + (d.name || '居民') + '說話'; b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
+    if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 't3card'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }
+    { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); b.innerHTML = '<span class="tk-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg></span><span class="tk-tx"><b>' + nm + '</b><small>聊聊天</small></span><span class="tk-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
   });
   function placeTalk() { const b = $('#t3talk'), f = $('#uFrame'); if (!b || !f || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.bottom - 142) + 'px'; b.style.bottom = 'auto'; const q = $('#uq'); if (q) { q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = (r.bottom - 142) + 'px'; } }   /* [P94] 說話鈕放方向鍵正上方、不蓋 Ping */   /* 說話鈕固定在方向鍵正上方（原本會被方向鍵蓋住、誤觸） */   /* 說話鈕放在方向鍵上方，不壓到方向鍵 */
   window.addEventListener('resize', placeTalk);
@@ -2296,9 +2297,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         }
         o[j + 3] = al;
       }
-      ctx.putImageData(outImg, 0, 0);
+      ctx.putImageData(outImg, 0, 0); window.__pvDrawn = Date.now();
     };
-    ['albedo', 'ctl'].forEach(n => { const im = new Image(); im.onload = () => { const c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; const x = c2.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); D[n] = x.getImageData(0, 0, im.width, im.height).data; W = im.width; H = im.height; if (++got === 2) { cv.width = FS; cv.height = FS; outImg = ctx.createImageData(FS, FS); draw(CHEX || base()); } }; im.src = 'idle_' + n + '.png?v=6'; });
+    const loadPv = bust => { got = 0; ['albedo', 'ctl'].forEach(n => { const im = new Image(); im.onerror = () => { window.__pvErr = Date.now(); }; im.onload = () => { const c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; const x = c2.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); D[n] = x.getImageData(0, 0, im.width, im.height).data; W = im.width; H = im.height; if (++got === 2) { cv.width = FS; cv.height = FS; outImg = ctx.createImageData(FS, FS); draw(CHEX || base()); } }; im.src = 'idle_' + n + '.png?v=6' + (bust ? '&r=' + Date.now() : ''); }); }; loadPv(); window.__pvReload = () => loadPv(true); window.__pvRedraw = () => { if (got >= 2) draw(CHEX || base()); };   /* [S7] 可重新載入預覽貼圖 */
     const paint = hx => { const L = rgb(hx).map(v => 1 + (v - 1) * 0.4), Dk = rgb(hx).map(v => v * v * 0.85); dot.style.background = 'linear-gradient(90deg,' + css(L) + ',' + css(rgb(hx)) + ',' + css(Dk) + ')'; dp.style.background = 'linear-gradient(90deg,' + hslHex(+sl.value, 34, 82) + ',' + hslHex(+sl.value, 56, 58) + ')'; draw(hx); try { cv.parentNode.style.setProperty('--pc', hx); } catch (e) {} };
     const post = () => { saveProf(); if (typeof NET !== 'undefined' && NET.joined) netPost('/join', { pid: NET.pid, col: ME, name: pnameNow(), hex: CHEX }); };
     { let lt0 = 0; const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; const loop = t => { if (got >= 2 && !RM && t - lt0 >= 83 && !document.hidden) { const jp = document.getElementById('jp2'); if (jp && !jp.hidden) { lt0 = t; FR = (FR + 1) % FN; draw(CHEX || base()); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
@@ -2311,6 +2312,26 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     sl.addEventListener('input', free); dp.addEventListener('input', free);
     if (nm) { let ntm = 0; nm.addEventListener('change', post); nm.addEventListener('input', () => { clearTimeout(ntm); ntm = setTimeout(post, 350); }); }   // 打字停下就同步名字，不用等離開輸入框
     { const jb = document.getElementById('btnJoin'); if (jb) jb.addEventListener('click', post); }   // 按「開始」再送一次，確保 Unity 用的是最後的名字
+  })();
+  /* [S7] 選 Ping 頁「還在準備中」：預覽 0.7 秒內沒畫出來就蓋一層說明；4 秒自動重載貼圖、顯示「重新準備」；10 秒提示可直接開始 */
+  (function () {
+    const box = document.querySelector('.pvbox'); if (!box) return;
+    const ov = document.createElement('div'); ov.id = 'pvPrep'; ov.className = 'pvprep'; ov.hidden = true; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
+    ov.innerHTML = '<i class="pvsp" aria-hidden="true"></i><b>Ping 還在準備中…</b><small id="pvPrepS">通常幾秒就好</small><button type="button" class="btn btn-soft" id="pvRetry" hidden>重新準備</button>';
+    box.appendChild(ov); const sm = ov.querySelector('#pvPrepS'), rt = ov.querySelector('#pvRetry'); let tm = 0, t0 = 0, auto = false;
+    const stop = () => { clearInterval(tm); tm = 0; ov.hidden = true; rt.hidden = true; };
+    function watch() {
+      stop(); window.__pvDrawn = 0; t0 = Date.now(); auto = false; sm.textContent = '通常幾秒就好'; try { window.__pvRedraw && window.__pvRedraw(); } catch (x) {}
+      tm = setInterval(() => {
+        const jp = document.getElementById('jp2'); if (S.screen !== 'join' || !jp || jp.hidden) { stop(); return; }
+        if (window.__pvDrawn) { stop(); return; }
+        const dt = Date.now() - t0; if (dt > 700) ov.hidden = false;
+        if (dt > 4000 && !auto) { auto = true; try { window.__pvReload && window.__pvReload(); } catch (x) {} rt.hidden = false; sm.textContent = '正在重新準備，不用離開這頁'; }
+        if (dt > 10000) sm.textContent = '網路比較慢，也可以先按下面的「再玩一次」直接開始';
+      }, 250);
+    }
+    rt.addEventListener('click', () => { try { window.__pvReload && window.__pvReload(); } catch (x) {} rt.hidden = true; t0 = Date.now(); auto = false; sm.textContent = '重新準備中…'; });
+    window.__pvWatch = watch;
   })();
   /* 全域按鈕回饋：按下就有「啵」一聲＋幾顆小泡泡（方向鍵不加，避免連按太吵） */
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button, .btn, .tkb, .dk, [role="button"]'); if (!b || b.disabled || b.closest('#dpad')) return; try { ensureAudio(); sfx.pop(); burst(e.clientX, e.clientY, 6, 46); } catch (err) {} }, { passive: true });
