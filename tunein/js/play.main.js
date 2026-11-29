@@ -60,7 +60,7 @@
   const BIRD = { done: false, shown: null };   // 給小鳥的狀態（任務列 ♪ 要不要顯示）
   function reset() {
     Object.assign(S, { screen: 'join', view: 'map', started: false, roundEnd: 0, taught: true, cards: [], planted: [], notes: [], seen: {}, met: {}, woke: {}, side: {}, small: [], sk: 0, marks: 0,
-      sideOn: false, cur: null, loc: '路口', me: { x: ME0.x, y: ME0.y }, quiet: false, ended: false, pend: null, players: S.players || 1, hint: {}, asked: {}, help: null, town: [], hq: 0, helpAt: 0, sel: [], pk: null, friends: {}, swap: {}, heard: {}, quest: null, assign: null, unl: {} });
+      sideOn: false, cur: null, loc: '路口', me: { x: ME0.x, y: ME0.y }, quiet: false, ended: false, pend: null, players: S.players || 1, got: {}, hint: {}, asked: {}, help: null, town: [], hq: 0, helpAt: 0, sel: [], pk: null, friends: {}, swap: {}, heard: {}, quest: null, assign: null, unl: {} });
     assignSlots();
   }
   function assignSlots() {
@@ -1280,17 +1280,21 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   setInterval(() => { try { trayRender(); } catch (e) {} }, 1500);
   /* [P93] 個人收集進度小圓點：4～5 顆（大螢幕仍是 8 種合奏）。已收集＝不同聲音種類數；固定位置不推擠版面；小鳥事件／非探索畫面隱藏；新回合 reset() 清空 S.cards 自然歸零 */
-  const CD = { n: 5, last: 0, h: '' };
-  function cdKinds() { const m = {}; (S.cards || []).forEach(c => { const k = c && (c.bid || c.real || c.name); if (k && c.clar !== 0) m[k] = 1; }); return Object.keys(m).length; }
+  /* [S1] 個人目標 4 顆（決定 3A）。已收集種類改成累計（種下去口袋變少也不退），換輪／reset 清空 */
+  const CD = { n: 4, last: 0, h: '', full: 0, sent: -1 };
+  function cdKinds() { const m = S.got || (S.got = {}); (S.cards || []).forEach(c => { const k = c && (c.bid || c.real || c.name); if (k && c.clar !== 0) m[k] = 1; }); return Object.keys(m).length; }
   function cdRender() {
     let el = document.getElementById('cdots');
     if (!el) { el = document.createElement('div'); el.id = 'cdots'; el.setAttribute('role', 'img'); document.body.appendChild(el); }
-    const show = S.screen === 'explore' && S.started && !S.ended && !(typeof bdOn !== 'undefined' && bdOn) && !(typeof CINE !== 'undefined' && CINE.on);
+    const show = S.screen === 'explore' && S.started && !S.ended && !document.body.classList.contains('tut') && !(typeof bdOn !== 'undefined' && bdOn) && !(typeof CINE !== 'undefined' && CINE.on);
     el.hidden = !show; if (!show) return;
     const n = Math.min(CD.n, cdKinds()), hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     let h = '';
     for (let i = 0; i < CD.n; i++) h += '<i class="' + (i < n ? 'on' : '') + '"' + (i < n ? ' style="background:' + hx + '"' : '') + '></i>';
     if (h !== CD.h) { CD.h = h; el.innerHTML = h; el.setAttribute('aria-label', '收集進度 ' + n + '／' + CD.n); if (n > CD.last) { const on = el.querySelector('i:nth-child(' + n + ')'); if (on) { on.classList.add('pop'); } } CD.last = n; }
+    if (n !== CD.sent && typeof NET !== 'undefined' && NET.joined) { CD.sent = n; try { netPost('/dots', { pid: NET.pid, n: n }); } catch (e) {} }
+    if (n === 0) CD.full = 0;
+    if (n >= CD.n && !CD.full) { CD.full = 1; el.classList.add('full'); setTimeout(() => el.classList.remove('full'), 2400); try { toast('收集夠了！看看大螢幕', 'ok', 2400); } catch (e) {} try { sfx.got && sfx.got(); } catch (e) {} }
   }
   /* [P94] 小鎮畫面上的浮層統一排版：上排＝名字／進度點／倒數；第二排＝單一提示（方向或說話，互斥）；右側＝聽法直排；下方＝說話鈕（方向鍵上方） */
   const RUN_ICO = '<svg class="rw" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="5.5" r="3"/><path d="M15 10v9M15 12l-5 5M15 12l5 5M15 19l-4 9M15 19l4 9"/></svg><svg class="rr" viewBox="0 0 30 30" aria-hidden="true"><circle cx="18" cy="6" r="3"/><path d="M16.5 11l-3 8M16 12.5l5 2.5 3-3M15.5 13l-5 1-2 4M13.5 19l5 3-1 6M13.5 19l-4 5-5 0M3 9h5M1 14h4M4 19h3"/></svg>';   /* [P111] 跑鍵圖像化：走＝直立小人，跑＝前傾小人＋速度線 */
