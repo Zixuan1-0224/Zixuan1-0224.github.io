@@ -792,6 +792,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (name === 'join') { $('#btnJoin').textContent = S.round > 1 ? '再玩一次' : '開始'; $('#btnSkip').hidden = true; joinPage(S.introDone || tutSeen() ? 2 : 1); $('#btnPrev').hidden = !!S.round; }
     if (name === 'cards') renderCards();
     if (name === 'explore') { renderMap(); netUi(); }
+    try { const fr3 = $('#uFrame'); if (fr3 && fr3.contentWindow) fr3.contentWindow.postMessage({ tunein: 'pause', on: name === 'settle' || name === 'leave' || name === 'join' }, '*'); } catch (x) {}   /* [S3] 不在探索畫面時，小鎮 3D 暫停 */
     updateMain();
   }
   function updateCount() { const b = $('#cardCount'), n = S.cards.length; b.hidden = n === 0; if (b.textContent !== String(n)) { b.textContent = n; popEl(b, 'bump'); } }
@@ -1112,8 +1113,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     S.end = E;
     const N7 = avail || 7, PC = ['#F3AAB1', '#F6CDC9', '#B9CAE8'], R = 38, CIR = 2 * Math.PI * R, lay = ensTier(GP && GP.kinds);
     const ring = '<div class="rs-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + R + '" class="bg"/><circle cx="50" cy="50" r="' + R + '" class="fg" stroke-dasharray="' + (CIR * a / Math.max(1, N7)).toFixed(1) + ' ' + CIR.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + a + '<small>/' + N7 + '</small></b></div>';
-    const grid = SPL.map((x, i) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return '<span class="rs-d' + (on ? ' on' : '') + (off ? ' off' : '') + '" style="--c:' + PC[i % 3] + '" role="img" aria-label="' + (on ? x.name : off ? '今天休息' : '還沒找到') + '">' + (off ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>' : on ? bkSvg(x.k, on, 24) : '<b aria-hidden="true">?</b>') + '</span>'; }).join('');   /* [P131] 結果頁：只留圖示圓點（找到＝彩色、沒找到＝灰問號、休息＝月亮），不再列名字、不用捲動 */
-    $('#stTiles').innerHTML = '<div class="rs-top">' + ring + '<div class="rs-st">' + rsStat(bkSvg('bird', 1, 22), a, '找到聲音') + rsStat(IC_PLANT, S.planted.length, '種下聲音') + rsStat(IC_LAYER, lay + '/12', '合奏層') + '</div></div><div class="rs-g">' + grid + '</div>';   /* [P125] 結果頁圖像化：環形進度＋三個數字＋圖示牆（沒找到＝灰色問號） */
+    /* [S3] 結果頁重排（UIUX 守則：單一焦點→次要資訊→收藏→底部主按鈕；同組的靠近、不同組的拉開；沒找到的不再用一堆「？」製造雜訊） */
+    const left = Math.max(0, N7 - a), dot = SPL.map((x, i) => ({ x, i, on: !!bk[x.id] })).sort((p, q) => (q.on - p.on) || (p.i - q.i)).map(({ x, i }) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return on ? '<span class="rs2-d on" style="--c:' + PC[i % 3] + '" role="img" aria-label="' + x.name + '">' + bkSvg(x.k, 1, 24) + '</span>' : '<span class="rs2-d ' + (off ? 'off' : 'no') + '" role="img" aria-label="' + (off ? '今天休息' : '還沒找到') + '"></span>'; }).join('');
+    $('#stTiles').innerHTML = '<div class="rs2"><div class="rs2-hero">' + ring.replace('class="rs-ring"', 'class="rs-ring rs2-ring"') + '<p class="rs2-cap">找到的聲音</p></div><div class="rs2-two">' + rsStat(IC_PLANT, S.planted.length, '種下') + rsStat(IC_LAYER, lay + '/12', '合奏層') + '</div><div class="rs2-col"><div class="rs2-dots">' + dot + '</div>' + (left ? '<p class="rs2-more">還有 ' + left + ' 個等你找</p>' : '') + '</div></div>';
     /* [P129] 結算頁合併成一頁並個人化：頭像（玩家色）＋名字＋稱號＋進度＋圖示牆＋專屬一句 */
     const fr = FR.filter((f, i) => S.friends[i]).length, nm = (typeof pnameNow === 'function' && pnameNow()) || '你', hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     const cnt = {}; S.planted.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; }); const topP = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0];
@@ -1408,7 +1410,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=149&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=150&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */

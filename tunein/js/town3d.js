@@ -956,8 +956,8 @@ function voiceTick() {
   if (near) { if (now - VOICE.tF > 7000) { VOICE.tF = now; const L = voicePool('frog'); if (L.length) { VOICE.npc = { who: '釣魚的青蛙', text: L[VOICE.fi++ % L.length][0] }; VOICE.nT = now; } } else if (VOICE.npc && now - VOICE.tF > 5500) VOICE.npc = null; }
   else if (VOICE.npc && VOICE.npc.who === '釣魚的青蛙') VOICE.npc = null;
 }
-setInterval(() => { try { voiceTick(); } catch (e) {} }, 500);
-setInterval(() => { try { hudSend(); } catch (e) {} }, 500);
+setInterval(() => { if (PAUSED) return; try { voiceTick(); } catch (e) {} }, 500);
+setInterval(() => { if (PAUSED) return; try { hudSend(); } catch (e) {} }, 500);
 /* ═════════ [T21] 聲音點：小鎮裡會發出聲音的光點（探測器開啟才看得到／聽得到），靠近到 radius 內交給 play.html 的調頻面板 ═════════ */
 const SPOT = { cfg: null, list: [], got: {}, t: 0 };
 /* [T23] 開場教學：教學中只開「一個」離玩家 10～22 公尺的教學聲音點，活動範圍限縮在它附近；做完（play.html 送 tut off）才解鎖全圖 */
@@ -1444,6 +1444,22 @@ function postMove(now) {
   const [mx, my] = worldToMap(me.x, me.z);
   api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1) }) }).finally(() => { inflight = false; });
 }
+
+/* [S3] 聲音花共用幾何：key＝尺寸；body＝莖＋兩片葉＋花心（頂點色），petals＝六片花瓣，ring＝腳下光環 */
+const FLG = {}, FLM = {};
+function flowerShared(sz) {
+  const key = sz.toFixed(3); if (FLG[key]) return FLG[key];
+  const d = new THREE.Object3D(), put = (geo, col, set) => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); set(d); d.updateMatrix(); const g2 = geo.clone(); g2.applyMatrix4(d.matrix); if (col) { const c = new THREE.Color(col), n = g2.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g2.setAttribute('color', new THREE.BufferAttribute(a, 3)); } if (!col || true) { g2.deleteAttribute('uv'); } return g2; };
+  const body = [], pet = [];
+  body.push(put(new THREE.CylinderGeometry(.04, .06, .95 * sz, 6), '#6BB872', o => o.position.set(0, .475 * sz, 0)));
+  [-1, 1].forEach(sd => body.push(put(new THREE.SphereGeometry(.2 * sz, 10, 8), '#79C27E', o => { o.scale.set(1.6, .22, .8); o.position.set(sd * .2 * sz, .3 * sz, 0); o.rotation.z = sd * .5; })));
+  body.push(put(new THREE.SphereGeometry(.16 * sz, 12, 10), '#FFE08A', o => o.position.set(0, .98 * sz + .08 * sz, 0)));
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; pet.push(put(new THREE.SphereGeometry(.2 * sz, 12, 10), '#FFFFFF', o => { o.scale.set(1.15, .5, .75); o.position.set(Math.cos(a) * .27 * sz, .98 * sz + .02 * sz, Math.sin(a) * .27 * sz); o.rotation.y = -a; o.rotation.z = .25; })); }
+  const ring = new THREE.RingGeometry(.5 * sz, .62 * sz, 32); ring.rotateX(-Math.PI / 2);
+  const petals = mergeGeometries(pet); petals.deleteAttribute('color');
+  return (FLG[key] = { body: mergeGeometries(body), petals, ring, bodyM: FLM.body || (FLM.body = unityMat(P_BLOSSOM, { color: new THREE.Color(1, 1, 1), vertexColors: true })) });
+}
+window.__flowerShared = flowerShared;   /* 除錯用 */
 const PCOL = ['#A9D3FF', '#FFB5C1', '#FFE59A'], PSZ = [.7, 1, 1.35];
 /* [P86] 聲音花的節奏動作；走近花（3.2 公尺內）時通知手機出現小卡（回應／公開設定） */
 function plantBeat(rh, now, k) {
@@ -1534,12 +1550,11 @@ function applyState(j) {
     // 聲音花（和 Unity SoundGarden.Build 同一個造型）：細莖＋兩片葉＋中心＋6 片花瓣＋腳下淡光環
     let pc = new THREE.Color(PCOL[p.pt] || '#FFB5C1'); const qq = Math.max(0, Math.min(1, p.q == null ? 1 : p.q)); let pcol = new THREE.Color('#FFFFFF').lerp(pc, .45 + .55 * qq);
     if (p.hex && /^#[0-9a-fA-F]{6}$/.test(p.hex)) { pc = new THREE.Color(p.hex); pcol = new THREE.Color(p.hex).lerp(new THREE.Color('#FFFFFF'), .25).lerp(pc, qq); }   /* [P95] 花朵用玩家馬卡龍色（和 Unity 一致） */
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(.04, .06, .95 * sz, 6), mat('#6BB872')); st.position.y = .475 * sz; g.add(st);
-    [-1, 1].forEach(s => { const lf = new THREE.Mesh(new THREE.SphereGeometry(.2 * sz, 10, 8), mat('#79C27E')); lf.scale.set(1.6, .22, .8); lf.position.set(s * .2 * sz, .3 * sz, 0); lf.rotation.z = s * .5; g.add(lf); });
-    const bl = new THREE.Group(); bl.position.y = .98 * sz; g.add(bl);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, pt = new THREE.Mesh(new THREE.SphereGeometry(.2 * sz, 12, 10), mat(pcol)); pt.scale.set(1.15, .5, .75); pt.position.set(Math.cos(a) * .27 * sz, .02 * sz, Math.sin(a) * .27 * sz); pt.rotation.y = -a; pt.rotation.z = .25; bl.add(pt); }
-    const ct = new THREE.Mesh(new THREE.SphereGeometry(.16 * sz, 12, 10), mat('#FFE08A')); ct.position.y = .08 * sz; bl.add(ct);
-    const hl = new THREE.Mesh(new THREE.RingGeometry(.5 * sz, .62 * sz, 32), new THREE.MeshBasicMaterial({ color: pcol, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide })); hl.rotation.x = -Math.PI / 2; hl.position.y = .05; g.add(hl);
+    /* [S3] 效能：同尺寸的花共用同一份幾何（莖＋葉＋花心合併成一個、花瓣合併成一個），材質依顏色共用；
+       一朵花從 14 個物件（14 份幾何＋14 個材質）降到 4 個物件、0 份新幾何，種得再多也不增加記憶體、移除也不會洩漏。畫面和之前完全一樣 */
+    const fp = flowerShared(sz), pk = pcol.getHexString();
+    const bodyM = fp.bodyM, petM = FLM['p' + pk] || (FLM['p' + pk] = mat(pcol)), ringM = FLM['r' + pk] || (FLM['r' + pk] = new THREE.MeshBasicMaterial({ color: pcol, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
+    g.add(new THREE.Mesh(fp.body, bodyM)); g.add(new THREE.Mesh(fp.petals, petM)); const hl = new THREE.Mesh(fp.ring, ringM); hl.position.y = .05; g.add(hl);
     g.add(shadowDisc(.45 * sz)); g.position.copy(U(wx, 0, wz)); g.scale.setScalar(.01); scene.add(g); plantObjs[p.id] = { obj: g, born: performance.now(), p };
     /* 小鎮多了東西一定要有碰撞框：種下的花是圓形碰撞（半徑和 Unity SoundGarden 的 0.3 一樣）；種在腳下時把 Ping 往後推出去，不穿模 */
     const plc = { x: wx, z: wz, r: .3 }; colliders.push(plc); plantObjs[p.id].col = plc;
@@ -1589,7 +1604,7 @@ function resetWorld() {
   if (BLIP && BLIP.obj.userData.bub) { BLIP.obj.remove(BLIP.obj.userData.bub); BLIP.obj.userData.bub = null; BLIP.say = ''; }
   api('/state').then(applyState).catch(() => {});
 }
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'reset') { resetWorld(); spotReset(); } if (d && d.tunein === 'talk') talkStart(d.id); if (d && d.tunein === 'talkNext') talkNext(); if (d && d.tunein === 'talkStop' && TK.on) talkEnd(false); if (d && d.tunein === 'pid' && d.pid && d.pid !== PID) { PID = d.pid; holdView(true); if (others[PID]) { scene.remove(others[PID].obj); delete others[PID]; } spawned = false; meAppeared = !!d.restore; camPos.set(0, 0, 0); api('/state').then(applyState).catch(() => {}); } });
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'pause') PAUSED = !!d.on; if (d && d.tunein === 'reset') { resetWorld(); spotReset(); } if (d && d.tunein === 'talk') talkStart(d.id); if (d && d.tunein === 'talkNext') talkNext(); if (d && d.tunein === 'talkStop' && TK.on) talkEnd(false); if (d && d.tunein === 'pid' && d.pid && d.pid !== PID) { PID = d.pid; holdView(true); if (others[PID]) { scene.remove(others[PID].obj); delete others[PID]; } spawned = false; meAppeared = !!d.restore; camPos.set(0, 0, 0); api('/state').then(applyState).catch(() => {}); } });
 
 /* ═════════ [T19] 靠近居民：通知 play.html 顯示「說話」按鈕 ═════════ */
 let nearId = '';
@@ -1620,7 +1635,9 @@ function qGov(now, dt) {
   post({ tunein: 'perf', lv: QG.lv, fps: QG.fps });
 }
 
+let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 function frame(now) {
+  if (PAUSED) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(.05, (now - last) / 1000); last = now; fr++;
   if (GATE && now - (CTLDBG.t || 0) > 700) { CTLDBG.t = now; const sg = [CTLDBG.n, +!!appearGo, +!!spawned, +!!meAppeared, me && me.lockUntil > now ? 1 : 0, ctl.fwd, ctl.turn, TK.on ? 1 : 0, Math.round(me ? me.x : 0), Math.round(me ? me.z : 0)].join(','); if (sg !== CTLDBG.last) { CTLDBG.last = sg; post({ tunein: 'dbg', s: 'n=' + CTLDBG.n + ' go=' + +!!appearGo + ' pid=' + +!!PID + ' sp=' + +!!spawned + ' ap=' + +!!meAppeared + ' lock=' + (me && me.lockUntil > now ? 1 : 0) + ' f=' + ctl.fwd + ' t=' + ctl.turn + ' talk=' + (TK.on ? 1 : 0) + ' x=' + (me ? me.x.toFixed(1) : '-') + ' z=' + (me ? me.z.toFixed(1) : '-') }); } }
   if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
@@ -1671,9 +1688,9 @@ async function boot() {
   // 先把第一份狀態拿到（我的位置、其他人、花），整個場景一次長好，才讓畫面出現
   try { applyState(await Promise.race([pState, new Promise(r => setTimeout(r, 4000))])); } catch (e) {} mark('state');
   firstStateDone = true;
-  { let busy = false; setInterval(async () => { if (busy || document.hidden) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, 500); }   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
+  { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, 500); }   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
-  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) applyBlip(j.blip); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
+  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) applyBlip(j.blip); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');

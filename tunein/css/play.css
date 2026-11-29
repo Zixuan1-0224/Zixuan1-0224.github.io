@@ -1899,3 +1899,25 @@ body.ufull #myName[hidden]{display:none}
 #cdots.full i{animation:cdfull 1.1s ease-in-out 2}
 @keyframes cdfull{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
 @media (prefers-reduced-motion:reduce){#cdots.full i{animation:none}}
+
+/* [S3] 結果頁重排：焦點（大環）→ 次要兩格 → 收藏圓點；底部主按鈕固定在拇指區 */
+#s-settle .inner{justify-content:center;gap:0}
+#s-settle .fin-h{justify-content:center;text-align:left;margin:0 0 4px}
+#s-settle .fin-av{width:56px;height:56px}#s-settle .fin-av svg{width:38px;height:38px}
+#s-settle .fin-t h2{font-size:22px}
+.rs2{display:grid;gap:24px;justify-items:center;margin-top:20px}
+.rs2-hero{display:grid;justify-items:center;gap:6px}
+.rs-ring.rs2-ring{width:148px;height:148px}.rs2-ring b{padding-top:50px;font-size:40px}.rs2-ring small{font-size:18px}
+.rs2-cap{margin:0;font-size:16px;font-weight:700;color:#3E2A5A}
+.rs2-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:320px}
+.rs2-two .rs-s{grid-template-columns:none;grid-auto-flow:column;justify-content:center;gap:8px;padding:12px 8px;border-radius:18px;background:#FFF9F3;box-shadow:0 2px 8px rgba(110,70,100,.12)}
+.rs2-col{display:grid;gap:10px;justify-items:center;width:100%}
+.rs2-dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;max-width:320px}
+.rs2-d{display:grid;place-items:center;border-radius:50%;flex:none}
+.rs2-d.on{width:40px;height:40px;background:var(--c);color:#3E2A5A;box-shadow:0 2px 8px rgba(110,70,100,.14)}
+.rs2-d.no{width:12px;height:12px;background:rgba(62,42,90,.16)}
+.rs2-d.off{width:12px;height:12px;border:2px dashed rgba(62,42,90,.35)}
+.rs2-more{margin:0;font-size:14px;font-weight:600;color:rgba(62,42,90,.7)}
+#s-settle .foot{padding-top:12px}
+#s-settle .foot .prog2{order:3;margin-top:2px}
+#s-settle #lvHome{min-height:56px;order:1}#s-settle #lvAgain{order:2}
