@@ -226,7 +226,7 @@ function unityMat(P, opt) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, UN); if (P.tone) { sh.uniforms.uToneMap = { value: T.ping_tone }; sh.uniforms.uTintMask = { value: T.ping_mask }; } if (P.kind === 'ground') sh.uniforms.uPath = { value: PATH_TEX };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform vec4 uBn;' + (P.kind === 'grass' ? '\nuniform float uTime, uWind;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>' + (P.kind === 'ground' ? '' : '\n{ vec4 bo4 = vec4(0.,0.,0.,1.);\n#ifdef USE_INSTANCING\n bo4 = instanceMatrix * bo4;\n#endif\n vec3 bo = (modelMatrix * bo4).xyz; float bd = distance(bo.xz, uBn.xy); float ph = uBn.z*9. - bd; float bw = (ph > 0. && ph < 5.) ? sin(ph/5.*3.14159) * exp(-bd*.06) * uBn.w : 0.; transformed.y += bw * .3 * clamp(transformed.y, 0., 1.2); transformed.xz *= 1. - bw * .10; }') + (P.kind === 'grass' ? '\n{ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float dd = distance(o, cameraPosition); transformed *= 1. - smoothstep(30., 40., dd); float hh = color.r; float wa = 1. + uWind*3.; transformed.x += sin(uTime*(1.2+uWind*1.4) + o.x*.6 + o.z*.4)*hh*hh*.07*wa; transformed.z += cos(uTime*(1.0+uWind*1.2) + o.x*.4 + o.z*.6)*hh*hh*.05*wa; }' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + (P.kind === 'ground' ? '' : '\n{ vec4 bo4 = vec4(0.,0.,0.,1.);\n#ifdef USE_INSTANCING\n bo4 = instanceMatrix * bo4;\n#endif\n vec3 bo = (modelMatrix * bo4).xyz; float bd = distance(bo.xz, uBn.xy); float ph = uBn.z*9. - bd; float bw = (ph > 0. && ph < 5.) ? sin(ph/5.*3.14159) * exp(-bd*(uBn.w > 1.5 ? .02 : .06)) * uBn.w : 0.; transformed.y += bw * .3 * clamp(transformed.y, 0., 1.2); transformed.xz *= 1. - bw * .10; }') + (P.kind === 'grass' ? '\n{ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float dd = distance(o, cameraPosition); transformed *= 1. - smoothstep(30., 40., dd); float hh = color.r; float wa = 1. + uWind*3.; transformed.x += sin(uTime*(1.2+uWind*1.4) + o.x*.6 + o.z*.4)*hh*hh*.07*wa; transformed.z += cos(uTime*(1.0+uWind*1.2) + o.x*.4 + o.z*.6)*hh*hh*.05*wa; }' : ''))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 wp = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vWP = (modelMatrix * wp).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + defs + GLSL_COMMON + 'varying vec3 vWP;\n' + (P.kind === 'ground' ? 'uniform sampler2D uPath;\n' : '') + (P.tone ? 'uniform sampler2D uToneMap, uTintMask;\n' : ''))
       .replace('#include <lights_fragment_begin>', P.kind === 'ground' ? SHADOW_SAMPLE_SOFT : SHADOW_SAMPLE_1)
@@ -552,20 +552,25 @@ async function fishInit() {
       g.add(b, tl, bl); g.scale.setScalar(1.6);
     }
     g.frustumCulled = false; scene.add(g);
-    FISH.list.push({ g, mixer, swim, jump, i: 2 + Math.random() * (WATER.river.length - 5), dir: FISH.flow, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
+    const sh = new THREE.Mesh(FISH.disc || (FISH.disc = new THREE.CircleGeometry(.5, 20)), new THREE.MeshBasicMaterial({ color: '#0D4066', transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); sh.rotation.x = -Math.PI / 2; sh.scale.set(.9, 1.7, 1); sh.renderOrder = 2; scene.add(sh);   /* [P131] 同 Unity FishFX：水面上的暗藍柔影 */
+    const rg = new THREE.Mesh(FISH.ring || (FISH.ring = new THREE.RingGeometry(.42, .5, 32)), new THREE.MeshBasicMaterial({ color: '#F2FFFF', transparent: true, opacity: 0, depthWrite: false })); rg.rotation.x = -Math.PI / 2; rg.visible = false; rg.renderOrder = 3; scene.add(rg);   /* 出水／入水水圈 */
+    FISH.list.push({ sh, rg, rt: -1, g, mixer, swim, jump, i: 2 + Math.random() * (WATER.river.length - 5), dir: FISH.flow, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
   }
 }
+function jumpingNow(f) { return f.jp >= 0 && f.jp < 1; }
 function fishFrame(dt, now) {
   if (!FISH.on) return; const R = WATER.river, n = R.length;
   for (const f of FISH.list) {
-    f.i += f.dir * f.sp * dt * 1.1; if (f.i < 1.5 && f.dir < 0) f.i = n - 2.6; else if (f.i > n - 2.5 && f.dir > 0) f.i = 1.6;   /* 游到河尾就回河頭，不逆流 */
+    { const sl = Math.hypot(R[Math.min(n - 1, Math.floor(f.i) + 1)][0] - R[Math.floor(f.i)][0], R[Math.min(n - 1, Math.floor(f.i) + 1)][1] - R[Math.floor(f.i)][1]) || 4; f.i += f.dir * (jumpingNow(f) ? 0 : 1.6 * (.8 + f.sp * .4)) * dt / sl; }   /* [P131] 速度同 Unity swimSpeed 1.6 m/s */ if (f.i < 1.5 && f.dir < 0) f.i = n - 2.6; else if (f.i > n - 2.5 && f.dir > 0) f.i = 1.6;   /* 游到河尾就回河頭，不逆流 */
     const i0 = Math.floor(f.i), u = f.i - i0, A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     let tx = B[0] - A[0], tz = B[1] - A[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
     const w = Math.sin(now / 1000 * .6 + f.ph) * .4 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
     f.jt -= dt; let y = f.wy - .02 + Math.sin(now / 300 + f.ph) * .01, pitch = 0;
-    if (f.jt <= 0 && f.jp < 0) { f.jp = 0; f.jt = 6 + Math.random() * 8; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } }
-    if (f.jp >= 0) { f.jp += dt / 1.1; if (f.jp >= 1) { f.jp = -1; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .2, false); } } else { y += Math.sin(f.jp * Math.PI) * 1.3; pitch = Math.cos(f.jp * Math.PI) * -.9; } }
+    if (f.jt <= 0 && f.jp < 0) { f.jp = 0; f.rt = 0; f.jt = 6 + Math.random() * 8; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } }
+    if (f.jp >= 0) { f.jp += dt / 1.1; if (f.jp >= 1) { f.jp = -1; f.rt = 0; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .2, false); } } else { y += Math.sin(f.jp * Math.PI) * 1.3; pitch = Math.cos(f.jp * Math.PI) * -.9; } }
     if (f.mixer) f.mixer.update(dt);
+    { const air = f.jp >= 0 ? Math.sin(f.jp * Math.PI) : 0; f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = .4 * (1 - air * .5); f.sh.visible = !!WATER.on;
+      if (f.rt >= 0) { f.rt += dt / .9; const k = Math.min(1, f.rt); f.rg.visible = k < 1; f.rg.position.set(px, f.wy + .04, -pz); f.rg.scale.setScalar(.5 + k * 2.6); f.rg.material.opacity = (1 - k) * .55; if (k >= 1) f.rt = -1; } else f.rg.visible = false; }
     f.g.position.set(px, y, -pz); f.g.rotation.set(pitch * f.dir, Math.atan2(f.dir * tx, -f.dir * tz), 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
 }
@@ -590,16 +595,16 @@ function buildWater(W) {
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   };
   // 水面 Shader：照 Unity Fuwa/ToonRiver（ToonRiver.shader）移植——淺青岸邊→藍色河心、慢飄色塊、細光紋、小漣漪圈、貼岸細亮邊、水往 Unity -Z 流（沒有倒影）
-  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 } },
+  const wmat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: window.__WU = { uTime: UN.uTime, uWG: { value: 0 }, uWF: { value: 1 }, uWR: { value: 1 }, uWC: { value: 1 }, uWS: { value: new THREE.Vector3(.5, .6, .65) }, uWD: { value: 0 } },
     vertexShader: 'attribute float aE; varying float vE; varying vec2 vW; void main(){ vE=aE; vW=vec2(position.x,-position.z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uTime, uWG, uWF, uWR, uWC; varying float vE; varying vec2 vW;
+    fragmentShader: `uniform float uTime, uWG, uWF, uWR, uWC, uWD; uniform vec3 uWS; varying float vE; varying vec2 vW;
       float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       vec2 h22(vec2 p){ float a=h21(p); return vec2(a,h21(p+a*17.3)); }
       float vn(vec2 p){ vec2 i=floor(p),f=fract(p); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); vec2 u=f*f*(3.-2.*f); return mix(mix(a,b,u.x),mix(c,d,u.x),u.y); }
       void main(){
         float edge = 1.-vE, t = uTime; vec2 w = vW; vec2 flow = vec2(0.,-t*.5*uWF);
         vec3 col = mix(vec3(.50,.72,.74), vec3(.33,.60,.66), smoothstep(.02,.5,edge));   /* [P92c] 原本太亮太青、像發光：壓暗、降飽和 */   /* 照 Unity 截圖：淡青綠、很平 */
-        col = mix(col, mix(vec3(.50,.58,.60), vec3(.34,.42,.48), smoothstep(.02,.5,edge)), uWG);   /* [P92] 陰雨霧天：水色變灰藍 */
+        col = mix(col, mix(vec3(.50,.58,.60), vec3(.34,.42,.48), smoothstep(.02,.5,edge)), uWG);   col = mix(col, uWS * vec3(.82,.9,.95), uWG * .5); col *= 1. - uWD;   /* [P131] 河水吃天空色：陰雨變灰藍變深、霧變淺灰 */   /* [P92] 陰雨霧天：水色變灰藍 */
         float n1=vn((w+flow*.6)*.07), n2=vn((w+flow)*.18+11.), n3=vn((w+flow*1.7)*.45+3.);
         float shade=n1*.5+n2*.33+n3*.17; col *= 1.+(shade-.5)*.5*.45; col = mix(col, vec3(.30,.70,.80), smoothstep(.55,.85,n1)*.22);   /* 慢飄的深青色雲狀塊 */
         vec2 wp=w*.22+flow*.5; wp+=(vec2(vn(wp*.9+4.),vn(wp*.9+9.))-.5)*1.6;
@@ -1024,10 +1029,11 @@ function spotSave() { try { localStorage.setItem('tunein.codex', JSON.stringify(
 const TOWNFX = { t0: -1e9, x: 0, z: 0, n: 0 }; window.__tfx = TOWNFX;
 function townCount() { try { return Math.min(7, Object.keys(SPOT.got).filter(k => k !== 's01').length); } catch (e) { return 0; } }
 function townGlow() { return { sat: townCount() * .02, gain: 0 }; }
-function townCelebrate(o, now) { TOWNFX.t0 = now; TOWNFX.x = o.g.position.x; TOWNFX.z = o.g.position.z; }
+function townCelebrate(o, now) { TOWNFX.amp = 1; TOWNFX.t0 = now; TOWNFX.x = o.g.position.x; TOWNFX.z = o.g.position.z; }
 function townFxFrame(now, dt) {
+  if (TOWNFX.fin && now >= TOWNFX.nx && me) { TOWNFX.nx = now + 2400; TOWNFX.t0 = now; TOWNFX.x = me.x; TOWNFX.z = me.z; TOWNFX.amp = 2.4; }   /* [P131] 結局合奏：同 Unity，每 2.4 秒從自己腳下一道大彈跳波 */
   const age = (now - TOWNFX.t0) / 1000, B = UN.uBn.value; if (age < 0 || age > 3.6) { if (B.w !== 0) B.set(0, 0, -99, 0); return; }
-  B.set(TOWNFX.x, TOWNFX.z, age, Math.max(0, 1 - age / 3.6));
+  B.set(TOWNFX.x, TOWNFX.z, age, Math.max(0, 1 - age / 3.6) * (TOWNFX.amp || 1));
 }
 function spotTake(id) {
   const o = spotGet(id); if (!o || o.got) return; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave();
@@ -1213,7 +1219,7 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  UN.uWxDim.value = c.dim; { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  UN.uWxDim.value = c.dim; { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .2 + c.dim * .4 - c.fog * .06; } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top); SKY_MID.copy(c.mid); HOR.copy(c.hor);
   SUN_COL.copy(WX_BASE.sun).multiplyScalar(c.sun); sun.intensity = Math.max(.15, c.sun);
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb);
@@ -1228,7 +1234,8 @@ function weatherRain(now, u) {
     if (Math.random() < .15 + .3 * r) { const g = RAIN.rings[RAIN.ri++ % RAIN.rings.length]; g.t = now; g.m.position.set(me.obj.position.x + (Math.random() - .5) * 18, .06, me.obj.position.z + (Math.random() - .5) * 18); g.m.visible = true; }
   } else { if (WEA.snd) { WEA.snd = false; post({ tunein: 'snd', ev: 'rain', on: false }); } if (RAIN.mesh.visible) RAIN.mesh.visible = false; }
 }
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'weather') weatherSet(d.kind, +d.lv || 1); });
+TOWNFX.fin = false; TOWNFX.nx = 0;
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'fin') TOWNFX.fin = !!d.on; if (d && d.tunein === 'weather') weatherSet(d.kind, +d.lv || 1); });
 { const qp = new URLSearchParams(location.search), q = qp.get('wx'); if (q) weatherSet(q, +qp.get('lv') || 1); }
 function rainFx(now) {
   if (!RAIN.mesh) return; const u = RAIN.mesh.material.uniforms; u.uT.value = now / 1000; u.uC.value.set(me.obj.position.x, 0, me.obj.position.z);
@@ -1633,9 +1640,9 @@ async function boot() {
   // 先把第一份狀態拿到（我的位置、其他人、花），整個場景一次長好，才讓畫面出現
   try { applyState(await Promise.race([pState, new Promise(r => setTimeout(r, 4000))])); } catch (e) {} mark('state');
   firstStateDone = true;
-  setInterval(async () => { applyState(await api('/state')); }, 500);
+  { let busy = false; setInterval(async () => { if (busy || document.hidden) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, 500); }   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
-  setInterval(async () => { try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) applyBlip(j.blip); } catch (e) {} }, 120);   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
+  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) applyBlip(j.blip); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');

@@ -1814,3 +1814,37 @@ h1,h2,h3,.sum h2,.fin-t h2,.sh-h h2{font-family:var(--font-display) !important}
 .sdx-tms{display:block;margin:6px auto 0;min-height:44px;font-size:14px;opacity:.75}
 .sdx-tms[hidden]{display:none}
 body.ufull #t3talk{position:fixed;transform:translateX(-50%);z-index:60}
+
+/* ═════ [P131] 結果頁一屏排版（不捲動）＋遊戲畫面 HUD 對齊（邊距 12／同一列／收納鈕不蓋卡片） ═════ */
+#s-settle .inner{display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+#s-settle .fin{display:grid;justify-items:center;text-align:center;gap:10px;width:100%}
+#s-settle .fin-h{flex-direction:column;gap:8px;align-items:center}
+#s-settle .fin-av{width:64px;height:64px}
+#s-settle .fin-av svg{width:44px;height:44px}
+#s-settle .fin-t{justify-items:center;gap:6px}
+#s-settle .fin-t h2{font-size:26px}
+#s-settle .eyebrow{font-size:14px;margin:0}
+#s-settle #stTiles{display:grid !important;justify-items:center;gap:12px}
+#s-settle .rs-top{margin:0;gap:20px}
+.rs-ring{width:96px;height:96px}
+.rs-ring b{padding-top:30px;font-size:28px}
+.rs-g{display:grid;grid-template-columns:repeat(7,44px);gap:8px;justify-content:center;width:auto}
+.rs-d{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.7);color:rgba(62,42,90,.35);box-sizing:border-box}
+.rs-d b{font-size:18px;font-weight:800;line-height:1}
+.rs-d.on{background:var(--c);color:#3E2A5A;box-shadow:0 2px 8px rgba(110,70,100,.16);animation:p38Pop .5s cubic-bezier(.3,1.8,.5,1) both}
+.rs-d.off{background:transparent;border:2px dashed rgba(62,42,90,.3);color:rgba(62,42,90,.55)}
+.rs-lg{margin:0;font-size:14px;line-height:1.4;color:rgba(62,42,90,.7)}
+#s-settle .sline{font-size:16px;line-height:1.5;margin:0;max-width:30em}
+#s-settle .foot{padding-top:8px}
+@media (max-height:700px){#s-settle .fin-av{width:52px;height:52px}#s-settle .fin-t h2{font-size:22px}.rs-ring{width:84px;height:84px}.rs-ring b{padding-top:25px;font-size:24px}.rs-g{grid-template-columns:repeat(7,40px)}.rs-d{width:40px;height:40px}}
+@media (prefers-reduced-motion:reduce){.rs-d.on{animation:none}}
+/* HUD：名字／倒數同高同邊距 */
+body.ufull #myName,body.ufull #chip{height:32px;min-height:32px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:6px;line-height:1;font-size:15px}
+body.ufull #myName[hidden]{display:none}
+@media (orientation:portrait){
+  body.ufull .dockbar{margin:40px 12px max(8px,env(safe-area-inset-bottom,0px))}
+  #trayTg{top:-38px;right:4px}
+}
+
+/* [P132] 開啟音樂提示改放上方：原本固定在下方，蓋住「下一頁」「加入」等主按鈕 */
+#bgmHint{bottom:auto !important;top:calc(14px + env(safe-area-inset-top)) !important}
