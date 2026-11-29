@@ -1876,3 +1876,16 @@ body.ufull #myName[hidden]{display:none}
 }
 /* 教學「跳過」：次要按鈕，清楚可點（≥44） */
 .sdx-tms{opacity:1 !important;min-height:44px;padding:0 20px;font-size:15px;font-weight:700;color:#3E2A5A;text-decoration:underline;text-underline-offset:4px}
+
+/* ═════ [P135] 排版整理：卡片與畫面同寬同邊、調頻時提示卡不變空白、結果頁圖示牆置中 ═════ */
+@media (orientation:portrait){
+  body.ufull .dockbar{margin:12px 0 max(12px,env(safe-area-inset-bottom,0px)) !important}
+  body.tuning .guide{visibility:visible !important}
+  body.tuning .dockbar>#guide{opacity:.55}
+  body.ufull .dockbar #btnDet:disabled{opacity:1}
+}
+.tk-dots{background:rgba(255,249,243,.94);padding:6px 10px;border-radius:999px;box-shadow:0 1px 6px rgba(62,42,90,.14)}
+.rs-g{display:flex !important;flex-wrap:wrap;justify-content:center;gap:8px;max-width:356px;margin:0 auto}
+#s-settle .rs-top{margin:0 0 4px;justify-content:center}
+#s-settle .rs-lg{margin-top:10px}
+#s-settle .sline{margin-top:6px}

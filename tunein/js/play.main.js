@@ -1480,6 +1480,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (tutActive()) return { h: .11, hold: 1.4, amp: 0, spd: 0, hop: 0, time: 0 };
     const lv = sp.lv || 2;   /* 難度分級：1 簡單（寬、短、不跳頻、無假位置）／2 普通／3 較難 */
     if (lv === 1) { T.h *= 1.25; T.hold *= .85; T.hop = 0; T.decoy = 0; } else if (lv >= 3) { T.h *= .9; T.hold *= 1.1; }
+    /* [P135] 收集太容易 → 全面加難：容許範圍 ×.68（最小 .03）、要穩住 ×1.5、目標擺動更大更快、普通以上會跳頻（教學不受影響） */
+    T.h = Math.max(.03, T.h * .68); T.hold *= 1.5; T.amp = Math.max(T.amp * 1.6, .1); T.spd *= 1.3; if (lv >= 2 && !T.hop) T.hop = 9; if (T.time) T.time = Math.max(T.time, 35);
     return T;
   }
   function tnOpen(id) {
