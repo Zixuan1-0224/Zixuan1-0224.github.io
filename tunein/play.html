@@ -45,7 +45,7 @@
   </defs>
 </svg>
 
-<div id="verTag" aria-hidden="true">v114</div>
+<div id="verTag" aria-hidden="true">v115</div>
 <div id="app">
   <header class="top" id="top" hidden>
     <button class="icon-btn" id="btnBack" type="button" aria-label="回小鎮" hidden><svg aria-hidden="true"><use href="#i-back"/></svg></button>
@@ -183,11 +183,11 @@
 <div id="fx" aria-hidden="true"></div>
 <div id="live" class="sr" aria-live="polite"></div>
 
-<script>try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/tunein/sw.js',{scope:'/tunein/'}).catch(function(){})}catch(e){}</script>
+<script>try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/tunein/sw.js',{scope:'/tunein/',updateViaCache:'none'}).catch(function(){})}catch(e){}</script>
 <script>try{var __o=JSON.parse(localStorage.getItem('tunein.sess')||'null');if(__o&&__o.pid&&__o.roundEnd-Date.now()>3000)document.documentElement.classList.add('resuming')}catch(e){}</script>
 <script src="js/match.js?v=1"></script>
 <script src="config.js"></script>
-<script src="js/play.main.js?v=114"></script>
+<script src="js/play.main.js?v=115"></script>
 
 
 
