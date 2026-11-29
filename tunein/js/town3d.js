@@ -39,14 +39,14 @@ const SUN_DIR = new THREE.Vector3(-0.643, 0.669, 0.371).normalize();            
 const HOR = C(.894, .945, .937), SKY_TOP = C(.361, .678, .922), SKY_MID = C(.725, .867, .933), SKY_GND = C(.659, .812, .722);   // Sky_Pink.mat
 const TINT_SAT = 1.6;   /* Ping 染色飽和度：要和 Unity Player_Toon 的 _TintSat、選色頁預覽（play.main.js SOFT.sat）一致 */
 const UN = {   // 環境光：Unity 用天空做 SH；這裡用天空三色近似（天頂／中段／地面）
-  uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) },
+  uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uFogK: { value: .2 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) },
   uAmbU: { value: C(.50, .75, .93).multiplyScalar(.9) }, uAmbM: { value: C(.76, .88, .93).multiplyScalar(.9) }, uAmbD: { value: C(.66, .81, .72).multiplyScalar(.8) }
 };
 
 /* 後製（PostFX_Atmosphere）：Neutral 色調映射、曝光 +0.05、對比 +18、飽和 +14、暗部偏青／亮部偏暖、色溫 +8；暈影在 CSS */
 const GLSL_COMMON = `
 uniform vec3 uSun, uAmbU, uAmbM, uAmbD;
-uniform float uTime, uWxDim, uWind, uCl, uWxSat, uWxLift, uWxGain;
+uniform float uTime, uWxDim, uWind, uCl, uWxSat, uWxLift, uWxGain, uFogK;
 uniform vec3 uWxTint;
 float uLum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
 vec3 uAmb(vec3 n){ float y = n.y; return mix(uAmbD, mix(uAmbM, uAmbU, smoothstep(0.,1.,y)), smoothstep(-1.,0.,y)); }
@@ -195,14 +195,14 @@ const BODY_SOFT = `vec3 outgoingLight;
   float rim = pow(1. - clamp(dot(N, V), 0., 1.), RIMP); rim *= clamp(dot(N, Ld)*.5 + .5, 0., 1.);
   float gAO = 1. - GD*(1. - clamp(vWP.y/max(GH,.01), 0., 1.));
   outgoingLight = (diff + amb)*gAO + RIMC*rim*RIMS;
-  outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)));
+  outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)) * uFogK);
   outgoingLight = uGrade(outgoingLight); }`;
 const BODY_GRASS = `vec3 outgoingLight;
 { float hh = clamp(diffuseColor.r, 0., 1.); vec3 alb = mix(GBASE, GTIP, pow(hh, GPOW));
   vec3 Lw = inverseTransformDirection(Ld, viewMatrix); float ndl = Lw.y*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= shAtt;
   outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
-  outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)));
+  outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)) * uFogK);
   outgoingLight = uGrade(outgoingLight); }`;
 const BODY_GROUND = `vec3 outgoingLight;
 { vec3 N = normal; vec2 xz = vec2(vWP.x, -vWP.z);
@@ -215,7 +215,7 @@ const BODY_GROUND = `vec3 outgoingLight;
   float ndl = dot(N, Ld)*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= mix(1., shAtt, STR);
   outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
-  outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)));
+  outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)) * uFogK);
   outgoingLight = uGrade(outgoingLight); }`;
 let PATH_TEX = null, PATHD = null, PATHW = 1024;
 const onPath = (x, z) => { if (!PATHD) return false; const GR = 330, px = ((x / GR + 1) / 2 * PATHW) | 0, py = ((1 - z / GR) / 2 * PATHW) | 0; if (px < 0 || py < 0 || px >= PATHW || py >= PATHW) return false; return PATHD[(py * PATHW + px) * 4] > 90; };
@@ -1219,7 +1219,7 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  UN.uWxDim.value = c.dim; { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .2 + c.dim * .4 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.9, .45 + .35 * rK + .25 * fK), dk = 1 - Math.min(.7, .42 * rK + .6 * c.dim); __WU.uWK.value.set(Math.min(1, (.28 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14), Math.min(1, (.66 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14), Math.min(1, (.76 * (1 - k) + c.mid.b * k) * dk + fK * .14)); } } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  UN.uWxDim.value = c.dim; UN.uFogK.value = .2 + .8 * Math.min(1, c.fog);   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .2 + c.dim * .4 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.9, .45 + .35 * rK + .25 * fK), dk = 1 - Math.min(.7, .42 * rK + .6 * c.dim); __WU.uWK.value.set(Math.min(1, (.28 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14), Math.min(1, (.66 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14), Math.min(1, (.76 * (1 - k) + c.mid.b * k) * dk + fK * .14)); } } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top); SKY_MID.copy(c.mid); HOR.copy(c.hor);
   SUN_COL.copy(WX_BASE.sun).multiplyScalar(c.sun); sun.intensity = Math.max(.15, c.sun);
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb);
