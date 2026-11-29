@@ -1,5 +1,24 @@
 (function () {
   'use strict';
+  /* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ 【目錄｜手機頁邏輯 play.main.js】想改什麼 → 搜尋下面「」裡的字，直接跳到那一區 ║
+   ╠══════════════════════════════════════════════════════════════════════╣
+   ║ 一輪幾秒／口袋格數／結算秒數 → 「CONFIG」（或改 ui_config.json）               ║
+   ║ 居民名字、對話文字（舊）     → 「[P01] 居民」「[P10] 居民對話」                 ║
+   ║ 3D 小鎮的對話卡（頁數、按鈕字）→ 「[P27] 3D 小鎮對話卡」                         ║
+   ║ 「和○○聊聊天」卡片（出現／文字）→ 「b.id = 't3talk'」                           ║
+   ║ 下方「探測器／種花」按鈕文字  → 「[S7] 文字精簡」（探測器）、「class=\"sdx-go big」（種花）║
+   ║ 探測器電量／秒數             → 「DET_FULL」「DET_RECH」                        ║
+   ║ 收聲音（調頻難度）           → 「[P28] 探測器＋調頻」「TNC」                    ║
+   ║ 種花、種花面板               → 「[P15] 聲音種子」                              ║
+   ║ 合奏層名稱                   → 「LAYN」                                       ║
+   ║ 結算頁／離場卡／再玩一次      → 「[P17] 結局與離場卡」「playAgain」              ║
+   ║ 選 Ping 頁（顏色、名字、預覽）→ 「pvCv」「[S7] 選 Ping 頁」（準備中遮罩）       ║
+   ║ 開場教學步驟／文字           → 「[P30] 開場教學」「[P92] 教學引導」             ║
+   ║ 連線／加入小鎮／輪詢          → 「[P20] 連到小鎮伺服器」                        ║
+   ║ 新一輪重置                   → 「[P25] 新一輪重置」                            ║
+   ║ 天氣／真實資料對聲音的影響    → 「WXA」                                        ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
   /* ╔══════════════════════════════════════════════════════════════╗
    ║  【CONFIG 常改的數字】時間、口袋格數等，只改這一區                    ║
@@ -1139,6 +1158,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function showLeave() { openSettle(); }
   const LEAVE_AUTO = CONFIG.leaveAutoSec;
   function NetLeave() { if (NET.on && NET.joined) { NET.joined = false; NET.left = true; netPost('/leave', { pid: NET.pid }); } }
+  /* ═════════ [S7] 再玩一次：釋放 3D、回選 Ping 頁、重置所有狀態（改再玩一次行為改這裡）═════════ */
   function playAgain() { clearInterval(S.leaveTimer); { const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次'; } if (NET.stale) { location.reload(); return; } try { const fr0 = $('#uFrame'); if (fr0 && fr0.getAttribute('src')) { fr0.src = 'about:blank'; fr0.removeAttribute('src'); } } catch (x) {}   /* [S7] 離場時釋放 3D 小鎮（WebGL＋貼圖），回選 Ping 頁不再背著它；開始時 uLoad 會重新載入 */
     const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.round = 2; S.introDone = true; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); newRoundReset(); show('join'); }
 
@@ -2276,13 +2296,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const s = i / 255; lin[i] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }
     const D = {}; let W = 0, H = 0, got = 0, outImg = null, ctx = cv.getContext('2d');
     const FS = 320, FC = 6, FN = 24; let FR = 0; const E3 = [0, 0, 0], TN3 = [0, 0, 0];
+    /* [S9] 預覽快取：每個動畫格只逐像素算一次，之後只貼圖（手機不再每秒 8 次重算 10 萬像素，頁面才畫得完）；換顏色才清掉重算 */
+    const PVC = []; let PVK = '', lastIn = 0;
     /* [P05b] Ping 預覽（照 Unity Blip/SoftToon）：idle_albedo.png＝Ping_Color_Pink 貼圖（24 格 6×4）；idle_ctl.png＝R 明暗(half-lambert)／G Tone Map／B Tint Mask。
        染色＝Tone Amount 1：身體依 Tone Map 在淺色與深色間分布（TintMask 以外的眼睛、鞋底保持原貼圖）；明暗＝smoothstep(閾值±柔邊)＋藍紫陰影，參數見 SOFT */
     const SOFT = { thr: .535, soft: .2, shadow: [.6003, .6665, .7987], amb: .04, sat: 1.6, light: .94 };
     const sstep = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
     const s2l = lin, enc = new Uint8ClampedArray(4096); for (let i = 0; i < 4096; i++) { const l = i / 4095; enc[i] = (l <= .0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - .055) * 255 + .5; }
     const draw = hx => {
-      if (got < 2) return; const ox = (FR % FC) * FS, oy = ((FR / FC) | 0) * FS, cc = rgb(hx), A = D.albedo, K = D.ctl, o = outImg.data;
+      if (got < 2) return; if (hx !== PVK) { PVC.length = 0; PVK = hx; }
+      const ox = (FR % FC) * FS, oy = ((FR / FC) | 0) * FS, cc = rgb(hx), A = D.albedo, K = D.ctl, o = outImg.data;
       const LC = cc.map(v => 1 + (v - 1) * .4), DC = cc.map(v => v * v * .85), S = SOFT;
       for (let q = 0; q < FS * FS; q++) {
         const i = (((oy + ((q / FS) | 0)) * W) + ox + (q % FS)) * 4, j = q * 4, al = A[i + 3]; if (al === 0) { o[j + 3] = 0; continue; }
@@ -2297,18 +2320,21 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         }
         o[j + 3] = al;
       }
-      ctx.putImageData(outImg, 0, 0); window.__pvDrawn = Date.now();
+      let cx = PVC[FR]; if (!cx) { cx = PVC[FR] = document.createElement('canvas'); cx.width = FS; cx.height = FS; }
+      cx.getContext('2d').putImageData(outImg, 0, 0); ctx.clearRect(0, 0, FS, FS); ctx.drawImage(cx, 0, 0); window.__pvDrawn = Date.now();
     };
     const loadPv = bust => { got = 0; ['albedo', 'ctl'].forEach(n => { const im = new Image(); im.onerror = () => { window.__pvErr = Date.now(); }; im.onload = () => { const c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; const x = c2.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); D[n] = x.getImageData(0, 0, im.width, im.height).data; W = im.width; H = im.height; if (++got === 2) { cv.width = FS; cv.height = FS; outImg = ctx.createImageData(FS, FS); draw(CHEX || base()); } }; im.src = 'idle_' + n + '.png?v=6' + (bust ? '&r=' + Date.now() : ''); }); }; loadPv(); window.__pvReload = () => loadPv(true); window.__pvRedraw = () => { if (got >= 2) draw(CHEX || base()); };   /* [S7] 可重新載入預覽貼圖 */
     const paint = hx => { const L = rgb(hx).map(v => 1 + (v - 1) * 0.4), Dk = rgb(hx).map(v => v * v * 0.85); dot.style.background = 'linear-gradient(90deg,' + css(L) + ',' + css(rgb(hx)) + ',' + css(Dk) + ')'; dp.style.background = 'linear-gradient(90deg,' + hslHex(+sl.value, 34, 82) + ',' + hslHex(+sl.value, 56, 58) + ')'; draw(hx); try { cv.parentNode.style.setProperty('--pc', hx); } catch (e) {} };
     const post = () => { saveProf(); if (typeof NET !== 'undefined' && NET.joined) netPost('/join', { pid: NET.pid, col: ME, name: pnameNow(), hex: CHEX }); };
-    { let lt0 = 0; const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; const loop = t => { if (got >= 2 && !RM && t - lt0 >= 125 && !document.hidden) { const jp = document.getElementById('jp2'); if (jp && !jp.hidden) { lt0 = t; FR = (FR + 1) % FN; draw(CHEX || base()); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+    { let lt0 = 0; const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; const loop = t => { if (got >= 2 && !RM && t - lt0 >= 125 && !document.hidden) { const jp = document.getElementById('jp2'); if (jp && !jp.hidden) { lt0 = t; const hx = CHEX || base(), nf = (FR + 1) % FN;
+        if (hx === PVK && PVC[nf]) { FR = nf; ctx.clearRect(0, 0, FS, FS); ctx.drawImage(PVC[nf], 0, 0); }          /* 已算過：只貼圖，幾乎不花力氣 */
+        else if (Date.now() - lastIn > 400) { FR = nf; draw(hx); } } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }   /* 沒算過：停手 0.4 秒後，每次只補一格 */
     const send = () => { CHEX = base(); paint(CHEX); post(); };
     const PK = 'tunein.prof';   /* 重新整理也記得：顏色、深淺、名字 */
     try { const pf = JSON.parse(localStorage.getItem(PK) || 'null'); if (pf) { if (isFinite(pf.h)) sl.value = pf.h; if (isFinite(pf.d)) dp.value = pf.d; if (nm && pf.n) nm.value = String(pf.n).slice(0, 12); } } catch (e) {}
     const saveProf = () => { try { localStorage.setItem(PK, JSON.stringify({ h: +sl.value, d: +dp.value, n: nm ? nm.value.slice(0, 12) : '' })); } catch (e) {} };
     CHEX = base(); paint(CHEX);
-    const free = () => { send(); };
+    let fpend = 0; const free = () => { lastIn = Date.now(); if (fpend) return; fpend = requestAnimationFrame(() => { fpend = 0; send(); }); };   /* [S9] 拖曳時一個畫面最多算一次 */
     sl.addEventListener('input', free); dp.addEventListener('input', free);
     if (nm) { let ntm = 0; nm.addEventListener('change', post); nm.addEventListener('input', () => { clearTimeout(ntm); ntm = setTimeout(post, 350); }); }   // 打字停下就同步名字，不用等離開輸入框
     { const jb = document.getElementById('btnJoin'); if (jb) jb.addEventListener('click', post); }   // 按「開始」再送一次，確保 Unity 用的是最後的名字

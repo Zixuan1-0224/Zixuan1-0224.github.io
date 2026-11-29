@@ -4,6 +4,28 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+/* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ 【目錄｜3D 小鎮 town3d.js】想改什麼 → 搜尋「」裡的字                         ║
+   ╠══════════════════════════════════════════════════════════════════════╣
+   ║ 走路速度／鏡頭距離／說話距離   → 「CFG」（或改 ui_config.json 的 town）        ║
+   ║ 整體亮度（過曝／太暗）         → 「uGrade」裡的 exp2(-.78)（越小越亮）          ║
+   ║ 天氣顏色／亮度／雨霧           → 「WX_PROF」                                  ║
+   ║ 河水顏色                       → 「ToonRiver」（水面 Shader）、「uWK」         ║
+   ║ 魚（數量、深度、跳的高度、間隔）→ 「FSH」「fishInit」「fishFrame」              ║
+   ║ 魚跳出的白色水花               → 「splashBurst」「SPL」                       ║
+   ║ 青蛙（位置、招手、釣魚）       → 「FROG」「buildFrog」「frogFrame」            ║
+   ║ 居民對話內容與出現順序         → 「NPC_WHO」「visitLines」＋ sound_spots.json  ║
+   ║ Blip／青蛙頭上的氣泡台詞       → 「[P103] 線索台詞」                           ║
+   ║ 草、樹、花、石頭               → 「[T07] 樹、花」「[T08] 草」                  ║
+   ║ 聲音點（發光點、收聲音特效）   → 「[T21] 聲音點」「[P116]」                    ║
+   ║ 種下的花（造型、大小、顏色）   → 「flowerShared」                              ║
+   ║ 小鳥／下雨事件                 → 「[T11] 小鳥」「[T12] 太陽雨」                ║
+   ║ Ping 出現特效                  → 「[T13] Ping 出現特效」                       ║
+   ║ 移動／碰撞                     → 「[T16] 移動」                               ║
+   ║ 伺服器同步                     → 「[T17] 伺服器同步」                          ║
+   ║ 效能／自動降畫質               → 「qGov」                                     ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
+
 /* ═════════ [T01] 設定（和 Unity 一致：PlayAreaBounds 300×300、insideRatio .9、flipZ） ═════════ */
 /* ╔══════════════════════════════════════════════════════════════╗
    ║  【CONFIG 常改的數字】想調整手感／大小，只改這一區（每一項後面寫了作用）  ║
@@ -524,6 +546,7 @@ function groundY(x, z) {   /* 橋板／坡／碼頭上的腳底高度（其他�
   return y;
 }
 /* [P130] 河裡的魚：3 隻橘色小魚沿著河游，偶爾跳出水面（Unity 的 FishSwim 在網頁版的對應） */
+/* ═════════ [S6/S7] 魚：游動、半透明（水下）、跳出水面、白色水花——改魚改這一區（FSH＝跳躍參數）═════════ */
 const FISH = { list: [], on: false };
 async function fishModel(k) {   // Unity 的魚（Assets/Fish → models/fishN.glb + tex_fishN.webp），載不到就用程式畫的備用小魚
   try {
@@ -923,6 +946,7 @@ function buildNpcs() {
 
 /* [S2] 釣魚的青蛙（Unity Assets/Frog → models/frog.glb＋tex_frog／tex_frogrod.webp；位置／朝向來自 town_layout.json landmarks.frog＝[x, z, 朝向度]）
    平常釣魚；我走進 6 公尺內：轉向我、招手一輪（4 秒）；走出 9 公尺外，下次走近再招手。和 Unity FrogAnimDriver 同一套規則。沒載到模型就不放。 */
+/* ═════════ [S2/S7] 釣魚的青蛙 NPC：位置、釣魚／招手動作、可對話 ═════════ */
 const FROG = { on: false, x: -83.67, z: 25.14, face: 0, g: null, mixer: null, acts: {}, cur: '', hello: 0, near: false, rot: null };
 function buildFrog(L) {
   try {
@@ -1606,6 +1630,7 @@ function applyState(j) {
 /* ═════════ [T18] 對話（Unity Detector 的 ModernDialogue／GrandmaLines）：鏡頭切到兩人側面，點一下換下一句 ═════════ */
 const SNDN = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨聲', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風聲', bell: '鐘聲' };
 const SPK = { 老闆: '花店老闆', 奶奶: '老鼠奶奶', 青蛙: '釣魚的青蛙' };
+/* ═════════ [S7] 居民對話：名字對照、備用台詞（NPC_FALL）、「每次只說一條線索」的規則（visitLines）═════════ */
 const NPC_WHO = { flower: ['花店老闆', '老闆'], house: ['老鼠奶奶', '奶奶'], frog: ['釣魚的青蛙', '青蛙'] };
 const NPC_FALL = { flower: '歡迎來玩！聽到喜歡的聲音，就把它種成一朵花吧～', house: '嗯？你也聽到了嗎？草和泥土一直在小聲聊天呢。', frog: '噓——我在釣魚。不過今天水面好安靜，剛好可以聽聲音。' };
 function talkLines(id) {   /* [P106/S7] 只用新台詞（sound_spots.json 的 _npc_hello），青蛙也能聊 */
