@@ -1124,6 +1124,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const IC_PLANT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="2.2"/><path d="M12 3.5v1.5M12 11v9M7.5 12c2 0 3.2-.6 4.5-2M16.5 12c-2 0-3.2-.6-4.5-2M8 17c2 0 3-1 4-2"/></svg>';
   const IC_LAYER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 18v-5M10 18V6M15 18V9M20 18v-4"/></svg>';
   const rsStat = (ic, n, l) => '<span class="rs-s"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></span>';
+  /* [S9] 結束過場：時間到時先蓋一層柔和的「這一輪結束了」淡入（0.45 秒）→ 停一下 → 換成結算頁、同時淡出，不再突然跳畫面 */
+  function endVeil(cb) {
+    let v = document.getElementById('endVeil');
+    if (!v) { v = document.createElement('div'); v.id = 'endVeil'; v.className = 'endveil'; v.setAttribute('role', 'status'); v.innerHTML = '<i class="ev-r" aria-hidden="true"></i><b>這一輪結束了</b><small>小鎮正在整理你的聲音</small>'; document.body.appendChild(v); }
+    const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, T = RM ? 120 : 450;
+    v.style.setProperty('--t', T + 'ms'); v.hidden = false; void v.offsetWidth; v.classList.add('on');
+    setTimeout(() => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => { v.classList.remove('on'); setTimeout(() => { v.hidden = true; }, T + 40); }, RM ? 60 : 500); }, T + (RM ? 120 : 800));
+  }
   function openSettle() {
     if (S.ended) return; if (S.tutDone) tutMark(); S.ended = true; try { localStorage.removeItem('tunein.sess'); } catch (e) {} closeSheet(); clearInterval(S.settleTimer);
     const bk = bookGet(), SPL = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), a = SPL.filter(x => bk[x.id]).length, avail = SPL.filter(x => bk[x.id] || !spotIsOff(x.id)).length, kinds = new Set(S.planted.map(x => x.name)).size, aq = S.planted.length ? S.planted.reduce((t, x) => t + (x.q || 0), 0) / S.planted.length : 0;
@@ -1151,9 +1159,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $('#stLine').textContent = ''; $('#stLine').hidden = true; $('#stMine').hidden = true;   /* [P136] 結果頁只留：頭像＋稱號＋進度＋三數字＋圖示牆，不放說明文字 */
     const pr = $('#stProg'); pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
     NetLeave();   // 看結果時 Ping 先離場；再玩一次才重新加入
-    show('settle'); if (a >= 4) sfx.wake();
-    clearInterval(S.settleTimer); clearInterval(S.leaveTimer); let lt = Math.round(SETTLE_MS / 1000) + LEAVE_AUTO; const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次（' + lt + '）';
-    S.leaveTimer = setInterval(() => { if (S.screen !== 'settle') { clearInterval(S.leaveTimer); return; } lt--; if (lb) lb.textContent = '再玩一次（' + Math.max(lt, 0) + '）'; if (lt <= 0) { clearInterval(S.leaveTimer); playAgain(); } }, 1000);
+    const goSettle = () => {
+      show('settle'); if (a >= 4) sfx.wake();
+      clearInterval(S.settleTimer); clearInterval(S.leaveTimer); let lt = Math.round(SETTLE_MS / 1000) + LEAVE_AUTO; const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次（' + lt + '）';
+      S.leaveTimer = setInterval(() => { if (S.screen !== 'settle') { clearInterval(S.leaveTimer); return; } lt--; if (lb) lb.textContent = '再玩一次（' + Math.max(lt, 0) + '）'; if (lt <= 0) { clearInterval(S.leaveTimer); playAgain(); } }, 1000);
+    };
+    endVeil(goSettle);
   }
   function showLeave() { openSettle(); }
   const LEAVE_AUTO = CONFIG.leaveAutoSec;
@@ -1431,7 +1442,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=158&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=159&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */

@@ -118,7 +118,7 @@ function glowFrame() {
 }
 /* ═════════ [T03] 渲染 ═════════ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.5 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -154,6 +154,65 @@ function dustInit() {
 function dustFrame(now) {
   if (!dustPts) dustInit(); const u = dustPts.material.uniforms; u.uT.value = now / 1000; u.uC.value.copy(cam.position);
   u.uSc.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+}
+/* ═════════ [S9] 腳步白煙（Unity PingFootDust 的網頁版）═════════
+   走路／原地轉身時，在腳後方留一團白煙：先脹大、再縮小、慢慢往上飄、淡出。參數照 Unity：每秒約 4 次、一次 1–2 團、25% 機率跳過、
+   大小 0.4–1.0 m、壽命 1–1.5 秒、4 種煙團造型（越下面越帶一點藍灰）。一個 Points＝1 次繪製，自己和別的玩家共用。要改外觀→改 PF_CFG */
+const PF_CFG = { perSec: 4, skip: .25, size: [.4, 1], life: [1, 1.5], rise: .2, drift: .15, behind: .7, spread: .45, minSpeed: .3, turnDeg: 10 };
+const PF = { n: 72, k: 0, pts: null, off: false, tr: new WeakMap() };
+const PF_SHAPES = [[[-.35, -.10, .50], [.30, .10, .55]], [[-.40, 0, .40], [.10, .15, .55], [.45, -.20, .35]], [[0, .10, .60], [.50, -.25, .35]], [[-.45, -.15, .38], [0, 0, .50], [.40, .20, .40]]];
+function puffInit() {
+  const n = PF.n; PF.pos = new Float32Array(n * 3); PF.aux = new Float32Array(n * 4); PF.vel = new Float32Array(n * 3); PF.age = new Float32Array(n).fill(99); PF.life = new Float32Array(n).fill(1); PF.rot = new Float32Array(n); PF.rv = new Float32Array(n);
+  for (let i = 0; i < n; i++) PF.aux[i * 4] = 2;
+  const C = 64, cv = document.createElement('canvas'); cv.width = cv.height = C * 2; const cx = cv.getContext('2d');
+  PF_SHAPES.forEach((sh, t) => {
+    const ox = (t % 2) * C, oy = ((t / 2) | 0) * C; cx.save(); cx.beginPath(); cx.rect(ox, oy, C, C); cx.clip();
+    sh.forEach(([x, y, r]) => { const px = ox + (x + 1) / 2 * C, py = oy + (1 - (y + 1) / 2) * C, pr = r / 2 * C, g = cx.createRadialGradient(px, py, 0, px, py, pr); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.78, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(px, py, pr, 0, 7); cx.fill(); });
+    cx.globalCompositeOperation = 'source-atop'; const lg = cx.createLinearGradient(0, oy + C, 0, oy + C * .35); lg.addColorStop(0, 'rgba(199,217,247,.9)'); lg.addColorStop(1, 'rgba(199,217,247,0)'); cx.fillStyle = lg; cx.fillRect(ox, oy, C, C); cx.restore();
+  });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(PF.pos, 3)); g.setAttribute('aux', new THREE.BufferAttribute(PF.aux, 4));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uMap: { value: tex }, uSc: { value: 800 } },
+    vertexShader: `attribute vec4 aux; uniform float uSc; varying vec4 vX;
+      void main(){ float l = aux.x; vec4 mv = viewMatrix*modelMatrix*vec4(position,1.); float sc = l < .2 ? mix(.6,1.,l/.2) : mix(1.,.25,(l-.2)/.8);
+        gl_PointSize = l >= 1. ? 0. : clamp(aux.y*sc*uSc/max(-mv.z,.5), 0., 120.); gl_Position = projectionMatrix*mv; vX = vec4(l, aux.z, aux.w, 0.); }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec4 vX;
+      void main(){ vec2 p = gl_PointCoord - .5; float c = cos(vX.y), s = sin(vX.y); p = vec2(c*p.x - s*p.y, s*p.x + c*p.y) + .5; if (p.x < .02 || p.x > .98 || p.y < .02 || p.y > .98) discard;
+        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb, a); }` });
+  PF.pts = new THREE.Points(g, m); PF.pts.frustumCulled = false; PF.pts.renderOrder = 6; scene.add(PF.pts);
+}
+const pfR = (a, b) => a + Math.random() * (b - a);
+function puffEmit(ob, ry) {
+  const fx = Math.sin(ry), fz = Math.cos(ry), rx = fz, rz = -fx, n = 1 + (Math.random() * 2 | 0), P = ob.position;
+  for (let q = 0; q < n; q++) {
+    const i = PF.k, sg = Math.random() < .5 ? -1 : 1, sd = pfR(-1, 1), al = PF_CFG.behind + pfR(-.35, .4), o = i * 3; PF.k = (PF.k + 1) % PF.n;
+    PF.pos[o] = P.x - fx * al + rx * sd * PF_CFG.spread + pfR(-.04, .04); PF.pos[o + 1] = P.y + .06 + pfR(.02, .12); PF.pos[o + 2] = P.z - fz * al + rz * sd * PF_CFG.spread + pfR(-.04, .04);
+    const bk = PF_CFG.drift * pfR(.3, 1.6), up = PF_CFG.rise * pfR(.4, 1.5), sv = sg * pfR(0, .2);
+    PF.vel[o] = -fx * bk + rx * sv; PF.vel[o + 1] = up; PF.vel[o + 2] = -fz * bk + rz * sv;
+    let sz = pfR(PF_CFG.size[0], PF_CFG.size[1]); if (Math.random() < .2) sz *= pfR(1, 1.2);
+    PF.aux[i * 4 + 1] = sz; PF.aux[i * 4 + 3] = Math.floor(Math.random() * 4); PF.rot[i] = pfR(0, 6.283); PF.rv[i] = pfR(-.6, .6);
+    PF.life[i] = pfR(PF_CFG.life[0], PF_CFG.life[1]) * pfR(.8, 1.2); PF.age[i] = 0;
+  }
+}
+function puffTrack(ob, dt) {
+  const P = ob.position, ry = ob.rotation.y; let st = PF.tr.get(ob); if (!st) { st = { x: P.x, z: P.z, ry, t: 0, ni: .15 }; PF.tr.set(ob, st); return; }
+  const v = Math.hypot(P.x - st.x, P.z - st.z) / dt; let dy = ry - st.ry; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const yr = Math.abs(dy) / dt; st.x = P.x; st.z = P.z; st.ry = ry;
+  if (v > 14 || !ob.visible) { st.t = 0; return; }   // 瞬移（出生、重生）不冒煙
+  if (!(v > PF_CFG.minSpeed || yr > PF_CFG.turnDeg * Math.PI / 180)) { st.t = 0; return; }
+  st.t += dt;
+  while (st.t >= st.ni) { st.t -= st.ni; st.ni = (1 / PF_CFG.perSec) * pfR(.3, 2.05); if (Math.random() > PF_CFG.skip) puffEmit(ob, ry); }
+}
+function puffFrame(now, dt) {
+  if (PF.off || !me || !me.obj || !(dt > 0)) return; if (!PF.pts) puffInit();
+  puffTrack(me.obj, dt); for (const k in others) { const o = others[k]; if (o && o.obj && o.tx != null) puffTrack(o.obj, dt); }
+  let any = false;
+  for (let i = 0; i < PF.n; i++) {
+    if (PF.age[i] >= PF.life[i]) { if (PF.aux[i * 4] < 2) { PF.aux[i * 4] = 2; any = true; } continue; }
+    PF.age[i] += dt; const a = PF.age[i], o = i * 3; PF.pos[o] += PF.vel[o] * dt; PF.pos[o + 1] += PF.vel[o + 1] * dt; PF.pos[o + 2] += PF.vel[o + 2] * dt;
+    PF.aux[i * 4] = Math.min(1.5, a / PF.life[i]); PF.aux[i * 4 + 2] = PF.rot[i] + PF.rv[i] * a; any = true;
+  }
+  if (any) { PF.pts.geometry.attributes.position.needsUpdate = true; PF.pts.geometry.attributes.aux.needsUpdate = true; }
+  PF.pts.material.uniforms.uSc.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
 }
 /* ═════════ [T04] 把 Unity 的 Shader（Blip/SoftToon、Fuwa/ToonGround）搬進 Three ═════════ */
 const SOFT = o => Object.assign({ kind: 'soft', sh: C(.66, .73, .85), thr: .5, soft: .2, str: .85, amb: .25, rim: C(1, 1, 1), rimP: 3, rimS: .2, gd: 0, gh: 1.5, holes: 0, leaf: 2.5, tint: null }, o);
@@ -760,7 +819,7 @@ function grassTuft() {   // 一叢：6 片草，每片 3 排（根→尖），�
 }
 /* [T08b] 靜態草（照 Unity）：讀 Unity 匯出的 grass_points.bin（GrassScatter 的草點，世界座標），整個小鎮一次擺好、不隨玩家移動重排 → 不會邊走邊長出來。
    分成 GCHUNK 公尺的小區塊，視錐外的區塊不畫、太遠的區塊不畫。沒有這個檔案就退回下面的「玩家周圍動態草」。 */
-const GCHUNK = 20, GSHOW = 46;   // 區塊大小；離玩家超過 GSHOW 公尺的區塊不畫
+let GSHOW = 46; const GCHUNK = 20;   // 區塊大小；離玩家超過 GSHOW 公尺的區塊不畫
 let grassChunks = null;
 function buildStaticGrass(buf) {   // [T08c] 43 萬個草點：先只分區塊（很快），區塊走近了才真的建；遠處的區塊只畫一部分（LOD）
   try {
@@ -1696,22 +1755,35 @@ function checkNear() {
 let READY_AT = 0, readySent = false, meAppeared = false; const WD = { t: 0 };
 let last = performance.now(), fr = 0, camOverride = null, shot = null;
 /* [P89] 自動畫質（卡就降、不升回，避免忽高忽低）：每 2 秒看平均幀率，低於 45 fps 依序 ①像素比降到 1.25／1 ②陰影圖 1024 ③關光暈；?q=0 關閉 */
-const QG = { on: !/[?&]q=0/.test(location.search), t0: 0, n: 0, lv: 0, warm: 0 };
+const QG = { on: !/[?&]q=0/.test(location.search), t0: 0, n: 0, lv: 0, warm: 0, prev: 0 };
 function qGov(now, dt) {
-  if (!QG.on || document.hidden) return; if (dt > .2) return;
-  if (++QG.warm < 90) return;   // 前 90 張（載入、編譯 shader）不算
-  QG.n++; QG.sum = (QG.sum || 0) + dt; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 2000) return;
-  const fps = QG.n / QG.sum; QG.t0 = 0; QG.n = 0; QG.sum = 0; QG.fps = Math.round(fps); if (fps >= 38 || QG.lv >= 5) return;   /* [P94] 門檻 45→30；先降陰影與光暈，解析度最後才降且不低於 1.5（原本掉到 1 會整個糊掉） */
+  if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; }   // 切分頁／暫停回來的那一幀不算
+  if (++QG.warm < 45) return;   // [S9] 前 45 張（載入、編譯 shader）不算（原 90）
+  QG.n++; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 1500) return;   // [S9] 每 1.5 秒量一次，用「真實」幀間隔（原本用被截斷的 dt，量不出真正多卡）
+  const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps); if (fps >= 34 || QG.lv >= 6) return;
   QG.lv++;
   if (QG.lv === 1) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   else if (QG.lv === 2) { BLOOM.on = false; if (glowCv) glowCv.style.display = 'none'; }
-  else if (QG.lv === 3) renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5));
-  else if (QG.lv === 4) renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
-  else if (QG.lv === 5) renderer.setPixelRatio(1);   /* [P129] 後段掉幀時再降兩級 */
+  else if (QG.lv === 3) { renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5)); }
+  else if (QG.lv === 4) { GSHOW = 34; CHAR_K = .7; }   /* [S9] 還是卡＝畫得太多東西（不是解析度）：草只畫 34 公尺內、遠處角色提早不畫 */
+  else if (QG.lv === 5) { GSHOW = 26; CHAR_K = .5; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25)); }
+  else if (QG.lv === 6) { GSHOW = 20; renderer.setPixelRatio(1); }
   resize();
   post({ tunein: 'perf', lv: QG.lv, fps: QG.fps });
 }
-
+/* [S9] 遠處的角色（居民、青蛙、魚、其他玩家）整組不畫：角色骨架網格不做視錐剔除，160 個網格每幀全畫（影片卡頓的主因之一）。只收回「我們自己藏起來的」，不動別處設的 visible */
+let CHAR_K = 1;
+function charCull() {
+  const mp = me && me.obj ? me.obj.position : null; if (!mp) return;
+  for (const ch of scene.children) {
+    let sk = ch.userData.__sk; if (sk === undefined) { sk = false; ch.traverse(o => { if (o.isSkinnedMesh) sk = true; }); ch.userData.__sk = sk; }
+    if (!sk || ch === me.obj) continue;
+    const R = (ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z);
+    if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__cul = true; } }
+    else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
+  }
+}
+window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 function frame(now) {
   if (PAUSED) { last = now; requestAnimationFrame(frame); return; }
@@ -1738,6 +1810,7 @@ function frame(now) {
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
@@ -1748,7 +1821,7 @@ function frame(now) {
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */
-  renderer.render(scene, cam); glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
+  if (fr % 8 === 0) { try { charCull(); } catch (e) {} } renderer.render(scene, cam); glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 
