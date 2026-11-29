@@ -35,7 +35,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
    Everything else is ink text (#111111) on white / warm-white. Tints are the same hues at low strength.
    Type scale: 14 / 16 / 18 / 24 / 32 / 48. Body text 16, captions 14.
    One main button per screen, fixed at the bottom, 56px high. No borders, soft shadows. */
-@font-face { font-family: "jf-openhuninn"; src: url("../fonts/jf-sub2.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }   /* 粉圓體 jf open 粉圓（OFL 開源授權） */
+@font-face { font-family: "jf-openhuninn"; src: url("../fonts/jf-sub3.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }   /* 粉圓體 jf open 粉圓（OFL 開源授權） */
 :root {
   --font-num: "jf-openhuninn", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-display: "jf-openhuninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
@@ -1776,3 +1776,21 @@ body[data-tut="1"] #mapWrap .dgrp .dk,body[data-tut="1"] .dpad .dk{animation:p12
 /* [P128] 今天休息的聲音（資料不合）：月亮圖示＋虛線，和「還沒找到」分開 */
 .bk-t.off,.rs-t.off{background:transparent !important;border:2px dashed rgba(62,42,90,.3);color:rgba(62,42,90,.55);box-shadow:none !important}
 .bk-t.off b,.rs-t.off b{font-size:13px}
+
+/* [P129] 結算頁合併＋擋畫面修正 */
+.fin{gap:12px}
+.fin-h{display:flex;align-items:center;gap:14px;min-width:0}
+.fin-av{flex:none;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--pc,#EE8A97);box-shadow:0 0 0 4px rgba(255,255,255,.7),0 4px 14px rgba(62,42,90,.2)}
+.fin-av svg{width:48px;height:48px}
+.fin-t{min-width:0;display:grid;gap:4px;justify-items:start}
+.fin-t h2{margin:0;font-size:24px;line-height:1.25;overflow-wrap:anywhere}
+.fin-chip{display:inline-block;padding:4px 12px;border-radius:99px;background:#F3AAB1;color:#3E2A5A;font-size:14px;font-weight:800}
+.fin .sline{white-space:pre-line;margin:0}
+#s-settle .foot{display:grid;gap:8px;justify-items:stretch}
+#s-settle .prog2.run i{transition:width var(--dur,46s) linear}
+#s-settle #lvHome{min-height:48px}
+#s-settle #lvAgain{min-height:44px}
+.sdx-pf{top:auto;width:min(250px,72vw);padding:8px 12px;border-radius:16px;opacity:.94;box-shadow:0 4px 14px rgba(62,42,90,.2)}
+.pf-d{margin:6px 0 4px}
+.pf-d i{width:10px;height:10px}
+.sdx-pf p{font-size:14px;line-height:1.4}

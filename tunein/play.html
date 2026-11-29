@@ -26,7 +26,7 @@
 </head><body>
 <title>Tune In｜聲音小鎮</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="css/play.css?v=44"><link rel="preload" href="fonts/jf-sub2.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/play.css?v=46"><link rel="preload" href="fonts/jf-sub3.woff2?v=1" as="font" type="font/woff2" crossorigin>
 
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -45,7 +45,7 @@
   </defs>
 </svg>
 
-<div id="verTag" aria-hidden="true">v102</div>
+<div id="verTag" aria-hidden="true">v104</div>
 <div id="app">
   <header class="top" id="top" hidden>
     <button class="icon-btn" id="btnBack" type="button" aria-label="回小鎮" hidden><svg aria-hidden="true"><use href="#i-back"/></svg></button>
@@ -146,38 +146,21 @@
 
 <section id="s-settle" class="dark" hidden aria-label="這一輪">
   <div class="inner">
-    <div class="sum">
-      <p class="eyebrow" id="stRound"></p>
-      <h2 id="stAll">這一輪，大家聽了 0 次</h2>
+    <div class="sum fin">
+      <div class="fin-h"><i class="fin-av" id="finAv"><svg aria-hidden="true"><use href="#i-ping"/></svg></i><div class="fin-t"><p class="eyebrow" id="stRound"></p><h2 id="stAll"></h2><span class="fin-chip" id="finChip"></span></div></div>
       <div class="tiles" id="stTiles"></div>
       <p class="sline" id="stLine"></p>
-      <div id="stMine" hidden style="display:grid;gap:8px"><p class="big" id="stMineT"></p><p class="sline" id="stTop"></p></div>
+      <div id="stMine" hidden></div>
     </div>
   </div>
   <div class="foot">
     <div class="prog2" id="stProg" style="width:100%"><i></i></div>
-    <p class="cap" id="stCount"></p>
-    <button class="btn-text" id="stCards" type="button" hidden>看我的離場卡</button>
-  </div>
-</section>
-
-<section id="s-leave" class="dark" hidden aria-label="你的離場卡">
-  <div class="inner">
-    <div class="lvbox">
-      <p class="lvey">離場卡</p>
-      <div class="lvhero"><svg aria-hidden="true"><use href="#i-ping"/></svg></div>
-      <h2 id="lvName"></h2>
-      <p class="lvsub" id="lvLine"></p>
-      <div id="lvLittle" class="lvgrid"></div>
-      <div id="lvSounds" class="lvsnd"></div>
-    </div>
-  </div>
-  <div class="foot">
-    <p class="lvnote">展覽後給你連結，帶回家聽</p>
     <button class="btn btn-ink" id="lvHome" type="button">帶回家聽</button>
     <button class="btn-text" id="lvAgain" type="button">再玩一次</button>
   </div>
 </section>
+
+<section id="s-leave" class="dark" hidden aria-hidden="true"></section>
 
 <section id="s-error" class="dark" hidden aria-label="提示">
   <div class="inner">
@@ -204,7 +187,7 @@
 <script>try{var __o=JSON.parse(localStorage.getItem('tunein.sess')||'null');if(__o&&__o.pid&&__o.roundEnd-Date.now()>3000)document.documentElement.classList.add('resuming')}catch(e){}</script>
 <script src="js/match.js?v=1"></script>
 <script src="config.js"></script>
-<script src="js/play.main.js?v=102"></script>
+<script src="js/play.main.js?v=104"></script>
 
 
 
