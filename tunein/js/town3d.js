@@ -523,13 +523,35 @@ function groundY(x, z) {   /* 橋板／坡／碼頭上的腳底高度（其他�
 }
 /* [P130] 河裡的魚：3 隻橘色小魚沿著河游，偶爾跳出水面（Unity 的 FishSwim 在網頁版的對應） */
 const FISH = { list: [], on: false };
-function fishInit() {
+async function fishModel(k) {   // Unity 的魚（Assets/Fish → models/fishN.glb + tex_fishN.webp），載不到就用程式畫的備用小魚
+  try {
+    const g = await retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''))), tex = await loadTex(k); if (!g || !g.scene) return null;
+    return { g, tex };
+  } catch (e) { return null; }
+}
+async function fishInit() {
   if (FISH.on || !WATER.on || WATER.river.length < 4) return; FISH.on = true; const WYF = -.85;
+  const MD = [await fishModel('fish1'), await fishModel('fish2')];
   const body = new THREE.SphereGeometry(.5, 14, 10), tail = new THREE.ConeGeometry(.3, .55, 8), mo = new THREE.MeshLambertMaterial({ color: '#F6A04D' }), mw = new THREE.MeshLambertMaterial({ color: '#FFF1D6' });
-  for (let k = 0; k < 3; k++) {
-    const g = new THREE.Group(), b = new THREE.Mesh(body, mo); b.scale.set(.42, .3, 1); const tl = new THREE.Mesh(tail, mo); tl.rotation.x = -Math.PI / 2; tl.position.z = -.62; const bl = new THREE.Mesh(body, mw); bl.scale.set(.3, .12, .8); bl.position.y = -.1;
-    g.add(b, tl, bl); g.scale.setScalar(1.6); g.frustumCulled = false; scene.add(g);
-    FISH.list.push({ g, i: 2 + Math.random() * (WATER.river.length - 5), dir: k % 2 ? -1 : 1, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
+  for (let k = 0; k < 4; k++) {
+    const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
+    if (md) {
+      const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
+      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = new THREE.MeshLambertMaterial({ map: md.tex || null, color: md.tex ? '#ffffff' : (old && old.color ? old.color : '#F6A04D'), skinning: !!o.isSkinnedMesh }); } });
+      inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
+      let mouth = null, tl2 = null; root.traverse(o => { if (o.name === 'Mouth.C' || o.name === 'Lip.Up') mouth = o; else if (o.name === 'Bone.001') tl2 = o; });
+      const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
+      if (mouth && tl2) { const d = mouth.getWorldPosition(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; if (d.lengthSq() > 1e-8) inner.rotation.y = -Math.atan2(d.x, d.z); }
+      else inner.rotation.y = sz.x > sz.z ? -Math.PI / 2 : 0;
+      inner.scale.setScalar(1.9 / len);
+      mixer = new THREE.AnimationMixer(root); md.g.animations.forEach(a => { if (/jump/i.test(a.name)) { jump = mixer.clipAction(a); jump.setLoop(THREE.LoopOnce, 1); jump.clampWhenFinished = true; } else if (/swim/i.test(a.name)) swim = mixer.clipAction(a); });
+      if (swim) swim.play();
+    } else {
+      const b = new THREE.Mesh(body, mo); b.scale.set(.42, .3, 1); const tl = new THREE.Mesh(tail, mo); tl.rotation.x = -Math.PI / 2; tl.position.z = -.62; const bl = new THREE.Mesh(body, mw); bl.scale.set(.3, .12, .8); bl.position.y = -.1;
+      g.add(b, tl, bl); g.scale.setScalar(1.6);
+    }
+    g.frustumCulled = false; scene.add(g);
+    FISH.list.push({ g, mixer, swim, jump, i: 2 + Math.random() * (WATER.river.length - 5), dir: k % 2 ? -1 : 1, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
   }
 }
 function fishFrame(dt, now) {
@@ -540,8 +562,9 @@ function fishFrame(dt, now) {
     let tx = B[0] - A[0], tz = B[1] - A[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
     const w = Math.sin(now / 1000 * .6 + f.ph) * .4 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
     f.jt -= dt; let y = f.wy - .02 + Math.sin(now / 300 + f.ph) * .01, pitch = 0;
-    if (f.jt <= 0 && f.jp < 0) { f.jp = 0; f.jt = 6 + Math.random() * 8; }
-    if (f.jp >= 0) { f.jp += dt / 1.1; if (f.jp >= 1) f.jp = -1; else { y += Math.sin(f.jp * Math.PI) * 1.3; pitch = Math.cos(f.jp * Math.PI) * -.9; } }
+    if (f.jt <= 0 && f.jp < 0) { f.jp = 0; f.jt = 6 + Math.random() * 8; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } }
+    if (f.jp >= 0) { f.jp += dt / 1.1; if (f.jp >= 1) { f.jp = -1; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .2, false); } } else { y += Math.sin(f.jp * Math.PI) * 1.3; pitch = Math.cos(f.jp * Math.PI) * -.9; } }
+    if (f.mixer) f.mixer.update(dt);
     f.g.position.set(px, y, -pz); f.g.rotation.set(pitch * f.dir, Math.atan2(f.dir * tx, -f.dir * tz), 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
 }

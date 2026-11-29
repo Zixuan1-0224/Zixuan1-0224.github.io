@@ -1259,7 +1259,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!PLF.el) { PLF.el = document.createElement('div'); PLF.el.className = 'sdx-pf'; PLF.el.setAttribute('role', 'status'); document.body.appendChild(PLF.el); }
     let dots = ''; for (let i = 0; i < 12; i++) dots += '<i class="' + (i < PLF.before ? 'on' : i < now ? 'on new' : '') + '"></i>';
     PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>加入了「' + (LAYN[now - 1] || '新聲音') + '」' : '小鎮已經有這種聲音了<br>換一種來種，合奏會多一層') + '</p>';
-    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.top = 'auto'; PLF.el.style.bottom = Math.max(8, innerHeight - r.bottom + 14) + 'px'; }
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.top = (r.top + 56) + 'px'; PLF.el.style.bottom = 'auto'; }
     PLF.el.classList.remove('in'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
     setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2800) PLF.el.hidden = true; }, 3200);
@@ -1397,7 +1397,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=138&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=139&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1705,18 +1705,18 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       this.wg = AC.createGain(); this.wg.gain.value = 0; this.lg = AC.createGain(); this.lg.gain.value = 0; const lfo = AC.createOscillator(); lfo.frequency.value = .13; lfo.connect(this.lg); this.lg.connect(this.wg.gain);
       src.connect(this.bp); this.bp.connect(this.wg); this.pn = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); this.wg.connect(this.pn); this.pn.connect(AC.destination); src.start(); lfo.start();
       { const wb = AC.createBuffer(1, sr * 2, sr), wd0 = wb.getChannelData(0); for (let i = 0; i < wd0.length; i++) wd0[i] = Math.random() * 2 - 1; const rs = AC.createBufferSource(); rs.buffer = wb; rs.loop = true; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; this.rg = AC.createGain(); this.rg.gain.value = 0; rs.connect(hp); hp.connect(this.rg); this.rg.connect(AC.destination); rs.start(); }   /* [P127] 雨聲底：高頻白噪音 */
-      { const ws = AC.createBufferSource(); ws.buffer = nb; ws.loop = true; ws.playbackRate.value = .6; const lp2 = AC.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 380; this.wvg = AC.createGain(); this.wvg.gain.value = 0; const lf2 = AC.createOscillator(), lg2 = AC.createGain(); lf2.frequency.value = .09; lg2.gain.value = .5; lf2.connect(lg2); lg2.connect(this.wvg.gain); ws.connect(lp2); lp2.connect(this.wvg); this.wvg.connect(AC.destination); ws.start(); lf2.start(); }   /* [P126] 浪聲底：慢速低通噪音，約 11 秒一波 */
+      { const ws = AC.createBufferSource(); ws.buffer = nb; ws.loop = true; ws.playbackRate.value = .6; const lp2 = AC.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 650; const hp2 = AC.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 170; this.wvg = AC.createGain(); this.wvg.gain.value = 0; const lf2 = AC.createOscillator(), lg2 = AC.createGain(); lf2.frequency.value = .09; lg2.gain.value = .5; lf2.connect(lg2); lg2.connect(this.wvg.gain); ws.connect(hp2); hp2.connect(lp2); lp2.connect(this.wvg); this.wvg.connect(AC.destination); ws.start(); lf2.start(); }   /* [P126] 浪聲底：慢速低通噪音，約 11 秒一波 */
     },
     tap(node, spot) { if (!AC) return; this.init(); const s = AC.createGain(); s.gain.value = spot ? .5 : 1; node.connect(s); s.connect(this.rv); },
     tick() {
-      if (!AC) return; this.init(); const e = this.env(), t = AC.currentTime, rh = e.rh != null ? e.rh : .55, at = e.at != null ? e.at : .55, uv = e.uv != null ? e.uv : .5, wd = e.wd != null ? e.wd : .3, pm = e.pm || 0, cl = e.cl || 0, pf = this.pf();
+      if (!AC) return; this.init(); const e = this.env(), t = AC.currentTime, rh = e.rh != null ? e.rh : .55, at = e.at != null ? e.at : .55, uv = e.uv != null ? e.uv : .5, wd = e.wd != null ? e.wd : .3, pm = e.pm || 0, cl = e.cl || 0, pf = this.pf(), gk = (typeof S !== 'undefined' && S.started && !S.ended) ? 1 : 0;   /* [P130] 首頁／結算頁不放環境底噪 */
       this.k = Math.pow(2, (at - .55) * 2 / 12);
       const nt = e.nt || 0, mn = e.mn != null ? e.mn : .5, wave = e.wv != null ? e.wv : .2, dull = Math.min(1, Math.max(pm, cl * .5) + nt * .22); if (ENS.lp) ENS.lp.frequency.setTargetAtTime(Math.max(2200, (13000 - 10500 * dull) * (.85 + .3 * uv + nt * mn * .25)), t, .5);   /* [P126] 夜晚更柔、滿月夜稍亮 */
-      if (this.wvg) this.wvg.gain.setTargetAtTime(wave * .16 * (1 - .95 * pf), t, 1);   /* [P126] 海邊浪高→遠遠的浪聲 */
+      if (this.wvg) this.wvg.gain.setTargetAtTime(wave * .05 * (1 - .95 * pf) * gk, t, .6);   /* [P126] 海邊浪高→遠遠的浪聲 */
       try { if (this.pn && this.pn.pan) this.pn.pan.setTargetAtTime(Math.sin((e.wdr != null ? e.wdr : .25) * 2 * Math.PI) * .7, t, 1.2); } catch (x) {}   /* [P127] 風向：東風偏右耳、西風偏左耳 */
-      if (this.rg) this.rg.gain.setTargetAtTime(Math.min(.16, (e.rn || 0) * .2) * (1 - .95 * pf), t, 1);   /* [P127] 降水量→雨打葉子的細沙沙聲 */
+      if (this.rg) this.rg.gain.setTargetAtTime(Math.min(.12, (e.rn || 0) * .2) * (1 - .95 * pf) * gk, t, .6);   /* [P127] 降水量→雨打葉子的細沙沙聲 */
       this.wet.gain.setTargetAtTime((Math.max(.12, (rh - .35) * 1.1) + nt * .15) * (1 - .4 * pf), t, .6);   /* [P126] 夜裡回音多一點 */
-      const wv = Math.max(0, (wd - .15) * .2) * (1 - .95 * pf); this.wg.gain.setTargetAtTime(wv, t, .5); this.lg.gain.setTargetAtTime(wv * .7, t, .5); this.bp.frequency.setTargetAtTime(380 + 600 * wd, t, .5);
+      const wv = Math.max(0, (wd - .15) * .14) * (1 - .95 * pf) * gk; this.wg.gain.setTargetAtTime(wv, t, .5); this.lg.gain.setTargetAtTime(wv * .7, t, .5); this.bp.frequency.setTargetAtTime(380 + 600 * wd, t, .5);
     },
     say() { const e = this.env(); if ((e.qk || 0) > .02) return '地底有一聲咚'; if ((e.nt || 0) > .7) return (e.mn || 0) > .7 ? '夜深了，月亮很亮' : '夜深了，聲音變柔'; if ((e.rn || 0) > .08) return (e.rn || 0) > .5 ? '雨下得大，嘩嘩的' : '細雨沙沙，落在葉子上'; if ((e.wd || 0) > .3) { const d = (e.wdr || 0) * 360; return d > 20 && d < 70 ? '東北風，涼涼的' : d >= 70 && d < 160 ? '東風吹來' : d >= 160 && d < 250 ? '南風，暖暖的' : d >= 250 && d < 340 ? '西風，吹過屋頂' : '北風，涼涼的'; } if ((e.wv || 0) > .5) return '海邊浪大，遠遠有浪聲'; if ((e.pm || 0) > .6) return '空氣悶，聲音也悶'; if ((e.wd || 0) > .5) return '風大，多了風聲'; if ((e.rh || 0) > .8) return '空氣潮，回音多'; if ((e.at || .55) < .3) return '天冷，聲音偏低'; if ((e.at || .55) > .8) return '天熱，聲音偏高'; if ((e.pm || 0) < .15) return '空氣乾淨，聲音亮'; return ''; }
   };
