@@ -274,7 +274,7 @@ void main(){
 
 /* 地面：Fuwa/ToonGround（兩色草地色塊在 Shader 裡算）＋小路遮罩（優先用 Unity 輸出的 path_mask.png，沒有就用程式畫的曲線小路） */
 async function loadMask() {
-  try { const j = await (await fetch('./path_mask.json')).json(); const img = new Image(); img.src = './path_mask.png'; await img.decode(); const c = document.createElement('canvas'); c.width = c.height = j.res; const g = c.getContext('2d'); g.drawImage(img, 0, 0); j.data = g.getImageData(0, 0, j.res, j.res).data; return j; } catch (e) { return null; }
+  try { const j = await (await fetch('./path_mask.json')).json(); const img = new Image(); img.src = './path_mask.png?v=' + (Date.now() / 6e5 | 0); await img.decode(); const c = document.createElement('canvas'); c.width = c.height = j.res; const g = c.getContext('2d'); g.drawImage(img, 0, 0); j.data = g.getImageData(0, 0, j.res, j.res).data; return j; } catch (e) { return null; }
 }
 function buildGround(mask) {
   const GR = 330, W = 1024, c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
