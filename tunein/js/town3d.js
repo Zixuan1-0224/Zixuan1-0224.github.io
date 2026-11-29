@@ -1617,7 +1617,17 @@ function hintLines(id) {   /* [P98/S7] 這位居民的聲音線索：sound_spots
   const L = (SPOT.cfg && SPOT.cfg.spots || []).filter(x => x.npc === w[0] && x.clue); if (!L.length) return [];
   return L.map(x => w[1] + '：' + x.clue).concat([w[1] + '：打開探測器，說不定馬上就聽到了。']);
 }
-const TK = { on: false, id: '', lines: [], i: 0 };
+const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
+/* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
+function visitLines(id) {
+  const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];
+  const oth = Object.keys(NPC_WHO).filter(x => x !== id), ot = NPC_WHO[oth[k % oth.length]][0];
+  if (k === 1) return talkLines(id).concat([nm + '：先去逛逛吧，等一下再來找我，我再說一個聲音給你聽。']);
+  const H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0);
+  if (!H.length) return [nm + '：我想不到新的了。去問問' + ot + '，他說不定知道。'];
+  const lure = [nm + '：打開探測器聽聽看，找到了再回來告訴我。', nm + '：別的聲音，' + ot + '好像也聽過。去找他聊聊？', nm + '：找到之後，記得種成一朵花。'];
+  return [H[(k - 2) % H.length], lure[(k - 2) % lure.length]];
+}
 function talkShow() {
   const m = /^(.+?)：(.*)$/.exec(TK.lines[TK.i]) || ['', '', TK.lines[TK.i]];
   if (EMBED) { post({ tunein: 'dlgLine', id: TK.id, who: SPK[m[1]] || m[1], text: m[2], i: TK.i, n: TK.lines.length }); return; }   // 手機頁用自己的對話卡（有「繼續」按鈕），這裡不畫
@@ -1626,7 +1636,7 @@ function talkShow() {
 }
 function talkStart(id) {
   const n = NPCS.find(x => x.id === id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.lines = talkLines(id).concat(hintLines(id)); TK.i = 0;
+   TK.on = true; TK.id = id; TK.lines = visitLines(id); TK.i = 0;
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
@@ -1638,7 +1648,7 @@ function talkNext() { if (!TK.on) return; if (++TK.i >= TK.lines.length) talkEnd
 document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventDefault(); talkNext(); });
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */
 function resetWorld() {
-  if (TK.on) talkEnd(false);
+  if (TK.on) talkEnd(false); TK.cnt = {};
   Object.keys(plantObjs).forEach(k => { scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; });
   Object.keys(others).forEach(k => { scene.remove(others[k].obj); delete others[k]; });
   seenPlants = null; lastN = 0; try { B.reset(); } catch (e) {}

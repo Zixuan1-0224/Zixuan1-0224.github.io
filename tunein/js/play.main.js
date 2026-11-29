@@ -1411,7 +1411,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=157&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=158&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1915,7 +1915,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 't3card'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }
     { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); b.innerHTML = '<span class="tk-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg></span><span class="tk-tx"><b>' + nm + '</b><small>聊聊天</small></span><span class="tk-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
   });
-  function placeTalk() { const b = $('#t3talk'), f = $('#uFrame'); if (!b || !f || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.bottom - 142) + 'px'; b.style.bottom = 'auto'; const q = $('#uq'); if (q) { q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = (r.bottom - 142) + 'px'; } }   /* [P94] 說話鈕放方向鍵正上方、不蓋 Ping */   /* 說話鈕固定在方向鍵正上方（原本會被方向鍵蓋住、誤觸） */   /* 說話鈕放在方向鍵上方，不壓到方向鍵 */
+  function placeTalk() { const b = $('#t3talk'), f = $('#uFrame'); if (!b || !f || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + 124) + 'px'; b.style.bottom = 'auto';   /* [S7] 對話卡放畫面上方（HUD 下面），不再擠在方向鍵／走路鍵中間 */ const q = $('#uq'); if (q) { q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = (r.bottom - 142) + 'px'; } }   /* [P94] 說話鈕放方向鍵正上方、不蓋 Ping */   /* 說話鈕固定在方向鍵正上方（原本會被方向鍵蓋住、誤觸） */   /* 說話鈕放在方向鍵上方，不壓到方向鍵 */
   window.addEventListener('resize', placeTalk);
   function ctlStop() { Object.keys(CTL.held).forEach(k => { if (CTL.held[k]) ctlHold(k, false); }); }
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#dpad .dk'); if (!b) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} ctlHold(b.getAttribute('data-k'), true); });
@@ -2275,7 +2275,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const css = a => 'rgb(' + a.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255)).join(',') + ')';
     const lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const s = i / 255; lin[i] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }
     const D = {}; let W = 0, H = 0, got = 0, outImg = null, ctx = cv.getContext('2d');
-    const FS = 320, FC = 6, FN = 24; let FR = 0;
+    const FS = 320, FC = 6, FN = 24; let FR = 0; const E3 = [0, 0, 0], TN3 = [0, 0, 0];
     /* [P05b] Ping 預覽（照 Unity Blip/SoftToon）：idle_albedo.png＝Ping_Color_Pink 貼圖（24 格 6×4）；idle_ctl.png＝R 明暗(half-lambert)／G Tone Map／B Tint Mask。
        染色＝Tone Amount 1：身體依 Tone Map 在淺色與深色間分布（TintMask 以外的眼睛、鞋底保持原貼圖）；明暗＝smoothstep(閾值±柔邊)＋藍紫陰影，參數見 SOFT */
     const SOFT = { thr: .535, soft: .2, shadow: [.6003, .6665, .7987], amb: .04, sat: 1.6, light: .94 };
@@ -2289,7 +2289,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         const tone = cl01(.82 + (s2l[K[i + 1]] - .68) * 2.2), mk = K[i + 2] / 255, lit = sstep(S.thr - S.soft, S.thr + S.soft, K[i] / 255);
         let t0 = LC[0] * tone + DC[0] * (1 - tone), t1 = LC[1] * tone + DC[1] * (1 - tone), t2 = LC[2] * tone + DC[2] * (1 - tone);
         const tl = .299 * t0 + .587 * t1 + .114 * t2; t0 = cl01(tl + (t0 - tl) * S.sat); t1 = cl01(tl + (t1 - tl) * S.sat); t2 = cl01(tl + (t2 - tl) * S.sat);
-        const e = [A[i], A[i + 1], A[i + 2]], tn = [t0, t1, t2];
+        const e = E3, tn = TN3; e[0] = A[i]; e[1] = A[i + 1]; e[2] = A[i + 2]; tn[0] = t0; tn[1] = t1; tn[2] = t2;   /* [S7] 不再每個像素新建陣列（手機 GC 卡頓） */
         for (let c = 0; c < 3; c++) {
           const tx = s2l[e[c]], al2 = tx + (s2l[Math.round(tn[c] * 255)] - tx) * mk;                 /* 染色後的反照率（線性） */
           const df = (al2 * S.shadow[c] + (al2 - al2 * S.shadow[c]) * lit) * S.light + al2 * S.amb;   /* 陰影藍紫＋環境光 */
@@ -2302,7 +2302,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const loadPv = bust => { got = 0; ['albedo', 'ctl'].forEach(n => { const im = new Image(); im.onerror = () => { window.__pvErr = Date.now(); }; im.onload = () => { const c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; const x = c2.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); D[n] = x.getImageData(0, 0, im.width, im.height).data; W = im.width; H = im.height; if (++got === 2) { cv.width = FS; cv.height = FS; outImg = ctx.createImageData(FS, FS); draw(CHEX || base()); } }; im.src = 'idle_' + n + '.png?v=6' + (bust ? '&r=' + Date.now() : ''); }); }; loadPv(); window.__pvReload = () => loadPv(true); window.__pvRedraw = () => { if (got >= 2) draw(CHEX || base()); };   /* [S7] 可重新載入預覽貼圖 */
     const paint = hx => { const L = rgb(hx).map(v => 1 + (v - 1) * 0.4), Dk = rgb(hx).map(v => v * v * 0.85); dot.style.background = 'linear-gradient(90deg,' + css(L) + ',' + css(rgb(hx)) + ',' + css(Dk) + ')'; dp.style.background = 'linear-gradient(90deg,' + hslHex(+sl.value, 34, 82) + ',' + hslHex(+sl.value, 56, 58) + ')'; draw(hx); try { cv.parentNode.style.setProperty('--pc', hx); } catch (e) {} };
     const post = () => { saveProf(); if (typeof NET !== 'undefined' && NET.joined) netPost('/join', { pid: NET.pid, col: ME, name: pnameNow(), hex: CHEX }); };
-    { let lt0 = 0; const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; const loop = t => { if (got >= 2 && !RM && t - lt0 >= 83 && !document.hidden) { const jp = document.getElementById('jp2'); if (jp && !jp.hidden) { lt0 = t; FR = (FR + 1) % FN; draw(CHEX || base()); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+    { let lt0 = 0; const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; const loop = t => { if (got >= 2 && !RM && t - lt0 >= 125 && !document.hidden) { const jp = document.getElementById('jp2'); if (jp && !jp.hidden) { lt0 = t; FR = (FR + 1) % FN; draw(CHEX || base()); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
     const send = () => { CHEX = base(); paint(CHEX); post(); };
     const PK = 'tunein.prof';   /* 重新整理也記得：顏色、深淺、名字 */
     try { const pf = JSON.parse(localStorage.getItem(PK) || 'null'); if (pf) { if (isFinite(pf.h)) sl.value = pf.h; if (isFinite(pf.d)) dp.value = pf.d; if (nm && pf.n) nm.value = String(pf.n).slice(0, 12); } } catch (e) {}
@@ -2349,7 +2349,6 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   $('#btnBack').addEventListener('click', () => show('explore'));
   $('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) closeSheet(); });
   $('#lvAgain').addEventListener('click', playAgain);
-  $('#lvHome').addEventListener('click', () => openSheet('<div class="sh-h"><span></span><div><h2>帶回家聽</h2></div>' + CLOSE + '</div><p>展覽結束後，會給你一個連結，可以帶回家聽，也可以刪掉。</p>'));
   $('#lLeave').addEventListener('click', () => { if (L.busy) return; stopLive(); S.pend = null; show('explore'); });
   $('#btnDone').addEventListener('click', () => { if (S.pend) keepCard(); else confirmLive(); });
   { const b = $('#btnDone'); b.addEventListener('contextmenu', e => e.preventDefault()); }   // 11/14：改回「靠近→安靜→變清楚→收」，不再按住錄音
