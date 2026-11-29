@@ -542,6 +542,7 @@ async function fishInit() {
       let mouth = null, tl2 = null; root.traverse(o => { if (o.name === 'Mouth.C' || o.name === 'Lip.Up') mouth = o; else if (o.name === 'Bone.001') tl2 = o; });
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
       if (mouth && tl2) { const d = mouth.getWorldPosition(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; if (d.lengthSq() > 1e-8) inner.rotation.y = -Math.atan2(d.x, d.z); }
+      else if (tl2) { const d = bb.getCenter(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; inner.rotation.y = d.lengthSq() > 1e-8 ? -Math.atan2(d.x, d.z) : 0; }   /* 沒有嘴巴骨頭（Fish02）：頭＝遠離尾巴骨頭的那端 */
       else inner.rotation.y = sz.x > sz.z ? -Math.PI / 2 : 0;
       inner.scale.setScalar(1.9 / len);
       mixer = new THREE.AnimationMixer(root); md.g.animations.forEach(a => { if (/jump/i.test(a.name)) { jump = mixer.clipAction(a); jump.setLoop(THREE.LoopOnce, 1); jump.clampWhenFinished = true; } else if (/swim/i.test(a.name)) swim = mixer.clipAction(a); });
