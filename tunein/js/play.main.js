@@ -2027,11 +2027,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function bgmRelease() { try { const o = JSON.parse(localStorage.getItem(BGM_KEY) || 'null'); if (o && o.id === BGM_ID) localStorage.removeItem(BGM_KEY); } catch (e) {} }
   window.addEventListener('pagehide', bgmRelease);
   const bgmHint = document.createElement('div'); bgmHint.id = 'bgmHint'; bgmHint.textContent = '點一下畫面，開啟音樂'; bgmHint.hidden = true; document.body.appendChild(bgmHint);
-  const BGM = { a: null, ok: false, vol: .4, v: 0, g: null, ctx: null };
+  const BGM = { a: null, ok: false, vol: .26, v: 0, g: null, ctx: null };
   function bgmEl() {
     if (!BGM.a) {
       const a = new Audio('audio/welcome.mp3?v=2'); a.loop = true; a.preload = 'none'; BGM.a = a;   /* P62：背景音樂 4.2MB 不要一開頁就下載（會和小鎮模型搶頻寬、讓載入變慢），要播的時候才載 */
-      try { const AX = window.AudioContext || window.webkitAudioContext; BGM.ctx = new AX(); const src = BGM.ctx.createMediaElementSource(a); BGM.g = BGM.ctx.createGain(); BGM.g.gain.value = 0; src.connect(BGM.g); BGM.g.connect(BGM.ctx.destination); } catch (e) { BGM.g = null; }
+      try { const AX = window.AudioContext || window.webkitAudioContext; BGM.ctx = new AX(); const src = BGM.ctx.createMediaElementSource(a); BGM.g = BGM.ctx.createGain(); BGM.g.gain.value = 0; const hp = BGM.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 190; src.connect(hp); hp.connect(BGM.g); BGM.g.connect(BGM.ctx.destination);   /* [P130] 濾掉 190Hz 以下的低頻轟鳴 */ } catch (e) { BGM.g = null; }
     }
     return BGM.a;
   }
@@ -2053,7 +2053,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     TM.q = new Audio('audio/town_quiet.mp3?v=1'); TM.l = new Audio('audio/town_lively.mp3?v=1');
     [TM.q, TM.l].forEach(x => { x.loop = true; x.preload = 'none'; });
     try { const AX = window.AudioContext || window.webkitAudioContext; TM.ctx = new AX();
-      [['q', 'gq'], ['l', 'gl']].forEach(p => { const s = TM.ctx.createMediaElementSource(TM[p[0]]); TM[p[1]] = TM.ctx.createGain(); TM[p[1]].gain.value = 0; s.connect(TM[p[1]]); TM[p[1]].connect(TM.ctx.destination); }); } catch (e) { TM.gq = TM.gl = null; }
+      [['q', 'gq'], ['l', 'gl']].forEach(p => { const s = TM.ctx.createMediaElementSource(TM[p[0]]); TM[p[1]] = TM.ctx.createGain(); TM[p[1]].gain.value = 0; const hp = TM.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 190; s.connect(hp); hp.connect(TM[p[1]]); TM[p[1]].connect(TM.ctx.destination); }); } catch (e) { TM.gq = TM.gl = null; }
   }
   function tmSet(vq, vl) { try { if (TM.gq) { TM.gq.gain.value = vq; TM.gl.gain.value = vl; } else { TM.q.volume = Math.max(0, Math.min(1, vq)); TM.l.volume = Math.max(0, Math.min(1, vl)); } } catch (e) {} }
   /* [P110] 聲音優先：探測器開著而且聽得到聲音點、或正在調清楚時，背景音樂／合奏／別人的花都壓低，讓要收集的聲音站在最前面 */
