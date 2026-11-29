@@ -521,6 +521,30 @@ function groundY(x, z) {   /* 橋板／坡／碼頭上的腳底高度（其他�
   for (const b of WATER.hz) { const dx = x - b.x, dz = z - b.z, sn = Math.sin(b.ry), c = Math.cos(b.ry), lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.top > y) y = b.top; }
   return y;
 }
+/* [P130] 河裡的魚：3 隻橘色小魚沿著河游，偶爾跳出水面（Unity 的 FishSwim 在網頁版的對應） */
+const FISH = { list: [], on: false };
+function fishInit() {
+  if (FISH.on || !WATER.on || WATER.river.length < 4) return; FISH.on = true; const WYF = -.85;
+  const body = new THREE.SphereGeometry(.5, 14, 10), tail = new THREE.ConeGeometry(.3, .55, 8), mo = new THREE.MeshLambertMaterial({ color: '#F6A04D' }), mw = new THREE.MeshLambertMaterial({ color: '#FFF1D6' });
+  for (let k = 0; k < 3; k++) {
+    const g = new THREE.Group(), b = new THREE.Mesh(body, mo); b.scale.set(.42, .3, 1); const tl = new THREE.Mesh(tail, mo); tl.rotation.x = -Math.PI / 2; tl.position.z = -.62; const bl = new THREE.Mesh(body, mw); bl.scale.set(.3, .12, .8); bl.position.y = -.1;
+    g.add(b, tl, bl); g.scale.setScalar(1.6); g.frustumCulled = false; scene.add(g);
+    FISH.list.push({ g, i: 2 + Math.random() * (WATER.river.length - 5), dir: k % 2 ? -1 : 1, off: (Math.random() - .5) * .8, sp: .5 + Math.random() * .5, jt: 3 + Math.random() * 8, jp: -1, wy: WYF, ph: Math.random() * 6 });
+  }
+}
+function fishFrame(dt, now) {
+  if (!FISH.on) return; const R = WATER.river, n = R.length;
+  for (const f of FISH.list) {
+    f.i += f.dir * f.sp * dt * 1.1; if (f.i < 1.5) { f.i = 1.5; f.dir = 1; } else if (f.i > n - 2.5) { f.i = n - 2.5; f.dir = -1; }
+    const i0 = Math.floor(f.i), u = f.i - i0, A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
+    let tx = B[0] - A[0], tz = B[1] - A[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const w = Math.sin(now / 1000 * .6 + f.ph) * .4 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
+    f.jt -= dt; let y = f.wy - .02 + Math.sin(now / 300 + f.ph) * .01, pitch = 0;
+    if (f.jt <= 0 && f.jp < 0) { f.jp = 0; f.jt = 6 + Math.random() * 8; }
+    if (f.jp >= 0) { f.jp += dt / 1.1; if (f.jp >= 1) f.jp = -1; else { y += Math.sin(f.jp * Math.PI) * 1.3; pitch = Math.cos(f.jp * Math.PI) * -.9; } }
+    f.g.position.set(px, y, -pz); f.g.rotation.set(pitch * f.dir, Math.atan2(f.dir * tx, -f.dir * tz), 0, 'YXZ'); f.g.visible = !!WATER.on;
+  }
+}
 function waterBlocked(x, z) { return WATER.on && waterDist(x, z) < .3 && !onBridge(x, z); }
 function buildWater(W) {
   if (!W || !W.river || W.river.length < 2) return; WATER.on = true; WATER.river = W.river; WATER.ponds = W.ponds || [];
@@ -586,6 +610,7 @@ function buildWater(W) {
   (W.bridge || []).forEach(r => { if (/^Rail/.test(r[0])) { const ry = r[4] * Math.PI / 180, hx = r[5] / 2, hz = r[7] / 2, wx = Math.abs(hx * Math.cos(ry)) + Math.abs(hz * Math.sin(ry)), wz = Math.abs(hx * Math.sin(ry)) + Math.abs(hz * Math.cos(ry)); boxes.push({ x0: r[1] - wx, x1: r[1] + wx, z0: r[3] - wz, z1: r[3] + wz }); } });   /* 橋欄杆擋住（不能穿過去、也不能跳出橋） */
   WATER.fish = (W.fishing || []).map(r => ({ x: r[1], z: r[3] })); WATER.hz = []; [].concat(W.bridge || [], W.fishing || []).forEach(r => { if (r[0] === 'Deck' || /^Ramp/.test(r[0]) || r[0] === 'Jetty') WATER.hz.push({ x: r[1], z: r[3], ry: r[4] * Math.PI / 180, hx: r[5] / 2, hz: r[7] / 2, top: r[2] + r[6] / 2 }); });   /* 走得上去的面：板、坡、碼頭的頂面高度 */
   (W.bridge || []).forEach(r => { if (r[0] === 'Deck' || /^Ramp/.test(r[0])) WATER.zones.push({ x: r[1], z: r[3], ry: r[4] * Math.PI / 180, hx: r[5] / 2 + .15, hz: r[7] / 2 + .15 }); });
+  try { fishInit(); } catch (e) {}
 }
 function buildWorld(L) {
   { const LM = L.landmarks || {}; if (LM.rowan) { NPCS[0].x = LM.rowan[0]; NPCS[0].z = LM.rowan[1]; } if (LM.mouse) { NPCS[1].x = LM.mouse[0]; NPCS[1].z = LM.mouse[1]; } if (LM.bird) { BIRD_HOME.x = LM.bird[0]; BIRD_HOME.z = LM.bird[1]; } }
@@ -1556,7 +1581,7 @@ function frame(now) {
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); }); mkFxFrame(now);
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
-  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); weatherFx(dt); spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
