@@ -409,6 +409,7 @@ async function loadLate() {
   try {
     for (const k of LATE) { M[k] = await retry(() => gl.loadAsync('./models/' + k + '.glb')); for (const t of TEXS[k] || []) T[t] = await loadTex(t); }
     if (M.cheese) { { const CH2 = LMK.cheese || [47.4, .47, 93.5]; placeStatic('cheese', CH2[0], CH2[1], CH2[2], 0); } try { scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { if (m.map) try { renderer.initTexture(m.map); } catch (e) {} }); }); } catch (e) {} updateGrass(me.x, me.z, true); }
+    try { await loadLamps(); } catch (e) { console.warn('lamps', e); }
   } catch (e) { console.warn('late', e); }
 }
 /* [P84] 自動新種類：Unity 匯出的 props 出現沒登記過的款式（Assets/WebProps 的模型）→ 若 models/<款式>.glb 存在就自動登記；之後不用改這支程式 */
@@ -1417,16 +1418,76 @@ function wxTarget(k, lv) {   // 強度 lv 調整：雨越大越暗越灰、風�
 const wxFogEl = document.createElement('div');   // 霧：畫面中段一層淡白霧帶（沒有深度資料，用畫面疊色近似）
 wxFogEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:linear-gradient(to bottom,rgba(232,238,238,.5) 0%,rgba(232,238,238,.12) 28%,rgba(232,238,238,.72) 50%,rgba(232,238,238,.28) 74%,rgba(232,238,238,.1) 100%)';
 document.body.appendChild(wxFogEl);
+/* ═════════ [S13] 時段（台灣時間 UTC+8）＋路燈：數值表直接取自 Unity WeatherFx.cs（KH／KS／KA／KM／KD／KSa／KY／KC／KTn／KTop／KMid／KHor），疊在天氣上面
+   白天（9～15 點）＝原本的樣子；夜晚＝太陽變月光、天空換深藍、色調偏冷；路燈（Unity Assets/World/Lamp，town_layout.json 的 lamps）夜裡發亮、白天暗淡。
+   測試：town3d.html?hour=21（指定幾點，0～24）；主控台 __setHour(21)／__setHour(null)＝回到真實時間 */
+const TOD = { ov: -1, hour: 12, day: 1, sun: 1, amb: 1, mix: 0, dim: 0, sat: 1, col: C(1, 1, 1), tint: C(1, 1, 1), top: C(1, 1, 1), mid: C(1, 1, 1), hor: C(1, 1, 1) };
+{ const hq = QP.get('hour'); if (hq !== null && hq !== '' && isFinite(+hq)) TOD.ov = +hq; }
+window.__setHour = h => { TOD.ov = (h === null || h === undefined || !isFinite(+h)) ? -1 : +h; }; window.__TOD = TOD;
+const TODK = {
+  H: [0, 5.5, 6.5, 9, 15, 17.5, 18.5, 20, 24], S: [.30, .32, .70, 1, 1, .92, .55, .30, .30], A: [.60, .62, .90, 1, 1, .97, .82, .60, .60], M: [.85, .85, .55, 0, 0, .40, .65, .85, .85],
+  D: [.20, .18, .04, 0, 0, .01, .08, .20, .20], Sa: [.78, .78, .90, 1, 1, .94, .86, .78, .78], Y: [0, 0, .40, 1, 1, .55, .20, 0, 0],
+  C: [[.86, .88, .94], [.87, .89, .95], [1, .9, .8], [1, 1, 1], [1, 1, 1], [1, .94, .84], [1, .84, .76], [.86, .88, .94], [.86, .88, .94]],
+  Tn: [[.93, .94, .97], [.94, .95, .98], [1, .97, .94], [1, 1, 1], [1, 1, 1], [1, .98, .95], [1, .96, .95], [.93, .94, .97], [.93, .94, .97]],
+  Top: [[.22, .25, .34], [.25, .28, .37], [.58, .64, .84], [1, 1, 1], [1, 1, 1], [.55, .7, .9], [.36, .4, .58], [.22, .25, .34], [.22, .25, .34]],
+  Mid: [[.32, .35, .44], [.35, .38, .47], [.9, .78, .76], [1, 1, 1], [1, 1, 1], [.95, .84, .74], [.62, .54, .62], [.32, .35, .44], [.32, .35, .44]],
+  Hor: [[.44, .47, .55], [.48, .51, .58], [.96, .86, .76], [1, 1, 1], [1, 1, 1], [.97, .87, .72], [.82, .66, .62], [.44, .47, .55], [.44, .47, .55]]
+};
+function taiwanHour() { const d = new Date(Date.now() + 8 * 3600e3); return d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600; }
+function todUpdate() {
+  const h = Math.min(24, Math.max(0, TOD.ov >= 0 ? TOD.ov : taiwanHour())); TOD.hour = h;
+  let i = 0; while (i < TODK.H.length - 2 && h > TODK.H[i + 1]) i++;
+  let f = Math.min(1, Math.max(0, (h - TODK.H[i]) / (TODK.H[i + 1] - TODK.H[i]))); f = f * f * (3 - 2 * f);
+  const L = a => a[i] + (a[i + 1] - a[i]) * f, LC = (a, o) => o.setRGB(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f);
+  TOD.sun = L(TODK.S); TOD.amb = L(TODK.A); TOD.mix = L(TODK.M); TOD.dim = L(TODK.D); TOD.sat = L(TODK.Sa); TOD.day = L(TODK.Y);
+  LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
+  const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
+  const pitch = (30 + (24 + (54 - 24) * e - 30) * dayK) * Math.PI / 180, yaw = (60 + (Math.min(18, Math.max(6, h)) - 12) * 7.5) * Math.PI / 180;
+  SUN_DIR.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+}
+const LAMP = { ims: [], phase: [], halo: null, haloMat: null, mat: null, n: 0 };
+window.__LAMP = LAMP; window.__tpU = (x, z) => { me.obj.position.x = x; me.obj.position.z = -z; me.x = x; me.z = z; };   /* 除錯：瞬移到 Unity 座標（x, z） */
+const smooth01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+async function loadLamps() {
+  const j = await loadLayout(), rows = j.lamps || []; if (!rows.length) return;
+  const g = await retry(() => gl.loadAsync('./models/lamp.glb'));
+  T.lamp_body = await loadTex('lamp_body'); T.lamp_globe = await loadTex('lamp_globe');
+  const root = g.scene; root.updateMatrixWorld(true);
+  const bodyMat = unityMat(P_HOUSE, { map: T.lamp_body, color: new THREE.Color(1, 1, 1) });
+  LAMP.mat = new THREE.MeshBasicMaterial({ map: T.lamp_globe, color: new THREE.Color(.8, .76, .62), toneMapped: false });
+  const bodyParts = [], globeParts = [], gb = new THREE.Box3();
+  root.traverse(o => { if (!o.isMesh) return; if (/Globe/i.test((o.material && o.material.name) || '')) { globeParts.push({ geometry: o.geometry, m: o.matrixWorld.clone() }); o.geometry.computeBoundingBox(); gb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
+    else bodyParts.push({ geometry: o.geometry, material: bodyMat, name: o.name, kind: 'lamp', m: o.matrixWorld.clone() }); });
+  const S0 = .7, list = rows.map(t => ({ p: U(t[1], 0, t[3]), ry: -t[4] * Math.PI / 180, s: S0 * Math.max(.6, t[5]) }));
+  instParts(bodyParts, list, null, true);
+  const d = new THREE.Object3D(), mm = new THREE.Matrix4(), gc = gb.getCenter(new THREE.Vector3());
+  globeParts.forEach(pt => { const im = new THREE.InstancedMesh(pt.geometry, LAMP.mat, list.length);
+    list.forEach((a, i) => { d.position.copy(a.p); d.rotation.set(0, a.ry, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, pt.m); im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(1, 1, 1)); });
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false; scene.add(im); LAMP.ims.push(im); });
+  LAMP.phase = rows.map(t => ((t[1] * 12.9898 + t[3] * 78.233) % 6.2832 + 6.2832) % 6.2832);   /* 每盞燈各自的閃動相位（和 Unity 一樣用世界座標） */
+  { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,120,.95)'); gr.addColorStop(.35, 'rgba(255,196,90,.38)'); gr.addColorStop(1, 'rgba(255,190,80,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+    const hm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }); LAMP.haloMat = hm; LAMP.halo = new THREE.Group();
+    list.forEach(a => { const sp = new THREE.Sprite(hm), c = gc.clone().multiplyScalar(a.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.ry); sp.position.copy(a.p).add(c); sp.scale.setScalar(6.5); sp.renderOrder = 9; LAMP.halo.add(sp); }); scene.add(LAMP.halo); }
+  rows.forEach(t => colliders.push({ x: t[1], z: t[3], r: .55 })); LAMP.n = rows.length;
+}
+function lampFrame(now) {
+  if (!LAMP.n) return;
+  const g = 1 - smooth01(.25, .75, TOD.day) * (1 - .12), n = LAMP.mat.color;   /* Unity LampGlow：白天只剩 12% 亮度 */
+  n.setRGB(.8 + .2 * g, .76 + .12 * g, .62 - .2 * g).multiplyScalar(.82 + .78 * g);
+  LAMP.haloMat.opacity = .62 * Math.max(0, (g - .12) / .88); LAMP.halo.visible = LAMP.haloMat.opacity > .01;
+  const col = new THREE.Color(); LAMP.ims.forEach(im => { for (let i = 0; i < LAMP.n; i++) { const k = 1 + .06 * Math.sin(now * .0016 + LAMP.phase[i]); im.setColorAt(i, col.setRGB(k, k, k)); } im.instanceColor.needsUpdate = true; });
+}
 function weatherSet(k, lv) { if (!WX_PROF[k]) return; WEA.kind = k; WEA.lv = lv || 1; WEA.tgt = wxTarget(k, WEA.lv); }
 function weatherFx(dt) {
   const c = WEA.cur, t = WEA.tgt, s = Math.min(1, dt * .5), f = (a, b) => a + (b - a) * s;
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  UN.uWxDim.value = c.dim; UN.uFogK.value = .2 + .8 * Math.min(1, c.fog);   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set(c.tint[0], c.tint[1], c.tint[2]); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
-  SKY_TOP.copy(c.top); SKY_MID.copy(c.mid); HOR.copy(c.hor);
-  SUN_COL.copy(WX_BASE.sun).multiplyScalar(c.sun); sun.intensity = Math.max(.15, c.sun);
-  UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb);
+  todUpdate(); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .8 * Math.min(1, c.fog);   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  SKY_TOP.copy(c.top).lerp(TOD.top, TOD.mix); SKY_MID.copy(c.mid).lerp(TOD.mid, TOD.mix); HOR.copy(c.hor).lerp(TOD.hor, TOD.mix);
+  SUN_COL.copy(WX_BASE.sun).multiply(TOD.col).multiplyScalar(c.sun * TOD.sun); sun.intensity = Math.max(.15, c.sun * TOD.sun);
+  UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb * TOD.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb * TOD.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb * TOD.amb);
   wxFogEl.style.opacity = (c.fog * .85).toFixed(3); WEA.cx += dt * c.cs;
 }
 function weatherRain(now, u) {
@@ -1866,7 +1927,7 @@ function frame(now) {
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
-  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
