@@ -1305,9 +1305,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (gb && gb.hasAttribute('data-open')) { if (!sd.length) { toast('口袋沒有聲音，先打開探測器去找'); return; } TR.open = !TR.open; TR.sel = TR.open ? 0 : -1; trayRender(); return; }
     if (sb) { const i = +sb.getAttribute('data-i'); TR.sel = i; trayRender(); return; }
     if (!gb || TR.sel < 0 || !sd[TR.sel] || gb.disabled) return;
-    const s = sd[TR.sel], n = Math.max(0, SKEY.indexOf(s.k)); gb.disabled = true;
+    const s = sd[TR.sel], n = Math.max(0, SKEY.indexOf(s.k)); if (TR.busy) return; TR.busy = true; gb.disabled = true; const gt = gb.textContent; gb.textContent = '種下中…';
     const j = await netPost('/plant', { pid: NET.pid, rh: n % 3, pt: ((n / 3) | 0) % 3, wt: ((n / 9) | 0) % 3, q: .8, tr: SNAME[s.k] || '', sk: s.k, fine: s.l === 'f' ? 1 : 0, at: gb.getAttribute('data-at'), res: gb.getAttribute('data-res') || '' });
-    if (j && j.ok) { sd.splice(TR.sel, 1); seedsSet(sd); TR.sel = -1; if (!sd.length) TR.open = false; plantFxStart(SNAME[s.k] || '', s.k); try { navigator.vibrate && navigator.vibrate([30, 30, 60]); } catch (x) {} } else { toast('沒種成功，再試一次', 'warn'); }
+    if (j && j.ok) { sd.splice(TR.sel, 1); seedsSet(sd); TR.sel = -1; if (!sd.length) TR.open = false; plantFxStart(SNAME[s.k] || '', s.k); try { navigator.vibrate && navigator.vibrate([30, 30, 60]); } catch (x) {} } else { toast('沒種成功，再試一次', 'warn'); gb.disabled = false; gb.textContent = gt; }
+    TR.busy = false; TR.h = '';
     trayRender();
   }
   setInterval(() => { try { trayRender(); } catch (e) {} }, 1500);
