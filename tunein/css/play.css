@@ -2053,3 +2053,5 @@ body.ufull #seedTray.open .sdx-hd{padding-bottom:4px}
 #btnJoin.pv-wait,#btnJoin:disabled{opacity:.55;pointer-events:none;box-shadow:none}
 #s-settle .fin{margin:auto 0}
 #s-settle .fin-t h2{font-size:20px;text-wrap:balance}
+/* [S10] 結果頁整組上下置中（.fin 撐滿中間區域，內容用 align-content 置中） */
+#s-settle .fin{margin:0;align-content:center;align-self:stretch;min-height:100%}

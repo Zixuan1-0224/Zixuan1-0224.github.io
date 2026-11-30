@@ -623,7 +623,7 @@ async function fishInit() {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
       root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D'), transparent: true, opacity: .6, depthWrite: false }); o.renderOrder = 3; o.receiveShadow = false; (g.userData.mats = g.userData.mats || []).push(o.material); } });   /* [S7] 水下半透明（游的時候整隻在水面下，跳出水面才不透明） */   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
       inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
-      let mouth = null, tl2 = null; root.traverse(o => { if (o.name === 'Mouth.C' || o.name === 'Lip.Up') mouth = o; else if (o.name === 'Bone.001') tl2 = o; });
+      let mouth = null, tl2 = null; root.traverse(o => { if (/^(Mouth\.?C|Lip\.?Up)$/.test(o.name)) mouth = o; else if (/^Bone\.?001$/.test(o.name)) tl2 = o; });   /* [S10] glb 會把名字裡的「.」拿掉（MouthC／LipUp／Bone001），原本對不上，藍魚（Fish02）頭尾就判反了 */
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
       if (mouth && tl2) { const d = mouth.getWorldPosition(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; if (d.lengthSq() > 1e-8) inner.rotation.y = -Math.atan2(d.x, d.z); }
       else if (tl2) { const d = bb.getCenter(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; inner.rotation.y = d.lengthSq() > 1e-8 ? -Math.atan2(d.x, d.z) : 0; }   /* 沒有嘴巴骨頭（Fish02）：頭＝遠離尾巴骨頭的那端 */
