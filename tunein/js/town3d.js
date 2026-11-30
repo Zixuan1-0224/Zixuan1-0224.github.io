@@ -1881,7 +1881,7 @@ function cutTxt(text, mx) {   /* [S15] 長句切段（同手機頁）：照句�
   const f = []; m.forEach(x => { if (x.length <= mx + 6) f.push(x); else { const h = Math.ceil(x.length / 2); f.push(x.slice(0, h), x.slice(h)); } });
   return f.length ? f : [String(text || '')];
 }
-function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 16).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
+function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 14).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
 function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
   const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家旁邊' : '水邊';
   if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！按「種花」，種在' + near + '吧。';
@@ -1932,6 +1932,11 @@ addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'paus
 
 /* ═════════ [T19] 靠近居民：通知 play.html 顯示「說話」按鈕 ═════════ */
 let nearId = '';
+function npcPosFrame(now) {   /* [S15] 把居民頭上的畫面位置回報給手機頁，說話鈕就貼在居民旁邊（不再固定在畫面上方） */
+  if (!nearId || now - (npcPosFrame.t || 0) < 90) return; npcPosFrame.t = now; const n = NPCS.find(x => x.id === nearId); if (!n || !n.m) return;
+  const wp = new THREE.Vector3(); n.m.getWorldPosition(wp); wp.y += .4; wp.project(cam); const W = innerWidth, H = innerHeight;
+  post({ tunein: 'npcPos', id: nearId, x: (wp.x * .5 + .5) * W, y: (-wp.y * .5 + .5) * H, w: W, h: H, ok: wp.z < 1 ? 1 : 0 });
+}
 function checkNear() {
   let best = null, bd = 1e9;
   NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = d < 16; if (d < bd) { bd = d; best = n; } });
@@ -2009,7 +2014,7 @@ function frame(now) {
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */
-  if (fr % 8 === 0) { try { charCull(); } catch (e) {} } renderer.render(scene, cam); glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
+  if (fr % 8 === 0) { try { charCull(); } catch (e) {} } renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 

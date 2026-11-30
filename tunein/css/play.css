@@ -2089,3 +2089,15 @@ body.ufull #uq{left:50%;top:70%}
 .sdx-tmd i{width:8px;height:8px;border-radius:999px;background:#D9D2E6;transition:width .2s ease,background .2s ease}
 .sdx-tmd i.on{width:20px;background:#3E2A5A}
 @media (prefers-reduced-motion:reduce){.sdx-tmd i{transition:none}}
+
+/* [S15c] 對話氣泡不留大空白、說話鈕變小並貼在居民頭上、教學說明手動換行 */
+.dlg-bub{min-height:3.4em !important;padding:10px 14px}
+.sdx-tmp{white-space:pre-line}
+#t3talk.t3card{min-height:48px;min-width:0;gap:8px;padding:5px 10px 5px 5px;border-radius:26px}
+#t3talk .tk-av{width:36px;height:36px}
+#t3talk .tk-av svg{width:20px;height:20px}
+#t3talk .tk-tx b{font-size:16px}
+#t3talk .tk-ar{width:26px;height:26px}
+#t3talk .tk-ar svg{width:15px;height:15px}
+#t3talk.t3card::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;margin-left:-6px;background:#FFF9F3;border-right:2px solid #3E2A5A;border-bottom:2px solid #3E2A5A;transform:rotate(45deg);z-index:-1}
+body.talkon #uq [data-r]{display:none}
