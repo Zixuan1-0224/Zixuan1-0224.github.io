@@ -302,6 +302,10 @@ const BODY_GROUND = `vec3 outgoingLight;
 let PATH_TEX = null, PATHD = null, PATHW = 1024;
 const onPath = (x, z) => { if (!PATHD) return false; const GR = 330, px = ((x / GR + 1) / 2 * PATHW) | 0, py = ((1 - z / GR) / 2 * PATHW) | 0; if (px < 0 || py < 0 || px >= PATHW || py >= PATHW) return false; return PATHD[(py * PATHW + px) * 4] > 90; };
 const onPathT = (x, z, t) => { if (!PATHD) return false; const GR = 330, px = ((x / GR + 1) / 2 * PATHW) | 0, py = ((1 - z / GR) / 2 * PATHW) | 0; if (px < 0 || py < 0 || px >= PATHW || py >= PATHW) return false; return PATHD[(py * PATHW + px) * 4] > t; };   /* 路面遮罩門檻 t（越小，路邊緣也算路） */
+/* [S14b] 鏡頭穿進東西裡：離鏡頭 2.4 公尺內的物體用「網點」方式漸漸透出去（4×4 有序抖動，越近越空），不會整面被切掉或突然露出內部；地面／草／Ping 不參與 */
+const CAM_DITHER = `
+{ float cdw = distance(cameraPosition, vWP); if (cdw < 2.4) { vec2 q = floor(gl_FragCoord.xy / 2.); vec2 a2 = mod(q, 2.), b2 = floor(mod(q, 4.) / 2.); float ba = mod(a2.x * 2. + a2.y * 3., 4.), bb = mod(b2.x * 2. + b2.y * 3., 4.); if (smoothstep(.5, 2.4, cdw) < (4. * ba + bb + .5) / 16.) discard; } }
+`;
 function unityMat(P, opt) {
   const m = new THREE.MeshLambertMaterial(Object.assign({ color: 0xffffff }, opt || {})); m.fog = false;
   const defs = unityDefs(P);
@@ -311,11 +315,12 @@ function unityMat(P, opt) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>' + (P.kind === 'ground' ? '' : '\n{ vec4 bo4 = vec4(0.,0.,0.,1.);\n#ifdef USE_INSTANCING\n bo4 = instanceMatrix * bo4;\n#endif\n vec3 bo = (modelMatrix * bo4).xyz; float bd = distance(bo.xz, uBn.xy); float ph = uBn.z*9. - bd; float bw = (ph > 0. && ph < 5.) ? sin(ph/5.*3.14159) * exp(-bd*(uBn.w > 1.5 ? .02 : .06)) * uBn.w : 0.; transformed.y += bw * .3 * clamp(transformed.y, 0., 1.2); transformed.xz *= 1. - bw * .10; }') + (P.kind === 'grass' ? '\n{ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float dd = distance(o, cameraPosition); transformed *= 1. - smoothstep(30., 40., dd); float hh = color.r; float wa = 1. + uWind*3.; transformed.x += sin(uTime*(1.2+uWind*1.4) + o.x*.6 + o.z*.4)*hh*hh*.07*wa; transformed.z += cos(uTime*(1.0+uWind*1.2) + o.x*.4 + o.z*.6)*hh*hh*.05*wa; }' : ''))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 wp = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vWP = (modelMatrix * wp).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + defs + GLSL_COMMON + 'varying vec3 vWP;\n' + (P.kind === 'ground' ? 'uniform sampler2D uPath;\n' : '') + (P.tone ? 'uniform sampler2D uToneMap, uTintMask;\n' : ''))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (P.kind === 'ground' || P.kind === 'grass' || P.tone ? '' : CAM_DITHER))
       .replace('#include <lights_fragment_begin>', P.kind === 'ground' ? SHADOW_SAMPLE_SOFT : SHADOW_SAMPLE_1)
       .replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '')
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', P.kind === 'ground' ? BODY_GROUND : P.kind === 'grass' ? BODY_GRASS : BODY_SOFT);
   };
-  m.customProgramCacheKey = () => 'u' + defs;
+  m.customProgramCacheKey = () => 'u' + defs + (P.kind === 'ground' || P.kind === 'grass' || P.tone ? '' : 'f');
   m.receiveShadow = true;
   if (P.holes > 0) m.userData.depth = leafDepth(P.leaf, P.holes);
   return m;
