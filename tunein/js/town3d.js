@@ -495,7 +495,7 @@ const TLOD = { on: false, hy: 8, list: [], force: -1 };
 const LODK = { tree: { files: ['tree_l1', 'tree_l2'], d: [130, 230] }, bush: { files: ['bush_l1', 'bush_l2'], d: [70, 140] }, flower: { files: ['flower_l1', 'flower_l2'], d: [55, 110] } };   // 各種東西：簡化版檔名、換檔距離（公尺）
 window.__TLOD = TLOD; window.__LODK = LODK;
 async function treeLods() {
-  if (QP.get('lod') === '0') return;
+  if (QP.get('lod') !== '1') return;   /* [S11b] 遠處簡化模型她看了覺得像壞掉（樹冠變方塊），預設關閉＝全部用原模型；要試才加 ?lod=1 */
   for (const kind of Object.keys(LODK)) {
     if (!M[kind]) continue;
     try {
