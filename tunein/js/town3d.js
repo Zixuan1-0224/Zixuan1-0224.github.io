@@ -1587,7 +1587,8 @@ function step(dt) {
   const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed : 0;
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
-    const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipR }] : [];   // Blip 會走動：臨時的圓形碰撞框
+    const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipR }] : []
+    for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .5 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
     for (let pass = 0; pass < 2; pass++) {   // 跑兩輪：被一個推開後又撞到旁邊另一個時，也不會穿進去
     for (const c of colliders.concat(dyn)) { const dx = nx - c.x, dz = nz - c.z, rr = c.r + PR, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = c.x + dx / d * rr; nz = c.z + dz / d * rr; } }
     for (const b of boxes) {
@@ -1755,7 +1756,7 @@ function talkLines(id) {   /* [P106/S7] 只用新台詞（sound_spots.json 的 _
 function hintLines(id) {   /* [P98/S7] 這位居民的聲音線索：sound_spots.json 每點的 npc／clue */
   const w = NPC_WHO[id]; if (!w) return [];
   const L = (SPOT.cfg && SPOT.cfg.spots || []).filter(x => x.npc === w[0] && x.clue); if (!L.length) return [];
-  return L.map(x => w[1] + '：' + x.clue).concat([w[1] + '：打開探測器，說不定馬上就聽到了。']);
+  return L.map(x => w[1] + '：' + x.clue);
 }
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 /* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
