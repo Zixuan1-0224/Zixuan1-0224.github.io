@@ -484,9 +484,41 @@ function instParts(parts, list, colors, cast) {   // parts: [{geometry, material
       arr.forEach((a, i) => { d.position.copy(a.p); d.rotation.set(0, a.ry || 0, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, pt.m); im.setMatrixAt(i, mm); if (colors) im.setColorAt(i, col.set(colors[a.i % colors.length])); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = !!cast; im.receiveShadow = true;
       if (pt.material.userData.depth) im.customDepthMaterial = pt.material.userData.depth;
-      scene.add(im); chunks.push({ mesh: im, cx, cz }); if (cast) SOLIDS.push(im);
+      scene.add(im); chunks.push({ mesh: im, cx, cz, kind: pt.kind, name: pt.name }); if (cast) SOLIDS.push(im);
     });
   });
+}
+/* ═════════ [S10] 樹的細節分級（LOD）：近處用原始模型（和 Unity 一樣），遠處換成簡化版——畫面看起來一樣、顯卡少畫一半以上三角形 ═════════
+   簡化版是離線做好的 models/tree_l1.glb／tree_l2.glb：葉片卡片依比例減少並放大補回面積、樹冠球用 meshopt 簡化。
+   想調：換檔距離→ TLOD.d1／d2（公尺）；關掉→ 網址加 ?lod=0；除錯→ window.__TLOD */
+const TLOD = { on: false, hy: 8, list: [], force: -1 };
+const LODK = { tree: { files: ['tree_l1', 'tree_l2'], d: [130, 230] }, bush: { files: ['bush_l1', 'bush_l2'], d: [70, 140] }, flower: { files: ['flower_l1', 'flower_l2'], d: [55, 110] } };   // 各種東西：簡化版檔名、換檔距離（公尺）
+window.__TLOD = TLOD; window.__LODK = LODK;
+async function treeLods() {
+  if (QP.get('lod') === '0') return;
+  for (const kind of Object.keys(LODK)) {
+    if (!M[kind]) continue;
+    try {
+      const K = LODK[kind], [a, b] = await Promise.all(K.files.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb'))));
+      const mapOf = sc => { sc.updateMatrixWorld(true); const r = {}; sc.traverse(o => { if (o.isMesh) r[o.name] = o; }); return r; };
+      const base = mapOf(M[kind].scene), L1 = mapOf(a.scene), L2 = mapOf(b.scene);
+      const conv = (lo, ref) => { if (!lo || !ref) return null; const g = lo.geometry.clone(); g.applyMatrix4(lo.matrixWorld); g.applyMatrix4(new THREE.Matrix4().copy(ref.matrixWorld).invert()); g.computeBoundingSphere(); return g; };
+      let n = 0; chunks.forEach(ch => { if (ch.kind !== kind) return; const r = base[ch.name], g1 = conv(L1[ch.name], r), g2 = conv(L2[ch.name], r); if (g1 && g2) { ch.g = [ch.mesh.geometry, g1, g2]; ch.lv = 0; ch.d = K.d; TLOD.list.push(ch); n++; } });
+      console.log('[LOD]', kind, n, '組區塊');
+    } catch (e) { console.warn('LOD 載入失敗，維持原模型：' + kind, e); }
+  }
+  TLOD.on = TLOD.list.length > 0;
+}
+function treeLodFrame() {
+  if (!TLOD.on) return; const cx = cam.position.x, cz = cam.position.z, hy = TLOD.hy;
+  for (const ch of TLOD.list) {
+    const d = Math.hypot(ch.cx - cx, ch.cz - cz); let lv = ch.lv; const d1 = ch.d[0], d2 = ch.d[1];
+    if (TLOD.force >= 0) lv = TLOD.force; else {
+      if (lv === 0 && d > d1 + hy) lv = 1; else if (lv === 1 && d < d1 - hy) lv = 0;
+      if (lv === 1 && d > d2 + hy) lv = 2; else if (lv === 2 && d < d2 - hy) lv = 1;
+    }
+    if (lv !== ch.lv) { ch.lv = lv; ch.mesh.geometry = ch.g[lv]; }
+  }
 }
 /* 花叢幾何：葉片（5 個斷面、中線折起、尖端下垂）由內往外分四圈疊成圓丘，再貼上白色五瓣花 */
 function buildBushGeo() {
@@ -528,7 +560,7 @@ function instSet(name, list, texKey, ground, cast) {
   const g = M[name].scene; g.updateMatrixWorld(true); lambertize(g, texKey, T[texKey]);
   const pre = new THREE.Matrix4();
   if (ground) { const b = new THREE.Box3().setFromObject(g); pre.makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); }   // 原點不在腳底的模型：置中、貼地
-  const parts = []; g.traverse(o => { if (o.isMesh) parts.push({ geometry: o.geometry, material: o.material, m: new THREE.Matrix4().multiplyMatrices(pre, o.matrixWorld) }); });
+  const parts = []; g.traverse(o => { if (o.isMesh) parts.push({ geometry: o.geometry, material: o.material, name: o.name, kind: name, m: new THREE.Matrix4().multiplyMatrices(pre, o.matrixWorld) }); });
   instParts(parts, list, null, cast);
 }
 const modelBox = name => { const b = new THREE.Box3().setFromObject(M[name].scene), s = b.getSize(new THREE.Vector3()); return { b, s }; };
@@ -769,7 +801,7 @@ function buildWorld(L) {
   const sc = (t, k, lo) => Math.max(lo || .6, t[5]) * k;
   if (M.tree) {
     const m = MODELS.tree.s, list = L.trees.map(t => ({ p: U(t[1], 0, t[3]), ry: t[4] * Math.PI / 180, s: sc(t, m) }));
-    instSet('tree', list, 'tree', false, true); L.trees.forEach(t => { const S = MODELS.tree.s * Math.max(.6, t[5]), ry = t[4] * Math.PI / 180, ox = .31, oz = -.15, ex = (ox * Math.cos(ry) + oz * Math.sin(ry)) * S, ez = (-ox * Math.sin(ry) + oz * Math.cos(ry)) * S; colliders.push({ x: t[1] + ex, z: t[3] - ez, r: 1.7 * S }); });   /* 樹幹實測：離地 0.6 以內的半徑中位數約 1.17（模型單位），× 場景縮放 */
+    instSet('tree', list, 'tree', false, true); setTimeout(() => { treeLods(); }, 2500); L.trees.forEach(t => { const S = MODELS.tree.s * Math.max(.6, t[5]), ry = t[4] * Math.PI / 180, ox = .31, oz = -.15, ex = (ox * Math.cos(ry) + oz * Math.sin(ry)) * S, ez = (-ox * Math.sin(ry) + oz * Math.cos(ry)) * S; colliders.push({ x: t[1] + ex, z: t[3] - ez, r: 1.7 * S }); });   /* 樹幹實測：離地 0.6 以內的半徑中位數約 1.17（模型單位），× 場景縮放 */
   }
   if (M.conifer) {
     const list = L.pines.map(t => ({ p: U(t[1], 0, t[3]), ry: t[4] * Math.PI / 180, s: sc(t, MODELS.conifer.s) }));
@@ -1810,7 +1842,7 @@ function frame(now) {
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
-  try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
+  try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
