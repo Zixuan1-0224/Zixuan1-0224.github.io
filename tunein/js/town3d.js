@@ -1447,7 +1447,7 @@ function todUpdate() {
   let f = Math.min(1, Math.max(0, (h - TODK.H[i]) / (TODK.H[i + 1] - TODK.H[i]))); f = f * f * (3 - 2 * f);
   const L = a => a[i] + (a[i + 1] - a[i]) * f, LC = (a, o) => o.setRGB(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f);
   TOD.sun = L(TODK.S); TOD.amb = L(TODK.A); TOD.mix = L(TODK.M); TOD.dim = L(TODK.D); TOD.sat = L(TODK.Sa); TOD.day = L(TODK.Y);
-  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .55; TOD.amb = 1 - (1 - TOD.amb) * .5; TOD.dim *= .4; TOD.sat = TOD.sat - .22 * nk; }   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
+  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .4; TOD.amb = 1 - (1 - TOD.amb) * .32; TOD.dim *= .15; TOD.sat = TOD.sat - .22 * nk; }   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
   LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
   const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
   const pitch = (30 + (24 + (54 - 24) * e - 30) * dayK) * Math.PI / 180, yaw = (60 + (Math.min(18, Math.max(6, h)) - 12) * 7.5) * Math.PI / 180;
@@ -1474,7 +1474,7 @@ async function loadLamps() {
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false; scene.add(im); LAMP.ims.push(im); });
   LAMP.phase = rows.map(t => ((t[1] * 12.9898 + t[3] * 78.233) % 6.2832 + 6.2832) % 6.2832);   /* 每盞燈各自的閃動相位（和 Unity 一樣用世界座標） */
   { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,214,120,.95)'); gr.addColorStop(.35, 'rgba(255,196,90,.38)'); gr.addColorStop(1, 'rgba(255,190,80,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+    gr.addColorStop(0, 'rgba(255,230,170,.9)'); gr.addColorStop(.35, 'rgba(255,218,140,.32)'); gr.addColorStop(1, 'rgba(255,210,120,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
     const hm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }); LAMP.haloMat = hm; LAMP.halo = new THREE.Group();
     list.forEach(a => { const sp = new THREE.Sprite(hm), c = gc.clone().multiplyScalar(a.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.ry); sp.position.copy(a.p).add(c); sp.scale.setScalar(6.5); sp.renderOrder = 9; LAMP.halo.add(sp); }); scene.add(LAMP.halo); }
   rows.forEach(t => colliders.push({ x: t[1], z: t[3], r: .55 })); LAMP.n = rows.length;
@@ -1482,7 +1482,7 @@ async function loadLamps() {
 function lampFrame(now) {
   if (!LAMP.n) return;
   const g = 1 - smooth01(.25, .75, TOD.day) * (1 - .12), n = LAMP.mat.color;   /* Unity LampGlow：白天只剩 12% 亮度 */
-  n.setRGB(.8 + .2 * g, .76 + .12 * g, .62 - .2 * g).multiplyScalar(.82 + .78 * g);
+  n.setRGB(.82 + .18 * g, .79 + .16 * g, .68 + .04 * g).multiplyScalar(.86 + .62 * g);
   LAMP.haloMat.opacity = .62 * Math.max(0, (g - .12) / .88); LAMP.halo.visible = LAMP.haloMat.opacity > .01;
   const col = new THREE.Color(); LAMP.ims.forEach(im => { for (let i = 0; i < LAMP.n; i++) { const k = 1 + .06 * Math.sin(now * .0016 + LAMP.phase[i]); im.setColorAt(i, col.setRGB(k, k, k)); } im.instanceColor.needsUpdate = true; });
 }
