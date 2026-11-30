@@ -1079,15 +1079,34 @@ function hudSend() {
 
 /* ═════════ [P103] 線索台詞：Blip（靠近時輪播）＋釣魚的青蛙（碼頭附近出聲），文字全來自 sound_spots.json ═════════ */
 const VOICE = { npc: null, bi: 0, fi: 0, tB: 0, tF: 0, fishC: null };
+/* [S12] 天氣心情：用天氣種類＋手機傳來的真實資料（濕度 rh、氣溫 at、風 wd）選台詞；回傳依序要試的心情 key */
+function wxMoods() {
+  let e = {}; try { e = (window.parent && window.parent.__env) || {}; } catch (x) {}
+  const k = WEA.kind, m = [];
+  if (k === 'rain' || k === 'fog' || (e.rh != null && e.rh > .68)) m.push('wet');
+  if (k === 'wind' || (e.wd || 0) >= .4) m.push('windy');
+  if (k === 'cloud' || k === 'partly') m.push('cloudy');
+  if (e.rh != null && e.rh < .35) m.push('dry');
+  if (e.at != null && e.at > .66) { m.push('warm'); m.push('dry'); }
+  if (k === 'clear' || k === 'partly') m.push('sunny');
+  return m;
+}
+function npcChat(name, short) {   /* 日常閒聊＋天氣台詞各取一句；回傳 [完整句, 短氣泡] */
+  const C = SPOT.cfg || {}, out = [], wx = C._wx && C._wx[name], mo = wxMoods();
+  const ch = (C._chat && C._chat[name]) || [];
+  if (wx) for (const k of mo) if (wx[k]) { out.push(wx[k]); break; }
+  ch.forEach(x => out.push(x));
+  return out.map(x => Array.isArray(x) ? [x[0], x[1] || x[0]] : [x, x]);
+}
 function voicePool(kind) {
   const C = SPOT.cfg || {}, sp = C.spots || [];
   if (kind === 'blip') {
     const chat = C._blip_chat || [], clue = sp.filter(x => x.blip).map(x => [x.blip, x.bub || x.blip]), n = Object.keys(plantObjs).length;
     const mood = n >= 6 ? [C._blip_lively] : n === 0 ? [C._blip_quiet] : [];
-    return chat.concat(clue, mood).filter(Boolean).map(t => Array.isArray(t) ? t : [t, t]);   // [完整句, 頭頂短氣泡]
+    return npcChat('Blip').concat(chat, clue, mood).filter(Boolean).map(t => Array.isArray(t) ? t : [t, t]);   // [完整句, 頭頂短氣泡]
   }
   const hello = C._npc_hello && C._npc_hello['釣魚的青蛙'], cl = sp.filter(x => x.npc === '釣魚的青蛙' && x.clue).map(x => x.clue);
-  return [hello].concat(cl).filter(Boolean).map(t => [t, t]);
+  return npcChat('釣魚的青蛙').concat([hello].concat(cl).filter(Boolean).map(t => [t, t]));
 }
 function voiceTick() {
   if (!me) return; const now = performance.now();
@@ -1742,11 +1761,11 @@ const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 function visitLines(id) {
   const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];
   const oth = Object.keys(NPC_WHO).filter(x => x !== id), ot = NPC_WHO[oth[k % oth.length]][0];
-  if (k === 1) return talkLines(id).concat([nm + '：先去逛逛吧，等一下再來找我，我再說一個聲音給你聽。']);
+  const cp = npcChat(w[0]), cl = cp.length ? nm + '：' + cp[(k - 1) % cp.length][0] : '';   /* [S12] 閒聊＋天氣台詞 */
+  if (k === 1) return talkLines(id).concat(cl ? [cl] : []);
   const H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0);
   if (!H.length) return [nm + '：我想不到新的了。去問問' + ot + '，他說不定知道。'];
-  const lure = [nm + '：打開探測器聽聽看，找到了再回來告訴我。', nm + '：別的聲音，' + ot + '好像也聽過。去找他聊聊？', nm + '：找到之後，記得種成一朵花。'];
-  return [H[(k - 2) % H.length], lure[(k - 2) % lure.length]];
+  return [H[(k - 2) % H.length]].concat(cl ? [cl] : [nm + '：' + ot + '好像也聽過。去找他聊聊？']);
 }
 function talkShow() {
   const m = /^(.+?)：(.*)$/.exec(TK.lines[TK.i]) || ['', '', TK.lines[TK.i]];
