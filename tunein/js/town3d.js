@@ -1462,6 +1462,8 @@ async function loadLamps() {
   T.lamp_body = await loadTex('lamp_body'); T.lamp_globe = await loadTex('lamp_globe');
   const root = g.scene; root.updateMatrixWorld(true);
   const bodyMat = unityMat(P_HOUSE, { map: T.lamp_body, color: new THREE.Color(1, 1, 1) });
+  { const im = T.lamp_globe.image, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); cx.fillStyle = 'rgba(255,247,222,.72)'; cx.fillRect(0, 0, cv.width, cv.height);   /* [S13e] 貼圖本身偏橘黃 → 蓋 72% 暖白（Unity _TexMix 只留一小部分貼圖），燈罩才是暖白黃 */
+    const ct = new THREE.CanvasTexture(cv); ct.flipY = false; ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = 4; T.lamp_globe = ct; }
   LAMP.mat = new THREE.MeshBasicMaterial({ map: T.lamp_globe, color: new THREE.Color(.8, .76, .62), toneMapped: false });
   const bodyParts = [], globeParts = [], gb = new THREE.Box3();
   root.traverse(o => { if (!o.isMesh) return; if (/Globe/i.test((o.material && o.material.name) || '')) { globeParts.push({ geometry: o.geometry, m: o.matrixWorld.clone() }); o.geometry.computeBoundingBox(); gb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
@@ -1474,7 +1476,7 @@ async function loadLamps() {
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false; scene.add(im); LAMP.ims.push(im); });
   LAMP.phase = rows.map(t => ((t[1] * 12.9898 + t[3] * 78.233) % 6.2832 + 6.2832) % 6.2832);   /* 每盞燈各自的閃動相位（和 Unity 一樣用世界座標） */
   { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,230,170,.9)'); gr.addColorStop(.35, 'rgba(255,218,140,.32)'); gr.addColorStop(1, 'rgba(255,210,120,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+    gr.addColorStop(0, 'rgba(255,244,215,.9)'); gr.addColorStop(.35, 'rgba(255,232,180,.3)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
     const hm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }); LAMP.haloMat = hm; LAMP.halo = new THREE.Group();
     list.forEach(a => { const sp = new THREE.Sprite(hm), c = gc.clone().multiplyScalar(a.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.ry); sp.position.copy(a.p).add(c); sp.scale.setScalar(6.5); sp.renderOrder = 9; LAMP.halo.add(sp); }); scene.add(LAMP.halo); }
   rows.forEach(t => colliders.push({ x: t[1], z: t[3], r: .55 })); LAMP.n = rows.length;
@@ -1482,7 +1484,7 @@ async function loadLamps() {
 function lampFrame(now) {
   if (!LAMP.n) return;
   const g = 1 - smooth01(.25, .75, TOD.day) * (1 - .12), n = LAMP.mat.color;   /* Unity LampGlow：白天只剩 12% 亮度 */
-  n.setRGB(.82 + .18 * g, .79 + .16 * g, .68 + .04 * g).multiplyScalar(.86 + .62 * g);
+  n.setRGB(.84 + .16 * g, .83 + .15 * g, .78 + .1 * g).multiplyScalar(.86 + .3 * g);
   LAMP.haloMat.opacity = .62 * Math.max(0, (g - .12) / .88); LAMP.halo.visible = LAMP.haloMat.opacity > .01;
   const col = new THREE.Color(); LAMP.ims.forEach(im => { for (let i = 0; i < LAMP.n; i++) { const k = 1 + .06 * Math.sin(now * .0016 + LAMP.phase[i]); im.setColorAt(i, col.setRGB(k, k, k)); } im.instanceColor.needsUpdate = true; });
 }
