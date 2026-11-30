@@ -1669,11 +1669,14 @@ function stepSfx(now) {
 }
 function blipFrame(dt) {
   if (!BLIP || !BLIP.init || !BLIP.obj.visible) return;
-  if (BLIP.mv && BLIP.vx !== undefined && performance.now() - BLIP.lt < 220) { BLIP.tx += BLIP.vx * dt; BLIP.tz += BLIP.vz * dt; }
+  if (BLIP.mvCur && BLIP.vx !== undefined && performance.now() - BLIP.lt < 220) { BLIP.tx += BLIP.vx * dt; BLIP.tz += BLIP.vz * dt; }
   const a = Math.min(1, dt * 10); BLIP.x += (BLIP.tx - BLIP.x) * a; BLIP.z += (BLIP.tz - BLIP.z) * a;
   let d = BLIP.tyaw - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
   BLIP.obj.position.copy(U(BLIP.x, 0, BLIP.z)); BLIP.obj.rotation.y = Math.PI - BLIP.yaw;
-  const u = BLIP.obj.userData; if (u.mixer) { setAnim(BLIP.obj, BLIP.mv ? 'walk' : 'idle'); u.mixer.update(dt); }
+  /* [S11b] 走／停動畫加遲滯：Unity 回報的 mv 常在 0／1 之間快速跳，每跳一次動畫就 reset 重播＝畫面閃。要連續 .4 秒都是同一種才換 */
+  const nw = performance.now(); if (BLIP.mvCur === undefined) BLIP.mvCur = BLIP.mv;
+  if (BLIP.mv !== BLIP.mvCur) { if (!BLIP.mvChg) BLIP.mvChg = nw; else if (nw - BLIP.mvChg > 400) { BLIP.mvCur = BLIP.mv; BLIP.mvChg = 0; } } else BLIP.mvChg = 0;
+  const u = BLIP.obj.userData; if (u.mixer) { setAnim(BLIP.obj, BLIP.mvCur ? 'walk' : 'idle'); u.mixer.update(dt); }
 }
 let RES = null;
 function applyState(j) {
