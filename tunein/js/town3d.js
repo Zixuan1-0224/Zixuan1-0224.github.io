@@ -651,7 +651,7 @@ async function fishInit() {
   if (FISH.on || !WATER.on || WATER.river.length < 4) return; FISH.on = true; { const Rv = WATER.river; FISH.flow = Rv[Rv.length - 1][1] >= Rv[0][1] ? 1 : -1; }   /* 水紋往 +z 流：魚順流游（以河頭尾的 z 判斷方向） */ const WYF = -.85;
   const MD = [await fishModel('fish1'), await fishModel('fish2')];
   const body = new THREE.SphereGeometry(.5, 14, 10), tail = new THREE.ConeGeometry(.3, .55, 8), mo = new THREE.MeshBasicMaterial({ color: '#F6A04D' }), mw = new THREE.MeshBasicMaterial({ color: '#FFF1D6' });
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 5; k++) {
     const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
     if (md) {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
@@ -678,7 +678,7 @@ async function fishInit() {
       const wg = FISH.wake || (FISH.wake = new THREE.PlaneGeometry(.05, 2.4));
       [-1, 1].forEach(sg => { const wk = new THREE.Mesh(wg, wm); wk.rotation.x = -Math.PI / 2; wk.position.set(sg * .62, 0, -1.9); wk.rotation.z = sg * .3; wk.renderOrder = 3; wl.add(wk); }); }
     wl.visible = false; scene.add(wl); wl.userData.m = wm;
-    { const dr = k % 2 ? -FISH.flow : FISH.flow; FISH.list.push({ sh, rg, wl, rt: -1, g, mixer, swim, jump, jl: jump ? jump.getClip().duration : 0, i: 3 + (k + Math.random() * .8) / 4 * (WATER.river.length - 7), dir: dr, off: dr * (.3 + Math.random() * .25), sp: .5 + Math.random() * .5, nj: 2 + k * 2.5 + Math.random() * 5, jc: -1, wy: WYF, ph: Math.random() * 6 }); }   /* [S6] 一順流一逆流，走不同側 */
+    { const dr = k % 2 ? -FISH.flow : FISH.flow; FISH.list.push({ sh, rg, wl, rt: -1, g, mixer, swim, jump, jl: jump ? jump.getClip().duration : 0, i: 3 + (k + Math.random() * .8) / 4 * (WATER.river.length - 7), dir: dr, off: dr * (.3 + Math.random() * .25), sp: .5 + Math.random() * .5, nj: k === 4 ? 1e9 : 2 + k * 2.5 + Math.random() * 5, jc: -1, cue: k === 4, cuing: false, wy: WYF, ph: Math.random() * 6 }); }   /* [S6] 一順流一逆流，走不同側 */
   }
 }
 /* [S5] 魚跳出水／落水的白色水花（同 Unity FishFX：水珠往上噴＋重力落下＋水圈）。一個 Points 共用，最多 240 顆水珠，不產生新物件 */
@@ -706,9 +706,42 @@ function jumpingNow(f) { return f.jc >= 0; }
    四隻魚一順流一逆流（交錯），到河端會緩緩轉身，不瞬移 */
 const FSH = { sub: -.36, arc: 1.2, EX: 11 / 24, EN: 46 / 24, MS: 8 / 24, ME: 48 / 24, JD: 4 };
 window.__FSH = FSH; window.__FISH = FISH;
+/* ═════════ [S14] 魚跳＝聲音的提示：①水邊還沒收的聲音點附近，一隻「提示魚」每 6～10 秒跳出水面（噗通＋音階，不用抓時機，收集還是照常靠近按收）
+   ②收到聲音時，提示魚在附近的河面跳一下慶祝；③收到的聲音越多，所有魚跳得越頻繁；④下雨時河面有雨滴漣漪，水邊的聲音點旁漣漪特別多 ═════════ */
+function fishSnd(px, pz, k) {
+  if (typeof me === 'undefined' || !me) return; const d = Math.hypot(px - me.x, pz - me.z), g = Math.max(0, 1 - d / 32); if (g < .05) return;
+  FISH.nt = ((FISH.nt || 0) + 1 + (Math.random() * 2 | 0)) % 5; post({ tunein: 'snd', ev: 'splash', n: FISH.nt, g: +(g * g * (k || 1)).toFixed(2) });
+}
+function cueFireAt(x, z) {
+  const f = FISH.list.find(q => q.cue); if (!f || f.cuing || !WATER.on) return false; const R = WATER.river; let bd = 1e9, bi = 0, bu = 0, bl = 4, tx = 0, tz = 1, cx0 = 0, cz0 = 0;
+  for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz);
+    if (d < bd) { bd = d; bi = i; bu = u; bl = Math.sqrt(l2); tx = abx / bl; tz = abz / bl; cx0 = cx; cz0 = cz; } }
+  if (bd > 28) return false;
+  const hw = Math.max(.5, R[bi][2] + (R[bi + 1][2] - R[bi][2]) * bu), L = (x - cx0) * (-tz) + (z - cz0) * tx;   /* 目標點相對河中線的橫向位置，換算成魚的 off（魚橫向 = hw*.5*w） */
+  f.off = Math.max(-1.3, Math.min(1.3, L / (hw * .5))); f.i = Math.max(1.5, Math.min(R.length - 2.6, bi + bu - (FSH.JD / 2) / bl)); f.dir = 1; f.yaw = undefined;
+  f.jc = 0; f.ex = false; f.en = false; f.rt = -1; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } f.cuing = true; return true;
+}
+function cueFrame(now) {
+  if (typeof me === 'undefined' || !me || !SPOT || !SPOT.list || (typeof TUT !== 'undefined' && TUT.on) || now < (FISH.cueAt || 0)) return; FISH.cueAt = now + 6500 + Math.random() * 3500;
+  let best = null; for (const o of SPOT.list) { if (o.got || !o.sp || o.sp.hab !== 'water' || !spotAct(o)) continue; const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < 24 && (!best || d < best.d)) best = { d, o }; }
+  if (best) cueFireAt(best.o.x, best.o.z);
+}
+function rippleFrame(dt, now) {
+  if (typeof me === 'undefined' || !me) return; const rn = WEA.cur ? WEA.cur.rain : 0, R = WATER.river;
+  if (!FISH.rip) { FISH.rip = []; const g = FISH.rg2 || (FISH.rg2 = new THREE.RingGeometry(.22, .3, 28)); for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#F4FFFF', transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 3; scene.add(m); FISH.rip.push({ m, t: -1 }); } FISH.ri = 0; FISH.rtm = 0; }
+  const wy = FISH.list.length ? FISH.list[0].wy : -.85, put = (x, z) => { const q = FISH.rip[FISH.ri++ % FISH.rip.length]; q.t = 0; q.m.position.set(x, wy + .04, -z); q.m.visible = true; };
+  FISH.rtm -= dt;
+  if (rn > .12 && FISH.rtm <= 0) {
+    FISH.rtm = .36 - .27 * Math.min(1, rn); let pick = -1, c = 0; for (let i = 0; i < R.length; i++) if (Math.hypot(R[i][0] - me.x, R[i][1] - me.z) < 34) { c++; if (Math.random() < 1 / c) pick = i; }
+    if (pick >= 0) { const a = R[Math.max(0, pick - 1)], b = R[Math.min(R.length - 1, pick + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const w = (Math.random() * 2 - 1) * R[pick][2] * .85, s = (Math.random() * 2 - 1) * 2; put(R[pick][0] - tz * w + tx * s, R[pick][1] + tx * w + tz * s); }
+    if (SPOT && SPOT.list && Math.random() < .4) for (const o of SPOT.list) { if (o.got || !o.sp || o.sp.hab !== 'water' || !spotAct(o) || Math.hypot(o.x - me.x, o.z - me.z) > 30) continue; put(o.x + (Math.random() * 2 - 1) * 1.5, o.z + (Math.random() * 2 - 1) * 1.5); break; }   /* 水邊的聲音點旁：雨滴漣漪特別多 */
+  }
+  for (const q of FISH.rip) { if (q.t < 0) continue; q.t += dt / 1.3; const k = Math.min(1, q.t); q.m.scale.setScalar(1 + k * 3.2); q.m.material.opacity = .6 * (1 - k); if (k >= 1) { q.t = -1; q.m.visible = false; } }
+}
 function fishFrame(dt, now) {
   if (!FISH.on) return; const R = WATER.river, n = R.length;
   for (const f of FISH.list) {
+    if (f.cue && !f.cuing && f.rt < 0) { f.g.visible = false; f.sh.visible = false; if (f.wl) f.wl.visible = false; f.rg.visible = false; continue; }   /* 提示魚平常藏著，只在提示／慶祝時跳一下 */
     const seg = Math.max(0, Math.min(n - 2, Math.floor(f.i))), sl = Math.hypot(R[seg + 1][0] - R[seg][0], R[seg + 1][1] - R[seg][1]) || 4;
     let tx = R[seg + 1][0] - R[seg][0], tz = R[seg + 1][1] - R[seg][1]; { const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; }
     const want = Math.atan2(f.dir * tx, -f.dir * tz); if (f.yaw === undefined) f.yaw = want;
@@ -721,21 +754,23 @@ function fishFrame(dt, now) {
     const i0 = Math.max(0, Math.min(n - 2, Math.floor(f.i))), u = Math.min(1, f.i - i0), A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     const w = Math.sin(now / 1000 * .6 + f.ph) * .3 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
     let y = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012;
-    if (!jumping) { f.nj -= dt; if (f.nj <= 0) { f.jc = 0; f.nj = 6 + Math.random() * 8; f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
+    if (!jumping) { f.nj -= dt; if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
     let air = 0;
     if (f.jc >= 0) {
-      if (!f.ex && f.jc >= FSH.EX) { f.ex = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); }
-      if (!f.en && f.jc >= FSH.EN) { f.en = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); }
+      if (!f.ex && f.jc >= FSH.EX) { f.ex = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); fishSnd(px, pz, .6); }
+      if (!f.en && f.jc >= FSH.EN) { f.en = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); fishSnd(px, pz, 1); }
       if (f.jc > FSH.EX && f.jc < FSH.EN) { air = Math.sin((f.jc - FSH.EX) / (FSH.EN - FSH.EX) * Math.PI); y += air * (f.jump ? FSH.arc : 1.3); }
-      if (f.jc >= (f.jl || 64 / 24)) { f.jc = -1; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .25, false); } }
+      if (f.jc >= (f.jl || 64 / 24)) { f.jc = -1; if (f.cue) f.cuing = false; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .25, false); } }
     }
     if (f.mixer) f.mixer.update(dt);
     { const dp = Math.max(0, Math.min(1, (y - (f.wy + FSH.sub)) / -FSH.sub)), op = .55 + .45 * dp; if (f.g.userData.mats) for (const m of f.g.userData.mats) m.opacity = op; f.shO = 1 - dp * .6; }
     f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = .3 * (f.shO == null ? 1 : f.shO) * (1 - air * .5); f.sh.visible = !!WATER.on;
     if (f.rt >= 0) { f.rt += dt / .9; const k = Math.min(1, f.rt); f.rg.visible = k < 1; f.rg.position.set(px, f.wy + .04, -pz); f.rg.scale.setScalar(.5 + k * 2.6); f.rg.material.opacity = (1 - k) * .85; if (k >= 1) f.rt = -1; } else f.rg.visible = false;
     f.g.position.set(px, y, -pz); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); f.g.visible = !!WATER.on;
+    if (f.cue && !f.cuing) { f.g.visible = false; f.sh.visible = false; }
     if (f.wl) { const k = 1 - Math.min(1, air * 3); f.wl.visible = !!WATER.on && k > .02; f.wl.position.set(px, f.wy + .03, -pz); f.wl.rotation.y = f.yaw; f.wl.userData.m.opacity = .85 * k * (.8 + .2 * Math.sin(now / 420 + f.ph)); }   /* [S13c] 跳出水面時白線淡掉 */
   }
+  try { cueFrame(now); rippleFrame(dt, now); } catch (e) { console.warn('cue', e); }
   splashFrame(dt, FISH.list.length ? FISH.list[0].wy : -.85);
 }
 function waterBlocked(x, z) { return WATER.on && waterDist(x, z) < .3 && !onBridge(x, z); }
@@ -1249,7 +1284,8 @@ function townFxFrame(now, dt) {
 }
 function spotTake(id) {
   const o = spotGet(id); if (!o || o.got) return; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave();
-  try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }   /* [P113] 收到聲音：小鎮整個反應 */
+  try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
+  try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
   try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); } catch (e) {}
 }
