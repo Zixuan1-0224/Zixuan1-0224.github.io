@@ -962,7 +962,7 @@ const hueIdx = s => { let h = 0; for (const c of String(s || '')) h = (h * 31 + 
 function setTag(g, name, col, flash) {   // 名字牌：底色＝玩家顏色混奶油黃（Unity：Lerp(玩家色, 奶油黃, .7)）；剛接任務多一行「接受任務成功」
   name = name || ''; g.userData.nm = name; g.userData.nmc = col ? '#' + col.getHexString() : ''; const key = name + '|' + (col ? col.getHexString() : '') + '|' + (flash ? 1 : 0); if (g.userData.tagName === key) return; g.userData.tagName = key;
   if (g.userData.tag) { const o = g.userData.tag; g.remove(o); o.material.map.dispose(); o.material.dispose(); g.userData.tag = null; }
-  if (name && !EMBED) { const bg = new THREE.Color('#FFF6BE'); if (col) bg.lerp(col, .3); const t = nameTag(flash ? '接受任務成功\n' + name : name, bg); t.position.set(0, CFG.nameTagY + (flash ? .2 : 0), 0); g.add(t); g.userData.tag = t; }
+  if (name) { const bg = new THREE.Color('#FFF6BE');   /* [S13] 手機畫面也要看得到對方名字（自己的 name 是空的，不會有牌） */ if (col) bg.lerp(col, .3); const t = nameTag(flash ? '接受任務成功\n' + name : name, bg); t.position.set(0, CFG.nameTagY + (flash ? .2 : 0), 0); g.add(t); g.userData.tag = t; }
 }
 function makePing(col, name, hex) {
   const idx = hueIdx(col), pc = pingColor(hex, col), g = M.ping ? actor('ping', pc) : makePingFallback('#' + pc.getHexString());

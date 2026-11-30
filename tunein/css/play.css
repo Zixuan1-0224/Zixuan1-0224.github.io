@@ -2073,3 +2073,10 @@ body.ufull #seedTray.open .sdx-hd{padding-bottom:4px}
 
 /* [S12] 圖鑑：朋友給的聲音（還沒自己找到） */
 .bk-t.gift i{background:rgba(246,205,201,.55);color:#3E2A5A;outline:2px dashed rgba(62,42,90,.28);outline-offset:-3px}
+
+/* [S13] 附近玩家小卡：名字＋「打招呼／交換聲音」；位置先放畫面中間偏下，JS 之後再精準定位（原本沒定位時會掉到畫面左邊外面） */
+body.ufull #uq{left:50%;top:70%}
+.nbcard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px 10px;border-radius:20px;background:rgba(255,249,243,.94);box-shadow:0 6px 18px rgba(110,70,100,.18)}
+.nbn{font:700 15px var(--font-body);color:var(--ink);line-height:1.2;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nbr{display:flex;gap:8px}
+.nbr .uqb{width:auto;min-width:104px;min-height:40px;padding:0 14px;font-size:15px;white-space:nowrap;flex-direction:row}

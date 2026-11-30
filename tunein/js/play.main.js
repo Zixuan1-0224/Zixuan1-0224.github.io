@@ -617,34 +617,34 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function hearSheet(pid) {   // 聽對方的三個音，照著按出來（雙方各做一次，可以同時進行）
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) return; const k = frIdx(pid), f = FR[k], nm = pName(q), head = frHead(q), target = melPid(pid); let inp = [];
     NET.waitPid = null;
-    openSheet(head + '<p>' + nm + '在跟你打招呼！聽聽他的三個音，照著按一次，他就知道你聽到啦。</p><button class="btn btn-soft btn-block" type="button" id="frHear">▶ 再聽一次</button><div class="mel l-' + f.col + '" id="frIn"><i></i><i></i><i></i></div><div class="keys"><button class="btn btn-soft" type="button" data-kn="0">低</button><button class="btn btn-soft" type="button" data-kn="1">中</button><button class="btn btn-soft" type="button" data-kn="2">高</button></div><p class="cap" id="frMsg">低、中、高，照順序按。</p>');
+    openSheet(head + '<p>' + nm + '在打招呼！聽三個音，照著按。</p><button class="btn btn-soft btn-block" type="button" id="frHear">▶ 再聽一次</button><div class="mel l-' + f.col + '" id="frIn"><i></i><i></i><i></i></div><div class="keys"><button class="btn btn-soft" type="button" data-kn="0">低</button><button class="btn btn-soft" type="button" data-kn="1">中</button><button class="btn btn-soft" type="button" data-kn="2">高</button></div><p class="cap" id="frMsg">照順序按</p>');
     const dots = () => $$('#frIn i').forEach((d, j) => d.classList.toggle('on', j < inp.length));
     $('#frHear').addEventListener('click', () => { ensureAudio(); playMel(target); });
     setTimeout(() => { if (!$('#sheet').hidden) playMel(target); }, 350);
     $$('#sheetBody [data-kn]').forEach(bn => bn.addEventListener('click', async () => {
       ensureAudio(); const v = Number(bn.getAttribute('data-kn')); tone(NF[v], 'triangle', .12, .4); inp.push(v); dots(); if (inp.length < 3) return;
-      if (!inp.every((x, j) => x === target[j])) { $('#frMsg').textContent = '咦，不太一樣，再聽一次吧。'; inp = []; dots(); sfx.oops(); return; }
+      if (!inp.every((x, j) => x === target[j])) { $('#frMsg').textContent = '不太一樣，再聽一次'; inp = []; dots(); sfx.oops(); return; }
       const j2 = await netPost('/greet', { pid: NET.pid, to: pid, done: true }); if (!j2) toast('連不上小鎮，等一下再試試。', 'warn', 6000);
       if (j2 && j2.mutual) { becameFriends(pid); return; }
-      openSheet(head + '<div class="bub small l-' + f.col + '">聽到啦！你認出' + nm + '的聲音了。</div><p class="murmur">等他也認出你，你們就是朋友囉。</p><button class="btn btn-soft btn-block" type="button" id="frMy2">▶ 再放一次我的聲音</button>'); $('#frMy2').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); });
+      openSheet(head + '<div class="bub small l-' + f.col + '">聽到啦！你認出' + nm + '了。</div><p class="murmur">等他也認出你，就是朋友</p><button class="btn btn-soft btn-block" type="button" id="frMy2">▶ 再放一次我的聲音</button>'); $('#frMy2').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); });
     }));
   }
   async function greetPid(pid) {   // 雙方都可以同時按「打招呼」：各自送出招呼聲、各自聽出對方的三個音，兩邊都完成才成為朋友
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
     const k = frIdx(pid); if (q.name) FR[k].name = q.name; if (S.friends[k]) { openSoundSwap(pid); return; }
     ensureAudio(); const me2 = NET.me || {};
-    if ((me2.wt || []).includes(pid)) { openSheet(frHead(q) + '<p>你已經認出他的聲音了，等他也認出你，就是朋友囉。</p><button class="btn btn-soft btn-block" type="button" id="frMy">▶ 再放一次我的聲音</button>'); $('#frMy').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); }); return; }
+    if ((me2.wt || []).includes(pid)) { openSheet(frHead(q) + '<p>你認出他了，等他也認出你。</p><button class="btn btn-soft btn-block" type="button" id="frMy">▶ 再放一次我的聲音</button>'); $('#frMy').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); }); return; }
     if (me2.gt !== pid) { const j = await netPost('/greet', { pid: NET.pid, to: pid }); if (!j) toast('連不上小鎮，等一下再試試。', 'warn', 6000); NET.lastPoll = 0; playMel(melPid(NET.pid)); }
     if (q.gt === NET.pid || (me2.rp || []).includes(pid)) { setTimeout(() => hearSheet(pid), 900); return; }   // 對方也打了招呼：我的招呼聲放完，馬上換聽他的
     NET.waitPid = pid;
-    openSheet(frHead(q) + '<p>聲音送出去啦！等' + pName(q) + '也跟你打招呼，他的聲音一到就會跳出來。</p><button class="btn btn-soft btn-block" type="button" id="frMy">▶ 再放一次我的聲音</button>');
+    openSheet(frHead(q) + '<p>招呼送出去了，等' + pName(q) + '回你。</p><button class="btn btn-soft btn-block" type="button" id="frMy">▶ 再放一次我的聲音</button>');
     $('#frMy').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); });
   }
   function netSocial(mm, list) {   // 別人向我打招呼 → 提示；雙方都打過招呼 → 成為朋友
     NET.gseen = NET.gseen || {};
     list.forEach(q => { const k = frIdx(q.pid);
       if (q.gt === NET.pid && NET.waitPid === q.pid && !$('#sheet').hidden) { NET.gseen[q.pid] = 1; hearSheet(q.pid); }
-      if (q.gt === NET.pid && !(mm.fr || []).includes(q.pid)) { if (!NET.gseen[q.pid]) { NET.gseen[q.pid] = 1; toast(pName(q) + ' 在跟你打招呼，走過去回他一聲吧'); try { playMel(melPid(q.pid)); } catch (e) {} } } else NET.gseen[q.pid] = 0;
+      if (q.gt === NET.pid && !(mm.fr || []).includes(q.pid)) { if (!NET.gseen[q.pid]) { NET.gseen[q.pid] = 1; toast(pName(q) + ' 在跟你打招呼'); try { playMel(melPid(q.pid)); } catch (e) {} } } else NET.gseen[q.pid] = 0;
       if ((mm.rp || []).includes(q.pid)) { if (!NET.rseen || NET.rseen !== q.pid) { NET.rseen = q.pid; toast(pName(q) + ' 認出你的聲音了'); try { playMel(melPid(q.pid)); } catch (e) {} } } else if (NET.rseen === q.pid) NET.rseen = null;
       if ((mm.fr || []).includes(q.pid) && !S.friends[k]) { try { playMel(melPid(q.pid)); } catch (e) {} becameFriends(q.pid); }
     });
@@ -653,13 +653,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openSoundSwap(pid) {
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(x => b[x.id]), nm = pName(q);
-    const head = '<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">送一個你收過的聲音給他</p></div>' + CLOSE + '</div>';
-    if (!mine.length) { openSheet(head + '<div class="bub small">你還沒收到聲音。先去小鎮找一個，再回來送給' + nm + '。</div>'); return; }
-    openSheet(head + '<p class="cap">點一個，就會送給' + nm + '。他會聽見它、知道大概在哪，自己找到才算收進圖鑑。</p>' + mine.map(x => '<button class="btn btn-soft btn-block" type="button" data-sw="' + x.id + '">♪ ' + x.name + '</button>').join(''));
+    const head = '<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">選一個送他</p></div>' + CLOSE + '</div>';
+    if (!mine.length) { openSheet(head + '<div class="bub small">還沒有聲音可以送，先去找一個吧。</div>'); return; }
+    openSheet(head + '<p class="cap">點一個，就送給' + nm + '</p>' + mine.map(x => '<button class="btn btn-soft btn-block" type="button" data-sw="' + x.id + '">♪ ' + x.name + '</button>').join(''));
     $$('#sheetBody [data-sw]').forEach(bt => bt.addEventListener('click', async () => {
       const id = bt.getAttribute('data-sw'), sp = L.find(x => x.id === id); if (NET.swapBusy) return; NET.swapBusy = 1; $$('#sheetBody [data-sw]').forEach(x => { x.disabled = true; }); bt.textContent = '送出中…';
       const j = await netPost('/swap', { pid: NET.pid, to: pid, id }); NET.swapBusy = 0;
-      if (j && j.ok) { try { ensureAudio(); sfx.got(); } catch (e) {} S.marks = (S.marks || 0) + 1; toast('已把「' + (sp ? sp.name : '') + '」送給' + nm, 'ok', 3200); openSheet(head + '<div class="bub small">送出去了！' + nm + '現在聽得到「' + (sp ? sp.name : '') + '」，也知道它大概在哪。</div><p class="murmur">交流記號 +1。</p><button class="btn btn-soft btn-block" type="button" data-close>好</button>'); }
+      if (j && j.ok) { try { ensureAudio(); sfx.got(); } catch (e) {} S.marks = (S.marks || 0) + 1; toast('已把「' + (sp ? sp.name : '') + '」送給' + nm, 'ok', 3200); openSheet(head + '<div class="bub small">送出去了！' + nm + '聽得到它了。</div><p class="murmur">交流記號 +1</p><button class="btn btn-soft btn-block" type="button" data-close>好</button>'); }
       else { $$('#sheetBody [data-sw]').forEach(x => { x.disabled = false; }); bt.textContent = '♪ ' + (sp ? sp.name : ''); toast(j && j.far ? '靠近一點再送。' : '送不出去，再試一次。', 'warn'); }
     }));
   }
@@ -672,7 +672,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const sp = spotOf(w.id); if (!sp) return; const own = !!bookGet()[w.id], fq = (NET.list || []).find(x => x.pid === w.from), fn = fq ? pName(fq) : (w.fn || '另一位玩家');
     if (!own) giftAdd(w.id, fn);
     try { ensureAudio(); cuePlay(sp.k); } catch (e) {}
-    openSheet('<div class="sh-h"><span></span><div><h2>' + fn + '送你一個聲音</h2><p class="cap">♪ ' + sp.name + '</p></div>' + CLOSE + '</div><div class="bub small">' + (own ? '這個聲音你已經收過了，謝謝你們互相分享！' : '先聽聽看。' + (sp.clue || '') + '找到它，才算收進你的圖鑑。') + '</div>' + (own ? '' : '<p class="murmur">已放進圖鑑，標著「' + fn + '給的」。</p>') + '<button class="btn btn-ink btn-block" type="button" data-close>好，我去找</button>');
+    openSheet('<div class="sh-h"><span></span><div><h2>' + fn + '送你一個聲音</h2><p class="cap">♪ ' + sp.name + '</p></div>' + CLOSE + '</div><div class="bub small">' + (own ? '你收過這個聲音了，謝謝！' : (sp.clue || '')) + '</div>' + (own ? '' : '<p class="murmur">找到它，才算收進圖鑑</p>') + '<button class="btn btn-ink btn-block" type="button" data-close>' + (own ? '好' : '我去找') + '</button>');
   }
   function bookAdd(id) { try { const b = bookGet(); b[id] = 1; localStorage.setItem('tunein.book', JSON.stringify(b)); } catch (e) {} }
   const BKI = {   /* [P124] 圖鑑小圖示（每個聲音一個簡單的線條圖，24×24） */
@@ -1433,7 +1433,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=170&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=171&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1831,11 +1831,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0];
     let h = '';
     if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
-    if (nv && !S.friends[frIdx(nv.pid)]) h += '<button type="button" class="btn btn-soft uqb" data-v="' + nv.pid + '">跟' + pName(nv) + '打招呼，做朋友</button>';
-    if (nv) h += '<button type="button" class="btn btn-ink uqb" data-sw="' + nv.pid + '">♪ 跟' + pName(nv) + '交換聲音' + (nv.quest ? '<small class="uqn">接了' + QNAME[nv.quest] + '的委託</small>' : '') + '</button>';
+    if (nv) h += '<div class="nbcard"><b class="nbn">' + pName(nv) + '</b><div class="nbr">' + (S.friends[frIdx(nv.pid)] ? '' : '<button type="button" class="btn btn-soft uqb" data-v="' + nv.pid + '">♪ 打招呼</button>') + '<button type="button" class="btn btn-ink uqb" data-sw="' + nv.pid + '">交換聲音</button></div></div>';   /* [S13] 一張小卡：名字＋兩顆短按鈕（原本兩顆長按鈕疊在一起，位置還會跑到畫面外） */
     if (!h && !cur && !(NET.list || []).length) { /* 沒訪客 */ }
     if (!h && (NET.list || []).length) h = '<span class="uqt uqs">有訪客在線　走到他旁邊，就能交換聲音</span>';
     if (!h) { const d = (tg && NET.mx != null) ? Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) : 999; h = cur ? '' : '<span class="uqt uqs">' + (d < 120 ? '快到了，再靠近一點' : '往他走過去') + '</span>'; }   // 提示不重複任務標題；高度固定，按鈕出現時畫面不跳動
+    try { placeTalk(); } catch (e) {}   /* [S13] 每次更新都重新定位（原本只在內容變動時定位，畫面還沒準備好時會留在左上角外面） */
     if (el.getAttribute('data-h') !== h) {
       el.setAttribute('data-h', h); el.innerHTML = h; try { placeTalk(); } catch (e) {}
       $$('#uq [data-bird]').forEach(b => b.addEventListener('click', giveBird));
