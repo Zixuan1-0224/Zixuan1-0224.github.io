@@ -672,7 +672,13 @@ async function fishInit() {
     g.frustumCulled = false; scene.add(g);
     const sh = new THREE.Mesh(FISH.disc || (FISH.disc = new THREE.CircleGeometry(.5, 20)), new THREE.MeshBasicMaterial({ color: '#0D4066', transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); sh.rotation.x = -Math.PI / 2; sh.scale.set(.9, 1.7, 1); sh.renderOrder = 2; scene.add(sh);   /* [P131] 同 Unity FishFX：水面上的暗藍柔影 */
     const rg = new THREE.Mesh(FISH.ring || (FISH.ring = new THREE.RingGeometry(.42, .5, 32)), new THREE.MeshBasicMaterial({ color: '#F2FFFF', transparent: true, opacity: 0, depthWrite: false })); rg.rotation.x = -Math.PI / 2; rg.visible = false; rg.renderOrder = 3; scene.add(rg);   /* 出水／入水水圈 */
-    { const dr = k % 2 ? -FISH.flow : FISH.flow; FISH.list.push({ sh, rg, rt: -1, g, mixer, swim, jump, jl: jump ? jump.getClip().duration : 0, i: 3 + (k + Math.random() * .8) / 4 * (WATER.river.length - 7), dir: dr, off: dr * (.3 + Math.random() * .25), sp: .5 + Math.random() * .5, nj: 2 + k * 2.5 + Math.random() * 5, jc: -1, wy: WYF, ph: Math.random() * 6 }); }   /* [S6] 一順流一逆流，走不同側 */
+    /* [S13c] 水面上的白色細線（對照參考圖：人站在水裡，水面貼著身體有一圈白線，往後拖兩條 V 字水痕）：貼水面的橢圓細環＋尾後兩條斜線，跟著魚走 */
+    const wl = new THREE.Group(), wm = new THREE.MeshBasicMaterial({ color: '#F6FFFF', transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    { const er = new THREE.Mesh(FISH.eRing || (FISH.eRing = new THREE.RingGeometry(.47, .5, 40)), wm); er.rotation.x = -Math.PI / 2; er.scale.set(.82, 1.75, 1); er.renderOrder = 3; wl.add(er);
+      const wg = FISH.wake || (FISH.wake = new THREE.PlaneGeometry(.05, 2.4));
+      [-1, 1].forEach(sg => { const wk = new THREE.Mesh(wg, wm); wk.rotation.x = -Math.PI / 2; wk.position.set(sg * .62, 0, -1.9); wk.rotation.z = sg * .3; wk.renderOrder = 3; wl.add(wk); }); }
+    wl.visible = false; scene.add(wl); wl.userData.m = wm;
+    { const dr = k % 2 ? -FISH.flow : FISH.flow; FISH.list.push({ sh, rg, wl, rt: -1, g, mixer, swim, jump, jl: jump ? jump.getClip().duration : 0, i: 3 + (k + Math.random() * .8) / 4 * (WATER.river.length - 7), dir: dr, off: dr * (.3 + Math.random() * .25), sp: .5 + Math.random() * .5, nj: 2 + k * 2.5 + Math.random() * 5, jc: -1, wy: WYF, ph: Math.random() * 6 }); }   /* [S6] 一順流一逆流，走不同側 */
   }
 }
 /* [S5] 魚跳出水／落水的白色水花（同 Unity FishFX：水珠往上噴＋重力落下＋水圈）。一個 Points 共用，最多 240 顆水珠，不產生新物件 */
@@ -728,6 +734,7 @@ function fishFrame(dt, now) {
     f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = .3 * (f.shO == null ? 1 : f.shO) * (1 - air * .5); f.sh.visible = !!WATER.on;
     if (f.rt >= 0) { f.rt += dt / .9; const k = Math.min(1, f.rt); f.rg.visible = k < 1; f.rg.position.set(px, f.wy + .04, -pz); f.rg.scale.setScalar(.5 + k * 2.6); f.rg.material.opacity = (1 - k) * .85; if (k >= 1) f.rt = -1; } else f.rg.visible = false;
     f.g.position.set(px, y, -pz); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); f.g.visible = !!WATER.on;
+    if (f.wl) { const k = 1 - Math.min(1, air * 3); f.wl.visible = !!WATER.on && k > .02; f.wl.position.set(px, f.wy + .03, -pz); f.wl.rotation.y = f.yaw; f.wl.userData.m.opacity = .85 * k * (.8 + .2 * Math.sin(now / 420 + f.ph)); }   /* [S13c] 跳出水面時白線淡掉 */
   }
   splashFrame(dt, FISH.list.length ? FISH.list[0].wy : -.85);
 }
