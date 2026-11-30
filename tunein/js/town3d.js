@@ -442,10 +442,11 @@ function lambertize(root, texKey, tex, pcol) {
     if (texKey === 'frog') map = /Rod_Line/.test(old.name || '') ? null : /Rod_Mat/.test(old.name || '') ? T.frogrod : T.frog;   /* [S2] 青蛙：身體 Frog_Color、釣竿 Rod_Color、釣線純色 */
     if (texKey === 'tree') map = /Leaf/i.test(old.name || '') ? T.treeleaf : T.tree;     // 樹：樹幹／球狀葉簇用 Tree_Color，葉片用 Leaf_Color
     if ((texKey === 'ping' || texKey === 'blip' || texKey === 'rowan' || texKey === 'bird1' || texKey === 'bird2' || texKey === 'shop' || texKey === 'cheese') && tex) map = tex;                       // Ping 全身都用同一張貼圖（Unity 的 Player_Toon）
-    const hat = texKey === 'ping' && /Ping_Pink/.test(old.name || '');   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
+    const stick = texKey === 'ping' && o.name === 'Vert007';   /* [S12] 頭上的天線桿：固定白色，不吃玩家色 */
+    const hat = texKey === 'ping' && (/Ping_Pink/.test(old.name || '') || stick);   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
     if (hat) map = null;
     const P = hat ? P_PINGHAT : texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
-    const base = hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
+    const base = stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
     if (hat) m.userData.fixed = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
