@@ -2080,3 +2080,12 @@ body.ufull #uq{left:50%;top:70%}
 .nbn{font:700 15px var(--font-body);color:var(--ink);line-height:1.2;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nbr{display:flex;gap:8px}
 .nbr .uqb{width:auto;min-width:104px;min-height:40px;padding:0 14px;font-size:15px;white-space:nowrap;flex-direction:row}
+
+/* [S15] 長句不留孤字：平衡斷行＋最後 3 字不拆；教學說明頁的小圓點 */
+.dlg-bub,.sdx-tmp,.sdx-tmh,.sdx-cop,.sdx-coh,.toast span,.tk-h,.tk-p,.t3say,.sdx-pf p{text-wrap:balance;line-break:strict;word-break:normal;overflow-wrap:break-word}
+.nw{white-space:nowrap}
+.sdx-tmd{display:flex;gap:6px;justify-content:center;min-height:8px}
+.sdx-tmd:empty{display:none}
+.sdx-tmd i{width:8px;height:8px;border-radius:999px;background:#D9D2E6;transition:width .2s ease,background .2s ease}
+.sdx-tmd i.on{width:20px;background:#3E2A5A}
+@media (prefers-reduced-motion:reduce){.sdx-tmd i{transition:none}}

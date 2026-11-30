@@ -95,11 +95,24 @@
   const BLIP_FLAT = (c) => '<img class="' + c + '" src="/tunein/blip_flat.webp?v=6" alt="Blip" decoding="async">';
   const icon = n => '<svg aria-hidden="true"><use href="#i-' + n + '"/></svg>';
   const popEl = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
+  function nb(s) {   /* [S15] 孤字處理：最後 3 個字綁在一起不拆行，避免一行只剩 1 個字 */
+    s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    if (s.length < 7) return e(s); return e(s.slice(0, -3)) + '<span class="nw">' + e(s.slice(-3)) + '</span>';
+  }
+  function cutTxt(text, mx) {   /* [S15] 長句切段：先照句號切，太長再照逗號、頓號切，每段約 mx 字內；短段合併；最後一段不會只剩 1～2 個字 */
+    mx = mx || 16; const pc = [];
+    String(text || '').split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean).forEach(x => { if (x.length <= mx) pc.push(x); else x.split(/(?<=[，、,；;：:])/).filter(Boolean).forEach(y => pc.push(y)); });
+    const out = []; let cur = '';
+    pc.forEach(x => { if (cur && (cur + x).length > mx) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
+    const m = []; out.forEach((x, i) => { if (m.length && x.length < 4) m[m.length - 1] += x; else m.push(x); });
+    const f = []; m.forEach(x => { if (x.length <= mx + 6) f.push(x); else { const h = Math.ceil(x.length / 2); f.push(x.slice(0, h), x.slice(h)); } });
+    return f.length ? f : [String(text || '')];
+  }
   function toast(t, k, ms) {
     if (typeof CINE !== 'undefined' && CINE.on) { setTimeout(() => toast(t, k, ms), 600); return; }
     const el = $('#toast'); k = k || (/成功|✓|醒了|收到|朋友|換到/.test(t) ? 'ok' : /沒有|不能|還沒|先|太/.test(t) ? 'warn' : 'info');
     if (document.body.classList.contains('tut') && k === 'info') return;   /* 教學中不插入一般通知 */
-    el.className = 'toast ' + k; el.innerHTML = '<i class="ti">' + (k === 'ok' ? '✓' : k === 'warn' ? '!' : '♪') + '</i><span></span>'; el.lastChild.textContent = t; el.hidden = true; void el.offsetWidth; el.hidden = false;
+    el.className = 'toast ' + k; el.innerHTML = '<i class="ti">' + (k === 'ok' ? '✓' : k === 'warn' ? '!' : '♪') + '</i><span></span>'; el.lastChild.innerHTML = nb(t); el.hidden = true; void el.offsetWidth; el.hidden = false;
     try { if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [30, 40, 30] : k === 'warn' ? [70] : [15]); } catch (e) {}
     if (k === 'ok') sfx.got(); else if (k === 'warn') sfx.oops(); else sfx.tap();
     document.body.classList.add('toasting'); clearTimeout(toast.t); toast.t = setTimeout(() => { el.classList.add('out'); document.body.classList.remove('toasting'); setTimeout(() => { el.hidden = true; }, 260); }, ms || 2600);
@@ -1312,6 +1325,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     trayRender();
   }
   setInterval(() => { try { trayRender(); } catch (e) {} }, 1500);
+  let CTXK = '';
+  function ctxSend() { try { const o = { tunein: 'ctx', seeds: seedsGet().length, pl: (S.planted || []).length, tut: S.tutDone ? 0 : 1 }, k = JSON.stringify(o); if (k !== CTXK) { CTXK = k; toTown(o); } } catch (e) {} }
+  setInterval(ctxSend, 1200);   /* [S15] 把「口袋有幾顆種子、種過幾朵」告訴小鎮，居民才知道要提示什麼 */
   /* [P93] 個人收集進度小圓點：4～5 顆（大螢幕仍是 8 種合奏）。已收集＝不同聲音種類數；固定位置不推擠版面；小鳥事件／非探索畫面隱藏；新回合 reset() 清空 S.cards 自然歸零 */
   /* [S1] 個人目標 4 顆（決定 3A）。已收集種類改成累計（種下去口袋變少也不退），換輪／reset 清空 */
   const CD = { n: 4, last: 0, h: '', full: 0, sent: -1 };
@@ -1434,7 +1450,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=180&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=181&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1586,15 +1602,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function cuePlay(k) {
     try { ensureAudio(); const e = window.__env, r = e ? .85 + .3 * ((e.at || .5) * .6 + (e.sw || .5) * .4) : 1; (CUE[k] || CUE.bird)(r); } catch (e) {}
   }
-  function npcPages(text) {   /* [P111] 長句拆段：依句號切，每頁約 26 字內，一次只顯示一小段 */
-    const sn = String(text || '').split(/(?<=[。！？!?])\s*/).map(x => x.trim()).filter(Boolean), pg = []; let cur = '';
-    sn.forEach(x => { if (cur && (cur + x).length > 15) { pg.push(cur); cur = x; } else cur += x; }); if (cur) pg.push(cur); return pg.length ? pg : [String(text || '')];
-  }
+  function npcPages(text) { return cutTxt(text, 16); }   /* [P111/S15] 長句拆段 */
   function npcSay(who, text, tag) {   // NPC 說話卡：名字、一個氣泡（分段）、一顆按鈕（下一句／好）
     if (TN.on || S.talkOn) return; const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');
     try { $('#sheet').classList.add('dlgmode'); } catch (x) {}
-    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.textContent = pg[i]; g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
+    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nb(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
     draw(); const k = $('#dlgOk'); if (k) k.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} if (i < pg.length - 1) { i++; draw(); } else closeSheet(); clearTimeout(tmA); });
     try { navigator.vibrate && navigator.vibrate(20); } catch (x) {}
   }
@@ -1921,7 +1934,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     S.talkOn = true;
     const prog = d.n > 1 ? '<span class="dlg-n">' + (d.i + 1) + '／' + d.n + '</span>' : '';   /* [P44] 對話卡：說話的人、頁數文字、一個氣泡、一顆按鈕 */
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><span class="ico">' + (n.icon ? icon(n.icon) : '') + '</span><b>' + escH(d.who) + '</b>' + prog + CLOSE + '</div>' +
-      '<div class="dlg-bub">' + escH(d.text) + '</div><button class="dlg-go" type="button" id="dlgNext">' + (last ? '好，我去找' : '繼續') + '</button></div>');
+      '<div class="dlg-bub">' + nb(d.text) + '</div><button class="dlg-go" type="button" id="dlgNext">' + (last ? '好，我去找' : '繼續') + '</button></div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
     const b = $('#dlgNext'); if (b) b.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (x) {} try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkNext' }, '*'); } catch (x) {} });
   });
@@ -1942,7 +1955,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let b = $('#t3talk');
     if (d.tunein === 'far') { if (b) b.hidden = true; return; }
     if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 't3card'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }
-    { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); b.innerHTML = '<span class="tk-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg></span><span class="tk-tx"><b>' + nm + '</b><small>聊聊天</small></span><span class="tk-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
+    { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); b.innerHTML = '<span class="tk-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg></span><span class="tk-tx"><b>' + nm + '</b><small>' + ((!S.tutDone || !S.planted.length) && !seedsGet().length && !S.planted.length ? '問問下一步' : '聊聊天') + '</small></span><span class="tk-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
   });
   function placeTalk() { const b = $('#t3talk'), f = $('#uFrame'); if (!b || !f || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return; b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + 124) + 'px'; b.style.bottom = 'auto';   /* [S7] 對話卡放畫面上方（HUD 下面），不再擠在方向鍵／走路鍵中間 */ const q = $('#uq'); if (q) { q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = (r.bottom - 142) + 'px'; } }   /* [P94] 說話鈕放方向鍵正上方、不蓋 Ping */   /* 說話鈕固定在方向鍵正上方（原本會被方向鍵蓋住、誤觸） */   /* 說話鈕放在方向鍵上方，不壓到方向鍵 */
   window.addEventListener('resize', placeTalk);
@@ -1977,22 +1990,27 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (TN.on) return 4; if (seedsGet().length > 0) return 5; if (DETS.on) return 3; if (!S.tutMv) return 1; return 2;
   }
   function tutNow() { return tutActive() ? { n: tutIdx() } : null; }
-  let tmEl = null, tmN = null;
+  const INTRO = [
+    { h: '歡迎來到聲音小鎮', p: '小鎮的聲音散落在各個角落，等你把它們找回來。' },
+    { h: '聲音會長成花', p: '用探測器找到會響的花，收下它的聲音，再種回小鎮，就會長出一朵聲音花。' },
+    { h: '花越多，小鎮越熱鬧', p: '每一種聲音都會加進大螢幕的小鎮合奏，種的聲音越多種，小鎮就越熱鬧。' }
+  ];   /* [S15] 教學前說明：聲音花＋小鎮熱鬧 */
+  let tmEl = null, tmN = null, tmP = 0;
   function tutModal(n) {
-    if (n === null) { if (tmEl && !tmEl.hidden) { tmEl.classList.add('out'); const el0 = tmEl; setTimeout(() => { if (tmN === null) el0.hidden = true; }, 400); } tmN = null; return; }
+    if (n === null) { tmP = 0; if (tmEl && !tmEl.hidden) { tmEl.classList.add('out'); const el0 = tmEl; setTimeout(() => { if (tmN === null) el0.hidden = true; }, 400); } tmN = null; return; }
     if (!tmEl) {
       tmEl = document.createElement('div'); tmEl.className = 'sdx-tm'; tmEl.setAttribute('role', 'dialog'); tmEl.setAttribute('aria-modal', 'true'); tmEl.hidden = true;
-      tmEl.innerHTML = '<div class="sdx-tmc">' + BLIP_FLAT('sdx-tmi') + '<h3 class="sdx-tmh"></h3><p class="sdx-tmp"></p><button type="button" class="btn btn-ink btn-block sdx-tmb"></button></div>';
+      tmEl.innerHTML = '<div class="sdx-tmc">' + BLIP_FLAT('sdx-tmi') + '<h3 class="sdx-tmh"></h3><p class="sdx-tmp"></p><div class="sdx-tmd" aria-hidden="true"></div><button type="button" class="btn btn-ink btn-block sdx-tmb"></button></div>';
       document.body.appendChild(tmEl);
       tmEl.querySelector('.sdx-tmb').addEventListener('click', () => {
         try { ensureAudio(); A.init(); sfx.tap(); } catch (x) {}
-        if (tmN === 0) { S.tutHi = true; } else if (tmN === 6) { S.tutDone = true; S.tutDoneAt = Date.now(); tutMark(); try { localStorage.setItem('tunein.tutdone', String(Date.now())); } catch (e) {} toTown({ tunein: 'tut', on: false }); toast('教學完成，去逛逛小鎮吧', 'ok', 2800); try { sessSave(); } catch (x) {} }
+        if (tmN === 0) { if (tmP < INTRO.length - 1) { tmP++; tmN = -1; tutModal(0); return; } S.tutHi = true; } else if (tmN === 6) { S.tutDone = true; S.tutDoneAt = Date.now(); tutMark(); try { localStorage.setItem('tunein.tutdone', String(Date.now())); } catch (e) {} toTown({ tunein: 'tut', on: false }); toast('教學完成，去逛逛小鎮吧', 'ok', 2800); try { sessSave(); } catch (x) {} }
         tmN = null; tutTick();
       });
       const sk = document.createElement('button'); sk.type = 'button'; sk.className = 'btn-text sdx-tms'; sk.textContent = '跳過教學'; tmEl.querySelector('.sdx-tmc').appendChild(sk);
       sk.addEventListener('click', () => { S.tutHi = S.tutMv = S.tutHad = S.tutPl = true; S.tutDone = true; S.tutDoneAt = Date.now(); tutMark(); try { toTown({ tunein: 'tut', on: false }); } catch (x) {} tmN = null; tutTick(); });
     }
-    if (tmN !== n) { tmN = n; tmEl.querySelector('.sdx-tmh').textContent = TUTS[n].h; tmEl.querySelector('.sdx-tmp').textContent = TUTS[n].p; tmEl.querySelector('.sdx-tmb').textContent = n === 0 ? '開始' : '自由逛逛'; const sk2 = tmEl.querySelector('.sdx-tms'); if (sk2) sk2.hidden = n !== 0; }
+    if (tmN !== n) { tmN = n; const TX = n === 0 ? INTRO[tmP] : TUTS[n]; tmEl.querySelector('.sdx-tmh').innerHTML = nb(TX.h); tmEl.querySelector('.sdx-tmp').innerHTML = nb(TX.p); tmEl.querySelector('.sdx-tmd').innerHTML = n === 0 ? INTRO.map((_, j) => '<i' + (j === tmP ? ' class="on"' : '') + '></i>').join('') : ''; tmEl.querySelector('.sdx-tmb').textContent = n === 0 ? (tmP < INTRO.length - 1 ? '下一步' : '開始') : '自由逛逛'; const sk2 = tmEl.querySelector('.sdx-tms'); if (sk2) sk2.hidden = n !== 0; }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
     if (r && r.width > 40) { tmEl.style.left = r.left + 'px'; tmEl.style.top = r.top + 'px'; tmEl.style.width = r.width + 'px'; tmEl.style.height = r.height + 'px'; }
     tmEl.classList.remove('out'); tmEl.hidden = false;
@@ -2010,7 +2028,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!show) { if (coEl) coEl.hidden = true; coN = null; return; }
     if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span>'; document.body.appendChild(coEl); }
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
-    if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').textContent = TT.h; coEl.querySelector('.sdx-cop').textContent = TT.p; { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
+    if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }
     { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.top = (dr && dr.top > 120 ? dr.top - 74 : r.top + 96) + 'px'; } coEl.style.maxWidth = (r.width - 32) + 'px'; coEl.hidden = false;
   }

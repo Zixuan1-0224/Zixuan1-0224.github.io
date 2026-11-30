@@ -1871,12 +1871,31 @@ function hintLines(id) {   /* [P98/S7] 這位居民的聲音線索：sound_spots
   return L.map(x => w[1] + '：' + x.clue);
 }
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
+let CTX = { seeds: 0, pl: 0, tut: 0 };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0 }; });
+function cutTxt(text, mx) {   /* [S15] 長句切段（同手機頁）：照句號、逗號切，每段約 mx 字，最後一段不剩 1～2 個字 */
+  mx = mx || 16; const pc = [];
+  String(text || '').split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean).forEach(x => { if (x.length <= mx) pc.push(x); else x.split(/(?<=[，、,；;：:])/).filter(Boolean).forEach(y => pc.push(y)); });
+  const out = []; let cur = ''; pc.forEach(x => { if (cur && (cur + x).length > mx) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
+  const m = []; out.forEach(x => { if (m.length && x.length < 4) m[m.length - 1] += x; else m.push(x); });
+  const f = []; m.forEach(x => { if (x.length <= mx + 6) f.push(x); else { const h = Math.ceil(x.length / 2); f.push(x.slice(0, h), x.slice(h)); } });
+  return f.length ? f : [String(text || '')];
+}
+function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 16).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
+function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
+  const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家旁邊' : '水邊';
+  if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！按「種花」，種在' + near + '吧。';
+  if (!CTX.pl) return nm + '：想找聲音嗎？打開下面的探測器，跟著箭頭走。';
+  return '';
+}
 /* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
 function visitLines(id) {
   const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];
   const oth = Object.keys(NPC_WHO).filter(x => x !== id), ot = NPC_WHO[oth[k % oth.length]][0];
   const cp = npcChat(w[0]), cl = cp.length ? nm + '：' + cp[(k - 1) % cp.length][0] : '';   /* [S12] 閒聊＋天氣台詞 */
-  if (k === 1) return talkLines(id).concat(cl ? [cl] : []);
+  const cx = ctxLine(id);
+  if (k === 1) return cx ? [cx].concat(talkLines(id)) : talkLines(id).concat(cl ? [cl] : []);   /* [S15] 有下一步要提示時，提示放最前面 */
+  if (cx) return [cx].concat(cl ? [cl] : []);
   const H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0);
   if (!H.length) return [nm + '：我想不到新的了。去問問' + ot + '，他說不定知道。'];
   return [H[(k - 2) % H.length]].concat(cl ? [cl] : [nm + '：' + ot + '好像也聽過。去找他聊聊？']);
@@ -1889,7 +1908,7 @@ function talkShow() {
 }
 function talkStart(id) {
   const n = NPCS.find(x => x.id === id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.lines = visitLines(id); TK.i = 0;
+   TK.on = true; TK.id = id; TK.lines = splitLines(visitLines(id)); TK.i = 0;
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
@@ -1976,7 +1995,7 @@ function frame(now) {
   blipFrame(dt);
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e * (t < 1 ? 1 : plantBeat(q.p.rh, now, +k)))); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
-  NPCS.forEach(n => { if (n.kind === 'frog') return; try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
+  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
