@@ -2055,3 +2055,11 @@ body.ufull #seedTray.open .sdx-hd{padding-bottom:4px}
 #s-settle .fin-t h2{font-size:20px;text-wrap:balance}
 /* [S10] 結果頁整組上下置中（.fin 撐滿中間區域，內容用 align-content 置中） */
 #s-settle .fin{margin:0;align-content:center;align-self:stretch;min-height:100%}
+
+/* [S11] 選 Ping 頁：開始鈕固定在底部（#jbar），頁面內容留出空間 */
+#jbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,#FFF2E9 72%,rgba(255,242,233,0))}
+#jbar[hidden]{display:none}
+#jbar .btn-block{width:100%}
+#jbar .jlinks{display:flex;justify-content:center}
+#jp2{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+#jp2 .cap{text-align:center}

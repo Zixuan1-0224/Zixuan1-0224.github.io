@@ -1634,14 +1634,15 @@ function plantNearFrame() {
 let spawned = false, firstStateDone = false, holdT = 0;
 function holdView(on) { try { const cv = renderer.domElement; cv.style.transition = on ? 'none' : 'opacity .45s ease-out'; cv.style.opacity = on ? '0' : '1'; clearTimeout(holdT); if (on) holdT = setTimeout(() => holdView(false), 4000); } catch (e) {} }   // 換身分／重進時先藏畫面，等新位置確定再顯示，不會閃到舊位置或殘留的 Ping
 /* ---- Blip（粉紅貝雷帽兔子）：位置/朝向/說話由 Unity 經 server /state 的 blip 欄位同步 ---- */
+let BLIP_FAST = false;
 let BLIP = null; window.__blip = () => BLIP; window.__pm = () => me; window.__appear = d => pingAppear(me.obj, d || 0);   // 除錯：重播出現動作
 function applyBlip(b) {
   if (!M.blip) return;
-  if (!b) { if (BLIP) BLIP.obj.visible = false; return; }
+  if (!b) { if (BLIP) { BLIP.nullT = BLIP.nullT || performance.now(); if (performance.now() - BLIP.nullT > 5000) BLIP.obj.visible = false; } return; }   /* [S11] 偶爾一兩次沒收到不立刻藏起來，連續 5 秒沒訊號才藏 */
   if (!BLIP) { const g = actor('blip'); g.traverse(m => { if (m.isMesh && /^Body00[45]$/.test(m.name) && m.material) { m.material = new THREE.MeshBasicMaterial({ color: '#FBF4F4' });   /* 眼睛的白瞳：原本被改成灰粉色看起來像黑洞 */ } }); g.add(shadowDisc(.8)); scene.add(g); BLIP = { obj: g, x: 0, z: 0, yaw: 0, init: false, say: '' }; }
   const [wx, wz] = mapToWorld(b.x, b.y), nowT = performance.now();
   if (BLIP.init && BLIP.lt) { const dp = (nowT - BLIP.lt) / 1000; if (dp > .05 && dp < 2 && b.mv) { BLIP.vx = (wx - BLIP.rx) / dp; BLIP.vz = (wz - BLIP.rz) / dp; } else { BLIP.vx = 0; BLIP.vz = 0; } }   // 估走路速度，下一次更新前繼續往前走（推算），看起來不卡
-  BLIP.rx = wx; BLIP.rz = wz; BLIP.lt = nowT; BLIP.tx = wx; BLIP.tz = wz; BLIP.tyaw = +b.yaw || 0; BLIP.mv = !!b.mv; BLIP.obj.visible = true;
+  BLIP.nullT = 0; BLIP.rx = wx; BLIP.rz = wz; BLIP.lt = nowT; BLIP.tx = wx; BLIP.tz = wz; BLIP.tyaw = +b.yaw || 0; BLIP.mv = !!b.mv; BLIP.obj.visible = true;
   if (!BLIP.init) { BLIP.x = wx; BLIP.z = wz; BLIP.yaw = BLIP.tyaw; BLIP.init = true; }
   BLIP.srv = String(b.say || ''); blipBub();   // [P103] Unity 有說話就用 Unity 的；沒有就用靠近時的本地線索台詞
 }
@@ -1681,7 +1682,7 @@ function applyState(j) {
   try { spotAdopt(j.spots); } catch (e) {}
   if (j.now) SRVOFF = j.now - Date.now();
   if (j.residents) RES = j.residents;
-  try { applyBlip(j.blip); } catch (e) { console.warn('blip', e); }
+  try { if (!BLIP_FAST) applyBlip(j.blip); } catch (e) { console.warn('blip', e); }   /* [S11] 快速通道 /blip 能用就只聽它，兩條線交錯送舊位置會讓 Blip 來回跳 */
   (j.players || []).forEach(p => {
     if (p.pid === PID) { if (meAppeared && !p.at && Date.now() - (window.__reAskT || 0) > 3000) { window.__reAskT = Date.now(); api('/appear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: PID }) }); }   /* [P92] 伺服器重置後我重新加入（出現時間歸零）→ 再要一次出現時間，Unity 的 Ping 才會顯示（原本只要一次，之後 Unity 永遠把我藏著） */ if (M.ping) { const k = (p.hex || '') + '|' + (p.col || ''); if (me.ck !== k) { me.ck = k; tintPing(me.obj, pingColor(p.hex, p.col)); } } setTag(me.obj, p.name); if (!spawned) { const [wx, wz] = mapToWorld(p.x, p.y); me.x = wx; me.z = wz; pushOutSpawn(); spawned = true; camPos.set(0, 0, 0); holdView(false); try { updateGrass(me.x, me.z, true); } catch (e) {} if (readySent || !PID) {} if (PID && !meAppeared) me.obj.scale.setScalar(.001); ownTryAppear(); } return; }
     const [wx, wz] = mapToWorld(p.x, p.y); let o = others[p.pid];
@@ -1809,7 +1810,7 @@ function charCull() {
   const mp = me && me.obj ? me.obj.position : null; if (!mp) return;
   for (const ch of scene.children) {
     let sk = ch.userData.__sk; if (sk === undefined) { sk = false; ch.traverse(o => { if (o.isSkinnedMesh) sk = true; }); ch.userData.__sk = sk; }
-    if (!sk || ch === me.obj) continue;
+    if (!sk || ch === me.obj || (BLIP && ch === BLIP.obj)) continue;   /* [S11] Blip 自己有顯示／隱藏邏輯（applyBlip），不在這裡剔除，否則每 0.25 秒被叫出來又被藏起來＝閃爍 */
     const R = (ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z);
     if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__cul = true; } }
     else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
@@ -1872,7 +1873,7 @@ async function boot() {
   firstStateDone = true;
   { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, 500); }   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
-  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) applyBlip(j.blip); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
+  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');

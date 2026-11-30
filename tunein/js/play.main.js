@@ -1444,7 +1444,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=162&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=163&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2361,7 +2361,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     /* [S10] 預覽還沒畫好之前，「開始」鈕鎖住並寫「Ping 準備中…」，畫好（再等兩個畫面讓瀏覽器真的畫出來）才放開；最多鎖 8 秒，避免永遠進不去 */
     const jb = document.getElementById('btnJoin'), JB0 = jb ? jb.textContent : '開始';
     const gate = on => { if (!jb) return; jb.disabled = !!on; jb.classList.toggle('pv-wait', !!on); jb.textContent = on ? 'Ping 準備中…' : JB0; };
-    const kick = () => { const jp = document.getElementById('jp2'); if (!jp) return; jp.style.opacity = '.999'; requestAnimationFrame(() => { jp.style.opacity = ''; }); };   /* 手機瀏覽器偶爾下半頁沒畫出來：輕推一下逼它重畫 */
+    const kick = () => { const jp = document.getElementById('jp2'); if (!jp) return; jp.style.opacity = '.999'; requestAnimationFrame(() => { jp.style.opacity = ''; }); try { const sc = document.getElementById('s-join') || jp.parentNode; sc.style.transform = 'translateZ(0)'; void sc.offsetHeight; requestAnimationFrame(() => { sc.style.transform = ''; }); } catch (x) {} };
+    /* [S11] 「開始」鈕＋跳過鈕搬到固定在畫面底部的獨立一條（#jbar）：手機瀏覽器偶爾下半頁沒畫出來，固定定位的元素會單獨成一層，不受影響；選 Ping 頁顯示時才出現 */
+    (function () { const jp = document.getElementById('jp2'), b = document.getElementById('btnJoin'), lk = jp && jp.querySelector('.jlinks'); if (!jp || !b) return; const bar = document.createElement('div'); bar.id = 'jbar'; bar.hidden = true; bar.appendChild(b); if (lk) bar.appendChild(lk); document.body.appendChild(bar);
+      const sync = () => { const on = S.screen === 'join' && !jp.hidden; if (bar.hidden === on) bar.hidden = !on; }; setInterval(sync, 200); sync(); })();   /* 手機瀏覽器偶爾下半頁沒畫出來：輕推一下逼它重畫 */
     const stop = () => { clearInterval(tm); tm = 0; ov.hidden = true; rt.hidden = true; };
     function watch() {
       stop(); gate(true); window.__pvDrawn = 0; t0 = Date.now(); auto = false; sm.textContent = '通常幾秒就好'; try { window.__pvRedraw && window.__pvRedraw(); } catch (x) {}
