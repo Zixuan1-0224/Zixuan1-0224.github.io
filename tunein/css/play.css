@@ -2063,3 +2063,10 @@ body.ufull #seedTray.open .sdx-hd{padding-bottom:4px}
 #jbar .jlinks{display:flex;justify-content:center}
 #jp2{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 #jp2 .cap{text-align:center}
+
+/* [S12] 選 Ping 頁：內容在「標題列」與「底部開始鈕」之間垂直置中，預覽加大，不再上重下空 */
+#jp2{flex:1 0 auto;justify-content:center;gap:clamp(12px,2.2dvh,20px);min-height:calc(100dvh - 190px - env(safe-area-inset-bottom,0px))}
+#jp2 .how-h{margin:0}
+#jp2 .pvbox{height:clamp(200px,38dvh,380px)}
+#jp2 .pcust{gap:clamp(10px,1.6dvh,14px)}
+#jp2 .pname,#jp2 .ccol{padding:8px 14px}
