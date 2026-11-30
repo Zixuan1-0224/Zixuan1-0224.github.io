@@ -1142,7 +1142,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const ring = '<div class="rs-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + R + '" class="bg"/><circle cx="50" cy="50" r="' + R + '" class="fg" stroke-dasharray="' + (CIR * a / Math.max(1, N7)).toFixed(1) + ' ' + CIR.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + a + '<small>/' + N7 + '</small></b></div>';
     /* [S3] 結果頁重排（UIUX 守則：單一焦點→次要資訊→收藏→底部主按鈕；同組的靠近、不同組的拉開；沒找到的不再用一堆「？」製造雜訊） */
     const left = Math.max(0, N7 - a), dot = SPL.map((x, i) => ({ x, i, on: !!bk[x.id] })).sort((p, q) => (q.on - p.on) || (p.i - q.i)).map(({ x, i }) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return on ? '<span class="rs2-d on" style="--c:' + PC[i % 3] + '" role="img" aria-label="' + x.name + '">' + bkSvg(x.k, 1, 24) + '</span>' : '<span class="rs2-d ' + (off ? 'off' : 'no') + '" role="img" aria-label="' + (off ? '今天休息' : '還沒找到') + '"></span>'; }).join('');
-    $('#stTiles').innerHTML = '<div class="rs2"><div class="rs2-hero">' + ring.replace('class="rs-ring"', 'class="rs-ring rs2-ring"') + '<p class="rs2-cap">找到的聲音</p></div><div class="rs2-two">' + rsStat(IC_PLANT, S.planted.length, '種下') + rsStat(IC_LAYER, lay + '/12', '合奏層') + '</div><div class="rs2-col"><div class="rs2-dots">' + dot + '</div>' + (left ? '<p class="rs2-more">還有 ' + left + ' 個等你找</p>' : '') + '</div></div>';
+    /* [S10] 結果頁「一塊一塊」：①身分卡（頭像＋名字＋稱號，在 #s-settle 的 .fin-h）②成績列＝左大環卡＋右兩張數字卡 ③收藏卡（圖示格＋還有幾個）④底部主按鈕 */
+    const bnS = (ic, n, l) => '<section class="bn-c bn-st"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></section>';
+    $('#stTiles').innerHTML = '<div class="bn"><div class="bn-row"><section class="bn-c bn-ring">' + ring.replace('class="rs-ring"', 'class="rs-ring rs2-ring"') + '<p>找到的聲音</p></section><div class="bn-stack">' + bnS(IC_PLANT, S.planted.length, '種下') + bnS(IC_LAYER, lay + '<small>/12</small>', '合奏層') + '</div></div><section class="bn-c bn-col"><header><h3>收藏</h3><span>' + (left ? '還有 ' + left + ' 個等你找' : '全部找到了') + '</span></header><div class="bn-dots">' + dot.replace(/rs2-d/g, 'bn-d') + '</div></section></div>';
     /* [P129] 結算頁合併成一頁並個人化：頭像（玩家色）＋名字＋稱號＋進度＋圖示牆＋專屬一句 */
     const fr = FR.filter((f, i) => S.friends[i]).length, nm = (typeof pnameNow === 'function' && pnameNow()) || '你', hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     const cnt = {}; S.planted.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; }); const topP = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0];
@@ -2356,13 +2358,19 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const ov = document.createElement('div'); ov.id = 'pvPrep'; ov.className = 'pvprep'; ov.hidden = true; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
     ov.innerHTML = '<i class="pvsp" aria-hidden="true"></i><b>Ping 還在準備中…</b><small id="pvPrepS">通常幾秒就好</small><button type="button" class="btn btn-soft" id="pvRetry" hidden>重新準備</button>';
     box.appendChild(ov); const sm = ov.querySelector('#pvPrepS'), rt = ov.querySelector('#pvRetry'); let tm = 0, t0 = 0, auto = false;
+    /* [S10] 預覽還沒畫好之前，「開始」鈕鎖住並寫「Ping 準備中…」，畫好（再等兩個畫面讓瀏覽器真的畫出來）才放開；最多鎖 8 秒，避免永遠進不去 */
+    const jb = document.getElementById('btnJoin'), JB0 = jb ? jb.textContent : '開始';
+    const gate = on => { if (!jb) return; jb.disabled = !!on; jb.classList.toggle('pv-wait', !!on); jb.textContent = on ? 'Ping 準備中…' : JB0; };
+    const kick = () => { const jp = document.getElementById('jp2'); if (!jp) return; jp.style.opacity = '.999'; requestAnimationFrame(() => { jp.style.opacity = ''; }); };   /* 手機瀏覽器偶爾下半頁沒畫出來：輕推一下逼它重畫 */
     const stop = () => { clearInterval(tm); tm = 0; ov.hidden = true; rt.hidden = true; };
     function watch() {
-      stop(); window.__pvDrawn = 0; t0 = Date.now(); auto = false; sm.textContent = '通常幾秒就好'; try { window.__pvRedraw && window.__pvRedraw(); } catch (x) {}
+      stop(); gate(true); window.__pvDrawn = 0; t0 = Date.now(); auto = false; sm.textContent = '通常幾秒就好'; try { window.__pvRedraw && window.__pvRedraw(); } catch (x) {}
       tm = setInterval(() => {
-        const jp = document.getElementById('jp2'); if (S.screen !== 'join' || !jp || jp.hidden) { stop(); return; }
-        if (window.__pvDrawn) { stop(); return; }
-        const dt = Date.now() - t0; if (dt > 700) ov.hidden = false;
+        const jp = document.getElementById('jp2'); if (S.screen !== 'join' || !jp || jp.hidden) { stop(); gate(false); return; }
+        const dt = Date.now() - t0; kick();
+        if (window.__pvDrawn) { stop(); requestAnimationFrame(() => requestAnimationFrame(() => { kick(); gate(false); })); return; }
+        if (dt > 8000) gate(false);
+        if (dt > 700) ov.hidden = false;
         if (dt > 4000 && !auto) { auto = true; try { window.__pvReload && window.__pvReload(); } catch (x) {} rt.hidden = false; sm.textContent = '正在重新準備，不用離開這頁'; }
         if (dt > 10000) sm.textContent = '網路比較慢，也可以先按下面的「再玩一次」直接開始';
       }, 250);
