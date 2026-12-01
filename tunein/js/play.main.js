@@ -511,7 +511,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       '<g class="npc l-house" id="npc0" role="button" tabindex="0" aria-label="小葵 Ping" style="transform:translate(40px,200px)"><circle class="ear" r="17"/><circle r="24" fill="transparent"/><use href="#i-sprite" x="-12" y="-12" width="24" height="24" style="color:var(--c)"/></g>' +
       '<g class="op l-market" id="op1" data-f="1" role="button" tabindex="0" aria-label="小檸" style="transform:translate(60px,196px)"><circle class="frr" r="19"/><circle r="24" fill="transparent"/><use href="#i-sprite" x="-12" y="-12" width="24" height="24" style="color:var(--h-market)"/><text class="opn" y="26">小檸</text></g>' +
       '<g class="op l-river" id="op2" data-f="2" role="button" tabindex="0" aria-label="阿藍" style="transform:translate(236px,196px)"><circle class="frr" r="19"/><circle r="24" fill="transparent"/><use href="#i-sprite" x="-12" y="-12" width="24" height="24" style="color:var(--h-river)"/><text class="opn" y="26">阿藍</text></g>' +
-      '<g id="me" style="transform:translate(' + ME0.x + 'px,' + ME0.y + 'px)"><circle class="halo" r="20"/><use href="#i-sprite" x="-15" y="-15" width="30" height="30" style="color:var(--h-' + ME + ')"/></g></svg><button class="camb" id="camBtn" type="button">看全景</button><iframe id="uFrame" title="Unity 遊戲即時畫面" hidden></iframe><div class="uq" id="uq" hidden></div><div class="dpad" id="dpad" hidden><div class="dgrp"><button type="button" class="dk" data-k="l" aria-label="向左轉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="dk" data-k="r" aria-label="向右轉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="dcap">轉身</span></div><div class="dgrp"><button type="button" class="dk" data-k="b" aria-label="後退"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="dk" data-k="f" aria-label="前進"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="dcap">後退／前進</span></div><div class="joy" id="joy" role="application" aria-label="移動搖桿：往上走、往下退、左右轉身"><i class="ja u">▲</i><i class="ja d">▼</i><i class="ja l">◀</i><i class="ja r">▶</i><i class="joy-n"></i></div></div><div class="camarr" id="camArr" hidden></div>';
+      '<g id="me" style="transform:translate(' + ME0.x + 'px,' + ME0.y + 'px)"><circle class="halo" r="20"/><use href="#i-sprite" x="-15" y="-15" width="30" height="30" style="color:var(--h-' + ME + ')"/></g></svg><button class="camb" id="camBtn" type="button">看全景</button><iframe id="uFrame" title="Unity 遊戲即時畫面" hidden></iframe><div class="uq" id="uq" hidden></div><div class="dpad" id="dpad" hidden><div class="dgrp"><button type="button" class="dk" data-k="l" aria-label="向左轉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="dk" data-k="r" aria-label="向右轉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="dcap">轉身</span></div><div class="dgrp"><button type="button" class="dk" data-k="b" aria-label="後退"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="dk" data-k="f" aria-label="前進"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="dcap">後退／前進</span></div></div><div class="camarr" id="camArr" hidden></div>';
     $('#mapWrap').classList.add('hasseg'); netUi();
     $('#mapWrap').addEventListener('click', e => {
       if (S.screen !== 'explore' || S.view !== 'map') return;
@@ -1969,19 +1969,6 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 動作鍵：鎖定／確認／返回（Unity 裡 Ping 站定後用耳朵偵測；鎖定後上下鍵＝對焦、左右鍵＝微調視線） */
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#dpad .ak'); if (!b) return; e.preventDefault(); const k = b.getAttribute('data-a'); CTL[k]++; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 160); if (uMode === 1) ctlSend(); });
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#dpad')) e.preventDefault(); });
-  /* [S17] 直拿搖桿：左下一顆圓形搖桿取代四顆方向鍵（上＝前進、下＝後退、左右＝轉身），平常半透明不擋畫面。最後仍呼叫 ctlHold，送給伺服器／小鎮的指令格式不變。橫拿不顯示（CSS 控制），維持原本方向鍵。 */
-  function joyOn() { const j = $('#joy'); return !!j && j.getBoundingClientRect().width > 20; }
-  (function () {
-    let jp = null, jx = 0, jy = 0; const R = 46;
-    const jk = (dx, dy) => { const nx = dx / R, ny = dy / R; ctlHold('f', ny < -.3); ctlHold('b', ny > .3); ctlHold('l', nx < -.4); ctlHold('r', nx > .4); };
-    const jn = (dx, dy) => { const n = $('#joy .joy-n'); if (n) { n.style.setProperty('--jx', dx + 'px'); n.style.setProperty('--jy', dy + 'px'); } };
-    function jm(e) { let dx = e.clientX - jx, dy = e.clientY - jy; const m = Math.hypot(dx, dy); if (m > R) { dx *= R / m; dy *= R / m; } jn(dx, dy); jk(dx, dy); }
-    function je() { jp = null; jn(0, 0); jk(0, 0); const j = $('#joy'); if (j) j.classList.remove('on'); }
-    document.addEventListener('pointerdown', e => { const j = e.target.closest && e.target.closest('#joy'); if (!j || jp !== null) return; e.preventDefault(); jp = e.pointerId; try { j.setPointerCapture(jp); } catch (x) {} const r = j.getBoundingClientRect(); jx = r.left + r.width / 2; jy = r.top + r.height / 2; j.classList.add('on'); jm(e); });
-    document.addEventListener('pointermove', e => { if (e.pointerId === jp) jm(e); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => document.addEventListener(t, e => { if (e.pointerId === jp) je(); }));
-    window.addEventListener('blur', () => { if (jp !== null) je(); });
-  })();
   window.addEventListener('blur', ctlStop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) ctlStop(); });
   /* 保險：手指全部離開螢幕（或被系統手勢打斷）時，一定把所有方向鍵放開，避免按鍵卡在『按住』 */
@@ -2037,10 +2024,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   let coEl = null, coN = null, klEl = null;
   function tutKeys(on) {   /* [P125] 教學步驟 1：標籤直接貼在兩組按鍵上方（左＝轉身，右＝前進／後退），不再用一段字解釋 */
     if (!on) { if (klEl) klEl.forEach(e => { e.hidden = true; }); return; }
-    const jo = joyOn(), gs = $$('#dpad .dgrp'); if (!jo && gs.length < 2) return;
-    if (!klEl) { klEl = ['轉身', '前進／後退', '上下走路　左右轉身'].map(t => { const e = document.createElement('div'); e.className = 'sdx-kl'; e.textContent = t; e.hidden = true; document.body.appendChild(e); return e; }); }
-    if (jo) { klEl[0].hidden = true; klEl[1].hidden = true; const jr = $('#joy').getBoundingClientRect(), e = klEl[2]; e.style.left = Math.max(80, jr.left + jr.width / 2) + 'px'; e.style.top = (jr.top - 12) + 'px'; e.hidden = false; return; }
-    klEl[2].hidden = true;
+    const gs = $$('#dpad .dgrp'); if (gs.length < 2) return;
+    if (!klEl) { klEl = ['轉身', '前進／後退'].map(t => { const e = document.createElement('div'); e.className = 'sdx-kl'; e.textContent = t; e.hidden = true; document.body.appendChild(e); return e; }); }
     gs.forEach((g, k) => { const r = g.getBoundingClientRect(), e = klEl[k]; if (!e || r.width < 20) { if (e) e.hidden = true; return; } e.style.left = (r.left + r.width / 2) + 'px'; e.style.top = (r.top - 12) + 'px'; e.hidden = false; });
   }
   function tutCoach(i) {
@@ -2048,9 +2033,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!show) { if (coEl) coEl.hidden = true; coN = null; return; }
     if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span>'; document.body.appendChild(coEl); }
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
-    if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(i === 1 && joyOn() ? '用搖桿走走看' : TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
+    if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }
-    { const dg = i === 1 ? (joyOn() ? $('#joy') : $('#dpad .dgrp')) : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.top = (dr && dr.top > 120 ? dr.top - 74 : r.top + 96) + 'px'; } coEl.style.maxWidth = (r.width - 32) + 'px'; coEl.hidden = false;
+    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.top = (dr && dr.top > 120 ? dr.top - 74 : r.top + 96) + 'px'; } coEl.style.maxWidth = (r.width - 32) + 'px'; coEl.hidden = false;
   }
   /* [P55] 教學種花步驟：小鳥在哪裡——畫面內＝小鳥頭上出現標籤；畫面外＝邊緣出現方向提示 */
   let bdEl = null, bdOn = false;

@@ -2186,31 +2186,3 @@ body.talkon #uq [data-r]{display:none}
 #iab .iab-x{width:36px;padding:0;background:rgba(58,42,74,.08);color:#3a2a4a}
 body.ufull #iab{display:none}
 @media (orientation:landscape) and (max-height:520px){#iab{font-size:13px;padding:5px 6px 5px 12px;top:auto;left:auto;right:12px;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:none;max-width:calc(100vw - 24px - 220px)}#iab button{min-height:32px}}
-
-
-/* ═════ [S17] 直拿（手機）重新設計：小鎮畫面滿版，左下一顆搖桿取代四顆方向鍵，平常半透明不擋畫面；任務條、探測器鈕浮在上面。橫拿與平板不受影響 ═════ */
-.joy{display:none}
-@media (orientation:portrait) and (max-width:600px){
-  body.ufull{padding:0 !important;background:#111111}
-  body.ufull #app{max-width:none !important;width:100%}
-  body.ufull header.top{display:none !important}
-  body.ufull main{padding:0 !important;gap:0 !important;overflow:hidden}
-  body.ufull #s-explore:not([hidden]){display:block;position:relative}
-  body.ufull #mapWrap,body.ufull #mapWrap.ufull{position:relative;display:block;border:0 !important;border-radius:0 !important;box-shadow:none !important;overflow:hidden;background:#111111}
-  body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{width:100% !important;max-width:none !important;height:var(--vh,100svh) !important;aspect-ratio:auto !important;border-radius:0 !important}
-  body.ufull .guide{position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:6;width:calc(100% - 24px);max-width:420px;min-width:0;padding:6px 14px;box-shadow:0 2px 10px rgba(17,17,17,.25)}
-  body.ufull .uq{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;height:auto;min-height:40px;border-radius:20px;padding:6px 16px;background:rgba(255,249,243,.92)}
-  body.ufull #mapWrap .dpad{position:fixed;left:0;right:0;top:0;bottom:0;display:block;padding:0;border:0;background:transparent;pointer-events:none;z-index:5}
-  body.ufull #mapWrap .dpad[hidden]{display:none}
-  body.ufull .dgrp,body.ufull .dact{display:none !important}
-  body.ufull .dockbar{position:fixed;right:12px;top:calc(8px + env(safe-area-inset-top,0px));z-index:6;width:132px;padding:0}
-  body.ufull #btnMain{min-height:44px;font-size:16px}
-  body.ufull .joy{display:block;position:fixed;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:128px;height:128px;border-radius:50%;background:rgba(255,249,243,.2);border:2px solid rgba(255,249,243,.6);pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;z-index:5}
-  body.ufull .joy.on{background:rgba(255,249,243,.32);border-color:rgba(255,249,243,.9)}
-  .joy .ja{position:absolute;font-style:normal;font-size:11px;line-height:1;color:rgba(255,249,243,.85);pointer-events:none}
-  .joy .ja.u{top:7px;left:50%;transform:translateX(-50%)}
-  .joy .ja.d{bottom:7px;left:50%;transform:translateX(-50%)}
-  .joy .ja.l{left:8px;top:50%;transform:translateY(-50%)}
-  .joy .ja.r{right:8px;top:50%;transform:translateY(-50%)}
-  .joy .joy-n{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,249,243,.95);box-shadow:0 3px 10px rgba(62,42,90,.32);transform:translate(var(--jx,0px),var(--jy,0px));transition:transform .08s ease-out;pointer-events:none}
-}
