@@ -1364,7 +1364,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const br = document.getElementById('bandRow'); if (br) { br.style.left = 'auto'; br.style.right = Math.max(6, innerWidth - r.right + 10) + 'px'; br.style.top = (r.top + r.height * .34) + 'px'; }
     document.body.classList.toggle('talkon', !!($('#t3talk') && !$('#t3talk').hidden));
     try { placeTalk(); } catch (e) {}
-    { const uq = $('#uq'); if (uq && matchMedia('(orientation:portrait) and (max-width:600px)').matches) { uq.style.left = (r.left + r.width / 2) + 'px'; uq.style.top = (r.bottom - 44) + 'px'; } }   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
+    { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; uq.style.top = (r.bottom - 44) + 'px'; uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   setInterval(() => { try { cdRender(); placeHud(); } catch (e) {} }, 500);
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
@@ -1665,7 +1665,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function fcOk() { return U.m === 1 && S.started && !S.ended && document.body.classList.contains('ufull') && !document.body.classList.contains('tut') && !document.body.classList.contains('cine') && !(typeof TN !== 'undefined' && TN.on) && !(typeof TR !== 'undefined' && TR.open); }
   function fcEl() { if (FC.el) return FC.el; const el = document.createElement('div'); el.id = 'flwCard'; el.hidden = true; document.body.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fcAct(b.getAttribute('data-a'), b.getAttribute('data-k')); }); return (FC.el = el); }
-  function fcPlace() { const f = $('#uFrame'), el = FC.el; if (!f || !el) return; const r = f.getBoundingClientRect(); if (r.width < 40) return; el.style.left = (r.left + 16) + 'px'; el.style.width = (r.width - 32) + 'px'; el.style.bottom = 'auto'; el.style.top = Math.round(r.top + 104) + 'px'; }   /* [P89] 小卡放畫面上方（原本在下方會蓋住 Ping 與方向鍵）：熱鬧度膠囊下方、不擋角色 */
+  function fcPlace() { const f = $('#uFrame'), el = FC.el; if (!f || !el) return; const r = f.getBoundingClientRect(); if (r.width < 40) return; el.style.left = (r.left + 16) + 'px'; el.style.width = (r.width - 32) + 'px'; if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { el.style.top = 'auto'; el.style.bottom = Math.round(innerHeight - r.bottom + 8) + 'px'; } else { el.style.bottom = 'auto'; el.style.top = Math.round(r.top + 104) + 'px'; } }   /* [S20] 直拿：好友小卡貼場景底部，不蓋方向鍵 */   /* [P89] 小卡放畫面上方（原本在下方會蓋住 Ping 與方向鍵）：熱鬧度膠囊下方、不擋角色 */
   function fcRender() {
     const el = fcEl(), c = FC.cur; if (c && c.mine && !FC.open) { el.hidden = true; return; }   /* [P106] 自己剛種的花不再自動彈出小卡（和署名、提示疊在一起） */
     if (!c || c.id < 0 || !fcOk()) { if (!c || c.id < 0) { FC.t0 = 0; FC.id0 = null; FC.gone = false; } el.hidden = true; return; }

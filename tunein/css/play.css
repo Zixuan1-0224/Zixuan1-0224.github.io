@@ -2224,11 +2224,13 @@ body.ufull #iab{display:none}
   body.ufull #dockbar>#guide .tkb,body.ufull #dockbar>#guide .tkb[data-open="q"]{width:42px !important;min-width:42px !important;height:42px !important;padding:0 !important;border-radius:50% !important;justify-content:center;background:rgba(255,249,243,.96) !important;box-shadow:0 2px 8px rgba(17,17,17,.22) !important}
   body.ufull #dockbar>#guide .tkb[data-open="q"]::before{content:none !important}
   body.ufull #dockbar>#guide .tkb svg{width:22px;height:22px}
-  body.ufull #mapWrap .dpad{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) !important;gap:4px !important}
+  body.ufull #mapWrap .dpad{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) !important;gap:4px !important}
   body.ufull #mapWrap .dpad .dgrp{gap:6px;min-width:0}
   body.ufull #mapWrap .dpad .dk{min-width:0 !important;padding:0 !important}
   body.ufull #mapWrap .dpad .dgrp:nth-of-type(1){grid-column:1}
   body.ufull #mapWrap .dpad .dgrp:nth-of-type(2){grid-column:3}
   body.ufull #mapWrap .dk{height:56px !important}
-  body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{height:calc(var(--vh,100svh) - 295px) !important}
+  body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{height:calc(var(--vh,100svh) - 272px) !important}
+  body.ufull #runBtn{width:56px !important;height:56px !important}
+  body.ufull #dockbar>#guide{min-height:40px !important}
 }
