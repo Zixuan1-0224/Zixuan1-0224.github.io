@@ -2276,3 +2276,9 @@ body.ufull #iab{display:none}
   body.ufull #runBtn,body.ufull #mapWrap .dpad,body.ufull #mapWrap .dpad .dk{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:none !important}
   body.ufull #runBtn{will-change:auto}
 }
+
+
+/* ═════ [S24] 圖鑑／好友鈕位置由 CSS 變數決定（不被任務列重畫洗掉）；內容更新不改位置 ═════ */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull #dockbar>#guide .tk-top{position:fixed !important;left:auto !important;right:var(--tkR,12px) !important;top:var(--tkT,56px) !important;transform:none !important;transition:none !important;animation:none !important}
+}
