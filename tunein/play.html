@@ -45,7 +45,7 @@
   </defs>
 </svg>
 
-<div id="verTag" aria-hidden="true">v166</div>
+<div id="verTag" aria-hidden="true">v167</div>
 <div id="app">
   <header class="top" id="top" hidden>
     <button class="icon-btn" id="btnBack" type="button" aria-label="回小鎮" hidden><svg aria-hidden="true"><use href="#i-back"/></svg></button>
@@ -181,7 +181,7 @@
 <div id="fx" aria-hidden="true"></div>
 <div id="live" class="sr" aria-live="polite"></div>
 
-<script>(function(){var CUR=166;function chk(){try{fetch('ver.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(!j||!(j.v>CUR))return;var k='tunein_rl',last=0;try{last=+sessionStorage.getItem(k)||0}catch(e){}if(last>=j.v)return;try{sessionStorage.setItem(k,j.v)}catch(e){}var go=function(){location.reload()};if(window.caches&&caches.keys){caches.keys().then(function(ks){return Promise.all(ks.filter(function(x){return x.indexOf('tunein-')===0&&x.indexOf('assets')<0}).map(function(x){return caches.delete(x)}))}).then(go,go)}else go()}).catch(function(){})}catch(e){}}chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})()</script>
+<script>(function(){var CUR=167;function chk(){try{fetch('ver.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(!j||!(j.v>CUR))return;var k='tunein_rl',last=0;try{last=+sessionStorage.getItem(k)||0}catch(e){}if(last>=j.v)return;try{sessionStorage.setItem(k,j.v)}catch(e){}var go=function(){location.reload()};if(window.caches&&caches.keys){caches.keys().then(function(ks){return Promise.all(ks.filter(function(x){return x.indexOf('tunein-')===0&&x.indexOf('assets')<0}).map(function(x){return caches.delete(x)}))}).then(go,go)}else go()}).catch(function(){})}catch(e){}}chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})()</script>
 <script>try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/tunein/sw.js',{scope:'/tunein/',updateViaCache:'none'}).catch(function(){})}catch(e){}</script>
 <script>(function(){var d=document,r=d.documentElement,q=0;function vh(){q=0;try{r.style.setProperty('--vh',innerHeight+'px')}catch(e){}}function sch(){if(!q)q=requestAnimationFrame(vh)}vh();addEventListener('resize',sch);addEventListener('orientationchange',function(){setTimeout(vh,250)});if(window.visualViewport)visualViewport.addEventListener('resize',sch);
 var ua=navigator.userAgent||'';if(!/Line\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|KAKAOTALK|Twitter|TikTok|musical_ly|Bytedance|Threads|Messenger/i.test(ua))return;try{if(sessionStorage.getItem('tunein_iab')==='1')return}catch(e){}
@@ -191,7 +191,7 @@ if(d.body)show();else d.addEventListener('DOMContentLoaded',show)})()</script>
 <script>try{var __o=JSON.parse(localStorage.getItem('tunein.sess')||'null');if(__o&&__o.pid&&__o.roundEnd-Date.now()>3000)document.documentElement.classList.add('resuming')}catch(e){}</script>
 <script src="js/match.js?v=1"></script>
 <script src="config.js"></script>
-<script src="js/play.main.js?v=166"></script>
+<script src="js/play.main.js?v=167"></script>
 
 
 

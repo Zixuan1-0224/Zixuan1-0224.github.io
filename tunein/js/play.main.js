@@ -1364,6 +1364,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const br = document.getElementById('bandRow'); if (br) { br.style.left = 'auto'; br.style.right = Math.max(6, innerWidth - r.right + 10) + 'px'; br.style.top = (r.top + r.height * .34) + 'px'; }
     document.body.classList.toggle('talkon', !!($('#t3talk') && !$('#t3talk').hidden));
     try { placeTalk(); } catch (e) {}
+    { const uq = $('#uq'); if (uq && matchMedia('(orientation:portrait) and (max-width:600px)').matches) { uq.style.left = (r.left + r.width / 2) + 'px'; uq.style.top = (r.bottom - 44) + 'px'; } }   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   setInterval(() => { try { cdRender(); placeHud(); } catch (e) {} }, 500);
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
