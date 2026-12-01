@@ -2245,3 +2245,19 @@ body.ufull #iab{display:none}
   body.ufull #mapWrap .dpad .dk{box-sizing:border-box;width:100% !important;min-width:0 !important;max-width:none !important;height:56px !important;margin:0 !important}
   body.ufull #t3talk.t3card:not([hidden]){animation:none !important}
 }
+
+
+/* ═════ [S22] 直拿：上排對齊（左右內縮一致 12px、同高 32px、同字級）＋圖鑑鈕置中對齊＋任務列文字置中 ═════ */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull #t3hud{left:12px !important;top:8px !important;max-width:calc(100% - 140px)}
+  body.ufull #t3hud .t3row{gap:6px}
+  body.ufull #t3hud .t3p{height:32px;box-sizing:border-box;padding:0 12px 0 10px !important;font-size:15px !important;line-height:1;gap:6px}
+  body.ufull #t3hud .t3p .t3n{font-size:13px;padding:2px 7px}
+  body.ufull #dockbar>#guide .tk-top{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 !important}
+  body.ufull #dockbar>#guide .tkb{display:grid !important;place-items:center;width:40px !important;min-width:40px !important;height:40px !important;padding:0 !important}
+  body.ufull #dockbar>#guide .tkb svg{display:block;margin:0 !important}
+  body.ufull #dockbar>#guide{justify-content:center !important;text-align:center}
+  body.ufull #dockbar>#guide .tk-main,body.ufull #dockbar>#guide .tk-main>div{justify-content:center;text-align:center}
+  body.ufull #dockbar>#guide .tk-h{font-size:18px !important;font-weight:800}
+  body.ufull #dockbar>#guide .tk-p{font-size:14px !important;flex:0 1 auto}
+}

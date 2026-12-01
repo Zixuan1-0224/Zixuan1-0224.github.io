@@ -1364,6 +1364,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const br = document.getElementById('bandRow'); if (br) { br.style.left = 'auto'; br.style.right = Math.max(6, innerWidth - r.right + 10) + 'px'; br.style.top = (r.top + r.height * .34) + 'px'; }
     document.body.classList.toggle('talkon', !!($('#t3talk') && !$('#t3talk').hidden));
     try { placeTalk(); } catch (e) {}
+    { const tt = document.querySelector('#guide .tk-top'); if (tt && matchMedia('(orientation:portrait) and (max-width:600px)').matches) { tt.style.left = 'auto'; tt.style.right = (innerWidth - r.right + 12) + 'px'; tt.style.top = Math.round(r.top + 8 + 32 + 8) + 'px'; } }   /* [S22] 圖鑑／好友鈕：右緣與倒數膠囊對齊（12px 內縮），在其正下方 8px */
     { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; { const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null; uq.style.top = ((dq && dq.top > r.top + 100 ? dq.top : r.bottom) - 44) + 'px'; } uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   setInterval(() => { try { cdRender(); placeHud(); } catch (e) {} }, 500);
