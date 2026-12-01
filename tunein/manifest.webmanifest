@@ -4,7 +4,7 @@
  "start_url": "./play.html",
  "scope": "./",
  "display": "standalone",
- "orientation": "any",
+ "orientation": "portrait",
  "background_color": "#F8F3EC",
  "theme_color": "#F8F3EC",
  "lang": "zh-TW",
