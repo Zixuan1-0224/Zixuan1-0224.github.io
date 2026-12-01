@@ -2234,3 +2234,14 @@ body.ufull #iab{display:none}
   body.ufull #runBtn{width:56px !important;height:56px !important}
   body.ufull #dockbar>#guide{min-height:40px !important}
 }
+
+
+/* ═════ [S21] 直拿方向鍵列：四顆鍵等寬、左右對稱、走路鈕正中央；對話鈕不做進場動畫（避免閃） ═════ */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull #mapWrap .dpad{box-sizing:border-box !important;width:100% !important;max-width:100% !important;margin:0 !important;padding:8px 14px 10px !important;overflow:hidden;display:grid !important;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) !important;column-gap:0 !important;justify-items:stretch}
+  body.ufull #mapWrap .dpad .dgrp{box-sizing:border-box;width:100% !important;min-width:0 !important;margin:0 !important;padding:0 !important;display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:8px !important}
+  body.ufull #mapWrap .dpad .dgrp:first-child{grid-column:1 !important;padding-right:6px !important}
+  body.ufull #mapWrap .dpad .dgrp:last-child{grid-column:3 !important;padding-left:6px !important}
+  body.ufull #mapWrap .dpad .dk{box-sizing:border-box;width:100% !important;min-width:0 !important;max-width:none !important;height:56px !important;margin:0 !important}
+  body.ufull #t3talk.t3card:not([hidden]){animation:none !important}
+}
