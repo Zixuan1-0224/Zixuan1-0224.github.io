@@ -2261,3 +2261,18 @@ body.ufull #iab{display:none}
   body.ufull #dockbar>#guide .tk-h{font-size:18px !important;font-weight:800}
   body.ufull #dockbar>#guide .tk-p{font-size:14px !important;flex:0 1 auto}
 }
+
+
+/* ═════ [S23] 直拿：下方大按鈕文字排版一致、奔跑鈕不跳不閃 ═════ */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{flex-direction:row !important;gap:8px}
+  body.ufull .dockbar #seedTray .sdx-go.big .dl-n{margin-left:0 !important}
+  body.ufull .dockbar #btnDet .dl-t,body.ufull .dockbar #seedTray .sdx-go.big .dl-t{font-size:19px !important;font-weight:800 !important;line-height:1.1;gap:8px}
+  body.ufull .dockbar #btnDet:has(.dl-s){flex-direction:column !important;gap:3px !important}
+  body.ufull .dockbar #btnDet .dl-s{font-size:13px !important;line-height:1}
+  body.ufull #dockbar>#guide .tk-h{font-weight:800 !important;color:#3E2A5A !important}
+  body.ufull #dockbar>#guide .tk-p{font-weight:600 !important}
+  body.ufull #runBtn.on{animation:none !important}
+  body.ufull #runBtn,body.ufull #mapWrap .dpad,body.ufull #mapWrap .dpad .dk{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:none !important}
+  body.ufull #runBtn{will-change:auto}
+}
