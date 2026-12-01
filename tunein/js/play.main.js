@@ -1360,7 +1360,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { const IN = 12, T0 = r.top + 8, mn = document.getElementById('myName'), ch = document.getElementById('chip');   /* [P131] 畫面上緣同一列：名字（左）／進度點（中）／倒數（右），左右邊距統一 12px */
       if (mn && !mn.hidden) { mn.style.position = 'fixed'; mn.style.left = (r.left + IN) + 'px'; mn.style.top = T0 + 'px'; mn.style.right = 'auto'; mn.style.margin = '0'; mn.style.zIndex = 6; }
       if (ch) { ch.style.top = T0 + 'px'; ch.style.right = (innerWidth - r.right + IN) + 'px'; ch.style.left = 'auto'; } }
-    { const rb = runBtn(), on = U.m === 1 && S.started && !S.ended && S.screen === 'explore' && !bdOn && !CINE.on && !(typeof tutActive === 'function' && tutActive()); if (rb.hidden === on) rb.hidden = !on; rb.style.left = (r.left + 12) + 'px'; rb.style.top = (r.bottom - 150) + 'px'; }
+    { const rb = runBtn(), on = U.m === 1 && S.started && !S.ended && S.screen === 'explore' && !bdOn && !CINE.on && !(typeof tutActive === 'function' && tutActive()); if (rb.hidden === on) rb.hidden = !on; const dpr = $('#dpad'), pm = matchMedia('(orientation:portrait) and (max-width:600px)').matches, dq = dpr && pm ? dpr.getBoundingClientRect() : null; if (dq && dq.width > 40 && dq.height > 20) { rb.style.left = (dq.left + dq.width / 2 - rb.offsetWidth / 2) + 'px'; rb.style.top = (dq.top + dq.height / 2 - rb.offsetHeight / 2) + 'px'; } else { rb.style.left = (r.left + 12) + 'px'; rb.style.top = (r.bottom - 150) + 'px'; } }   /* [S19] 直拿：走路鈕併入方向鍵列中間，小鎮畫面上不再有按鈕 */
     const br = document.getElementById('bandRow'); if (br) { br.style.left = 'auto'; br.style.right = Math.max(6, innerWidth - r.right + 10) + 'px'; br.style.top = (r.top + r.height * .34) + 'px'; }
     document.body.classList.toggle('talkon', !!($('#t3talk') && !$('#t3talk').hidden));
     try { placeTalk(); } catch (e) {}
@@ -1946,7 +1946,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const d = e.data; if (!d || d.tunein !== 'hud') return;
     let hb = $('#t3hud'); if (!hb) { hb = document.createElement('div'); hb.id = 't3hud'; const w = $('#mapWrap'); if (!w) return; w.appendChild(hb); }
     const pill = (p, you) => '<span class="t3p"><i style="background:' + escH(p.c || '#F3AAB1') + '"></i>' + escH(p.n) + (you ? '<em>你</em>' : '') + '</span>';
-    const names = []; if (d.me && d.me.n) names.push(pill(d.me, true)); (d.others || []).slice(0, 3).forEach(p => names.push(pill(p, false))); if ((d.others || []).length > 3) names.push('<span class="t3p">+' + ((d.others || []).length - 3) + '</span>');
+    const names = [], oth = d.others || [];   /* [S19] 我的名字＋其他玩家人數合成一顆「ZZ 你 ＋1」，上排少一個標籤 */
+    if (d.me && d.me.n) names.push('<span class="t3p"><i style="background:' + escH(d.me.c || '#F3AAB1') + '"></i>' + escH(d.me.n) + '<em>你</em>' + (oth.length ? '<b class="t3n">＋' + oth.length + '</b>' : '') + '</span>'); else oth.slice(0, 3).forEach(p => names.push(pill(p, false)));
     hb.innerHTML = (names.length ? '<div class="t3row">' + names.join('') + '</div>' : '') + (d.blip ? '<div class="t3say"><b>Blip</b>' + escH(d.blip) + '</div>' : '') + (d.npc && d.npc.text ? '<div class="t3say"><b>' + escH(d.npc.who) + '</b>' + escH(d.npc.text) + '</div>' : '');
     hb.hidden = !hb.innerHTML;
   });
