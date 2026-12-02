@@ -1291,7 +1291,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { const b = $('#t3talk'); if (b) b.hidden = true; } catch (x) {}
     /* [S54] 再玩一次：上一輪的合奏／計時／過場全部收乾淨；輪詢先靜音 3 秒，避免舊的花園資料又把合奏層叫回來 */
     try { clearTimeout(S.endTm); S.ending = false; const e = $('#endBeat'); if (e) e.remove(); } catch (x) {}
-    try { ENS.tier = 0; ENS.nextB = 0; ENS.nextQ = 0; ENS.on = false; if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setValueAtTime(0.0001, AC.currentTime); setTimeout(() => { try { ENS.out.gain.setTargetAtTime(.38 * (1 - .95 * ((typeof PFX !== 'undefined' && PFX.v) || 0)), AC.currentTime, .4); } catch (x2) {} }, 1200); } } catch (x) {}
+    try { ENS.tier = 0; ENS.nextB = 0; ENS.nextQ = 0; ENS.on = false; ENS.act = null; ENS.sig = ''; if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setValueAtTime(0.0001, AC.currentTime); setTimeout(() => { try { ENS.out.gain.setTargetAtTime(.38 * (1 - .95 * ((typeof PFX !== 'undefined' && PFX.v) || 0)), AC.currentTime, .4); } catch (x2) {} }, 1200); } } catch (x) {}
     try { window.__env = null; window.__envRaw = null; window.__fin = false; NET.gQuiet = Date.now() + 3000; } catch (x) {}
   }
   function startRound() {
@@ -1337,7 +1337,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (PLF.done) return; PLF.done = true; clearTimeout(PLF.tm); const now = ENS.tier, up = now > PLF.before;
     if (!PLF.el) { PLF.el = document.createElement('div'); PLF.el.className = 'sdx-pf'; PLF.el.setAttribute('role', 'status'); document.body.appendChild(PLF.el); }
     let dots = ''; for (let i = 0; i < 12; i++) dots += '<i class="' + (i < PLF.before ? 'on' : i < now ? 'on new' : '') + '"></i>';
-    PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>加入了「' + (LAYN[now - 1] || '新聲音') + '」' : '小鎮已經有這種聲音了<br>換一種來種，合奏會多一層') + '</p>';
+    PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>加入了「' + PLF.name + '」的聲部' : '小鎮已經有這種聲音了<br>換一種來種，合奏會多一層') + '</p>';
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.top = (r.top + 56) + 'px'; PLF.el.style.bottom = 'auto'; }
     PLF.el.classList.remove('in'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
@@ -1483,7 +1483,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=194&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=195&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1834,6 +1834,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     i = 0; if (str[0] === '[') i = 1; walk(seqInner(), 0, 1); return out;
   }
   const BP = 60000 / 104, BAR = BP * 4;
+  /* [S58] 種下什麼聲音，合奏就加那個聲音的聲部（以前是依「種了幾種」照順序加：種鳥叫卻顯示「樹的低音」）。沒有自己聲部的聲音，借最像的一個 */
+  const KL = { owl: 'tree', fire: 'soil', drop: 'grass', clock: 'mush', chime: 'petal', odd3: 'weed', bell: 'cloud', cricket: 'cri', chick: 'chk', wind: 'wnd', down4: 'whl', down5: 'dew', bird: 'bird', frog: 'frog', rain: 'rain', sea: 'sea', down1: 'dew', down2: 'tree', down3: 'whl', odd1: 'frog', odd2: 'wnd', odd4: 'petal', odd5: 'mush' };
   const ENL = [   // [層, 每小節四拍字串×4]
     ['tree', ['c2 ~ g2 ~', 'a1 ~ e2 ~', 'f2 ~ c3 ~', 'g1 ~ d2 ~']],
     ['soil', ['~ c4 ~ c4', '~ c4 ~ c4', '~ d4 ~ d4', '~ c4 g4 ~']],
@@ -1846,7 +1848,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     ['chk', ['~ ~ ~ c6', '~ e6 ~ ~', '~ ~ ~ g6', 'a6 ~ ~ ~']],
     ['wnd', ['g3,d4 ~ ~ ~', '~ ~ ~ ~', 'e3,b3 ~ ~ ~', '~ ~ ~ ~']],
     ['whl', ['c3 ~ ~ ~', '~ ~ ~ ~', 'g2 ~ ~ ~', '~ ~ ~ ~']],
-    ['dew', ['~ [c6 e6] ~ ~', '~ ~ ~ ~', '~ [d6 g6] ~ ~', '~ ~ ~ ~']]
+    ['dew', ['~ [c6 e6] ~ ~', '~ ~ ~ ~', '~ [d6 g6] ~ ~', '~ ~ ~ ~']],
+    /* [S58] 新增：鳥／青蛙／雨／海浪各一個聲部，全在同一個 C 五聲音階、同一個節拍裡，疊起來一定合 */
+    ['bird', ['~ [e6 g6] ~ ~', '~ ~ ~ ~', '~ [a6 g6] ~ ~', '~ ~ [e6 ~] ~']],
+    ['frog', ['c3 ~ ~ c3', '~ ~ ~ ~', 'g2 ~ ~ g2', '~ ~ ~ ~']],
+    ['rain', ['c6 ~ e6 ~', '~ g6 ~ c6', 'e6 ~ a6 ~', '~ g6 ~ e6']],
+    ['sea', ['e3,b3 ~ ~ ~', '~ ~ ~ ~', 'c3,g3 ~ ~ ~', '~ ~ ~ ~']]
   ].map(l => ({ id: l[0], bars: l[1].map(barEv) }));
   function ensVoice(id, t, f, dur) { f *= WXA.k;
     const o = AC.createOscillator(), g = AC.createGain(); let type = 'sine', v = .1, d = .2, f0 = f, ff = null;
@@ -1854,6 +1861,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     else if (id === 'grass') { v = .1; d = .08; f0 = f * .5; } else if (id === 'mush') { v = .12; d = .1; } else if (id === 'petal') { v = .07; d = .38; ff = 1900; }
     else if (id === 'weed') { v = .06; d = .07; f0 = f * .7; }
     else if (id === 'cri') { v = .05; d = .05; f0 = f * .8; } else if (id === 'chk') { v = .07; d = .06; f0 = f * .6; } else if (id === 'wnd') { type = 'triangle'; v = .05; d = .9; ff = 900; }
+    else if (id === 'bird') { v = .05; d = .14; f0 = f * 1.3; ff = 5200; } else if (id === 'frog') { v = .1; d = .13; f0 = f * .6; ff = 700; } else if (id === 'rain') { v = .035; d = .05; ff = 6500; } else if (id === 'sea') { type = 'triangle'; v = .05; d = 1.3; ff = 600; }
     else if (id === 'whl') { v = .12; d = .8; f0 = f * 1.2; ff = 520; } else if (id === 'dew') { v = .06; d = .32; ff = 4000; } else { v = .11; d = .2; }
     o.type = type; o.frequency.setValueAtTime(f0, t); if (f0 !== f) o.frequency.exponentialRampToValueAtTime(f, t + .04);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + d);
@@ -1867,13 +1875,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!ENS.wxT || Date.now() - ENS.wxT > 600) { ENS.wxT = Date.now(); try { WXA.tick(); } catch (e) {} }   /* [P129] 每 0.6 秒才算一次 */ /* [P100] PM2.5 越高聲音越悶，空氣乾淨就清澈 */
     const wall = Date.now(), acNow = AC.currentTime; let bi = Math.max(ENS.nextB || 0, Math.floor(wall / BAR));
     for (; bi * BAR < wall + 600; bi++) {
-      ENL.slice(0, ENS.tier).forEach(L => L.bars[bi % 4].forEach(e => { const t = acNow + (bi * BAR + e.at * BAR - wall) / 1000; if (t < acNow) return; e.notes.forEach(f => ensVoice(L.id, t, f, e.dur * BAR / 1000)); }));
+      (ENS.act ? ENL.filter(L => ENS.act.has(L.id)) : ENL.slice(0, ENS.tier)).forEach(L => L.bars[bi % 4].forEach(e => { const t = acNow + (bi * BAR + e.at * BAR - wall) / 1000; if (t < acNow) return; e.notes.forEach(f => ensVoice(L.id, t, f, e.dur * BAR / 1000)); }));
     }
     { const e = window.__env || {}; if ((e.qk || 0) > .02) for (let b2 = Math.max(ENS.nextQ || 0, Math.floor(wall / BAR)); b2 * BAR < wall + 600; b2++) { if (b2 % 4 === 0) { const t = acNow + (b2 * BAR - wall) / 1000; if (t >= acNow) ensVoice('tree', t, 130, .5); } ENS.nextQ = b2 + 1; } }   /* [P100] 台灣附近有地震：每 4 小節在小節頭多一個低低的「咚」 */
     ENS.nextB = bi;
   }
   function ensSync(g) {   // gardenSync 每次輪詢呼叫：層數變高時提醒一次
-    if (!g) return; const t = ensTier(g.kinds | 0); ENS.on = U.m === 1 && S.started && !S.ended;
+    if (!g) return; let t = ensTier(g.kinds | 0); ENS.on = U.m === 1 && S.started && !S.ended;
+    if (Array.isArray(g.ks)) { const a = new Set(g.ks.map(k => KL[k]).filter(Boolean)), sg = Array.from(a).sort().join(','); if (sg !== ENS.sig) { ENS.sig = sg; ENS.act = a; ENS.nextB = 0; } t = a.size; }   /* [S58] 伺服器有回報種了哪些聲音就照聲音加聲部（舊伺服器沒有 ks → 維持照順序） */
     if (t !== ENS.tier) { const up = t > ENS.tier; ENS.tier = t; ENS.nextB = 0; if (up && !PLF.done && Date.now() - PLF.t < 5000) setTimeout(plantFxShow, 300); }
     if (!ENS.tm) ENS.tm = setInterval(ensSched, 240);
   }
