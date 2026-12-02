@@ -909,6 +909,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   const LV = { on: false, iv: null, tgt: 50, v: 50, lock: false, hold: 0, mx: 0, ema: 0, nodes: null, loop: null, kind: null, quietMs: 0 };
   function stopLive() {
+    tuneNet(0);
     try { MT.stop(); setHear(null); $('#s-listen').classList.remove('sensed'); } catch (e) {}
     try { fishReset(); } catch (e) {} SING.on = false; if (LV.iv) clearInterval(LV.iv); LV.iv = null; if (LV.loop) clearInterval(LV.loop); LV.loop = null; LV.kind = null; try { SYNP.stop(); } catch (e) {}
     if (LV.nodes) { try { LV.nodes.n.stop(); } catch (e) {} LV.nodes = null; } if (LV.on) A.rec = null; LV.on = false;
@@ -916,7 +917,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function startLive() {
     stopLive(); LV.on = true; LV.lock = false; LV.hold = 0; LV.mx = 0; LV.ema = 0; LV.tgt = 50; LV.v = Math.random() < .5 ? 15 : 85; LV.quietMs = 0; A.rec = []; liveInit();
     LV.sensed = false; LV.senseUntil = 0; LV.lastHeard = 0; LV.openAt = Date.now(); LV.lowSince = 0; fishReset(); SING.on = false; SING.orig = null; SING.mine = null; SING.q = null; LV.hint = null;
-    $('#lRes').innerHTML = '<div class="tuner" id="tuner"><svg class="wv" viewBox="0 0 300 64" aria-hidden="true"><path id="wvp" class="idle" d="M0 32H300"/></svg>' +
+    $('#lRes').innerHTML = '<div class="tuner" id="tuner">' + tuneStageHTML('tstageL') + '<svg class="wv" viewBox="0 0 300 64" aria-hidden="true"><path id="wvp" class="idle" d="M0 32H300"/></svg>' +
       '<div class="gauge"><span class="gl">清楚度</span><span class="gt"><i id="gfill"></i><b></b></span></div>' +
       '<input class="tdial" id="ldial" type="range" min="0" max="100" value="' + LV.v + '" aria-label="調清楚的旋鈕"><div class="tdl"><span>低</span><span>高</span></div></div>';
     setL('搜尋中…', curWay() ? WAYS[curWay().way] : (A.mode === 'demo' ? '示範：點下面一個聲音，當作花的聲音' : '走到正在響的花旁邊'));
@@ -934,6 +935,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         try { sfx.note && sfx.note(); } catch (e) {}
       });
     }
+    tuneNet(1);
     LV.iv = setInterval(liveTick, 80);
   }
   function loopPlay(k) { if (LV.loop) clearInterval(LV.loop); LV.loop = null; SYNP.stop(); LV.kind = k; if (/^syn:/.test(k)) { SYNP.start(k); return; } play(k); LV.loop = setInterval(() => { if (LV.on && S.screen === 'listen') play(k); }, 3200); }
@@ -943,8 +945,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (act && cen > 0) LV.ema = LV.ema ? LV.ema * .85 + cen * .15 : cen;
     if (LV.ema) LV.tgt = Math.max(0, Math.min(100, (Math.log(Math.max(LV.ema, 100)) - Math.log(100)) / (Math.log(2000) - Math.log(100)) * 100));
     const k = MT.active() ? MT.k : (recent && LV.ema ? Math.max(0, 1 - Math.abs(LV.v - LV.tgt) / 28) : 0); LV.mx = Math.max(LV.mx, k);
-    if (!LV.lock && !(MT.active() && MT.gapHold)) { if (k > (MT.active() ? .7 : .85)) { LV.hold += 80; if (LV.hold >= (MT.active() ? 1000 : 700)) { LV.lock = true; LV.lockAt = Date.now(); LV.lowLock = 0; orbBurst(); sfx.note(); fishReset(); try { LV.hint = analyse((A.rec || []).slice(-60), 999); } catch (e) { LV.hint = null; } A.selfUntil = Date.now() + 1200; try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} } } else if (k < .5) LV.hold = 0; else LV.hold = Math.max(0, LV.hold - 40); }   // 抗抖動：要連續夠清楚 1 秒才鎖定；中間稍微掉一下不會整個歸零
-    if (LV.lock && MT.active() && !MT.paused) { if (MT.k < .3) { LV.lowLock = (LV.lowLock || 0) + 80; if (LV.lowLock > 5000) { LV.lock = false; LV.hold = 0; LV.lowLock = 0; sfx.oops(); } } else LV.lowLock = 0; }   // 防護：鎖定後聲音消失超過 5 秒，鎖定解除（不能鎖住之後離開還能收）
+    if (!LV.lock && !(MT.active() && MT.gapHold)) { if (k > (MT.active() ? .7 : .85)) { LV.hold += 80; if (LV.hold >= (MT.active() ? 1000 : 700)) { LV.lock = true; tuneNet(2); LV.lockAt = Date.now(); LV.lowLock = 0; orbBurst(); sfx.note(); fishReset(); try { LV.hint = analyse((A.rec || []).slice(-60), 999); } catch (e) { LV.hint = null; } A.selfUntil = Date.now() + 1200; try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} } } else if (k < .5) LV.hold = 0; else LV.hold = Math.max(0, LV.hold - 40); }   // 抗抖動：要連續夠清楚 1 秒才鎖定；中間稍微掉一下不會整個歸零
+    if (LV.lock && MT.active() && !MT.paused) { if (MT.k < .3) { LV.lowLock = (LV.lowLock || 0) + 80; if (LV.lowLock > 5000) { LV.lock = false; tuneNet(1); LV.hold = 0; LV.lowLock = 0; sfx.oops(); } } else LV.lowLock = 0; }   // 防護：鎖定後聲音消失超過 5 秒，鎖定解除（不能鎖住之後離開還能收）
     SYNP.tick(LV.lock, LV.lockAt); const kk = LV.lock ? 1 : k, now = Date.now(); fishTick(now); orbFx(kk, LV.sensed || LV.lock, now);
     if (LV.nodes) { LV.nodes.ng.gain.value = recent ? .02 + .05 * kk : .012; try { LV.nodes.o2.frequency.value = 588 + 98 * kk; } catch (e) {} }
     if (A.mode === 'demo') setHear(recent || LV.lock ? kk : null);
@@ -952,6 +954,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (recent && !LV.sensed) { LV.sensed = true; LV.senseUntil = now + 1400; sfx.note(); $('#s-listen').classList.add('sensed'); }
     if (LV.sensed && !LV.lock && now - LV.lastHeard > 4000) { LV.sensed = false; $('#s-listen').classList.remove('sensed'); }
     drawWave(recent || LV.lock ? kk : -1);
+    stageSet($('#tstageL'), recent || LV.lock ? kk : 0, LV.lock, (MT.on && A.mode === 'mic' && MT.paused) ? '按「開始搜尋」我就聽' : (!recent && !LV.lock) ? '在等聲音…' : '');
     const gf = $('#gfill'); if (gf) gf.style.width = (recent || LV.lock ? kk * 100 : 0) + '%';
     const bd = $('#btnDone'); bd.disabled = !LV.lock; bd.classList.toggle('ready', LV.lock); bd.classList.remove('bite'); bd.textContent = LV.lock ? '收下這個聲音' : '聽清楚才收得到';
     /* Blip 只在卡住時才說話：很久沒聽到聲音、或轉了很久還是模糊 */
@@ -1002,18 +1005,30 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function judge(c) { c.pending = false; c.name = c.clar < 2 ? '說不出來的聲音' : c.real; if (c.clar >= 2 && (/鳥/.test(c.real || '') || c.pitch === '高')) c.bird = 1; }   // 收到鳥聲：先收著，走到小鳥旁邊按「給小鳥」才會觸發（見 giveBird）
   const dots = c => '●'.repeat(c.clar || 0) + '○'.repeat(3 - (c.clar || 0));
+  /* ═════════ [S52] Blip 聽聲音：模糊→垂耳歪頭＋霧霧的，越清楚越挺、越清晰；三顆泡泡一顆一顆亮；鎖定時 Blip 跳一下（取代等化器條、波形、文字點點） ═════════ */
+  const TUNE_ST = { s: 0 };   /* [S52] 告訴伺服器「我正在調清晰」（0 沒在聽／1 在聽／2 鎖定）→ Unity 的 Blip 走過來陪聽 */
+  function tuneNet(v) { if (TUNE_ST.s === v) return; TUNE_ST.s = v; try { if (NET.on && NET.joined) netPost('/tune', { pid: NET.pid, s: v }); } catch (e) {} }
+  const tuneStageHTML = id => '<div class="tstage" id="' + id + '"><div class="tbubs" aria-hidden="true"><i></i><i></i><i></i></div>' + BLIP_FLAT('tblip2') + '<p class="tsay" data-say aria-live="polite">聽不清楚</p></div>';
+  function stageSet(el, k, lock, say) {
+    if (!el) return; k = Math.max(0, Math.min(1, k || 0));
+    const on = [k > .2, k > .5, k > .85];
+    el.querySelectorAll('.tbubs i').forEach((b, i) => { const f = lock || on[i]; if (f && !b.classList.contains('on')) { b.classList.add('on'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } else if (!f) b.classList.remove('on', 'pop'); });
+    const q = lock ? 0 : 1 - k; el.style.setProperty('--bl', (q * 3.2).toFixed(2) + 'px'); el.style.setProperty('--tl', (q * 7).toFixed(1) + 'deg');
+    if (lock !== el.classList.contains('lock')) el.classList.toggle('lock', lock);
+    const t = say || (lock ? '鎖定了！' : k > .85 ? '快好了，穩住' : k > .5 ? '漸漸清楚' : k > .2 ? '有點模糊' : '聽不清楚'), sp = el.querySelector('[data-say]'); if (sp && sp.textContent !== t) sp.textContent = t;
+  }
   function openTune(c, done) {
     const tgt = Math.max(0, Math.min(100, (Math.log(Math.max(c.cen || 300, 100)) - Math.log(100)) / (Math.log(2000) - Math.log(100)) * 100)), start = tgt > 50 ? Math.max(4, tgt - 42) : Math.min(96, tgt + 42);
     let mx = 0, lock = false, hold = 0, v = start, nodes = null, iv = null;
     const cl = x => Math.max(0, 1 - Math.abs(x - tgt) / 28);
-    openSheet('<div class="sh-h l-' + (c.cls || 'flower') + '"><span></span><div><h2>調清晰</h2><p class="cap">' + (c.pending ? '還沒判定' : c.name) + '</p></div>' + CLOSE + '</div><p>左右轉，找到聲音最清楚的地方。調好了再判定。</p><div class="tbars" id="tbars">' + '<i></i>'.repeat(9) + '</div><input class="tdial" id="tdial" type="range" min="0" max="100" value="' + start + '" aria-label="調頻旋鈕"><div class="tdl"><span>低</span><span>高</span></div><p class="tcl" id="tcl">清晰 ○○○</p><button class="btn btn-ink btn-block" type="button" id="tOk">先這樣收下</button>');
-    const stop = () => { if (iv) clearInterval(iv); iv = null; if (nodes) { try { nodes.n.stop(); nodes.o.stop(); } catch (e) {} nodes = null; } window.__tuneStop = null; };
+    openSheet('<div class="sh-h l-' + (c.cls || 'flower') + '"><span></span><div><h2>調清晰</h2><p class="cap">' + (c.pending ? '還沒判定' : c.name) + '</p></div>' + CLOSE + '</div><p>左右轉旋鈕，Blip 聽清楚了就會跳起來。</p>' + tuneStageHTML('tstage') + '<input class="tdial" id="tdial" type="range" min="0" max="100" value="' + start + '" aria-label="調頻旋鈕"><div class="tdl"><span>低</span><span>高</span></div><button class="btn btn-ink btn-block" type="button" id="tOk">先這樣收下</button>');
+    tuneNet(1);
+    const stop = () => { tuneNet(0); if (iv) clearInterval(iv); iv = null; if (nodes) { try { nodes.n.stop(); nodes.o.stop(); } catch (e) {} nodes = null; } window.__tuneStop = null; };
     window.__tuneStop = stop; ensureAudio();
     try { const n = AC.createBufferSource(), ng = AC.createGain(), o = AC.createOscillator(), og = AC.createGain(); n.buffer = A.noise; n.loop = true; o.frequency.value = Math.max(120, Math.min(1800, c.cen || 400)); ng.gain.value = .08; og.gain.value = 0; n.connect(ng); ng.connect(AC.destination); o.connect(og); og.connect(AC.destination); n.start(); o.start(); nodes = { n, o, ng, og }; } catch (e) {}
     const upd = () => { const k = cl(v); mx = Math.max(mx, k); if (nodes) { nodes.ng.gain.value = .09 * (1 - k); nodes.og.gain.value = .07 * k; }
-      $$('#tbars i').forEach((b, i) => { b.style.height = (10 + (k * 34 * (1 - Math.abs(i - 4) / 6)) + (1 - k) * Math.random() * 30) + 'px'; b.style.opacity = .35 + k * .65; });
-      const t = $('#tcl'); if (t) t.textContent = lock ? '清晰 ●●●　鎖定了' : k > .85 ? '清晰 ●●●　再穩一下' : k > .5 ? '清晰 ●●○' : k > .2 ? '清晰 ●○○' : '清晰 ○○○'; };
-    iv = setInterval(() => { const k = cl(v); if (!lock) { if (k > .85) { hold += 80; if (hold >= 700) { lock = true; sfx.got(); try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} const b = $('#tOk'); if (b) { b.textContent = '收下（清晰 ●●●）'; popEl(b, 'bump'); } } } else hold = 0; } upd(); }, 80);
+      stageSet($('#tstage'), k, lock); };
+    iv = setInterval(() => { const k = cl(v); if (!lock) { if (k > .85) { hold += 80; if (hold >= 700) { lock = true; tuneNet(2); sfx.got(); try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} const b = $('#tOk'); if (b) { b.textContent = '收下這個聲音'; popEl(b, 'bump'); } } } else hold = 0; } upd(); }, 80);
     $('#tdial').addEventListener('input', function () { v = Number(this.value); try { navigator.vibrate && navigator.vibrate(4); } catch (e) {} });
     $('#tOk').addEventListener('click', () => { c.clar = lock ? 3 : mx > .5 ? 2 : 1; closeSheet(); done && done(); });
   }

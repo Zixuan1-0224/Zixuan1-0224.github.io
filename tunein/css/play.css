@@ -2318,3 +2318,26 @@ body.tut[data-tut="0"] #t3talk.t3card:not([hidden]){display:flex !important}
 /* [S53b] 對話中／找老闆時，不要殘留標籤與 HUD 擋住畫面 */
 body.talking .sdx-kl,body.talking .sdx-co,body.talking #t3hud,body.talking .sdx-bd{display:none !important}
 body.tut[data-tut="0"] #t3hud{display:none !important}
+
+/* ═════════ [S52] Blip 聽聲音面板（可愛版）：Blip＋三顆泡泡取代等化器條／波形／文字點點；旋鈕改圓胖彩虹軌 ═════════ */
+.tstage{position:relative;display:grid;justify-items:center;width:min(280px,100%);margin:6px auto 10px;padding:12px 0 8px;border-radius:28px;background:#FFF0C6;box-sizing:border-box}
+.tstage .tbubs{display:flex;gap:14px;justify-content:center;height:28px;align-items:center}
+.tstage .tbubs i{width:22px;height:22px;border-radius:50%;border:3px solid #111;box-sizing:border-box;background:#FCFCFC;opacity:.4;transform:scale(.72);transition:transform .2s,opacity .2s,background .2s;position:relative}
+.tstage .tbubs i::after{content:"";position:absolute;left:3px;top:3px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.9)}
+.tstage .tbubs i:nth-child(1).on{background:#FDDB88}.tstage .tbubs i:nth-child(2).on{background:#66CCCC}.tstage .tbubs i:nth-child(3).on{background:#F0B5B5}
+.tstage .tbubs i.on{opacity:1;transform:scale(1)}.tstage .tbubs i.pop{animation:tbPop .45s cubic-bezier(.3,1.7,.5,1)}
+.tstage .tblip2{height:118px;width:auto;margin:4px 0 0;filter:blur(var(--bl,3.2px));transition:filter .18s;transform-origin:50% 90%;animation:tbWob 1.7s ease-in-out infinite;will-change:transform}
+.tstage .tsay{margin:6px 0 0;font-size:18px;font-weight:700;color:#111;text-align:center;min-height:26px}
+.tstage.lock .tblip2{animation:tbHop .8s cubic-bezier(.3,1.5,.5,1) 1,tbBob 1.8s ease-in-out .8s infinite}
+#tuner .tstage{margin:0 auto 8px;padding:8px 0 6px}#tuner .tstage .tblip2{height:92px}#tuner .tstage .tsay{font-size:16px;min-height:22px}
+#tuner .wv,#tuner .gauge{display:none}
+.tdial{-webkit-appearance:none;appearance:none;background:transparent;height:48px;margin:2px 0}
+.tdial::-webkit-slider-runnable-track{height:20px;box-sizing:border-box;border-radius:10px;border:3px solid #111;background:linear-gradient(90deg,#FFDBDB,#FDDB88,#66CCCC,#C0C7FB)}
+.tdial::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:44px;height:44px;margin-top:-12px;border-radius:50%;background:#FCFCFC;border:3px solid #111;box-sizing:border-box;box-shadow:0 3px 0 #111}
+.tdial::-moz-range-track{height:20px;box-sizing:border-box;border-radius:10px;border:3px solid #111;background:linear-gradient(90deg,#FFDBDB,#FDDB88,#66CCCC,#C0C7FB)}
+.tdial::-moz-range-thumb{width:44px;height:44px;border-radius:50%;background:#FCFCFC;border:3px solid #111;box-sizing:border-box;box-shadow:0 3px 0 #111}
+@keyframes tbWob{0%,100%{transform:rotate(calc(var(--tl,7deg) * -1))}50%{transform:rotate(var(--tl,7deg))}}
+@keyframes tbBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes tbHop{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.08,.88)}55%{transform:translateY(-22px) scale(.94,1.1)}80%{transform:translateY(0) scale(1.06,.92)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes tbPop{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.tstage .tblip2,.tstage.lock .tblip2,.tstage .tbubs i.pop{animation:none}}
