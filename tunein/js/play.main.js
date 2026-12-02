@@ -832,7 +832,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function tickRound() {
     if (!S.started || S.ended) return; const left = S.roundEnd - Date.now(); $('#chipText').textContent = '剩 ' + fmt(left); $('#chip').classList.toggle('low', left <= 30000 && left > 0);
     const e = (ROUND_MS - left) / 1000; S.quiet = false; const q = $('#quiet'); if (q) q.hidden = !(S.quiet && S.screen === 'explore' && S.view === 'map');
-    if (left <= 0 && $('#sheet').hidden && S.screen !== 'listen') openSettle();
+    if (left <= 0 && $('#sheet').hidden && S.screen !== 'listen') endBeat();
+  }
+  /* [S54] 時間到 → 先停一拍再進結算：淡出合奏、蓋一層柔和的「時間到」，約 2.4 秒後才開結算（不再突然切換） */
+  function endBeat() {
+    if (S.ended || S.ending) return; S.ending = true;
+    try { if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setTargetAtTime(0.0001, AC.currentTime, .5); } } catch (x) {}
+    let o = $('#endBeat');
+    if (!o) { document.body.insertAdjacentHTML('beforeend', '<div id="endBeat" class="endbeat" role="status" aria-live="polite"><div class="eb-card"><b>時間到</b><span>小鎮慢慢安靜下來⋯⋯</span></div></div>'); o = $('#endBeat'); }
+    o.classList.remove('out'); requestAnimationFrame(() => o.classList.add('on'));
+    clearTimeout(S.endTm); S.endTm = setTimeout(() => { S.ending = false; try { openSettle(); } catch (x) {} setTimeout(() => { const e = $('#endBeat'); if (e) { e.classList.add('out'); e.classList.remove('on'); setTimeout(() => e.remove(), 600); } }, 250); }, 2400);
   }
 
   /* ═════════ [P13] 收聲音 ═════════ */
@@ -1157,7 +1166,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     setTimeout(() => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => { v.classList.remove('on'); setTimeout(() => { v.hidden = true; }, T + 40); }, RM ? 60 : 500); }, T + (RM ? 120 : 800));
   }
   function openSettle() {
-    if (S.ended) return; if (S.tutDone) tutMark(); S.ended = true; try { localStorage.removeItem('tunein.sess'); } catch (e) {} closeSheet(); clearInterval(S.settleTimer);
+    if (S.ended) return; S.ending = false; if (S.tutDone) tutMark(); S.ended = true; try { localStorage.removeItem('tunein.sess'); } catch (e) {} closeSheet(); clearInterval(S.settleTimer);
     const bk = bookGet(), SPL = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), a = SPL.filter(x => bk[x.id]).length, avail = SPL.filter(x => bk[x.id] || !spotIsOff(x.id)).length, kinds = new Set(S.planted.map(x => x.name)).size, aq = S.planted.length ? S.planted.reduce((t, x) => t + (x.q || 0), 0) / S.planted.length : 0;
     let E = (a >= Math.ceil(avail * .75) || (NET.lv | 0) >= 2) ? ['小鎮好熱鬧', 'Blip 坐到你身邊，耳朵輕輕晃'] : a >= Math.ceil(avail * .42) ? ['小鎮熱鬧起來了', '好多聲音疊在一起了。'] : a >= 2 ? ['小鎮慢慢熱鬧起來', '你找到的聲音，讓小鎮更熱鬧。'] : ['小鎮靜悄悄', '下次再來，一起找聲音吧。'];   /* [P105] 結局改看找到幾種聲音（原本看叫醒幾位居民） */
     if (S.planted.length) E = [E[0], E[1] + '\n' + (aq >= .75 ? '你聽得很專心。' : '你種下的聲音也來幫忙了。')];
@@ -1280,6 +1289,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { const fr = $('#uFrame'); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ tunein: 'reset' }, '*'); } catch (x) {}
     try { TUTO.go = 0; TUTO.ack = 0; } catch (x) {}
     try { const b = $('#t3talk'); if (b) b.hidden = true; } catch (x) {}
+    /* [S54] 再玩一次：上一輪的合奏／計時／過場全部收乾淨；輪詢先靜音 3 秒，避免舊的花園資料又把合奏層叫回來 */
+    try { clearTimeout(S.endTm); S.ending = false; const e = $('#endBeat'); if (e) e.remove(); } catch (x) {}
+    try { ENS.tier = 0; ENS.nextB = 0; ENS.nextQ = 0; ENS.on = false; if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setValueAtTime(0.0001, AC.currentTime); setTimeout(() => { try { ENS.out.gain.setTargetAtTime(.38 * (1 - .95 * ((typeof PFX !== 'undefined' && PFX.v) || 0)), AC.currentTime, .4); } catch (x2) {} }, 1200); } } catch (x) {}
+    try { window.__env = null; window.__envRaw = null; window.__fin = false; NET.gQuiet = Date.now() + 3000; } catch (x) {}
   }
   function startRound() {
     NET.restored = false; ensureAudio(); A.init(); const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.started = true; S.roundEnd = Date.now() + ROUND_MS; S.view = 'map'; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); emInit(); newRoundReset(); netJoin(); syncRound();
@@ -1436,7 +1449,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (now - NET.lastPoll < 500 || NET.busy) return; NET.lastPoll = now; NET.busy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3000);
     try {
-      const tq = Date.now(), s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store', signal: ac.signal })).json(); if (!s2) return; try { gardenSync(s2.garden); } catch (e) {} try { spotOffSync(s2.spotOff); } catch (e) {} try { window.__env = (s2.weather && s2.weather.env) || null; window.__envRaw = (s2.weather && s2.weather.raw) || null; window.__fin = !!s2.finale; if (!!s2.finale !== !!S.finSent) { S.finSent = !!s2.finale; toTown({ tunein: 'fin', on: S.finSent }); } } catch (e) {} try { ensSync(s2.garden); } catch (e) {} try { weatherSync(s2.weather); } catch (e) {} try { if (s2.residents) resSync(s2.residents); } catch (e) {}
+      const tq = Date.now(), s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store', signal: ac.signal })).json(); if (!s2) return; try { if (Date.now() >= (NET.gQuiet || 0)) gardenSync(s2.garden); } catch (e) {} try { spotOffSync(s2.spotOff); } catch (e) {} try { window.__env = (s2.weather && s2.weather.env) || null; window.__envRaw = (s2.weather && s2.weather.raw) || null; window.__fin = !!s2.finale; if (!!s2.finale !== !!S.finSent) { S.finSent = !!s2.finale; toTown({ tunein: 'fin', on: S.finSent }); } } catch (e) {} try { ensSync(s2.garden); } catch (e) {} try { weatherSync(s2.weather); } catch (e) {} try { if (s2.residents) resSync(s2.residents); } catch (e) {}
       if (s2.active && s2.roundEnd && s2.now && S.started && !S.ended) {   // 每次輪詢都對一次伺服器的剩餘時間：後來加入的人、手機時鐘不準，倒數都會一致
         const left = s2.roundEnd - s2.now - (Date.now() - tq) / 2, mine = S.roundEnd - Date.now();
         if (left > 0 && left <= ROUND_MS + 2000 && Math.abs(mine - left) > 1500) { S.roundEnd = Date.now() + left; try { tickRound(); } catch (e) {} }
@@ -1449,6 +1462,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         NET.noteId = top;
       }
       try { swapSync(s2.swaps); } catch (e) {}
+      try { const bv = (s2.blip && s2.blip.vis) || ''; if (bv !== NET.blipVis) { NET.blipVis = bv; if (bv && bv === NET.pid) { toast('Blip 來找你了', 'ok', 2600); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} } } } catch (e) {}   /* [S53] Blip 走向你時：一句短話＋震動 */
       try { if (s2.players) { const mm0 = s2.players.find(q => q.pid === NET.pid); if (mm0) netSocial(mm0, s2.players.filter(q => q.pid !== NET.pid)); } } catch (e) {}
       try { const cm = s2.players && s2.players.find(q => q.pid === NET.pid); if (cm && cm.cue) { if (NET.cueId == null) NET.cueId = cm.cue.id; else if (cm.cue.id !== NET.cueId) { NET.cueId = cm.cue.id; const cf = { lock: 'note', got: 'got', oops: 'oops' }[cm.cue.kind]; if (cf && sfx[cf]) { ensureAudio(); sfx[cf](); } } } } catch (e) {}   /* Unity 鎖定／確認結果：手機播提示音 */
       if (s2.players) { const mm = s2.players.find(q => q.pid === NET.pid); if (mm) { NET.mx = mm.x; NET.my = mm.y; NET.assign = mm.assign || NET.assign; NET.me = mm; NET.list = s2.players.filter(q => q.pid !== NET.pid); if (mm.quest && !S.quest && !S.woke[mm.quest]) { S.quest = mm.quest; S.acc = Date.now(); accOK(); renderGuide(); setTimeout(renderGuide, 4200); } } { const qs = NET.list.map(q => q.pid + ':' + (q.quest || '')).join('|'); if (qs !== NET.qs) { NET.qs = qs; renderGuide(); } } uqUpdate(); netOthers(s2.players); NET.count = s2.players.length; const c = $('.lvp'); if (c) c.textContent = (NET.count + 2) + ' 位訪客在線'; }
@@ -1469,7 +1483,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=190&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=192&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1482,7 +1496,18 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const b = $('#btnDet'); if (!b) return; const now = Date.now(), lim = S.tutDone, en = DETS.en == null ? 1 : DETS.en, cool = lim && !DETS.on && en < DET_MIN;   /* [P101] 能量制：開著會耗電、關著慢慢充，沒電只要關著等一下；要選擇什麼時候開 */
     { const t2 = !lim ? (DETS.on ? '開著' : '') : DETS.on ? '剩 ' + Math.max(1, Math.ceil(en * DET_FULL)) + ' 秒' : en >= .995 ? '' : '充電 ' + Math.round(en * 100) + '%'; const h2 = '<span class="dl-t"><svg class="dl-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13a7.5 7.5 0 0 1 15 0M8 13a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="13.5" r="1.8" fill="currentColor"/></svg>探測器</span>' + (t2 ? '<span class="dl-s">' + t2 + '</span>' : '');   /* [S7] 文字精簡 */ if (b.__h !== h2) { b.__h = h2; b.innerHTML = h2; } }   /* [P134] 兩行：標題＋狀態，按鈕寬度固定不跳 */
     b.disabled = !!cool && !DETS.on; b.classList.toggle('cool', !!cool && !DETS.on); b.classList.toggle('on', DETS.on);
-    document.body.classList.toggle('deton', !!DETS.on); const row = $('#bandRow'); if (row) { const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null; if (r0 && r0.width > 40) row.style.top = (r0.top + 58) + 'px'; const multi = !!(CODEX.cfg && CODEX.cfg.spots.some(x => x.type && x.type !== 'env')); if (!multi) DETS.band = 0; const show = multi && lim && DETS.on && U.m === 1 && S.started && !S.ended && !!CODEX.cfg;   /* [P98] 聲音點全是日常聲音時不顯示聽法切換（放慢／變調沒東西可聽，會讓人困惑） */ if (row.hidden === show) row.hidden = !show; if (show) bandIntro(); $$('#bandRow button').forEach((x, i) => x.classList.toggle('on', i === DETS.band)); }
+    document.body.classList.toggle('deton', !!DETS.on); try { listenChip(); } catch (x) {} const row = $('#bandRow'); if (row) { const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null; if (r0 && r0.width > 40) row.style.top = (r0.top + 58) + 'px'; const multi = !!(CODEX.cfg && CODEX.cfg.spots.some(x => x.type && x.type !== 'env')); if (!multi) DETS.band = 0; const show = multi && lim && DETS.on && U.m === 1 && S.started && !S.ended && !!CODEX.cfg;   /* [P98] 聲音點全是日常聲音時不顯示聽法切換（放慢／變調沒東西可聽，會讓人困惑） */ if (row.hidden === show) row.hidden = !show; if (show) bandIntro(); $$('#bandRow button').forEach((x, i) => x.classList.toggle('on', i === DETS.band)); }
+  }
+  /* [S55] 探測器開著＝側耳聆聽、走路變慢：教學沒提到，玩家會以為卡住 → 開著時頂端顯示小提示；第一次開還會跳一次說明 */
+  function listenChip() {
+    const on = !!(DETS.on && S.tutDone && S.started && !S.ended && U.m === 1); let c = $('#lisChip');
+    if (!c && on) { document.body.insertAdjacentHTML('beforeend', '<div id="lisChip" class="lischip" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13a7.5 7.5 0 0 1 15 0M8 13a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="13.5" r="1.8" fill="currentColor"/></svg><span><b>正在聆聽</b>・側耳聽，走路會變慢</span></div>'); c = $('#lisChip'); }
+    if (!c) return; c.hidden = !on;
+    if (on) {
+      const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null, br = $('#bandRow'), off = br && !br.hidden ? 104 : 58; c.style.top = ((r0 && r0.width > 40 ? r0.top : 0) + off) + 'px';
+      let seen = false; try { seen = localStorage.getItem('tunein.slowIntro') === '1'; } catch (e) {}
+      if (!seen && !listenChip.t) { listenChip.t = 1; try { localStorage.setItem('tunein.slowIntro', '1'); } catch (e) {} toast('探測器開著時要側耳聽，所以走路會變慢；趕路先關掉，到了再開', 'info', 4800); }
+    }
   }
   function bandIntro() {   // [P41] 新功能說明：教學後第一次看到聽法列時跳一次（探測器電量、三種聽法、找不到就換聽法）
     try { if (localStorage.getItem('tunein.bandIntro') === '1' || BANDS.intro) return; } catch (e) {} BANDS.intro = true; const sh = $('#sheet'); if (sh && !sh.hidden) { BANDS.intro = false; return; }
@@ -2004,7 +2029,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const TUTS = [
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
     { h: '用方向鍵走走看', p: '' },
-    { h: '打開探測器', p: '按下面的按鈕' },
+    { h: '打開探測器', p: '按下面的按鈕・聽的時候走路會變慢' },
     { h: '跟著箭頭', p: '走進發光的圈' },
     { h: '調清楚', p: '滑到波形最整齊' },
     { h: '種在小鳥旁', p: '走到花店旁，按「種花」' },

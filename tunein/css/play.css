@@ -2341,3 +2341,22 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 @keyframes tbHop{0%{transform:translateY(0) scale(1,1)}25%{transform:translateY(0) scale(1.08,.88)}55%{transform:translateY(-22px) scale(.94,1.1)}80%{transform:translateY(0) scale(1.06,.92)}100%{transform:translateY(0) scale(1,1)}}
 @keyframes tbPop{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.tstage .tblip2,.tstage.lock .tblip2,.tstage .tbubs i.pop{animation:none}}
+
+/* [S54] 時間到過場：柔和的薰衣草蓋層＋小卡片，停一拍再進結算 */
+.endbeat{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(192,199,251,0);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);transition:background .7s ease,backdrop-filter .7s ease,-webkit-backdrop-filter .7s ease,opacity .6s ease;pointer-events:all;touch-action:none}
+.endbeat.on{background:rgba(192,199,251,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.endbeat.out{opacity:0}
+.endbeat .eb-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 30px;border-radius:24px;background:#FCFCFC;color:#000;box-shadow:0 8px 26px rgba(141,178,198,.35);opacity:0;transform:translateY(10px) scale(.96);transition:opacity .5s ease .15s,transform .5s cubic-bezier(.2,.9,.3,1.2) .15s}
+.endbeat.on .eb-card{opacity:1;transform:none}
+.endbeat .eb-card b{font-size:26px;letter-spacing:.08em}
+.endbeat .eb-card span{font-size:14px;opacity:.75}
+@media (prefers-reduced-motion:reduce){.endbeat,.endbeat .eb-card{transition:none}}
+
+/* [S55] 「正在聆聽」提示：探測器開著時頂端小膠囊，說明為什麼走得慢 */
+.lischip{position:fixed;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 14px;border-radius:999px;background:#C0C7FB;color:#000;font-size:14px;line-height:1.3;box-shadow:0 4px 14px rgba(141,178,198,.35);pointer-events:none;animation:lisIn .35s cubic-bezier(.2,.9,.3,1.2)}
+.lischip[hidden]{display:none}
+.lischip svg{width:20px;height:20px;flex:none;animation:lisPulse 1.6s ease-in-out infinite}
+.lischip b{font-weight:700}
+@keyframes lisIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes lisPulse{50%{transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){.lischip,.lischip svg{animation:none}}

@@ -1513,9 +1513,9 @@ const TOD = { ov: -1, hour: 12, day: 1, sun: 1, amb: 1, mix: 0, dim: 0, sat: 1, 
 window.__setHour = h => { TOD.ov = (h === null || h === undefined || !isFinite(+h)) ? -1 : +h; }; window.__TOD = TOD;
 const TODK = {
   H: [0, 5.5, 6.5, 9, 15, 17.5, 18.5, 20, 24], S: [.30, .32, .70, 1, 1, .92, .55, .30, .30], A: [.60, .62, .90, 1, 1, .97, .82, .60, .60], M: [.85, .85, .55, 0, 0, .40, .65, .85, .85],
-  D: [.20, .18, .04, 0, 0, .01, .08, .20, .20], Sa: [.78, .78, .90, 1, 1, .94, .86, .78, .78], Y: [0, 0, .40, 1, 1, .55, .20, 0, 0],
-  C: [[.86, .88, .94], [.87, .89, .95], [1, .9, .8], [1, 1, 1], [1, 1, 1], [1, .94, .84], [1, .84, .76], [.86, .88, .94], [.86, .88, .94]],
-  Tn: [[.93, .94, .97], [.94, .95, .98], [1, .97, .94], [1, 1, 1], [1, 1, 1], [1, .98, .95], [1, .96, .95], [.93, .94, .97], [.93, .94, .97]],
+  D: [.20, .18, .04, 0, 0, .01, .08, .20, .20], Sa: [.92, .92, .94, 1, 1, .96, .90, .92, .92], Y: [0, 0, .40, 1, 1, .55, .20, 0, 0],
+  C: [[.66, .74, 1], [.70, .77, 1], [1, .9, .8], [1, 1, 1], [1, 1, 1], [1, .94, .84], [1, .84, .76], [.66, .74, 1], [.66, .74, 1]],
+  Tn: [[.84, .88, 1], [.86, .90, 1], [1, .97, .94], [1, 1, 1], [1, 1, 1], [1, .98, .95], [1, .96, .95], [.84, .88, 1], [.84, .88, 1]],
   Top: [[.22, .25, .34], [.25, .28, .37], [.58, .64, .84], [1, 1, 1], [1, 1, 1], [.55, .7, .9], [.36, .4, .58], [.22, .25, .34], [.22, .25, .34]],
   Mid: [[.32, .35, .44], [.35, .38, .47], [.9, .78, .76], [1, 1, 1], [1, 1, 1], [.95, .84, .74], [.62, .54, .62], [.32, .35, .44], [.32, .35, .44]],
   Hor: [[.44, .47, .55], [.48, .51, .58], [.96, .86, .76], [1, 1, 1], [1, 1, 1], [.97, .87, .72], [.82, .66, .62], [.44, .47, .55], [.44, .47, .55]]
@@ -1527,7 +1527,7 @@ function todUpdate() {
   let f = Math.min(1, Math.max(0, (h - TODK.H[i]) / (TODK.H[i + 1] - TODK.H[i]))); f = f * f * (3 - 2 * f);
   const L = a => a[i] + (a[i + 1] - a[i]) * f, LC = (a, o) => o.setRGB(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f);
   TOD.sun = L(TODK.S); TOD.amb = L(TODK.A); TOD.mix = L(TODK.M); TOD.dim = L(TODK.D); TOD.sat = L(TODK.Sa); TOD.day = L(TODK.Y);
-  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .62; TOD.amb = 1 - (1 - TOD.amb) * .5; TOD.dim *= .4; TOD.sat = TOD.sat - .22 * nk; }   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
+  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .85; TOD.amb = 1 - (1 - TOD.amb) * .75; TOD.dim *= .8; TOD.sat = TOD.sat - .08 * nk; }   /* [S54] 夜感再加強：夜晚太陽≈.41、環境光≈.70（原 .57／.80），月光偏藍；仍不太暗、飽和度維持（同 Unity WeatherFx） */   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
   LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
   const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
   const pitch = (30 + (24 + (54 - 24) * e - 30) * dayK) * Math.PI / 180, yaw = (60 + (Math.min(18, Math.max(6, h)) - 12) * 7.5) * Math.PI / 180;
@@ -1574,11 +1574,11 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  todUpdate(); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .8 * Math.min(1, c.fog);   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  todUpdate(); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .5 * Math.min(1, c.fog);   /* [S54] 霧天遠景霧最多 .7（原 1.0）*/   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top).lerp(TOD.top, TOD.mix); SKY_MID.copy(c.mid).lerp(TOD.mid, TOD.mix); HOR.copy(c.hor).lerp(TOD.hor, TOD.mix);
   SUN_COL.copy(WX_BASE.sun).multiply(TOD.col).multiplyScalar(c.sun * TOD.sun); sun.intensity = Math.max(.15, c.sun * TOD.sun);
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb * TOD.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb * TOD.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb * TOD.amb);
-  wxFogEl.style.opacity = (c.fog * .85).toFixed(3); WEA.cx += dt * c.cs;
+  wxFogEl.style.opacity = (c.fog * .40).toFixed(3);   /* [S54] 霧罩 .85→.40，霧天看得到遠處 */ WEA.cx += dt * c.cs;
 }
 function weatherRain(now, u) {
   if (RAIN.on) { WEA.snd = false; return; }
