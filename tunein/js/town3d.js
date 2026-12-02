@@ -61,14 +61,14 @@ const SUN_DIR = new THREE.Vector3(-0.643, 0.669, 0.371).normalize();            
 const HOR = C(.894, .945, .937), SKY_TOP = C(.361, .678, .922), SKY_MID = C(.725, .867, .933), SKY_GND = C(.659, .812, .722);   // Sky_Pink.mat
 const TINT_SAT = 1.6;   /* Ping 染色飽和度：要和 Unity Player_Toon 的 _TintSat、選色頁預覽（play.main.js SOFT.sat）一致 */
 const UN = {   // 環境光：Unity 用天空做 SH；這裡用天空三色近似（天頂／中段／地面）
-  uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uFogK: { value: .2 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) },
+  uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uFogK: { value: .2 }, uNight: { value: 0 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) },
   uAmbU: { value: C(.50, .75, .93).multiplyScalar(.9) }, uAmbM: { value: C(.76, .88, .93).multiplyScalar(.9) }, uAmbD: { value: C(.66, .81, .72).multiplyScalar(.8) }
 };
 
 /* 後製（PostFX_Atmosphere）：Neutral 色調映射、曝光 +0.05、對比 +18、飽和 +14、暗部偏青／亮部偏暖、色溫 +8；暈影在 CSS */
 const GLSL_COMMON = `
 uniform vec3 uSun, uAmbU, uAmbM, uAmbD;
-uniform float uTime, uWxDim, uWind, uCl, uWxSat, uWxLift, uWxGain, uFogK;
+uniform float uTime, uWxDim, uWind, uCl, uWxSat, uWxLift, uWxGain, uFogK, uNight;
 uniform vec3 uWxTint;
 float uLum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
 vec3 uAmb(vec3 n){ float y = n.y; return mix(uAmbD, mix(uAmbM, uAmbU, smoothstep(0.,1.,y)), smoothstep(-1.,0.,y)); }
@@ -293,7 +293,7 @@ const BODY_GROUND = `vec3 outgoingLight;
   vec3 grass = mix(GA, GB, pm);
   float m = texture2D(uPath, vec2((xz.x/GRR + 1.)*.5, (xz.y/GRR + 1.)*.5)).r;
   float path = smoothstep(.5 - .05, .5 + .05, m);
-  vec3 alb = mix(grass, DIRT, path);
+  vec3 alb = mix(grass, DIRT * mix(vec3(1.), vec3(.74, .70, .66), uNight), path);   // [S55] 夜晚土路變暗變暖，不要發白（同 Unity ToonGround）
   float ndl = dot(N, Ld)*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= mix(1., shAtt, STR);
   outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
@@ -1026,12 +1026,14 @@ function actor(name, pcol) {
 /* [S55] 貓老闆 Rowan 的動作／表情，照 Unity RowanReactions：說話→Talk；對話結束／完成→Happy_Wave 揮手一次；表情（只動眉毛、腮紅）：開心／疑惑（頭上有「？」）／平常 */
 function rowanFrame(n, now, dt) {
   const u = n.obj && n.obj.userData; if (!u || !u.rw) return; const A = u.acts, F = u.rw.faces; if (!A.idle) return;
+  const dn = me ? Math.hypot(n.x - me.x, n.z - me.z) : 99;
+  if (dn < 10 && !n.near) { n.near = true; if (!(TK.on && TK.id === n.id) && now - (n.lastWave || -1e9) > 25000 && A.wave) { n.lastWave = now; n.waveUntil = now + A.wave.getClip().duration * 1000; } } else if (dn > 14) n.near = false;   /* 玩家走近（10 公尺內）→ 招手一次，25 秒內不重複 */
   const talking = TK.on && TK.id === n.id, waving = (n.waveUntil || 0) > now, body = waving && A.wave ? 'wave' : talking && A.talk ? 'talk' : 'idle';
   if (u.rwBody !== body) { const a = A[body], b = A[u.rwBody || 'idle']; a.reset().play(); if (b && b !== a) { a.crossFadeFrom(b, body === 'wave' ? .15 : .2, false); } u.rwBody = body; }
   const face = waving || talking ? 'happy' : (n.m && n.m.visible ? 'question' : 'neutral');
   if (u.rwFace !== face && F[face]) { const a = F[face], b = F[u.rwFace]; a.reset().play(); if (b) a.crossFadeFrom(b, .25, false); u.rwFace = face; }
 }
-window.__rowanHappy = () => { const n = NPCS.find(x => x.kind === 'rowan'); if (n) n.waveUntil = performance.now() + 2600; };
+window.__rowanHappy = () => { const n = NPCS.find(x => x.kind === 'rowan'); if (n && n.obj && n.obj.userData.acts.wave) { n.lastWave = performance.now(); n.waveUntil = n.lastWave + n.obj.userData.acts.wave.getClip().duration * 1000; } };
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
   if (u.jumpEnd && performance.now() < u.jumpEnd) return;   /* [S53c] 開心跳播放中不被走路／待機蓋掉 */
@@ -1583,7 +1585,7 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  todUpdate(); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .5 * Math.min(1, c.fog);   /* [S54] 霧天遠景霧最多 .7（原 1.0）*/   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  todUpdate(); UN.uNight.value = Math.min(1, Math.max(0, 1 - TOD.day)); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .5 * Math.min(1, c.fog);   /* [S54] 霧天遠景霧最多 .7（原 1.0）*/   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top).lerp(TOD.top, TOD.mix); SKY_MID.copy(c.mid).lerp(TOD.mid, TOD.mix); HOR.copy(c.hor).lerp(TOD.hor, TOD.mix);
   SUN_COL.copy(WX_BASE.sun).multiply(TOD.col).multiplyScalar(c.sun * TOD.sun); sun.intensity = Math.max(.15, c.sun * TOD.sun);
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb * TOD.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb * TOD.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb * TOD.amb);
