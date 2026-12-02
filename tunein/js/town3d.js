@@ -1018,14 +1018,20 @@ function actor(name, pcol) {
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   inner.add(root); inner.scale.setScalar(MODELS[name].s); inner.rotation.y = FACE[name]; g.add(inner);
   const mixer = new THREE.AnimationMixer(root), acts = {};
-  M[name].animations.forEach(a => { const k = /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : 'clip'; acts[k] = mixer.clipAction(a); });
+  M[name].animations.forEach(a => { const k = /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
   const first = acts.idle || acts.clip; if (first) first.play();
   g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '' };
   return g;
 }
-function setAnim(g, want) {   // 'idle' | 'walk'
-  const u = g.userData; if (!u.acts || !u.acts[want] || u.cur === want) return;
+function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
+  const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
+  if (u.jumpEnd && performance.now() < u.jumpEnd) return;   /* [S53c] 開心跳播放中不被走路／待機蓋掉 */
+  if (!u.acts[want] || u.cur === want) return;
   const a = u.acts[want], b = u.acts[u.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .2, false); u.cur = want;
+}
+function playJump(g) {   /* [S53c] Ping 開心地往上跳一次（接委託時），播完自動回到走路／待機 */
+  const u = g && g.userData; if (!u || !u.acts || !u.acts.jump) return; if (u.jumpEnd && performance.now() < u.jumpEnd) return;
+  const a = u.acts.jump, b = u.acts[u.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .12, false); u.cur = 'jump'; u.jumpEnd = performance.now() + a.getClip().duration * 1000;
 }
 function makePingFallback(hex) {
   const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(.9, 18, 14), unityMat(P_PING, { color: new THREE.Color(hex) })); body.position.y = 1; g.add(body); g.add(shadowDisc(1)); g.userData = { body, fb: true }; return g;
@@ -1126,12 +1132,14 @@ function buildFrog(L) {
     FROG.g = g; FROG.mixer = mx; FROG.on = true; scene.add(g); colliders.push({ x: FROG.x, z: FROG.z, r: 1.2 }); NPCS.push({ id: 'frog', name: '釣魚的青蛙', x: FROG.x, z: FROG.z, kind: 'frog', h: 4, r: 1.2, obj: g, m: { visible: false } });   /* [S7] 青蛙也能對話：加進 NPC 名單（靠近出現「和青蛙說話」、對話卡、線索） */
   } catch (e) { console.warn('frog', e); }
 }
-function frogPlay(k) { if (!FROG.acts[k] || FROG.cur === k) return; const a = FROG.acts[k], b = FROG.acts[FROG.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .25, false); FROG.cur = k; }
+function frogPlay(k) { if (!FROG.acts[k] || FROG.cur === k) return; const a = FROG.acts[k], b = FROG.acts[FROG.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .5, false); FROG.cur = k; FROG.swAt = performance.now(); }   /* [S50] 混合 .25→.5 秒，換動作（尤其拿／放釣竿）不瞬間跳 */
 function frogFrame(now, dt) {
   if (!FROG.on || !me) return;
   const dx = me.x - FROG.x, dz = me.z - FROG.z, d = Math.hypot(dx, dz);
-  if (d <= 6 && !FROG.near) { FROG.near = true; FROG.hello = now + 4000; } else if (d >= 9) FROG.near = false;
-  frogPlay(TK.on && TK.id === 'frog' ? (FROG.acts.talk ? 'talk' : 'happy') : now < FROG.hello ? 'happy' : 'fish');
+  /* [S50] 要在 6 m 內停留 1.2 秒才招手；招手之間隔 30 秒；動作切換後至少維持 3 秒（說話除外）→ 路過不會突然放下釣竿、也不會一直切 */
+  if (d <= 6) { FROG.dw = (FROG.dw || 0) + dt; if (!FROG.near && FROG.dw >= 1.2) { FROG.near = true; if (now - (FROG.lastHi || -1e9) >= 30000) { FROG.lastHi = now; FROG.hello = now + 4000; } } } else { FROG.dw = 0; if (d >= 9) FROG.near = false; }
+  const wantAct = TK.on && TK.id === 'frog' ? (FROG.acts.talk ? 'talk' : 'happy') : now < FROG.hello ? 'happy' : 'fish';
+  if (wantAct !== FROG.cur && (wantAct === 'talk' || !FROG.swAt || performance.now() - FROG.swAt >= 3000)) frogPlay(wantAct);
   let want = Math.PI - FROG.face; if (d <= 6) want = Math.atan2(dx, -dz);
   let df = want - FROG.rot; df = Math.atan2(Math.sin(df), Math.cos(df)); FROG.rot += Math.sign(df) * Math.min(Math.abs(df), dt * 2.6);   /* 轉身速度約 150°/秒（同 FrogAnimDriver.turnSpeed） */
   FROG.g.rotation.y = FROG.rot; FROG.mixer.update(dt);
@@ -1675,7 +1683,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 /* ═════════ [T15] 輸入：play.html 的方向鍵用 postMessage 傳進來；電腦測試可用方向鍵 ═════════ */
 const ctl = { fwd: 0, turn: 0 };
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctl') { ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'ctl') { ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
 const CTLDBG = { n: 0, hit: 0, last: '' };   /* 除錯用：記收到方向訊息幾次；網址有 debug=1 時，手機頁會顯示小鎮目前的狀態 */
 const held = {};
 addEventListener('keydown', e => { held[e.key] = 1; }); addEventListener('keyup', e => { held[e.key] = 0; });
@@ -2027,14 +2035,14 @@ function frame(now) {
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
   me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * .4; me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw;   // Three 的 z 取負：朝向 (sin, -cos)
-  if (me.obj.userData.mixer) { setAnim(me.obj, me.moving ? 'walk' : 'idle'); me.obj.userData.mixer.update(dt); }
+  if (me.obj.userData.mixer) { setAnim(me.obj, me.moving ? (SM.f > 1.35 ? 'run' : 'walk') : 'idle'); me.obj.userData.mixer.update(dt); }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
     const o = others[k]; if (o.tx == null) continue;
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); }
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 5.8 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); }
   }
   stepSfx(now);
   blipFrame(dt);
