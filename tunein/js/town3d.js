@@ -449,6 +449,7 @@ function lambertize(root, texKey, tex, pcol) {
     let map = old.map || null;
     if (map && map.image && map.image.width <= 2) map = null;      // FBX2glTF 的 1×1 佔位圖
     if (!map && tex && /_Mat$/.test(old.name || '')) map = tex;
+    if (/^mountain/.test(texKey) && tex) map = tex;   /* [S45] 山 0 的材質名是 Moutain.00_Mat.002（不是 _Mat 結尾），之前沒貼到圖 */
     if (texKey === 'frog') map = /Rod_Line/.test(old.name || '') ? null : /Rod_Mat/.test(old.name || '') ? T.frogrod : T.frog;   /* [S2] 青蛙：身體 Frog_Color、釣竿 Rod_Color、釣線純色 */
     if (texKey === 'tree') map = /Leaf/i.test(old.name || '') ? T.treeleaf : T.tree;     // 樹：樹幹／球狀葉簇用 Tree_Color，葉片用 Leaf_Color
     if ((texKey === 'ping' || texKey === 'blip' || texKey === 'rowan' || texKey === 'bird1' || texKey === 'bird2' || texKey === 'shop' || texKey === 'cheese') && tex) map = tex;                       // Ping 全身都用同一張貼圖（Unity 的 Player_Toon）
@@ -611,7 +612,7 @@ function placeMountains(list) {
   const proto = [];
   for (let i = 0; i < 3; i++) {
     const k = 'mountain' + i; if (!M[k]) { proto.push(null); continue; }
-    const t = T[k]; if (t) { t.flipY = true; t.needsUpdate = true; }   // 山的 UV 是 FBX 的（v 向上），貼圖要翻
+    const t = T[k];   /* [S45] 新山 glb（12/2 重轉）的 UV 已是 glTF 方向（v 向下）：貼圖不翻（舊檔才要 flipY）；不翻 → 不用 needsUpdate */
     const sc = M[k].scene; sc.updateMatrixWorld(true); lambertize(sc, k, t);
     proto.push({ sc, b: new THREE.Box3().setFromObject(sc) });
   }
