@@ -2299,3 +2299,7 @@ body{color:#111}
   body.ufull .dockbar>#guide .tk-p{font-size:14px !important;font-weight:500 !important;letter-spacing:.04em !important}
   body.ufull .dockbar #btnDet .dl-s{font-size:12px !important;font-weight:500 !important;letter-spacing:.04em}
 }
+
+/* [S48] 教學前老闆世界觀對話：「跳過」文字鈕（觸控區 ≥44、黑字） */
+.dlg-skip{display:block;margin:8px auto 0;min-height:44px;padding:0 20px;font-size:15px;font-weight:700;color:#1F1F1F;text-decoration:underline;text-underline-offset:4px;background:none;border:0}
+.dlg-skip:active{opacity:.6}

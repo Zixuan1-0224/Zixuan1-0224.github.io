@@ -1363,7 +1363,7 @@ function sndSend() {
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
 addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { o.g.visible = false; }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { o.g.visible = false; o.shown = false; }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
-  if (d.tunein === 'birdMark') { BMARK.on = !!d.on; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
+  if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
 const BIRD_HOME = { x: 1.84, z: .2 };   // Bird_Fin 在場景裡的位置（朝向 180°）
@@ -1401,6 +1401,12 @@ function birdTrigger(mine) {
 const BMARK = { on: false, t: 0, vis: null };
 function birdMarkFrame(now) {
   if (!BMARK.on || cineOn || !me) return;
+  if (BMARK.who === 'owner') {   // [S48] 教學第一步：指向花店老闆（只在畫面邊緣給方向＋距離；老闆進畫面或走近 8 公尺就收起）
+    const on = NPCS.find(x => x.id === 'flower'); if (!on || now - BMARK.t < 150) return; BMARK.t = now;
+    const p0 = U(on.x, 2.3, on.z), d0 = Math.hypot(me.x - on.x, me.z - on.z); cam.updateMatrixWorld();
+    const rel0 = p0.clone().applyMatrix4(cam.matrixWorldInverse), v0 = p0.clone().project(cam);
+    post({ tunein: 'birdDir', vis: d0 < 8 || (rel0.z < 0 && Math.abs(v0.x) < .85 && Math.abs(v0.y) < .85), side: rel0.x >= 0 ? 'r' : 'l', dist: Math.round(d0), who: '老闆' }); return;
+  }
   if (!BIRD_LBL) birdLabel(0);
   const p = U(BIRD_HOME.x, 2.3, BIRD_HOME.z); BIRD_LBL.position.copy(p);
   { const d0 = Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z); if (d0 < 14 && !BMARK.did) { BMARK.did = true; BMARK.until = now + 3500; }   /* [P121] 標籤只在第一次靠近時出現 3.5 秒，不常駐 */
@@ -1895,9 +1901,15 @@ function hintLines(id) {   /* [P98/S7] 這位居民的聲音線索：sound_spots
   const L = (SPOT.cfg && SPOT.cfg.spots || []).filter(x => x.npc === w[0] && x.clue); if (!L.length) return [];
   return L.map(x => w[1] + '：' + x.clue);
 }
+/* [S48] 教學前：花店老闆用 3 小段話說世界觀（來自 她確認的方向：安靜的小鎮→聲音散落→收聲音種成花）；不走 splitLines，一段就是一頁 */
+const OWNER_INTRO = [
+  '老闆：歡迎來到聲音小鎮。以前這裡滴滴答答的，花一聽到就醒了。',
+  '老闆：現在太安靜，花都低著頭不肯開。聲音沒有消失，只是散在小鎮各處。',
+  '老闆：你的探測器聽得到它們。收下聲音、種成花，小鎮就會熱鬧起來。'
+];
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
-let CTX = { seeds: 0, pl: 0, tut: 0 };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0 }; });
+let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0 };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0 }; });
 function cutTxt(text, mx) {   /* [S15] 長句切段（同手機頁）：照句號、逗號切，每段約 mx 字，最後一段不剩 1～2 個字 */
   mx = mx || 16; const pc = [];
   String(text || '').split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean).forEach(x => { if (x.length <= mx) pc.push(x); else x.split(/(?<=[，、,；;：:])/).filter(Boolean).forEach(y => pc.push(y)); });
@@ -1933,7 +1945,7 @@ function talkShow() {
 }
 function talkStart(id) {
   const n = NPCS.find(x => x.id === id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.lines = splitLines(visitLines(id)); TK.i = 0;
+   TK.on = true; TK.id = id; TK.lines = id === 'flower' && CTX.ow ? OWNER_INTRO.slice() : splitLines(visitLines(id)); TK.i = 0;
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
