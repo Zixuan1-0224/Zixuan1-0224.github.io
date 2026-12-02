@@ -398,9 +398,13 @@ const MODELS = {
   mountain0: { s: 1 }, mountain1: { s: 1 }, mountain2: { s: 1 }   // 山：大小由 town_layout.json 的外框高度決定（見 placeMountains）
 };
 const TEXS = { ping: ['ping_base'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], frog: ['frog', 'frogrod'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
+/* [S42] 村子房子的顏色變體貼圖（Unity BuildVillage 的 Variants）：tex_home1_butter.webp… 款式 home1／home2 各 5 色，紅色＝原貼圖 */
+const HCOLS = ['butter', 'coral', 'mint', 'rose', 'sky'];
+['home1', 'home2'].forEach(k => HCOLS.forEach(c => { TEXS[k].push(k + '_' + c); }));
 const FALLBACK = { conifer: '#4FAE6C', flower: '#FFB5C1', mouse: '#F2DCC4', ping: '#FFB5C1' };
 const P_MOUNT = SOFT({ sh: C(.62, .68, .82), thr: .5, soft: .25, str: .7, amb: .4, rim: C(1, 1, 1), rimS: .12 });   // 山（Moutain_Toon.mat 近似）
 const PBY = { mountain0: P_MOUNT, mountain1: P_MOUNT, mountain2: P_MOUNT, blip: P_BLIP, bird1: P_MOUSE, bird2: P_MOUSE, ping: P_PING, rowan: P_ROWAN, mouse: P_MOUSE, frog: P_MOUSE, shop: P_HOUSE, cheese: P_HOUSE, home1: P_HOUSE, home2: P_HOUSE, mush1: P_HOUSE, mush2: P_HOUSE, bench: P_HARD, stone: P_HARD, flower: P_BLOSSOM, conifer: P_CONIFER, bush: P_BUSH2 };
+['home1', 'home2'].forEach(k => HCOLS.forEach(c => { PBY[k + '_' + c] = P_HOUSE; }));
 const M = {}, T = {};
 const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
 const tl = new THREE.TextureLoader();
@@ -586,7 +590,7 @@ function placeAnimProp(k, rows, gh) {
     if (clip) { const mixer = new THREE.AnimationMixer(root), act = mixer.clipAction(clip); act.play(); act.time = Math.random() * clip.duration; ANIMPROPS.push({ mixer, g }); }
   });
 }
-function animPropsFrame(dt) { for (let i = 0; i < ANIMPROPS.length; i++) { const a = ANIMPROPS[i]; if (a.g.position.distanceToSquared(cam.position) < 4900) a.mixer.update(dt); } }   /* 70 公尺外不更新動畫 */
+function animPropsFrame(dt) { for (let i = 0; i < ANIMPROPS.length; i++) { const a = ANIMPROPS[i]; if (a.g.position.distanceToSquared(cam.position) < (a.d2 || 4900)) a.mixer.update(dt); } }   /* 70 公尺外不更新動畫 */
 function placeStatic(name, ux, uy, uz, yaw3) {
   const o = M[name].scene; lambertize(o, name, T[name]); o.scale.setScalar(MODELS[name].s); o.rotation.y = yaw3; o.position.copy(U(ux, uy, uz)); o.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } }); scene.add(o); o.updateMatrixWorld(true);
   if (name === 'shop' || name === 'cheese') { const tb2 = new THREE.Box3(), sz2 = new THREE.Vector3(); o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb2.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb2.getSize(sz2);
@@ -616,6 +620,8 @@ function placeMountains(list) {
     const s = m[9] / (pr.b.max.y - pr.b.min.y), o = pr.sc.clone(true);
     o.scale.setScalar(s); o.rotation.y = -m[4] * Math.PI / 180 + Math.PI; /* 山臉在模型 +Z，z 翻轉後多轉 180° */ o.position.copy(U(m[1], m[8] - s * pr.b.min.y, m[3]));
     o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = true; } }); scene.add(o);
+    { const an = (M['mountain' + m[0]].animations || []).filter(a => a.duration > .05), cl = an.find(a => /idle/i.test(a.name)) || an[0];   /* [S42] 山有動畫（Idle）：原地循環；山離得遠，距離放寬到 170 公尺 */
+      if (cl) { const mx = new THREE.AnimationMixer(o), ac = mx.clipAction(cl); ac.play(); ac.time = Math.random() * cl.duration; ANIMPROPS.push({ mixer: mx, g: o, d2: 170 * 170 }); } }
     colliders.push({ x: m[6], z: m[7], r: m[10] });
   });
 }
@@ -883,9 +889,10 @@ function buildWorld(L) {
     BU.forEach(t => colliders.push({ x: t[1], z: t[3], r: 2.2 * t[5] / 70 })); }
   /* [P81] 房子、蘑菇：Unity 匯出 props（款式、外框中心x、底y、中心z、轉向、外框高）；依外框高縮放，不用管 FBX 匯入倍率 */
   { const PR = L.props || [], kinds = [...new Set(PR.map(t => t[0]))];
-    kinds.forEach(k => { const rows = PR.filter(t => t[0] === k); if (!rows.length || !M[k]) return; const gh = modelBox(k).s.y || 1;
+    kinds.forEach(k => { const rowsAll = PR.filter(t => t[0] === k); if (!rowsAll.length || !M[k]) return; const gh = modelBox(k).s.y || 1;
+      const rows = rowsAll, cols = [...new Set(rowsAll.map(t => t[6] || ''))];   /* [S42] t[6]＝顏色變體（沒有＝原色）：同款式依顏色分組，各用自己的貼圖 */
       if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
-      else instSet(k, rows.map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh })), k, true, true);
+      else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; instSet(k, rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh })), tk, true, true); });
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
       { const bs = modelBox(k).s, cb = new THREE.Box3(new THREE.Vector3(-bs.x / 2, 0, -bs.z / 2), new THREE.Vector3(bs.x / 2, bs.y, bs.z / 2));
         rows.forEach(t => addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb)); } }); }
