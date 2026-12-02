@@ -231,7 +231,7 @@ const P_TRUNK = SOFT({ sh: C(.49, .60, .79), thr: .55, str: .091, amb: .695, rim
 const P_LEAF = SOFT({ sh: C(.37, .62, .55), thr: .5, str: .091, amb: .695, rim: C(1, .96, .83), rimS: .3, holes: .42, leaf: 2.5 });
 const P_CONIFER = SOFT({ sh: C(.37, .62, .55), thr: .5, soft: .231, str: .64, amb: .5, rim: C(1, .97, .88), rimS: .2, holes: .42, leaf: 2.29, tint: C(.65, .76, 1) });
 const P_GRASS = { kind: 'grass', base: C(.247, .580, .408), tip: C(.651, .851, .557), sh: C(.373, .659, .635), tint: C(1, .976, .925), thr: .45, soft: .05, gp: 1.2 };   // Gress.mat（Fuwa/ToonGeometryGrass）
-const P_GROUND = { kind: 'ground', ga: C(.490, .722, .541), gb: C(.412, .651, .494), dirt: C(.851, .804, .682), sh: C(.37, .66, .64), tint: C(1, .98, .93), thr: .4, soft: .08, str: .9, blur: .15 };
+const P_GROUND = { kind: 'ground', ga: C(.490, .722, .541), gb: C(.412, .651, .494), dirt: C(.851, .804, .682), sh: C(.361, .604, .573), tint: C(1, .98, .93), thr: .4, soft: .08, str: .9, blur: .15 };
 
 function unityDefs(P) {
   let s = '';
@@ -1017,12 +1017,21 @@ function actor(name, pcol) {
   lambertize(root, name, T[name === 'ping' ? 'ping_base' : name], pcol);
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   inner.add(root); inner.scale.setScalar(MODELS[name].s); inner.rotation.y = FACE[name]; g.add(inner);
-  const mixer = new THREE.AnimationMixer(root), acts = {};
-  M[name].animations.forEach(a => { const k = /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
+  const mixer = new THREE.AnimationMixer(root), acts = {}, RW = name === 'rowan' ? { faces: {} } : null;
+  M[name].animations.forEach(a => { if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } const k = /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
   const first = acts.idle || acts.clip; if (first) first.play();
-  g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '' };
+  g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '', rw: RW };
   return g;
 }
+/* [S55] 貓老闆 Rowan 的動作／表情，照 Unity RowanReactions：說話→Talk；對話結束／完成→Happy_Wave 揮手一次；表情（只動眉毛、腮紅）：開心／疑惑（頭上有「？」）／平常 */
+function rowanFrame(n, now, dt) {
+  const u = n.obj && n.obj.userData; if (!u || !u.rw) return; const A = u.acts, F = u.rw.faces; if (!A.idle) return;
+  const talking = TK.on && TK.id === n.id, waving = (n.waveUntil || 0) > now, body = waving && A.wave ? 'wave' : talking && A.talk ? 'talk' : 'idle';
+  if (u.rwBody !== body) { const a = A[body], b = A[u.rwBody || 'idle']; a.reset().play(); if (b && b !== a) { a.crossFadeFrom(b, body === 'wave' ? .15 : .2, false); } u.rwBody = body; }
+  const face = waving || talking ? 'happy' : (n.m && n.m.visible ? 'question' : 'neutral');
+  if (u.rwFace !== face && F[face]) { const a = F[face], b = F[u.rwFace]; a.reset().play(); if (b) a.crossFadeFrom(b, .25, false); u.rwFace = face; }
+}
+window.__rowanHappy = () => { const n = NPCS.find(x => x.kind === 'rowan'); if (n) n.waveUntil = performance.now() + 2600; };
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
   if (u.jumpEnd && performance.now() < u.jumpEnd) return;   /* [S53c] 開心跳播放中不被走路／待機蓋掉 */
@@ -1937,13 +1946,26 @@ function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就�
   return '';
 }
 /* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
+/* [S55] 居民的方向線索：問居民不只聽閒聊，還會說「哪個方向、大約多遠有聲音」（挑離玩家最近、還沒收的聲音點）→ 有理由去找 NPC，單人也比較容易找到 */
+function dirLine(id) {
+  try {
+    const w = NPC_WHO[id]; if (!w || !SPOT.list.length || typeof me === 'undefined' || !me) return '';
+    let best = null, bd = 1e9; SPOT.list.forEach(s => { if (s.got || !s.g) return; const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; best = s; } });
+    if (!best) return '';
+    if (bd < 28) return w[1] + '：聲音就在附近了！打開探測器，慢慢走，仔細聽。';
+    const a = Math.atan2(best.z - me.z, best.x - me.x), D = ['東', '東北', '北', '西北', '西', '西南', '南', '東南'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+    return w[1] + '：我聽到' + D + '邊大約 ' + (Math.round(bd / 10) * 10) + ' 公尺，有聲音在動。';
+  } catch (e) { return ''; }
+}
 function visitLines(id) {
   const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];
   const oth = Object.keys(NPC_WHO).filter(x => x !== id), ot = NPC_WHO[oth[k % oth.length]][0];
   const cp = npcChat(w[0]), cl = cp.length ? nm + '：' + cp[(k - 1) % cp.length][0] : '';   /* [S12] 閒聊＋天氣台詞 */
   const cx = ctxLine(id);
-  if (k === 1) return cx ? [cx].concat(talkLines(id)) : talkLines(id).concat(cl ? [cl] : []);   /* [S15] 有下一步要提示時，提示放最前面 */
+  const dl = !CTX.tut ? dirLine(id) : '';   /* 教學完成後才給方向 */
+  if (k === 1) return cx ? [cx].concat(talkLines(id)) : talkLines(id).concat(dl ? [dl] : []).concat(cl ? [cl] : []);   /* [S15] 有下一步要提示時，提示放最前面 */
   if (cx) return [cx].concat(cl ? [cl] : []);
+  if (dl && k % 2 === 0) return [dl].concat(cl ? [cl] : []);   /* 偶數次：給方向；奇數次：給個性線索 */
   const H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0);
   if (!H.length) return [nm + '：我想不到新的了。去問問' + ot + '，他說不定知道。'];
   return [H[(k - 2) % H.length]].concat(cl ? [cl] : [nm + '：' + ot + '好像也聽過。去找他聊聊？']);
@@ -1963,7 +1985,7 @@ function talkStart(id) {
   const ux = dx / d, uz = dz / d, bk = id === 'flower' ? 6 : 4; shot = { p: U(me.x - ux * bk + sx * 2.6, id === 'flower' ? 3.8 : 2.6, me.z - uz * bk + sz * 2.6), l: U(mx + ux * 1.2, id === 'flower' ? 1.0 : .5, mz + uz * 1.2), until: 1e15 };
   document.getElementById('dlg').hidden = EMBED; talkShow();   // 手機頁裡：對話卡在 play.html；單獨開啟時才用這裡的對話框
 }
-function talkEnd(notify) { TK.on = false; shot = null; document.getElementById('dlg').hidden = true; post({ tunein: 'dlgClose' }); if (notify) post({ tunein: 'talkEnd', id: TK.id }); }
+function talkEnd(notify) { try { if (TK.on && TK.id === 'flower') window.__rowanHappy(); } catch (e) {} TK.on = false; shot = null; document.getElementById('dlg').hidden = true; post({ tunein: 'dlgClose' }); if (notify) post({ tunein: 'talkEnd', id: TK.id }); }
 function talkNext() { if (!TK.on) return; if (++TK.i >= TK.lines.length) talkEnd(true); else talkShow(); }
 document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventDefault(); talkNext(); });
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */
@@ -2048,7 +2070,7 @@ function frame(now) {
   blipFrame(dt);
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e * (t < 1 ? 1 : plantBeat(q.p.rh, now, +k)))); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
-  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
+  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
