@@ -168,7 +168,7 @@ function puffInit() {
   PF_SHAPES.forEach((sh, t) => {
     const ox = (t % 2) * C, oy = ((t / 2) | 0) * C; cx.save(); cx.beginPath(); cx.rect(ox, oy, C, C); cx.clip();
     sh.forEach(([x, y, r]) => { const px = ox + (x + 1) / 2 * C, py = oy + (1 - (y + 1) / 2) * C, pr = r / 2 * C, g = cx.createRadialGradient(px, py, 0, px, py, pr); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.78, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(px, py, pr, 0, 7); cx.fill(); });
-    cx.globalCompositeOperation = 'source-atop'; const lg = cx.createLinearGradient(0, oy + C, 0, oy + C * .35); lg.addColorStop(0, 'rgba(199,217,247,.9)'); lg.addColorStop(1, 'rgba(199,217,247,0)'); cx.fillStyle = lg; cx.fillRect(ox, oy, C, C); cx.restore();
+    cx.restore();   /* [S51] 純白：拿掉底部藍灰漸層 */
   });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(PF.pos, 3)); g.setAttribute('aux', new THREE.BufferAttribute(PF.aux, 4));
