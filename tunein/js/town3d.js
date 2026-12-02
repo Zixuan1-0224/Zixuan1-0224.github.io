@@ -571,6 +571,22 @@ function instSet(name, list, texKey, ground, cast) {
   instParts(parts, list, null, cast);
 }
 const modelBox = name => { const b = new THREE.Box3().setFromObject(M[name].scene), s = b.getSize(new THREE.Vector3()); return { b, s }; };
+/* [S40] 會動的新模型：glb 內有動畫片段 → 每個實例各自一份（SkeletonUtils.clone）＋自己的 AnimationMixer，原地循環播放；靜態款式仍走 instSet（instancing） */
+const ANIMPROPS = [];
+function placeAnimProp(k, rows, gh) {
+  const base = M[k].scene, bb = modelBox(k).b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
+  lambertize(base, k, T[k]);
+  const clips = (M[k].animations || []).filter(a => a.duration > .05), clip = clips.find(a => /idle|loop/i.test(a.name)) || clips.slice().sort((x, y) => y.duration - x.duration)[0];
+  rows.forEach(t => {
+    const root = SkeletonUtils.clone(base), g = new THREE.Group();
+    root.position.set(-cx, -by, -cz); g.add(root);
+    g.position.copy(U(t[1], t[2], t[3])); g.rotation.y = Math.PI - t[4] * Math.PI / 180; g.scale.setScalar(t[5] / gh);
+    root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
+    scene.add(g);
+    if (clip) { const mixer = new THREE.AnimationMixer(root), act = mixer.clipAction(clip); act.play(); act.time = Math.random() * clip.duration; ANIMPROPS.push({ mixer, g }); }
+  });
+}
+function animPropsFrame(dt) { for (let i = 0; i < ANIMPROPS.length; i++) { const a = ANIMPROPS[i]; if (a.g.position.distanceToSquared(cam.position) < 4900) a.mixer.update(dt); } }   /* 70 公尺外不更新動畫 */
 function placeStatic(name, ux, uy, uz, yaw3) {
   const o = M[name].scene; lambertize(o, name, T[name]); o.scale.setScalar(MODELS[name].s); o.rotation.y = yaw3; o.position.copy(U(ux, uy, uz)); o.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } }); scene.add(o); o.updateMatrixWorld(true);
   if (name === 'shop' || name === 'cheese') { const tb2 = new THREE.Box3(), sz2 = new THREE.Vector3(); o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb2.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb2.getSize(sz2);
@@ -868,7 +884,8 @@ function buildWorld(L) {
   /* [P81] 房子、蘑菇：Unity 匯出 props（款式、外框中心x、底y、中心z、轉向、外框高）；依外框高縮放，不用管 FBX 匯入倍率 */
   { const PR = L.props || [], kinds = [...new Set(PR.map(t => t[0]))];
     kinds.forEach(k => { const rows = PR.filter(t => t[0] === k); if (!rows.length || !M[k]) return; const gh = modelBox(k).s.y || 1;
-      instSet(k, rows.map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh })), k, true, true);
+      if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
+      else instSet(k, rows.map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh })), k, true, true);
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
       { const bs = modelBox(k).s, cb = new THREE.Box3(new THREE.Vector3(-bs.x / 2, 0, -bs.z / 2), new THREE.Vector3(bs.x / 2, bs.y, bs.z / 2));
         rows.forEach(t => addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb)); } }); }
@@ -2000,7 +2017,7 @@ function frame(now) {
   blipFrame(dt);
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e * (t < 1 ? 1 : plantBeat(q.p.rh, now, +k)))); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
-  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
+  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
