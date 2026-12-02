@@ -1138,7 +1138,7 @@ function frogFrame(now, dt) {
 }
 
 /* ═════════ [T10] 聲音（交給 play.html 播）：每 250 ms 回報附近的花與距離 ═════════ */
-const TRK = [['降頻啾聲', 'down1'], ['慢慢鯨歌', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙掃過', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
+const TRK = [['花瓣共鳴', 'chime'], ['蘑菇小電報', 'clock'], ['波波聲', 'drop'], ['水草呼吸', 'frog'], ['土裡悄悄話', 'fire'], ['大樹伸懶腰', 'owl'], ['雲朵的重量', 'bell'], ['降頻啾聲', 'down1'], ['慢慢鯨歌', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙掃過', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
 const sndKey = tr => { for (const [w, k] of TRK) if (String(tr || '').includes(w)) return k; return ''; };
 function post(o) { try { parent.postMessage(o, '*'); } catch (e) {} }
 /* 【T-網頁介面分工】放在手機頁裡（iframe）時：頭上的名字牌／Blip 說話改由 play.html 左上角顯示、對話改用手機頁底部對話卡；Unity 維持頭上顯示。網址加 ?embed=1 可在單獨開啟時測試 */

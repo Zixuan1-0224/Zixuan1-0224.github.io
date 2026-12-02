@@ -1281,6 +1281,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function closeCollect() { const o = $('#lsOv'), f = $('#lsFr'); if (o) o.hidden = true; if (f) f.src = 'about:blank'; try { trayRender(); } catch (e) {} }
   /* ---- 種子選擇列：在 Unity 畫面上選種子 → 種在 Ping 站的地方（或給想聽的居民） ---- */
   var SKEY = ['bird', 'chime', 'clock', 'chick', 'rain', 'drop', 'frog', 'cricket', 'fire', 'owl', 'sea', 'wind', 'bell', 'down1', 'down2', 'down3', 'odd1', 'odd2', 'down4', 'down5', 'odd3', 'odd4', 'odd5'];
+  /* [S49] 種下去的花要播「種的那個聲音」：tr 送網頁／Unity 都認得的關鍵字（以前送顯示名稱，7 種對不上關鍵字＝種下去沒聲音），顯示名稱改放 sn */
+  var STOK = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風', bell: '鐘聲', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', down4: '慢慢鯨歌', down5: '放慢雨滴', odd1: '咕嚕嚕', odd2: '沙沙掃過', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
   var SNAME = { bird: '樹梢的鳥', chime: '花瓣共鳴', clock: '蘑菇小電報', chick: '小雞敲門', rain: '雨', drop: '波波聲', frog: '水草呼吸', cricket: '草叢蟲鳴', fire: '土裡悄悄話', owl: '大樹伸懶腰', sea: '海浪', wind: '樹葉的風', bell: '雲朵的重量', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', odd1: '咕嚕嚕', odd2: '沙沙掃過', down4: '慢慢鯨歌', down5: '放慢雨滴', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
   const TR = { sel: -1, h: '', open: false };
   function seedsGet() { try { return JSON.parse(localStorage.getItem('tunein.seeds') || '[]'); } catch (e) { return []; } }
@@ -1319,7 +1321,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (sb) { const i = +sb.getAttribute('data-i'); TR.sel = i; trayRender(); return; }
     if (!gb || TR.sel < 0 || !sd[TR.sel] || gb.disabled) return;
     const s = sd[TR.sel], n = Math.max(0, SKEY.indexOf(s.k)); if (TR.busy) return; TR.busy = true; gb.disabled = true; const gt = gb.textContent; gb.textContent = '種下中…';
-    const j = await netPost('/plant', { pid: NET.pid, rh: n % 3, pt: ((n / 3) | 0) % 3, wt: ((n / 9) | 0) % 3, q: .8, tr: SNAME[s.k] || '', sk: s.k, fine: s.l === 'f' ? 1 : 0, at: gb.getAttribute('data-at'), res: gb.getAttribute('data-res') || '' });
+    const j = await netPost('/plant', { pid: NET.pid, rh: n % 3, pt: ((n / 3) | 0) % 3, wt: ((n / 9) | 0) % 3, q: .8, tr: STOK[s.k] || SNAME[s.k] || '', sn: SNAME[s.k] || '', sk: s.k, fine: s.l === 'f' ? 1 : 0, at: gb.getAttribute('data-at'), res: gb.getAttribute('data-res') || '' });
     if (j && j.ok) { sd.splice(TR.sel, 1); seedsSet(sd); TR.sel = -1; if (!sd.length) TR.open = false; plantFxStart(SNAME[s.k] || '', s.k); try { navigator.vibrate && navigator.vibrate([30, 30, 60]); } catch (x) {} } else { toast('沒種成功，再試一次', 'warn'); gb.disabled = false; gb.textContent = gt; }
     TR.busy = false; TR.h = '';
     trayRender();
@@ -1452,7 +1454,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=187&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=188&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
