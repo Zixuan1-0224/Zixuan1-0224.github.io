@@ -2064,6 +2064,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const act = tutActive(); document.body.classList.toggle('tut', act);
       if (!act) { if (S.started && TUTO.go < 40) { TUTO.go++; toTown({ tunein: 'appearGo' }); } if (TUTO.on) { TUTO.on = false; tutModal(null); } tutCoach(null); tutKeys(false); splTick(-1); document.body.removeAttribute('data-tut'); return; }
       if (!TUTO.on) { TUTO.on = true; TUTO.ack = 0; }
+      if (S.tutOwn && !S.tutHi && S.started && TUTO.go < 40) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53] 按完歡迎卡「去找老闆」就讓 Ping 出現（原本要聽完老闆才出現，結果找老闆那步看不到 Ping） */
       if (TUTO.ack < 40 && S.tutHi) { TUTO.ack++; toTown({ tunein: 'tut', on: true }); }   // 小鎮還沒載好時重送，直到它回報 tutState
       const n = seedsGet().length; if (n > 0) S.tutHad = true;
       if (S.tutHad && !S.tutPl && !TN.on && n === 0) { S.tutPl = true; TUTO.plAt = Date.now(); }   // 收過種子、口袋又空了＝種下去了
