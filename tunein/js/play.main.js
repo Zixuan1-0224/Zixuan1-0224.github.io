@@ -1452,7 +1452,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=186&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=187&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2062,7 +2062,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function tutTick() {
     try {
       const act = tutActive(); document.body.classList.toggle('tut', act);
-      if (!act) { if (S.started && TUTO.go < 40) { TUTO.go++; toTown({ tunein: 'appearGo' }); } if (TUTO.on) { TUTO.on = false; tutModal(null); } tutCoach(null); tutKeys(false); splTick(-1); document.body.removeAttribute('data-tut'); return; }
+      if (!act) { if (!TUTO.t0) TUTO.t0 = Date.now(); if (S.started && TUTO.go < 40 && (S.tutDone || S.tutOwn || S.tutHi || Date.now() - TUTO.t0 > 12000)) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53b] 教學還沒開始（歡迎卡還在）先不讓 Ping 出現，按「去找老闆」才出現＋播出現動畫（原本卡片後面就偷偷出現了） */ if (TUTO.on) { TUTO.on = false; tutModal(null); } tutCoach(null); tutKeys(false); splTick(-1); document.body.removeAttribute('data-tut'); return; }
       if (!TUTO.on) { TUTO.on = true; TUTO.ack = 0; }
       if (S.tutOwn && !S.tutHi && S.started && TUTO.go < 40) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53] 按完歡迎卡「去找老闆」就讓 Ping 出現（原本要聽完老闆才出現，結果找老闆那步看不到 Ping） */
       if (TUTO.ack < 40 && S.tutHi) { TUTO.ack++; toTown({ tunein: 'tut', on: true }); }   // 小鎮還沒載好時重送，直到它回報 tutState
@@ -2071,7 +2071,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       let i = tutIdx();
       if (i === 1 && CTL.fwd > 0) { TUTO.mvT += .3; if (TUTO.mvT >= 2) { S.tutMv = true; i = tutIdx(); } }
       document.body.setAttribute('data-tut', String(i));
-      tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutKeys(i === 1 || (i === 0 && !!S.tutOwn)); ownMark(i === 0 && !!S.tutOwn); birdMark(i === 5 && !CINE.on); renderGuide(); placeTalk(); splTick(i);
+      tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutKeys(i === 1);   /* [S53b] 轉身／前進後退標籤只在「走走看」那步顯示，不再殘留在找老闆與對話畫面 */ ownMark(i === 0 && !!S.tutOwn); birdMark(i === 5 && !CINE.on); renderGuide(); placeTalk(); splTick(i);
     } catch (e) {}
   }
 

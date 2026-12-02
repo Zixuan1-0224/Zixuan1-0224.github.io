@@ -2312,3 +2312,9 @@ body{color:#111}
 }
 /* [S53] 修正「無法跟老闆對話」：教學第 0 步（先去找花店老闆）時，body.tut 規則把「聽老闆說說小鎮」按鈕整個藏起來了，走到老闆旁也點不到。這步要讓按鈕顯示 */
 body.tut[data-tut="0"] #t3talk.t3card:not([hidden]){display:flex !important}
+
+/* [S53b] 對話文字排版：.dlg-bub 是 flex，句尾 <span class="nw"> 變成獨立一欄（「起來。」被擠到右邊）→ 改回一般區塊排版 */
+.dlg-bub{display:block !important;align-items:normal !important}
+/* [S53b] 對話中／找老闆時，不要殘留標籤與 HUD 擋住畫面 */
+body.talking .sdx-kl,body.talking .sdx-co,body.talking #t3hud,body.talking .sdx-bd{display:none !important}
+body.tut[data-tut="0"] #t3hud{display:none !important}

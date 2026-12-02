@@ -118,7 +118,7 @@ function glowFrame() {
 }
 /* ═════════ [T03] 渲染 ═════════ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.5 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1723,11 +1723,14 @@ function stuckGuard(dt) {
   STK.n += dt;
   if (STK.n > 1.2) { if (Math.hypot(me.x - STK.x, me.z - STK.z) < .4) unstick(); else STK.again = 0; STK.n = 0; STK.x = me.x; STK.z = me.z; }
 }
+const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬間起停（較不頓），約 0.08 秒內加速／減速 */
 function step(dt) {
-  if (typeof TK !== 'undefined' && TK.on) { me.moving = false; return; }
-  const [kf, kt] = keyCtl(), f = ctl.fwd || kf, t = ctl.turn || kt;
+  if (typeof TK !== 'undefined' && TK.on) { me.moving = false; SM.f = SM.t = 0; return; }
+  const [kf, kt] = keyCtl(), f0 = ctl.fwd || kf, t0 = ctl.turn || kt, ks = 1 - Math.exp(-Math.min(dt, .1) * 16);
+  SM.f += (f0 - SM.f) * ks; SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
+  const f = SM.f, t = SM.t;
   me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt;
-  const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed : 0;
+  const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0;
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
     const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipR }] : []
@@ -1990,7 +1993,7 @@ function qGov(now, dt) {
   if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; }   // 切分頁／暫停回來的那一幀不算
   if (++QG.warm < 45) return;   // [S9] 前 45 張（載入、編譯 shader）不算（原 90）
   QG.n++; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 1500) return;   // [S9] 每 1.5 秒量一次，用「真實」幀間隔（原本用被截斷的 dt，量不出真正多卡）
-  const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps); if (fps >= 34 || QG.lv >= 6) return;
+  const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps); if (fps >= 42 || QG.lv >= 6) return;
   QG.lv++;
   if (QG.lv === 1) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   else if (QG.lv === 2) { BLOOM.on = false; if (glowCv) glowCv.style.display = 'none'; }
