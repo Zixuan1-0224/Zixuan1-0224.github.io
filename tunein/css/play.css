@@ -2303,3 +2303,12 @@ body{color:#111}
 /* [S48] 教學前老闆世界觀對話：「跳過」文字鈕（觸控區 ≥44、黑字） */
 .dlg-skip{display:block;margin:8px auto 0;min-height:44px;padding:0 20px;font-size:15px;font-weight:700;color:#1F1F1F;text-decoration:underline;text-underline-offset:4px;background:none;border:0}
 .dlg-skip:active{opacity:.6}
+
+/* [S53] 直拿（手機）底部任務提示：標題＋說明改成上下兩行、整組置中（原本標題靠左、說明擠在右邊，沒有對齊） */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull #dockbar>#guide .tk-main{flex:1 1 auto !important;justify-content:center !important;text-align:center !important}
+  body.ufull #dockbar>#guide .tk-main>div{display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:2px !important;flex:1 1 auto !important;width:100%;text-align:center !important}
+  body.ufull #dockbar>#guide .tk-h,body.ufull #dockbar>#guide .tk-p{flex:none !important;width:100%;margin:0 !important;text-align:center !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;display:block !important}
+}
+/* [S53] 修正「無法跟老闆對話」：教學第 0 步（先去找花店老闆）時，body.tut 規則把「聽老闆說說小鎮」按鈕整個藏起來了，走到老闆旁也點不到。這步要讓按鈕顯示 */
+body.tut[data-tut="0"] #t3talk.t3card:not([hidden]){display:flex !important}
