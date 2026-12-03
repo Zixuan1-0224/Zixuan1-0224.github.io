@@ -1446,7 +1446,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   async function netTick() {
     if (!NET.on || !NET.joined || !S.started) return; const now = Date.now(), p = netPos();
     if (uMode !== 1 && !NET.sync && (Math.abs(p[0] - NET.px) > 1 || Math.abs(p[1] - NET.py) > 1 || now - NET.lastPost > 5000) && now - NET.lastPost > 300) { NET.px = p[0]; NET.py = p[1]; NET.lastPost = now; netPost('/move', { pid: NET.pid, x: p[0], y: p[1] }); }
-    if (now - NET.lastPoll < 500 || NET.busy) return; NET.lastPoll = now; NET.busy = true;
+    if (now - NET.lastPoll < 800 || NET.busy) return;   /* [S60] 0.5→0.8 秒 */ NET.lastPoll = now; NET.busy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3000);
     try {
       const tq = Date.now(), s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store', signal: ac.signal })).json(); if (!s2) return; try { if (Date.now() >= (NET.gQuiet || 0)) gardenSync(s2.garden); } catch (e) {} try { spotOffSync(s2.spotOff); } catch (e) {} try { window.__env = (s2.weather && s2.weather.env) || null; window.__envRaw = (s2.weather && s2.weather.raw) || null; window.__fin = !!s2.finale; if (!!s2.finale !== !!S.finSent) { S.finSent = !!s2.finale; toTown({ tunein: 'fin', on: S.finSent }); } } catch (e) {} try { ensSync(s2.garden); } catch (e) {} try { weatherSync(s2.weather); } catch (e) {} try { if (s2.residents) resSync(s2.residents); } catch (e) {}
@@ -1483,7 +1483,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=195&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=196&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1896,10 +1896,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     uqUpdate(); try { trayRender(); } catch (e) {}
   }
   /* Unity 畫面裡接任務：Ping 走到居民旁邊，出現「接任務」按鈕（位置由 Unity 回報） */
+  const T3N = { id: '', t: 0 };   /* [S60] 小鎮畫面（我的角色）此刻靠近的居民；說話鈕要「真的在他旁邊、看得到他」才出現 */
   function uqUpdate() {
     const el = $('#uq'); if (!el) return; if (U.m !== 1 || !S.started) { el.hidden = true; return; }
     const cur = S.quest && !S.woke[S.quest] ? S.quest : null, gv = giver();
-    const tg = cur || gv, nr = NET.mx == null || !tg || S.woke[tg] ? null : (Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) < 30 ? tg : null);   // 只有「該找的那位」才出現說話按鈕
+    const tg = cur || gv, nr = NET.mx == null || !tg || S.woke[tg] ? null : (Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) < 30 && (Date.now() - T3N.t > 5000 || T3N.id === tg) ? tg : null);   // 只有「該找的那位」才出現說話按鈕
     const nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0];
     let h = '';
     if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
@@ -1998,7 +1999,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (S.talkOn) { S.talkOn = false; closeSheet(); }
   });
   window.addEventListener('message', e => {   // 頭上的 UI 搬到畫面左上角：我與其他玩家的名字、Blip 說的話
-    const d = e.data; if (!d || d.tunein !== 'hud') return;
+    const d = e.data; if (!d || d.tunein !== 'hud') return; T3N.t = Date.now();   /* [S60] 小鎮畫面有在回報 */
     let hb = $('#t3hud'); if (!hb) { hb = document.createElement('div'); hb.id = 't3hud'; const w = $('#mapWrap'); if (!w) return; w.appendChild(hb); }
     const pill = (p, you) => '<span class="t3p"><i style="background:' + escH(p.c || '#F3AAB1') + '"></i>' + escH(p.n) + (you ? '<em>你</em>' : '') + '</span>';
     const names = [], oth = d.others || [];   /* [S19] 我的名字＋其他玩家人數合成一顆「ZZ 你 ＋1」，上排少一個標籤 */
@@ -2008,6 +2009,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   });
   window.addEventListener('message', e => {
     const d = e.data; if (!d || !d.tunein || (d.tunein !== 'near' && d.tunein !== 'far')) return;
+    T3N.id = d.tunein === 'near' ? (d.id || '') : ''; try { uqUpdate(); } catch (x) {}
     let b = $('#t3talk');
     if (d.tunein === 'far') { if (b) b.hidden = true; return; }
     if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 't3card'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }

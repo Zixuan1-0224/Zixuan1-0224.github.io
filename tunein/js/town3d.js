@@ -121,7 +121,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = IS_TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   /* [S60] 手機用較省的陰影取樣 */
 scene.background = HOR;
 const cam = new THREE.PerspectiveCamera(55, 1, .3, 700);   // Unity 攝影機 FOV 55
 const sun = new THREE.DirectionalLight('#ffffff', 1); sun.castShadow = true;
@@ -1406,7 +1406,7 @@ function buildBirds() {
 }
 function birdSpawn(side) { const b = actor('bird2'); b.add(shadowDisc(.45)); b.visible = false; scene.add(b); const u = b.userData; if (u.acts.clip) { u.acts.clip.setLoop(THREE.LoopOnce, 1); u.acts.clip.clampWhenFinished = true; } return { obj: b, side }; }
 function birdTrigger(mine) {
-  if (B.done || !M.bird2) return; B.done = true; B.t0 = performance.now(); B.phase = 1; STAR_T = STAR_T || starTex();
+  if (B.phase || !M.bird2) return; B.done = true;   /* [S60] 只擋「正在演」；演完同一輪再種鳥叫還會再來一次（以前一輪只來一次，之後種鳥都沒反應） */ B.t0 = performance.now(); B.phase = 1; STAR_T = STAR_T || starTex();
   B.flock.forEach(f => scene.remove(f.obj)); B.flock = [birdSpawn(-1), birdSpawn(1)];
   if (mine) {
     /* [P121] 只看正面：鏡頭一律站在小鳥正前方（小鳥朝 Unity -z），被擋住就小角度偏一點，不再從側面或後面拍 */
@@ -1984,7 +1984,12 @@ function talkStart(id) {
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
-  const ux = dx / d, uz = dz / d, bk = id === 'flower' ? 6 : 4; shot = { p: U(me.x - ux * bk + sx * 2.6, id === 'flower' ? 3.8 : 2.6, me.z - uz * bk + sz * 2.6), l: U(mx + ux * 1.2, id === 'flower' ? 1.0 : .5, mz + uz * 1.2), until: 1e15 };
+  const ux = dx / d, uz = dz / d;
+  /* [S60] 鏡頭依居民的實際身高算：青蛙等高個子以前只看到腳邊、頭被切掉。距離＝讓「身高×1.45」剛好放進畫面高度，看的高度在身體中段偏上 */
+  let H = 1.8; try { const bb = new THREE.Box3().setFromObject(n.m || n.obj); H = Math.min(6, Math.max(1.2, bb.max.y - bb.min.y)); } catch (e) {}
+  const half = Math.tan((cam.fov || 50) * Math.PI / 360), fit = Math.max(4, (H * .75) / half + d * .5);
+  const bk = id === 'flower' ? 6 : Math.min(11, fit), camY = id === 'flower' ? 3.8 : Math.max(2.2, H * .62 + .6), lookY = id === 'flower' ? 1.0 : H * .5;
+  shot = { p: U(me.x - ux * bk + sx * 2.2, camY, me.z - uz * bk + sz * 2.2), l: U(mx + ux * 1.2, lookY, mz + uz * 1.2), until: 1e15 };
   document.getElementById('dlg').hidden = EMBED; talkShow();   // 手機頁裡：對話卡在 play.html；單獨開啟時才用這裡的對話框
 }
 function talkEnd(notify) { try { if (TK.on && TK.id === 'flower') window.__rowanHappy(); } catch (e) {} TK.on = false; shot = null; document.getElementById('dlg').hidden = true; post({ tunein: 'dlgClose' }); if (notify) post({ tunein: 'talkEnd', id: TK.id }); }
@@ -2103,7 +2108,7 @@ async function boot() {
   // 先把第一份狀態拿到（我的位置、其他人、花），整個場景一次長好，才讓畫面出現
   try { applyState(await Promise.race([pState, new Promise(r => setTimeout(r, 4000))])); } catch (e) {} mark('state');
   firstStateDone = true;
-  { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, 500); }   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
+  { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, EMBED ? 900 : 500); }   /* [S60] 手機頁裡手機自己已在輪詢：小鎮畫面放慢到 0.9 秒一次，少一半請求與解析 */   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
   { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
