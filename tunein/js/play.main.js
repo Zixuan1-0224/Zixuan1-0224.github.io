@@ -1484,7 +1484,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=203&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=204&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2002,14 +2002,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* ═════════ [S62] 居民說話配音（動物森友會式）：一個字一個短「嗚」，音高依字在固定音階裡跳；每位居民有自己的音色。
      花店老闆＝老貓咪：低、沙沙的鋸齒波＋慢顫音＋往下滑一點（像「呣～嗚」），濾波慢慢打開像張嘴。文字同步逐字出現；點一下先補完整句，再點才下一句。 */
   const VOX = {   /* f 基頻、scale 音階（半音）、spd 每字毫秒、pulses 每字幾聲、wob 顫音 Hz、trem 呼嚕震動 Hz、dn 尾音滑向（倍率）、lp 濾波開口 */
-    flower: { f: 112, type: 'sawtooth', det: [0, 13], scale: [0, 3, 5, 7, 10], lp: [480, 1250], q: 5, dur: .15, vol: .05, wob: 4.2, trem: 26, dn: .86, spd: 92, pulses: 1 },   /* 老貓咪：低、慢、呼嚕震動、尾音下滑 */
-    house:  { f: 560, type: 'triangle', det: [0], scale: [0, 4, 7, 12, 16, 19], lp: [2200, 4200], q: 1.5, dur: .055, vol: .05, wob: 9, trem: 0, dn: 1.18, spd: 42, pulses: 1 },   /* 老鼠奶奶：高、快、往上「啾」 */
-    market: { f: 196, type: 'square', det: [0], scale: [0, 5, 7, 12], lp: [900, 1800], q: 2, dur: .06, vol: .028, wob: 0, trem: 0, dn: 1, spd: 56, pulses: 1 },   /* 攤販：中音、乾脆的「噗」 */
-    river:  { f: 74, type: 'square', det: [0, -18], scale: [0, -2], lp: [260, 640], q: 7, dur: .06, vol: .05, wob: 0, trem: 0, dn: .7, spd: 108, pulses: 2 },   /* 青蛙：很低的「呱呱」（每字兩聲） */
-    _: { f: 240, type: 'triangle', det: [0], scale: [0, 2, 4, 7, 9], lp: [800, 1800], q: 2, dur: .08, vol: .05, wob: 5, trem: 0, dn: 1, spd: 60, pulses: 1 }
+    flower: { f: 200, type: 'sawtooth', det: [0, 12], scale: [0, 3, 5, 7, 10], lp: [650, 1500], q: 4, dur: .16, vol: .12, wob: 4, trem: 24, dn: .8, spd: 95, pulses: 1 },   /* [S68] 老貓咪：基頻 112→200（手機喇叭放不出 150 Hz 以下，聽起來像很小聲）、呼嚕、尾音下滑 */
+    house:  { f: 780, type: 'triangle', det: [0], scale: [0, 4, 7, 12, 16], lp: [2600, 5000], q: 1, dur: .05, vol: .075, wob: 12, trem: 0, dn: 1.3, spd: 38, pulses: 2 },   /* 老鼠奶奶：很高、很快、一字兩聲往上「啾啾」 */
+    market: { f: 330, type: 'square', det: [0], scale: [0, 5, 7, 12], lp: [1200, 2200], q: 2, dur: .05, vol: .07, wob: 0, trem: 0, dn: 1, spd: 52, pulses: 1 },   /* 攤販：中音、乾脆的「噗」 */
+    river:  { f: 190, type: 'square', det: [0, -25], scale: [0, -3], lp: [420, 900], q: 9, dur: .08, vol: .14, wob: 0, trem: 38, dn: .55, spd: 120, pulses: 2 },   /* 青蛙：74→190 Hz、快速震動＋尾音猛降，像「呱嚕呱嚕」 */
+    _: { f: 240, type: 'triangle', det: [0], scale: [0, 2, 4, 7, 9], lp: [800, 1800], q: 2, dur: .08, vol: .09, wob: 5, trem: 0, dn: 1, spd: 60, pulses: 1 }
   };
+  function voxKey(id) { return VOX[id] ? id : ({ frog: 'river', mouse: 'house', cheese: 'house', rowan: 'flower' }[id] || '_'); }   /* [S68] 青蛙的對話 id 是 frog、不是 river → 以前一直落到通用音，三個居民聽起來很像 */
   function voxBlip(id, ch) {
-    if (!AC || A.rec || !ch) return; const v = VOX[id] || VOX._, code = ch.charCodeAt(0), T0 = AC.currentTime;
+    if (!AC || A.rec || !ch) return; const v = VOX[voxKey(id)], code = ch.charCodeAt(0), T0 = AC.currentTime;
     const semi = v.scale[code % v.scale.length], f = v.f * Math.pow(2, semi / 12) * (1 + (Math.random() - .5) * .05);
     for (let k = 0; k < v.pulses; k++) {
       const t = T0 + k * v.dur * 1.05, fk = f * (k ? .82 : 1);
@@ -2034,7 +2035,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       shown++; paint(shown); let c = ''; { let r = shown; for (const x of nodes) { if (r <= x.t.length) { c = x.t.charAt(r - 1); break; } r -= x.t.length; } }
       if (c && !/[\s，。、！？…～「」『』（）\-—,.!?]/.test(c)) { try { voxBlip(id, c); } catch (e) {} }
       if (shown >= total) { TYP.on = false; return; }
-      { const sp = (VOX[id] || VOX._).spd; setTimeout(step, /[。！？…]/.test(c) ? sp * 4 : /[，、]/.test(c) ? sp * 2.2 : sp); }
+      { const sp = VOX[voxKey(id)].spd; setTimeout(step, /[。！？…]/.test(c) ? sp * 4 : /[，、]/.test(c) ? sp * 2.2 : sp); }
     };
     step();
   }
@@ -2251,10 +2252,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function focusTick() {
     try {
       let want = 0; if (TN.on) want = 1; else if (DETS.on) { for (const k in TSND.sl) { const s = TSND.sl[k]; if (s.sp && (s.tg || 0) > .04) { want = Math.max(want, Math.min(1, .7 + (s.tg || 0) * .6)); } } }
+      if (S.talkOn) want = 1;   /* [S68] 居民說話時：背景音樂、合奏、天氣、聲音點全部退下，讓說話聲站在最前面 */
       PFX.t = want; PFX.v += (want - PFX.v) * (want > PFX.v ? .5 : .08);   /* [P130] 聲音出現時背景快速退下、慢慢回來 */
       if (Math.abs(PFX.v - want) < .01) PFX.v = want;
       if (!AC) return; const now = AC.currentTime;
-      for (const k in TSND.sl) { const s = TSND.sl[k]; if (TN.on && k === 'sp_' + TN.id) continue; const m = s.sp ? 1 + .6 * PFX.v : 1 - .92 * PFX.v; s.g.gain.setTargetAtTime((s.tg || 0) * m, now, .2); }
+      for (const k in TSND.sl) { const s = TSND.sl[k]; if (TN.on && k === 'sp_' + TN.id) continue; const m = S.talkOn ? .06 : s.sp ? 1 + .6 * PFX.v : 1 - .92 * PFX.v; s.g.gain.setTargetAtTime((s.tg || 0) * m, now, .2); }
       if (ENS.out) ENS.out.gain.setTargetAtTime(.38 * (1 - .95 * PFX.v), now, .2); try { if (WXA.rv) WXA.tick(); } catch (e) {}
     } catch (e) {}
   }
