@@ -1593,7 +1593,10 @@ const LAMP = { ims: [], phase: [], halo: null, haloMat: null, mat: null, n: 0 };
 window.__LAMP = LAMP; window.__tpU = (x, z) => { me.obj.position.x = x; me.obj.position.z = -z; me.x = x; me.z = z; };   /* 除錯：瞬移到 Unity 座標（x, z） */
 const smooth01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 async function loadLamps() {
-  const j = await loadLayout(), rows = j.lamps || []; if (!rows.length) return;
+  const j = await loadLayout(), rows = (j.lamps || []).map(t => t.slice()); if (!rows.length) return;
+  /* [S65] 路燈不插進建築：花店／起司屋的實體網格外框（略放大 1.4 m）蓋到的路燈，沿最近的邊推到外面 */
+  { const bx = [], tb = new THREE.Box3(), sz = new THREE.Vector3(); ['shop', 'cheese'].forEach(k => { const o = M[k] && M[k].scene; if (!o) return; o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb.getSize(sz); if (tb.min.y > 2.5 || tb.max.y < .5 || (sz.x > 24 && sz.z > 24) || sz.x * sz.z < .25) return; bx.push({ x0: tb.min.x - 1.4, x1: tb.max.x + 1.4, z0: tb.min.z - 1.4, z1: tb.max.z + 1.4 }); }); });
+    rows.forEach(t => { for (let k = 0; k < 4; k++) { const px = t[1], pz = -t[3], b = bx.find(q => px > q.x0 && px < q.x1 && pz > q.z0 && pz < q.z1); if (!b) break; const d = [px - b.x0, b.x1 - px, pz - b.z0, b.z1 - pz], i = d.indexOf(Math.min(...d)); if (i === 0) t[1] = b.x0 - .05; else if (i === 1) t[1] = b.x1 + .05; else if (i === 2) t[3] = -(b.z0 - .05); else t[3] = -(b.z1 + .05); } }); }
   const g = await retry(() => gl.loadAsync('./models/lamp.glb'));
   T.lamp_body = await loadTex('lamp_body'); T.lamp_globe = await loadTex('lamp_globe');
   const root = g.scene; root.updateMatrixWorld(true);
