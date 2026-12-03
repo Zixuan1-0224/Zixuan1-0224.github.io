@@ -740,11 +740,11 @@ function fishSnd(px, pz, k) {
   if (typeof me === 'undefined' || !me) return; const d = Math.hypot(px - me.x, pz - me.z), g = Math.max(0, 1 - d / 32); if (g < .05) return;
   FISH.nt = ((FISH.nt || 0) + 1 + (Math.random() * 2 | 0)) % 5; post({ tunein: 'snd', ev: 'splash', n: FISH.nt, g: +(g * g * (k || 1)).toFixed(2) });
 }
-function cueFireAt(x, z) {
+function cueFireAt(x, z, maxD) {
   const f = FISH.list.find(q => q.cue); if (!f || f.cuing || !WATER.on) return false; const R = WATER.river; let bd = 1e9, bi = 0, bu = 0, bl = 4, tx = 0, tz = 1, cx0 = 0, cz0 = 0;
   for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz);
     if (d < bd) { bd = d; bi = i; bu = u; bl = Math.sqrt(l2); tx = abx / bl; tz = abz / bl; cx0 = cx; cz0 = cz; } }
-  if (bd > 28) return false;
+  if (bd > (maxD || 28)) return false;
   const hw = Math.max(.5, R[bi][2] + (R[bi + 1][2] - R[bi][2]) * bu), L = (x - cx0) * (-tz) + (z - cz0) * tx;   /* 目標點相對河中線的橫向位置，換算成魚的 off（魚橫向 = hw*.5*w） */
   f.off = Math.max(-1.3, Math.min(1.3, L / (hw * .5))); f.i = Math.max(1.5, Math.min(R.length - 2.6, bi + bu - (FSH.JD / 2) / bl)); f.dir = 1; f.yaw = undefined;
   f.jc = 0; f.ex = false; f.en = false; f.rt = -1; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } f.cuing = true; return true;
@@ -1685,7 +1685,9 @@ function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
   lastN = list.length;
-  list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger(); });
+  list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger();
+    /* [S61] 水聲（水滴／冒泡泡／青蛙／水草…）種在河邊 12 公尺內 → 魚跳；種在別處沒反應（Unity 同規則） */
+    if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); cueFireAt(wx, wz, 12); } catch (e) {} } });
 }
 
 /* ═════════ [T14] 我的 Ping、其他玩家 ═════════ */
