@@ -1874,9 +1874,16 @@ function holdView(on) { try { const cv = renderer.domElement; cv.style.transitio
    以前這些角色在網頁完全沒有（或只是匯出當下的一個固定位置），所以兩邊永遠對不上。列 [款式, id, 外框中心x, 底y, 外框中心z, 轉向Y, 外框高, 走路中]；
    位置與縮放用和固定物件完全一樣的規則（外框置中、貼地、依外框高縮放），再用指數平滑追過去。沒有 models/<款式>.glb 就不顯示。 */
 const ACT = { map: new Map(), busy: false, lam: {} };
+const ACT_MAT = { rooster: { 'Material.001': 'tex', 'Material.002': [.2, .12, .11], 'Material.003': [.94, .78, .35], 'Material.004': [.93, .45, .42] }, chick: { 'Material.004': [.93, .45, .42], 'Material.005': 'tex', 'Material.007': [.2, .12, .11] } };   /* 身體＝貼圖；眼睛深褐、嘴黃、雞冠紅 */
 function actSpawn(r) {
   const k = r[0]; if (!M[k] || !M[k].scene) return null;
-  const base = M[k].scene; if (!ACT.lam[k]) { lambertize(base, k, T[k]); ACT.lam[k] = 1; }
+  const base = M[k].scene;
+  if (!ACT.lam[k]) {   /* [S70] FBX2glTF 轉出來每個材質都是同一個粉紅（Unity 的各材質顏色沒帶過來）：身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照（Rooster／Chick 的 FBX 材質對照取自 .fbx.meta） */
+    const E = ACT_MAT[k];
+    base.traverse(o => { if (!o.isMesh || !o.material) return; const mt = o.material, nm = mt.name || '';
+      if (E && E[nm] !== undefined) { if (E[nm] === 'tex') mt.name = 'Body_Mat'; else { mt.name = 'Solid'; mt.color = C(E[nm][0], E[nm][1], E[nm][2]); mt.map = null; } }
+      else if (/Sweat/i.test(nm)) { mt.name = 'Solid'; mt.color = C(.62, .84, .98); mt.map = null; } });   /* 實驗一號的汗滴：淡藍純色 */
+    lambertize(base, k, T[k]); ACT.lam[k] = 1; }
   const mb = modelBox(k), bb = mb.b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
   const root = SkeletonUtils.clone(base), g = new THREE.Group(); root.position.set(-cx, -by, -cz); g.add(root);
   root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
