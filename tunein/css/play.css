@@ -1328,7 +1328,7 @@ body:has(#s-teach:not([hidden])){background-image:none;background-color:#FFF9F4}
   body.ufull #mapWrap .dpad[hidden]{display:none !important}
   body.ufull #mapWrap .dgrp{display:grid;grid-template-columns:repeat(2,58px);gap:8px;pointer-events:auto;justify-items:center}
   body.ufull #mapWrap .dgrp .dcap{display:none}
-  body.ufull #mapWrap .dk{width:58px;height:58px;border-radius:50%;border:0;background:rgba(255,255,255,.64);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(17,17,17,.2);color:var(--ink)}
+  body.ufull #mapWrap .dk{width:58px;height:58px;border-radius:50%;border:0;background:rgba(255,255,255,.88);box-shadow:0 2px 10px rgba(17,17,17,.2);color:var(--ink)}
   body.ufull #mapWrap .dk svg{width:26px;height:26px}
   body.ufull .dockbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding-top:8px}
   body.ufull .dockbar>*{min-width:0}
@@ -1344,7 +1344,7 @@ body.tut .guide .tk-dots i{display:inline-block !important;width:9px;height:9px}
 body.tut .guide .tk-dots b{display:block;margin:0 0 0 4px;font-size:14px;font-weight:700}
 body.tut .guide .tk-top{display:flex !important}
 body[data-tut="1"] #mapWrap .dk{animation:sdxPulse 1.2s ease-in-out infinite}
-.sdx-tm{position:fixed;z-index:40;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:rgba(255,248,236,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border-radius:22px}
+.sdx-tm{position:fixed;z-index:40;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:rgba(255,248,236,.82);border-radius:22px}
 .sdx-tm[hidden]{display:none}
 .sdx-tmc{width:100%;max-width:320px;box-sizing:border-box;display:grid;justify-items:center;gap:10px;padding:20px 20px 22px;border-radius:26px;background:#fff;box-shadow:0 12px 32px rgba(17,17,17,.18);text-align:center}
 .sdx-tmi{width:auto;height:96px;object-fit:contain;animation:sdxBob 1.6s ease-in-out infinite}
@@ -1353,7 +1353,7 @@ body[data-tut="1"] #mapWrap .dk{animation:sdxPulse 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.sdx-tmi,body[data-tut="1"] #mapWrap .dk{animation:none}}
 
 /* ═════ p32 調頻面板與教學後任務卡（簡化版，蓋過前面的 .sdx-tn 舊樣式） ═════ */
-.sdx-tn{border:0;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(17,17,17,.22);border-radius:26px;padding:12px 18px 16px;gap:6px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sdx-tn{border:0;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(17,17,17,.22);border-radius:26px;padding:12px 18px 16px;gap:6px;}
 .sdx-tn-t{font-size:16px;font-weight:700;color:#1F1F1F;text-align:center}
 .sdx-tn-w{width:100%;height:48px;display:block}
 .sdx-tn input{height:40px}
@@ -1606,7 +1606,7 @@ body.ufull #seedTray.open .sdx-go.ghost{background:#fff;border:2px solid rgba(17
    規則：墨色 #1F1F1F 3px 邊＋硬陰影、紙色底、最小觸控 44（方向鍵 64、主鈕 56）、字級 ≥14、對比 ≥4.5:1；按下＝往下沉 3px（不位移版面） */
 body.ufull #mapWrap.ufull{border:3px solid #1F1F1F;box-shadow:0 4px 0 #1F1F1F}
 body.ufull #mapWrap .dgrp{grid-template-columns:repeat(2,64px);gap:10px}
-body.ufull #mapWrap .dgrp .dk{width:64px;height:64px;border-radius:20px;border:3px solid #1F1F1F;background:#FCFCFC;box-shadow:0 4px 0 #1F1F1F;color:#1F1F1F;-webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .08s,box-shadow .08s,background-color .08s}
+body.ufull #mapWrap .dgrp .dk{width:64px;height:64px;border-radius:20px;border:3px solid #1F1F1F;background:#FCFCFC;box-shadow:0 4px 0 #1F1F1F;color:#1F1F1F;transition:transform .08s,box-shadow .08s,background-color .08s}
 body.ufull #mapWrap .dgrp .dk svg{width:30px;height:30px;stroke-width:3}
 body.ufull #mapWrap .dgrp .dk.on,body.ufull #mapWrap .dgrp .dk:active{transform:translateY(3px);box-shadow:0 1px 0 #1F1F1F;background:#F0B5B5;color:#fff}
 body.ufull .guide{border:3px solid #1F1F1F;box-shadow:0 4px 0 #1F1F1F;background:#FCFCFC}
@@ -2343,14 +2343,27 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 @media (prefers-reduced-motion:reduce){.tstage .tblip2,.tstage.lock .tblip2,.tstage .tbubs i.pop{animation:none}}
 
 /* [S54] 時間到過場：柔和的薰衣草蓋層＋小卡片，停一拍再進結算 */
-.endbeat{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(192,199,251,0);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);transition:background .7s ease,backdrop-filter .7s ease,-webkit-backdrop-filter .7s ease,opacity .6s ease;pointer-events:all;touch-action:none}
-.endbeat.on{background:rgba(192,199,251,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.endbeat.out{opacity:0}
-.endbeat .eb-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 30px;border-radius:24px;background:#FCFCFC;color:#000;box-shadow:0 8px 26px rgba(141,178,198,.35);opacity:0;transform:translateY(10px) scale(.96);transition:opacity .5s ease .15s,transform .5s cubic-bezier(.2,.9,.3,1.2) .15s}
-.endbeat.on .eb-card{opacity:1;transform:none}
-.endbeat .eb-card b{font-size:26px;letter-spacing:.08em}
-.endbeat .eb-card span{font-size:14px;opacity:.75}
-@media (prefers-reduced-motion:reduce){.endbeat,.endbeat .eb-card{transition:none}}
+/* [S64] 時間到：不再蓋白卡＋模糊；整個畫面淡成奶油粉彩，聲音圈一圈圈散開、三顆點慢慢暗下去（像小鎮睡著） */
+.endbeat{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 46%,rgba(252,252,252,.92) 0,rgba(255,219,219,.82) 38%,rgba(192,199,251,.88) 100%);opacity:0;transition:opacity .8s ease;pointer-events:all}
+.endbeat.on{opacity:1}
+.endbeat.out{opacity:0;transition:opacity .6s ease}
+.endbeat .eb-rings{position:absolute;left:50%;top:46%;width:0;height:0}
+.endbeat .eb-rings i{position:absolute;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;border:3px solid #66CCCC;opacity:0;transform:scale(.3)}
+.endbeat.on .eb-rings i{animation:ebRing 2.4s ease-out infinite}
+.endbeat .eb-rings i:nth-child(2){border-color:#F0B5B5;animation-delay:.6s}
+.endbeat .eb-rings i:nth-child(3){border-color:#FDDB88;animation-delay:1.2s}
+.endbeat .eb-txt{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;color:#000;transform:translateY(8px);opacity:0;transition:opacity .7s ease .25s,transform .7s ease .25s}
+.endbeat.on .eb-txt{opacity:1;transform:none}
+.endbeat .eb-txt b{font-size:34px;font-weight:800;letter-spacing:.12em}
+.endbeat .eb-txt span{font-size:15px;font-weight:600;opacity:.7;letter-spacing:.08em}
+.endbeat .eb-dots{display:flex;gap:8px;margin-top:6px}
+.endbeat .eb-dots i{width:9px;height:9px;border-radius:50%;background:#8DB2C6;opacity:.9}
+.endbeat.on .eb-dots i{animation:ebDot 2.4s ease-in-out forwards}
+.endbeat .eb-dots i:nth-child(2){animation-delay:.5s}
+.endbeat .eb-dots i:nth-child(3){animation-delay:1s}
+@keyframes ebRing{0%{opacity:.85;transform:scale(.3)}100%{opacity:0;transform:scale(2.6)}}
+@keyframes ebDot{0%{opacity:.9;transform:scale(1)}100%{opacity:.18;transform:scale(.6)}}
+@media (prefers-reduced-motion:reduce){.endbeat,.endbeat .eb-txt{transition:none}.endbeat.on .eb-rings i,.endbeat.on .eb-dots i{animation:none}.endbeat .eb-rings{display:none}}
 
 /* [S55] 「正在聆聽」提示：探測器開著時頂端小膠囊，說明為什麼走得慢 */
 .lischip{position:fixed;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 14px;border-radius:999px;background:#C0C7FB;color:#000;font-size:14px;line-height:1.3;box-shadow:0 4px 14px rgba(141,178,198,.35);pointer-events:none;animation:lisIn .35s cubic-bezier(.2,.9,.3,1.2)}

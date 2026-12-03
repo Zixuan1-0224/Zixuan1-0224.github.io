@@ -839,7 +839,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (S.ended || S.ending) return; S.ending = true;
     try { if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setTargetAtTime(0.0001, AC.currentTime, .5); } } catch (x) {}
     let o = $('#endBeat');
-    if (!o) { document.body.insertAdjacentHTML('beforeend', '<div id="endBeat" class="endbeat" role="status" aria-live="polite"><div class="eb-card"><b>時間到</b><span>小鎮慢慢安靜下來⋯⋯</span></div></div>'); o = $('#endBeat'); }
+    if (!o) { document.body.insertAdjacentHTML('beforeend', '<div id="endBeat" class="endbeat" role="status" aria-live="polite"><div class="eb-rings" aria-hidden="true"><i></i><i></i><i></i></div><div class="eb-txt"><b>時間到</b><span>小鎮慢慢安靜下來</span><div class="eb-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>'); o = $('#endBeat'); }
     o.classList.remove('out'); requestAnimationFrame(() => o.classList.add('on'));
     clearTimeout(S.endTm); S.endTm = setTimeout(() => { S.ending = false; try { openSettle(); } catch (x) {} setTimeout(() => { const e = $('#endBeat'); if (e) { e.classList.add('out'); e.classList.remove('on'); setTimeout(() => e.remove(), 600); } }, 250); }, 2400);
   }
@@ -1338,7 +1338,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!PLF.el) { PLF.el = document.createElement('div'); PLF.el.className = 'sdx-pf'; PLF.el.setAttribute('role', 'status'); document.body.appendChild(PLF.el); }
     let dots = ''; for (let i = 0; i < 12; i++) dots += '<i class="' + (i < PLF.before ? 'on' : i < now ? 'on new' : '') + '"></i>';
     PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>加入了「' + PLF.name + '」的聲部' : '小鎮已經有這種聲音了<br>換一種來種，合奏會多一層') + '</p>';
-    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.top = (r.top + 56) + 'px'; PLF.el.style.bottom = 'auto'; }
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.bottom = 'auto'; PLF.el.style.top = Math.max(r.top + 56, Math.min(r.bottom + 14, innerHeight - (PLF.el.offsetHeight || 120) - 14)) + 'px'; }   /* [S64] 放在 3D 畫面「下面」：小鳥／星星等事件在畫面裡演，不被種下卡遮住 */
     PLF.el.classList.remove('in'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
     setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2800) PLF.el.hidden = true; }, 3200);
@@ -1484,7 +1484,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=199&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=200&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1539,9 +1539,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 10) + 'px'; el.style.width = Math.min(r.width - 24, 320) + 'px'; }
     else { el.style.left = '50%'; el.style.bottom = '150px'; el.style.width = 'min(88vw,320px)'; }
   }
+  /* [S64] 畫面上方「不重疊」：提示條／教學卡一律放在進度條（#guide）下面，而且左右各讓出 68px 給右側的記事本／Blip 鈕 */
+  function topClear(r, t) { try { const g = $('#guide'); if (g && !g.hidden) { const gr = g.getBoundingClientRect(); if (gr.width > 0 && gr.height > 0 && gr.bottom > r.top && gr.top < r.top + 200 && gr.bottom + 10 > t) t = gr.bottom + 10; } } catch (e) {} return t; }
   function placeTop(el) {   // 提示條放在 3D 畫面上方（名字與倒數時間的下面），不壓到底部的說話按鈕
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
-    if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = (r.top + 56) + 'px'; el.style.bottom = 'auto'; el.style.width = 'auto'; }   /* [P94] 提示統一放在上方同一個位置，寬度隨文字（原本 deton 時掉到畫面中間） */
+    if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = topClear(r, r.top + 56) + 'px'; el.style.bottom = 'auto'; el.style.width = 'auto'; el.style.maxWidth = (r.width - 136) + 'px'; }   /* [P94] 提示統一放在上方同一個位置，寬度隨文字（原本 deton 時掉到畫面中間） */
     else { el.style.left = '50%'; el.style.top = '150px'; el.style.bottom = 'auto'; el.style.width = 'min(88vw,330px)'; }
   }
   let spotHintEl = null, hintTm = 0;
@@ -1897,6 +1899,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     uqUpdate(); try { trayRender(); } catch (e) {}
   }
   /* Unity 畫面裡接任務：Ping 走到居民旁邊，出現「接任務」按鈕（位置由 Unity 回報） */
+  window.__tiBusy = () => !!(S.started && !S.ended && S.screen === 'explore');   /* [S64] 給 play.html 的自動更新用 */
   const T3N = { id: '', t: 0 };   /* [S60] 小鎮畫面（我的角色）此刻靠近的居民；說話鈕要「真的在他旁邊、看得到他」才出現 */
   /* [S63] 叫 Blip：玩家主動找 Blip（以前只有 Blip 找玩家）。按一下 → 伺服器 → Unity 的 Blip 走到我旁邊；15 秒冷卻 */
   const BC = { cd: 0 };
@@ -2146,7 +2149,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
     if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }
-    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.top = (dr && dr.top > 120 ? dr.top - 74 : r.top + 96) + 'px'; } coEl.style.maxWidth = (r.width - 32) + 'px'; coEl.hidden = false;
+    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.top = (dr && dr.top > 120 ? dr.top - 74 : topClear(r, r.top + 96)) + 'px'; } coEl.style.maxWidth = (r.width - 136) + 'px'; coEl.hidden = false;
   }
   /* [P55] 教學種花步驟：小鳥在哪裡——畫面內＝小鳥頭上出現標籤；畫面外＝邊緣出現方向提示 */
   let bdEl = null, bdOn = false, ownOn = false;
