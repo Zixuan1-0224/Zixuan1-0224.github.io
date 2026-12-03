@@ -1484,7 +1484,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=197&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=198&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1984,6 +1984,43 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   });
   /* ═════════ [P27] 3D 小鎮對話卡：用網頁自己的底部對話卡＋「繼續」按鈕（不用點螢幕）；頭上名字／Blip 說話顯示在畫面左上角 ═════════ */
   const escH = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /* ═════════ [S62] 居民說話配音（動物森友會式）：一個字一個短「嗚」，音高依字在固定音階裡跳；每位居民有自己的音色。
+     花店老闆＝老貓咪：低、沙沙的鋸齒波＋慢顫音＋往下滑一點（像「呣～嗚」），濾波慢慢打開像張嘴。文字同步逐字出現；點一下先補完整句，再點才下一句。 */
+  const VOX = {
+    flower: { f: 118, type: 'sawtooth', det: [0, 11], lp: [520, 1350], q: 5, dur: .11, vol: .05, wob: 5.2, dn: .88 },   /* 老貓咪 */
+    house:  { f: 300, type: 'triangle', det: [0], lp: [900, 2300], q: 2, dur: .085, vol: .06, wob: 6.5, dn: 1.04 },       /* 老鼠奶奶 */
+    market: { f: 205, type: 'square', det: [0], lp: [700, 1500], q: 3, dur: .08, vol: .035, wob: 4, dn: .96 },
+    river:  { f: 98, type: 'square', det: [0, -14], lp: [380, 850], q: 6, dur: .12, vol: .04, wob: 3, dn: .8 },           /* 青蛙：呱呱 */
+    _: { f: 230, type: 'triangle', det: [0], lp: [800, 1800], q: 2, dur: .08, vol: .05, wob: 5, dn: 1 }
+  };
+  const PENTA = [0, 2, 4, 7, 9, 12, 14];
+  function voxBlip(id, ch) {
+    if (!AC || A.rec || !ch) return; const v = VOX[id] || VOX._, code = ch.charCodeAt(0), t = AC.currentTime;
+    const semi = PENTA[code % PENTA.length] - (code % 3 === 0 ? 5 : 0), f = v.f * Math.pow(2, semi / 12) * (1 + (Math.random() - .5) * .04);
+    const flt = AC.createBiquadFilter(), g = AC.createGain(); flt.type = 'lowpass'; flt.Q.value = v.q; flt.frequency.setValueAtTime(v.lp[0], t); flt.frequency.exponentialRampToValueAtTime(v.lp[1], t + v.dur * .7);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v.vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + v.dur); flt.connect(g); g.connect(sfxOut());
+    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = v.wob; lg.gain.value = f * .018; lfo.connect(lg);
+    v.det.forEach(d => { const o = AC.createOscillator(); o.type = v.type; o.detune.value = d; o.frequency.setValueAtTime(f * 1.05, t); o.frequency.exponentialRampToValueAtTime(f * v.dn, t + v.dur); lg.connect(o.frequency); o.connect(flt); o.start(t); o.stop(t + v.dur + .04); });
+    lfo.start(t); lfo.stop(t + v.dur + .04);
+  }
+  const TYP = { on: false, tok: 0, fin: () => {} };
+  function typeBub(id) {   /* 對話泡逐字出現＋每字一聲；高度先量好鎖住，字出來時版面不跳動 */
+    const bub = document.querySelector('.dlg-bub'); if (!bub) return; const tok = ++TYP.tok;
+    const w = document.createTreeWalker(bub, NodeFilter.SHOW_TEXT), nodes = []; let n; while ((n = w.nextNode())) nodes.push({ n, t: n.nodeValue });
+    const total = nodes.reduce((a, x) => a + x.t.length, 0); if (!total) return;
+    bub.style.minHeight = bub.offsetHeight + 'px'; let shown = 0;
+    const paint = k => { let r = k; nodes.forEach(x => { const m = Math.max(0, Math.min(x.t.length, r)); x.n.nodeValue = x.t.slice(0, m); r -= x.t.length; }); };
+    const done = () => { TYP.on = false; paint(total); };
+    TYP.on = true; TYP.fin = () => { if (TYP.tok !== tok) return; done(); }; paint(0);
+    const step = () => {
+      if (TYP.tok !== tok || !TYP.on || !document.body.contains(bub)) { if (TYP.tok === tok) TYP.on = false; return; }
+      shown++; paint(shown); let c = ''; { let r = shown; for (const x of nodes) { if (r <= x.t.length) { c = x.t.charAt(r - 1); break; } r -= x.t.length; } }
+      if (c && !/[\s，。、！？…～「」『』（）\-—,.!?]/.test(c)) { try { voxBlip(id, c); } catch (e) {} }
+      if (shown >= total) { TYP.on = false; return; }
+      setTimeout(step, /[。！？…]/.test(c) ? 240 : /[，、]/.test(c) ? 130 : 62);
+    };
+    step();
+  }
   window.addEventListener('message', e => {   // 對話中的一句
     const d = e.data; if (!d || d.tunein !== 'dlgLine') return;
     const n = N[d.id] || {}, last = d.i >= d.n - 1, cls = n.cls || 'flower', own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
@@ -1993,7 +2030,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       '<div class="dlg-bub">' + nb(d.text) + '</div><button class="dlg-go" type="button" id="dlgNext">' + (last ? (own ? '開始教學' : '好，我去找') : '繼續') + '</button>' + (own && !last ? '<button class="btn-text dlg-skip" type="button" id="dlgSkip">跳過</button>' : '') + '</div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
     { const sk = $('#dlgSkip'); if (sk) sk.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (x) {} try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkStop' }, '*'); } catch (x) {} S.tutHi = true; S.talkOn = false; try { closeSheet(); } catch (x) {} try { sessSave(); } catch (x) {} try { tutTick(); } catch (x) {} }); }   /* [S48] 跳過世界觀：直接進教學 */
-    const b = $('#dlgNext'); if (b) b.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (x) {} try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkNext' }, '*'); } catch (x) {} });
+    try { ensureAudio(); typeBub(d.id); } catch (x) {}   /* [S62] 逐字＋配音 */
+    const b = $('#dlgNext'); if (b) b.addEventListener('click', () => { if (TYP.on) { TYP.fin(); return; } try { ensureAudio(); sfx.tap(); } catch (x) {} try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkNext' }, '*'); } catch (x) {} });
   });
   window.addEventListener('message', e => {   // 3D 小鎮說對話結束了（例如被重置）：收起對話卡
     const d = e.data; if (!d || d.tunein !== 'dlgClose') return;
