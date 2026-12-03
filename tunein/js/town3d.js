@@ -1201,22 +1201,40 @@ function npcChat(name, short) {   /* 日常閒聊＋天氣台詞各取一句；�
   ch.forEach(x => out.push(x));
   return out.map(x => Array.isArray(x) ? [x[0], x[1] || x[0]] : [x, x]);
 }
+/* [S57] 線索交換：Blip 說過某個聲音後，那位 NPC 才會說「在哪裡」（方向＋距離，相對你現在面向的方向）；沒聽過就只閒聊並提醒去聽 Blip */
+function spotWhere(o) {
+  try {
+    const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x, dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz), a = Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z);
+    const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+    return D[k] + '約 ' + (Math.max(1, Math.round(d / 10)) * 10) + ' 公尺';
+  } catch (e) { return ''; }
+}
+function npcPool(name) {
+  const C = SPOT.cfg || {}, sp = C.spots || [], hello = C._npc_hello && C._npc_hello[name], out = [];
+  const mine = SPOT.list.filter(o => o.sp.npc === name && !o.got && !o.lost && spotAct(o));
+  const known = mine.filter(o => SPOT.heard[o.sp.id]), unk = mine.filter(o => !SPOT.heard[o.sp.id]);
+  known.forEach(o => out.push([(o.sp.clue || '小鎮的某處有聲音') + '（從這裡看，在你' + spotWhere(o) + '）', '']));
+  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length) out.push(['我好像聽說有個聲音……先去聽聽 Blip 說了什麼吧？', '']); }
+  else { if (hello) out.push([hello, '']); }
+  return out;
+}
 function voicePool(kind) {
   const C = SPOT.cfg || {}, sp = C.spots || [];
   if (kind === 'blip') {
-    const chat = C._blip_chat || [], clue = sp.filter(x => x.blip).map(x => [x.blip, x.bub || x.blip]), n = Object.keys(plantObjs).length;
+    const chat = C._blip_chat || [], n = Object.keys(plantObjs).length, live = SPOT.list.filter(o => !o.got && !o.lost && spotAct(o)), nm = { '老鼠奶奶': '老鼠奶奶', '花店老闆': '花店老闆', '釣魚的青蛙': '釣魚的青蛙' };
+    /* [S57] Blip 只說「聲音的樣子」＋指路給知道的人（還沒聽過的優先）；NPC 才知道在哪裡 */
+    const clue = live.filter(o => o.sp.npc !== 'Blip').sort((a, b) => (SPOT.heard[a.sp.id] ? 1 : 0) - (SPOT.heard[b.sp.id] ? 1 : 0)).map(o => { const s = o.sp, t = (s.blip || ('我剛剛聽到「' + s.name + '」……' + s.desc)) + '　' + (nm[s.npc] || '') + '好像知道在哪裡。'; return [t, s.bub || s.name, s.id]; });
     const mood = n >= 6 ? [C._blip_lively] : n === 0 ? [C._blip_quiet] : [];
-    return npcChat('Blip').concat(chat, clue, mood).filter(Boolean).map(t => Array.isArray(t) ? t : [t, t]);   // [完整句, 頭頂短氣泡]
+    return clue.concat(npcChat('Blip'), chat, mood).filter(Boolean).map(t => Array.isArray(t) ? t : [t, t]);   // [完整句, 頭頂短氣泡, 聲音點 id]
   }
-  const hello = C._npc_hello && C._npc_hello['釣魚的青蛙'], cl = sp.filter(x => x.npc === '釣魚的青蛙' && x.clue).map(x => x.clue);
-  return npcChat('釣魚的青蛙').concat([hello].concat(cl).filter(Boolean).map(t => [t, t]));
+  return npcPool('釣魚的青蛙');
 }
 function voiceTick() {
   if (!me) return; const now = performance.now();
   if (BLIP && BLIP.obj.visible) {   // Blip：離 6 公尺內，每 7 秒換一句，說 5 秒
     const d = Math.hypot(BLIP.x - me.x, BLIP.z - me.z);
     if (BLIP.srv) BLIP.loc = '';
-    else if (d < 6) { if (now - VOICE.tB > 7000) { VOICE.tB = now; const L = voicePool('blip'); if (L.length) { const q = L[VOICE.bi++ % L.length]; BLIP.loc = EMBED ? q[0] : q[1]; BLIP.locT = now; } } else if (BLIP.loc && now - VOICE.tB > 5000) BLIP.loc = ''; }
+    else if (d < 6) { if (now - VOICE.tB > 7000) { VOICE.tB = now; const L = voicePool('blip'); if (L.length) { const q = L[VOICE.bi++ % L.length]; BLIP.loc = EMBED ? q[0] : q[1]; BLIP.locT = now; if (q[2]) SPOT.heard[q[2]] = now; } } else if (BLIP.loc && now - VOICE.tB > 5000) BLIP.loc = ''; }
     else BLIP.loc = '';
     blipBub();
   }
@@ -1232,6 +1250,10 @@ function voiceTick() {
   if (!near && FROG.on && Math.hypot(FROG.x - me.x, FROG.z - me.z) < 7) near = true;   /* [S2] 青蛙在場景裡有位置：靠近牠 7 公尺也念線索 */
   if (near) { if (now - VOICE.tF > 7000) { VOICE.tF = now; const L = voicePool('frog'); if (L.length) { VOICE.npc = { who: '釣魚的青蛙', text: L[VOICE.fi++ % L.length][0] }; VOICE.nT = now; } } else if (VOICE.npc && now - VOICE.tF > 5500) VOICE.npc = null; }
   else if (VOICE.npc && VOICE.npc.who === '釣魚的青蛙') VOICE.npc = null;
+  /* [S57] 花店老闆（花店）與老鼠奶奶（起司屋）：靠近 7 公尺內每 7 秒換一句，說 5.5 秒 */
+  [['花店老闆', 'flower', 'tR', 'ri'], ['老鼠奶奶', 'house', 'tM', 'mi']].forEach(([who, id, tk, ik]) => { const n = NPCS.find(x => x.id === id); if (!n) return; const nr = Math.hypot(n.x - me.x, n.z - me.z) < 7 && !TK.on;
+    if (nr) { if (now - (VOICE[tk] || 0) > 7000) { VOICE[tk] = now; const L = npcPool(who); if (L.length) { VOICE.npc = { who, text: L[(VOICE[ik] = (VOICE[ik] || 0) + 1) % L.length][0] }; VOICE.nT = now; } } else if (VOICE.npc && VOICE.npc.who === who && now - VOICE[tk] > 5500) VOICE.npc = null; }
+    else if (VOICE.npc && VOICE.npc.who === who) VOICE.npc = null; });
 }
 setInterval(() => { if (PAUSED) return; try { voiceTick(); } catch (e) {} }, 500);
 setInterval(() => { if (PAUSED) return; try { hudSend(); } catch (e) {} }, 500);
@@ -1239,6 +1261,7 @@ setInterval(() => { if (PAUSED) return; try { hudSend(); } catch (e) {} }, 500);
 const SPOT = { cfg: null, list: [], got: {}, t: 0 };
 /* [T23] 開場教學：教學中只開「一個」離玩家 10～22 公尺的教學聲音點，活動範圍限縮在它附近；做完（play.html 送 tut off）才解鎖全圖 */
 const TUT = { on: false, id: '', cx: 0, cz: 0, R: 28, edgeT: 0 };
+SPOT.heard = {};   /* [S57] Blip 說過哪些聲音（id→時間） */
 SPOT.unl = {};   // 已跟哪些居民聊過（flower／house）；有 gate 的聲音點要聊過才出現
 const spotAct = o => (!TUT.on || o.sp.id === TUT.id) && (!o.sp.gate || !!SPOT.unl[o.sp.gate]) && !(SPOT.off && SPOT.off.has(o.sp.id));   /* [P128] 今天資料不合的聲音點（伺服器 spotOff）整個休息 */
 function tutBird() {   /* 教學一律用鳥聲（s01 樹梢的鳥）：不在 9～24 公尺就搬到玩家附近，已收過也重來 */
@@ -1265,6 +1288,18 @@ function spotFree(x, z) {
   return true;
 }
 // 聲音點依「棲地」放：鳥在樹旁、水聲在河池塘邊、鈴聲在花店旁……（hab 設定在 sound_spots.json）；找不到棲地才隨機
+/* [S57] 聲音點要放在「負責說明它的 NPC」附近（sound_spots.json 的 nearNpc，預設 45 公尺），玩家問完 NPC 才走得到；Blip 以小鎮出生點為中心 */
+function npcPos(name) {
+  const LM = (SPOT.L && SPOT.L.landmarks) || {};
+  if (name === '花店老闆') return LM.rowan ? [LM.rowan[0], LM.rowan[1]] : [-7, -9.4];
+  if (name === '老鼠奶奶') return LM.mouse ? [LM.mouse[0], LM.mouse[1]] : [59, 74];
+  if (name === '釣魚的青蛙') { try { if (typeof FROG !== 'undefined' && FROG.on) return [FROG.x, FROG.z]; } catch (e) {} return LM.frog ? [LM.frog[0], LM.frog[1]] : [-83.7, 25]; }
+  return LM.bird ? [LM.bird[0], LM.bird[1]] : [0, 0];
+}
+const nearR = () => (SPOT.cfg && SPOT.cfg.nearNpc) || 45;
+function nearNpc(sp, x, z) { const p = npcPos(sp.npc); return Math.hypot(x - p[0], z - p[1]) <= nearR(); }
+const inTown = (sp, x, z, maxR) => Math.hypot(x, z) <= maxR || (sp.npc === '釣魚的青蛙' && nearNpc(sp, x, z));
+function aroundNpc(sp, rnd) { const p = npcPos(sp.npc), a = rnd() * 6.283, r = 6 + rnd() * (nearR() - 8); return [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r]; }
 function spotAnchor(hab, L, rnd) {
   const pick = a => a && a.length ? a[Math.floor(rnd() * a.length)] : null, off = (x, z, r) => { const a = rnd() * 6.283, d = r * (.7 + rnd() * .6); return [x + Math.cos(a) * d, z + Math.sin(a) * d]; };
   const LM = L.landmarks || {};
@@ -1294,8 +1329,8 @@ function spotLife() { const l = (SPOT.cfg && SPOT.cfg.life) || [150, 240]; retur
 function spotRelocate(o, now) {
   const C = SPOT.cfg || {}, L = SPOT.L; if (!L) return; const gap = (C.gap || 22) * .8, maxR = C.maxR || 75; let x = 0, z = 0, ok = false, generic = false;
   const far = (x, z) => SPOT.list.every(q => q === o || Math.hypot(q.x - x, q.z - z) > gap) && (!me || Math.hypot(me.x - x, me.z - z) > 25);
-  for (let i = 0; i < 160 && !ok; i++) { const an = spotAnchor(o.sp.hab, L, Math.random); if (!an) break; x = an[0]; z = an[1]; ok = Math.hypot(x, z) <= maxR && spotFree(x, z) && !waterBlocked(x, z) && far(x, z); }
-  for (let i = 0; i < 300 && !ok; i++) { const a = Math.random() * 6.283, r = 10 + Math.random() * (maxR - 14); x = Math.cos(a) * r; z = Math.sin(a) * r; ok = spotFree(x, z) && !waterBlocked(x, z) && far(x, z); generic = true; }
+  for (let i = 0; i < 160 && !ok; i++) { const an = spotAnchor(o.sp.hab, L, Math.random); if (!an) break; x = an[0]; z = an[1]; ok = inTown(o.sp, x, z, maxR) && nearNpc(o.sp, x, z) && spotFree(x, z) && !waterBlocked(x, z) && far(x, z); }
+  for (let i = 0; i < 300 && !ok; i++) { const an = aroundNpc(o.sp, Math.random); x = an[0]; z = an[1]; ok = spotFree(x, z) && !waterBlocked(x, z) && far(x, z); generic = true; }
   if (!ok) { o.born = now; return; }
   o.x = x; o.z = z; o.g.position.copy(U(x, 0, z)); o.lost = false; o.shown = false; o.born = now; o.life = spotLife(); o.clue = generic ? '小鎮的某處有聲音' : (o.sp.clue || '');
   if (SPOT.nid === o.sp.id) SPOT.nid = '';
@@ -1306,9 +1341,9 @@ function buildSpots(L) {
   SPOT.L = L; const C = SPOT.cfg; if (!C || !C.spots) return; const rnd = spotRng(C.seed || 1), COL = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 };
   C.spots.forEach(sp => {
     let x = 0, z = 0, ok = false;
-    for (let i = 0; i < 300 && !ok; i++) { const an = spotAnchor(sp.hab, L, rnd); if (!an) break; x = an[0]; z = an[1]; ok = Math.hypot(x, z) <= (C.maxR || 75) && spotFree(x, z) && !waterBlocked(x, z) && SPOT.list.every(o => Math.hypot(o.x - x, o.z - z) > (C.gap || 22)); }
+    for (let i = 0; i < 300 && !ok; i++) { const an = spotAnchor(sp.hab, L, rnd); if (!an) break; x = an[0]; z = an[1]; ok = inTown(sp, x, z, C.maxR || 75) && nearNpc(sp, x, z) && spotFree(x, z) && !waterBlocked(x, z) && SPOT.list.every(o => Math.hypot(o.x - x, o.z - z) > (C.gap || 22)); }
     if (!ok) sp.clue = '小鎮的某處有聲音';   // 找不到符合的棲地（太遠、被擋住）就不亂給線索
-    for (let i = 0; i < 400 && !ok; i++) { const a = rnd() * Math.PI * 2, r = 10 + rnd() * ((C.maxR || 75) - 14); x = Math.cos(a) * r; z = Math.sin(a) * r; ok = spotFree(x, z) && !waterBlocked(x, z) && SPOT.list.every(o => Math.hypot(o.x - x, o.z - z) > Math.max(12, (C.gap || 22) * .7)); }
+    for (let i = 0; i < 400 && !ok; i++) { const an = aroundNpc(sp, rnd); x = an[0]; z = an[1]; ok = spotFree(x, z) && !waterBlocked(x, z) && SPOT.list.every(o => Math.hypot(o.x - x, o.z - z) > Math.max(12, (C.gap || 22) * .7)); }
     if (!ok) return;
     const g = new THREE.Group(), col = COL[sp.type] || 0xFFE59A, bm = (o, op) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     /* [T21b] 聲音小精靈：圓圓軟軟的小團子（淡色身體，沒有臉），會浮動；出現時彈出來，靠近會跳 */
@@ -1348,7 +1383,7 @@ function spotTake(id) {
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
   try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); } catch (e) {}
 }
-function spotReset() { SPOT.unl = {}; SPOT.got = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = false; o.born = performance.now(); }); SPOT.nid = ''; }
+function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = false; o.born = performance.now(); }); SPOT.nid = ''; }
 function spotFrame(now) {
   const C = SPOT.cfg; if (!C || !SPOT.list.length || !me) return; const R = C.radius || 3.5; let best = null;
   SPOT.list.forEach(o => {
@@ -2076,14 +2111,14 @@ function frame(now) {
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
   me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * .4; me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw;   // Three 的 z 取負：朝向 (sin, -cos)
-  if (me.obj.userData.mixer) { setAnim(me.obj, me.moving ? (SM.f > 1.35 ? 'run' : 'walk') : 'idle'); me.obj.userData.mixer.update(dt); }
+  if (me.obj.userData.mixer) { setAnim(me.obj, me.moving ? (SM.f > .7 ? 'run' : 'walk') : 'idle'); me.obj.userData.mixer.update(dt); }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
     const o = others[k]; if (o.tx == null) continue;
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 5.8 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); }
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); }
   }
   stepSfx(now);
   blipFrame(dt);
