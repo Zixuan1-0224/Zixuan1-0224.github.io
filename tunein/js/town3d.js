@@ -422,9 +422,10 @@ async function loadLate() {
   } catch (e) { console.warn('late', e); }
 }
 /* [P84] 自動新種類：Unity 匯出的 props 出現沒登記過的款式（Assets/WebProps 的模型）→ 若 models/<款式>.glb 存在就自動登記；之後不用改這支程式 */
+const ACT_KINDS = ['exp1', 'chick', 'rooster'];   /* [S69] Unity ActorSync 回報的角色款式 */
 async function registerAutoKinds() {
   try {
-    const j = await loadLayout(), ks = [...new Set((j.props || []).map(t => t[0]))].filter(k => !MODELS[k] && /^[a-z0-9_]+$/.test(k));
+    const j = await loadLayout(), ks = [...new Set((j.props || []).map(t => t[0]).concat(ACT_KINDS))].filter(k => !MODELS[k] && /^[a-z0-9_]+$/.test(k));   /* [S69] 會跑來跑去的角色款式也自動登記（有 models/<款式>.glb 才會載入） */
     await Promise.all(ks.map(async k => { try { const r = await fetch('./models/' + k + '.glb?v=' + (QP.get('v') || ''), { method: 'HEAD' }); if (!r.ok) return; MODELS[k] = { s: 1 }; TEXS[k] = [k]; PBY[k] = P_HOUSE; } catch (e) {} }));
     if (ks.length) console.log('[auto kinds]', ks.filter(k => MODELS[k]).join(','), '缺檔：', ks.filter(k => !MODELS[k]).join(',') || '無');
   } catch (e) { console.warn('auto kinds', e); }
@@ -1869,6 +1870,41 @@ function plantNearFrame() {
 }
 let spawned = false, firstStateDone = false, holdT = 0;
 function holdView(on) { try { const cv = renderer.domElement; cv.style.transition = on ? 'none' : 'opacity .45s ease-out'; cv.style.opacity = on ? '0' : '1'; clearTimeout(holdT); if (on) holdT = setTimeout(() => holdView(false), 4000); } catch (e) {} }   // 換身分／重進時先藏畫面，等新位置確定再顯示，不會閃到舊位置或殘留的 Ping
+/* ═════════ [S69] Unity 會自己跑來跑去的角色（實驗一號、公雞、小雞）：Unity ActorSync 每 0.2 秒回報 → server /actors → 這裡 ═════════
+   以前這些角色在網頁完全沒有（或只是匯出當下的一個固定位置），所以兩邊永遠對不上。列 [款式, id, 外框中心x, 底y, 外框中心z, 轉向Y, 外框高, 走路中]；
+   位置與縮放用和固定物件完全一樣的規則（外框置中、貼地、依外框高縮放），再用指數平滑追過去。沒有 models/<款式>.glb 就不顯示。 */
+const ACT = { map: new Map(), busy: false, lam: {} };
+function actSpawn(r) {
+  const k = r[0]; if (!M[k] || !M[k].scene) return null;
+  const base = M[k].scene; if (!ACT.lam[k]) { lambertize(base, k, T[k]); ACT.lam[k] = 1; }
+  const mb = modelBox(k), bb = mb.b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
+  const root = SkeletonUtils.clone(base), g = new THREE.Group(); root.position.set(-cx, -by, -cz); g.add(root);
+  root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
+  g.visible = false; scene.add(g);
+  const o = { k, g, gh: mb.s.y || 1, tx: 0, ty: 0, tz: 0, tr: 0, mv: 0, seen: 0, init: false, mixer: null, acts: {}, cur: '' };
+  const clips = (M[k].animations || []).filter(a => a.duration > .05);
+  if (clips.length) { o.mixer = new THREE.AnimationMixer(root); clips.forEach(a => { const n = /walk|run/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : ''; if (n && !o.acts[n]) o.acts[n] = o.mixer.clipAction(a); }); if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle'; }
+  return o;
+}
+async function actPoll() {
+  if (ACT.busy || document.hidden || PAUSED) return; ACT.busy = true;
+  try {
+    const j = await api('/actors'), now = performance.now();
+    ((j && j.a) || []).forEach(r => { const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
+      o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
+    ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); } });   /* Unity 關了／角色消失：6 秒後收掉 */
+  } catch (e) {}
+  ACT.busy = false;
+}
+setInterval(actPoll, 400);
+function actFrame(dt) {
+  const t = 1 - Math.exp(-dt * 9);
+  ACT.map.forEach(o => { const g = o.g;
+    if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
+    else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }
+    if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
+      if (g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt); } });
+}
 /* ---- Blip（粉紅貝雷帽兔子）：位置/朝向/說話由 Unity 經 server /state 的 blip 欄位同步 ---- */
 let BLIP_FAST = false;
 let BLIP = null; window.__blip = () => BLIP; window.__pm = () => me; window.__appear = d => pingAppear(me.obj, d || 0);   // 除錯：重播出現動作
@@ -2129,7 +2165,7 @@ function frame(now) {
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
-  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
