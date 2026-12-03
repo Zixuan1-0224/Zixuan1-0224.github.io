@@ -1463,7 +1463,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         NET.noteId = top;
       }
       try { swapSync(s2.swaps); } catch (e) {}
-      try { const bv = (s2.blip && s2.blip.vis) || ''; if (bv !== NET.blipVis) { NET.blipVis = bv; if (bv && bv === NET.pid) { toast('Blip 來找你了', 'ok', 2600); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} } } } catch (e) {}   /* [S53] Blip 走向你時：一句短話＋震動 */
+      NET.blipOn = !!s2.blip; try { const bv = (s2.blip && s2.blip.vis) || ''; if (bv !== NET.blipVis) { NET.blipVis = bv; if (bv && bv === NET.pid) { toast('Blip 來找你了', 'ok', 2600); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} } } } catch (e) {}   /* [S53] Blip 走向你時：一句短話＋震動 */
       try { if (s2.players) { const mm0 = s2.players.find(q => q.pid === NET.pid); if (mm0) netSocial(mm0, s2.players.filter(q => q.pid !== NET.pid)); } } catch (e) {}
       try { const cm = s2.players && s2.players.find(q => q.pid === NET.pid); if (cm && cm.cue) { if (NET.cueId == null) NET.cueId = cm.cue.id; else if (cm.cue.id !== NET.cueId) { NET.cueId = cm.cue.id; const cf = { lock: 'note', got: 'got', oops: 'oops' }[cm.cue.kind]; if (cf && sfx[cf]) { ensureAudio(); sfx[cf](); } } } } catch (e) {}   /* Unity 鎖定／確認結果：手機播提示音 */
       if (s2.players) { const mm = s2.players.find(q => q.pid === NET.pid); if (mm) { NET.mx = mm.x; NET.my = mm.y; NET.assign = mm.assign || NET.assign; NET.me = mm; NET.list = s2.players.filter(q => q.pid !== NET.pid); if (mm.quest && !S.quest && !S.woke[mm.quest]) { S.quest = mm.quest; S.acc = Date.now(); accOK(); renderGuide(); setTimeout(renderGuide, 4200); } } { const qs = NET.list.map(q => q.pid + ':' + (q.quest || '')).join('|'); if (qs !== NET.qs) { NET.qs = qs; renderGuide(); } } uqUpdate(); netOthers(s2.players); NET.count = s2.players.length; const c = $('.lvp'); if (c) c.textContent = (NET.count + 2) + ' 位訪客在線'; }
@@ -1484,7 +1484,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=198&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=199&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1898,6 +1898,18 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   /* Unity 畫面裡接任務：Ping 走到居民旁邊，出現「接任務」按鈕（位置由 Unity 回報） */
   const T3N = { id: '', t: 0 };   /* [S60] 小鎮畫面（我的角色）此刻靠近的居民；說話鈕要「真的在他旁邊、看得到他」才出現 */
+  /* [S63] 叫 Blip：玩家主動找 Blip（以前只有 Blip 找玩家）。按一下 → 伺服器 → Unity 的 Blip 走到我旁邊；15 秒冷卻 */
+  const BC = { cd: 0 };
+  function bcallUpdate() {
+    const w = $('#mapWrap'); if (!w) return; let b = $('#bcall'); const on = U.m === 1 && S.started && !S.ended && NET.joined && NET.blipOn && !S.talkOn;
+    if (!b) { if (!on) return; b = document.createElement('button'); b.id = 'bcall'; b.type = 'button'; b.className = 'bcall'; b.setAttribute('aria-label', '叫 Blip 過來');
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><ellipse cx="15.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><circle cx="12" cy="16" r="5.6" fill="currentColor"/><circle cx="10" cy="15.4" r=".9" fill="#FCFCFC"/><circle cx="14" cy="15.4" r=".9" fill="#FCFCFC"/></svg><span>Blip</span>'; w.appendChild(b);
+      b.addEventListener('click', async () => { if (Date.now() < BC.cd) return; BC.cd = Date.now() + 15000; b.classList.add('cd'); try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {} toast('叫 Blip 過來了', 'ok', 2200);
+        try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} setTimeout(() => { b.classList.remove('cd'); }, Math.max(0, BC.cd - Date.now())); });
+      try { if (!localStorage.getItem('ti_bcall')) { localStorage.setItem('ti_bcall', '1'); setTimeout(() => toast('點右邊的 Blip，可以叫牠過來陪你', 'ok', 3600), 1200); } } catch (x) {} }
+    b.hidden = !on; b.classList.toggle('cd', Date.now() < BC.cd);
+  }
+  setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);
   function uqUpdate() {
     const el = $('#uq'); if (!el) return; if (U.m !== 1 || !S.started) { el.hidden = true; return; }
     const cur = S.quest && !S.woke[S.quest] ? S.quest : null, gv = giver();
@@ -1986,22 +1998,24 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const escH = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   /* ═════════ [S62] 居民說話配音（動物森友會式）：一個字一個短「嗚」，音高依字在固定音階裡跳；每位居民有自己的音色。
      花店老闆＝老貓咪：低、沙沙的鋸齒波＋慢顫音＋往下滑一點（像「呣～嗚」），濾波慢慢打開像張嘴。文字同步逐字出現；點一下先補完整句，再點才下一句。 */
-  const VOX = {
-    flower: { f: 118, type: 'sawtooth', det: [0, 11], lp: [520, 1350], q: 5, dur: .11, vol: .05, wob: 5.2, dn: .88 },   /* 老貓咪 */
-    house:  { f: 300, type: 'triangle', det: [0], lp: [900, 2300], q: 2, dur: .085, vol: .06, wob: 6.5, dn: 1.04 },       /* 老鼠奶奶 */
-    market: { f: 205, type: 'square', det: [0], lp: [700, 1500], q: 3, dur: .08, vol: .035, wob: 4, dn: .96 },
-    river:  { f: 98, type: 'square', det: [0, -14], lp: [380, 850], q: 6, dur: .12, vol: .04, wob: 3, dn: .8 },           /* 青蛙：呱呱 */
-    _: { f: 230, type: 'triangle', det: [0], lp: [800, 1800], q: 2, dur: .08, vol: .05, wob: 5, dn: 1 }
+  const VOX = {   /* f 基頻、scale 音階（半音）、spd 每字毫秒、pulses 每字幾聲、wob 顫音 Hz、trem 呼嚕震動 Hz、dn 尾音滑向（倍率）、lp 濾波開口 */
+    flower: { f: 112, type: 'sawtooth', det: [0, 13], scale: [0, 3, 5, 7, 10], lp: [480, 1250], q: 5, dur: .15, vol: .05, wob: 4.2, trem: 26, dn: .86, spd: 92, pulses: 1 },   /* 老貓咪：低、慢、呼嚕震動、尾音下滑 */
+    house:  { f: 560, type: 'triangle', det: [0], scale: [0, 4, 7, 12, 16, 19], lp: [2200, 4200], q: 1.5, dur: .055, vol: .05, wob: 9, trem: 0, dn: 1.18, spd: 42, pulses: 1 },   /* 老鼠奶奶：高、快、往上「啾」 */
+    market: { f: 196, type: 'square', det: [0], scale: [0, 5, 7, 12], lp: [900, 1800], q: 2, dur: .06, vol: .028, wob: 0, trem: 0, dn: 1, spd: 56, pulses: 1 },   /* 攤販：中音、乾脆的「噗」 */
+    river:  { f: 74, type: 'square', det: [0, -18], scale: [0, -2], lp: [260, 640], q: 7, dur: .06, vol: .05, wob: 0, trem: 0, dn: .7, spd: 108, pulses: 2 },   /* 青蛙：很低的「呱呱」（每字兩聲） */
+    _: { f: 240, type: 'triangle', det: [0], scale: [0, 2, 4, 7, 9], lp: [800, 1800], q: 2, dur: .08, vol: .05, wob: 5, trem: 0, dn: 1, spd: 60, pulses: 1 }
   };
-  const PENTA = [0, 2, 4, 7, 9, 12, 14];
   function voxBlip(id, ch) {
-    if (!AC || A.rec || !ch) return; const v = VOX[id] || VOX._, code = ch.charCodeAt(0), t = AC.currentTime;
-    const semi = PENTA[code % PENTA.length] - (code % 3 === 0 ? 5 : 0), f = v.f * Math.pow(2, semi / 12) * (1 + (Math.random() - .5) * .04);
-    const flt = AC.createBiquadFilter(), g = AC.createGain(); flt.type = 'lowpass'; flt.Q.value = v.q; flt.frequency.setValueAtTime(v.lp[0], t); flt.frequency.exponentialRampToValueAtTime(v.lp[1], t + v.dur * .7);
-    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v.vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + v.dur); flt.connect(g); g.connect(sfxOut());
-    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = v.wob; lg.gain.value = f * .018; lfo.connect(lg);
-    v.det.forEach(d => { const o = AC.createOscillator(); o.type = v.type; o.detune.value = d; o.frequency.setValueAtTime(f * 1.05, t); o.frequency.exponentialRampToValueAtTime(f * v.dn, t + v.dur); lg.connect(o.frequency); o.connect(flt); o.start(t); o.stop(t + v.dur + .04); });
-    lfo.start(t); lfo.stop(t + v.dur + .04);
+    if (!AC || A.rec || !ch) return; const v = VOX[id] || VOX._, code = ch.charCodeAt(0), T0 = AC.currentTime;
+    const semi = v.scale[code % v.scale.length], f = v.f * Math.pow(2, semi / 12) * (1 + (Math.random() - .5) * .05);
+    for (let k = 0; k < v.pulses; k++) {
+      const t = T0 + k * v.dur * 1.05, fk = f * (k ? .82 : 1);
+      const flt = AC.createBiquadFilter(), g = AC.createGain(), am = AC.createGain(); flt.type = 'lowpass'; flt.Q.value = v.q; flt.frequency.setValueAtTime(v.lp[0], t); flt.frequency.exponentialRampToValueAtTime(v.lp[1], t + v.dur * .7);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v.vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + v.dur); flt.connect(g); g.connect(am); am.connect(sfxOut());
+      if (v.trem) { const tl = AC.createOscillator(), tg = AC.createGain(); am.gain.value = .6; tl.frequency.value = v.trem; tg.gain.value = .4; tl.connect(tg); tg.connect(am.gain); tl.start(t); tl.stop(t + v.dur + .04); }
+      const lg = AC.createGain(); lg.gain.value = fk * .02; let lfo = null; if (v.wob) { lfo = AC.createOscillator(); lfo.frequency.value = v.wob; lfo.connect(lg); lfo.start(t); lfo.stop(t + v.dur + .04); }
+      v.det.forEach(d => { const o = AC.createOscillator(); o.type = v.type; o.detune.value = d; o.frequency.setValueAtTime(fk * (v.dn < 1 ? 1.06 : .94), t); o.frequency.exponentialRampToValueAtTime(fk * v.dn, t + v.dur); if (lfo) lg.connect(o.frequency); o.connect(flt); o.start(t); o.stop(t + v.dur + .04); });
+    }
   }
   const TYP = { on: false, tok: 0, fin: () => {} };
   function typeBub(id) {   /* 對話泡逐字出現＋每字一聲；高度先量好鎖住，字出來時版面不跳動 */
@@ -2017,7 +2031,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       shown++; paint(shown); let c = ''; { let r = shown; for (const x of nodes) { if (r <= x.t.length) { c = x.t.charAt(r - 1); break; } r -= x.t.length; } }
       if (c && !/[\s，。、！？…～「」『』（）\-—,.!?]/.test(c)) { try { voxBlip(id, c); } catch (e) {} }
       if (shown >= total) { TYP.on = false; return; }
-      setTimeout(step, /[。！？…]/.test(c) ? 240 : /[，、]/.test(c) ? 130 : 62);
+      { const sp = (VOX[id] || VOX._).spd; setTimeout(step, /[。！？…]/.test(c) ? sp * 4 : /[，、]/.test(c) ? sp * 2.2 : sp); }
     };
     step();
   }

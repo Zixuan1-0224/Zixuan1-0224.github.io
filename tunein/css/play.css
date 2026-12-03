@@ -2360,3 +2360,11 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 @keyframes lisIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes lisPulse{50%{transform:scale(1.18)}}
 @media (prefers-reduced-motion:reduce){.lischip,.lischip svg{animation:none}}
+
+/* [S63] 叫 Blip 鈕：3D 畫面右側（記事本鈕下方）；冷卻中變淡 */
+.bcall{position:absolute;right:12px;top:104px;z-index:7;width:44px;height:44px;border-radius:50%;border:0;background:#FCFCFC;color:#3E2A5A;box-shadow:0 2px 8px rgba(0,0,0,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s,transform .12s}
+.bcall[hidden]{display:none}
+.bcall svg{width:22px;height:22px;display:block}
+.bcall span{font-size:10px;font-weight:700;line-height:1;margin-top:-1px}
+.bcall:active{transform:scale(.92)}
+.bcall.cd{opacity:.45;pointer-events:none}
