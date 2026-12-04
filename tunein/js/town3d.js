@@ -607,7 +607,28 @@ function placeAnimProp(k, rows, gh) {
   });
 }
 function animPropsFrame(dt) { for (let i = 0; i < ANIMPROPS.length; i++) { const a = ANIMPROPS[i]; if (a.g.position.distanceToSquared(cam.position) < (a.d2 || 4900)) a.mixer.update(dt); } }   /* 70 公尺外不更新動畫 */
-function placeStatic(name, ux, uy, uz, yaw3) {
+/* [S77b] 花店（295 個零件）、起司屋（202 個零件）共用同一張貼圖＝可以合成一個網格：每幀少約 500 次繪製呼叫（陰影那一輪也一樣）。
+   原本的零件只是設成看不見，碰撞射線（SOLIDS）和碰撞框都還是用它們，所以走路碰撞不變。合併失敗就維持原樣。?merge=0 關閉 */
+function toF32(attr) { if (attr.array instanceof Float32Array && !attr.isInterleavedBufferAttribute) return attr.clone(); const n = attr.count, k = attr.itemSize, a = new Float32Array(n * k); for (let i = 0; i < n; i++) { a[i * k] = attr.getX(i); if (k > 1) a[i * k + 1] = attr.getY(i); if (k > 2) a[i * k + 2] = attr.getZ(i); if (k > 3) a[i * k + 3] = attr.getW(i); } return new THREE.BufferAttribute(a, k); }
+function mergeStatic(o) {
+  if (new URLSearchParams(location.search).get('merge') === '0') return;
+  try {
+    o.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), ms = [];
+    o.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && !m.isInstancedMesh && m.geometry && m.visible && !Array.isArray(m.material)) ms.push(m); });
+    if (ms.length < 8) return;
+    const m0 = ms[0].material;
+    if (!ms.every(m => m.material.map === m0.map && m.material.type === m0.type && m.material.side === m0.side && m.material.transparent === m0.transparent && m.material.alphaTest === m0.alphaTest && !!m.material.vertexColors === !!m0.vertexColors && m.material.color.getHex() === m0.color.getHex()) || !ms.every(m => m.geometry.index)) { console.warn('mergeStatic: 材質不一致，略過', o.name); return; }
+    const names = ['position', 'normal', 'uv'].concat(ms.every(m => m.geometry.attributes.color && m.geometry.attributes.color.itemSize === ms[0].geometry.attributes.color.itemSize) ? ['color'] : []);
+    if (!ms.every(m => names.every(n => m.geometry.attributes[n]))) { console.warn('mergeStatic: 屬性不一致，略過', o.name); return; }
+    const parts = ms.map(m => { const g = new THREE.BufferGeometry(); names.forEach(n => g.setAttribute(n, toF32(m.geometry.attributes[n]))); g.setIndex(m.geometry.index.clone()); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); return g; });
+    const mg = mergeGeometries(parts, false); if (!mg) { console.warn('mergeStatic: 合併失敗', o.name); return; }
+    parts.forEach(g => g.dispose());
+    const mesh = new THREE.Mesh(mg, m0); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'merged_' + (o.name || 'static'); mesh.userData.merged = ms.length;
+    o.add(mesh); ms.forEach(m => { m.visible = false; });   // 原零件留著給碰撞射線用（Raycaster 不看 visible）
+  } catch (e) { console.warn('mergeStatic 失敗', e); }
+}
+function placeStatic(name, ux, uy, uz, yaw3) { const b = placeStatic0(name, ux, uy, uz, yaw3); if (name === 'shop' || name === 'cheese') mergeStatic(M[name].scene); return b; }
+function placeStatic0(name, ux, uy, uz, yaw3) {
   const o = M[name].scene; lambertize(o, name, T[name]); o.scale.setScalar(MODELS[name].s); o.rotation.y = yaw3; o.position.copy(U(ux, uy, uz)); o.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } }); scene.add(o); o.updateMatrixWorld(true);
   if (name === 'shop' || name === 'cheese') { const tb2 = new THREE.Box3(), sz2 = new THREE.Vector3(); o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb2.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb2.getSize(sz2);
     if (tb2.min.y > 1.2 || tb2.max.y < .7 || (sz2.x > 20 && sz2.z > 20) || sz2.x * sz2.z < .25) return; SOLIDS.push(m); }); }   // 與花店碰撞框同樣的篩選：只收站在地上的實體，地板／高處裝飾不收
@@ -782,8 +803,17 @@ function rippleFrame(dt, now) {
   }
   for (const q of FISH.rip) { if (q.t < 0) continue; q.t += dt / 1.3; const k = Math.min(1, q.t); q.m.scale.setScalar(1 + k * 3.2); q.m.material.opacity = .6 * (1 - k); if (k >= 1) { q.t = -1; q.m.visible = false; } }
 }
+const PONDF = { list: [], on: false };   /* [S77] 青蛙池塘的魚：3 隻在池塘裡繞圈慢游，收到水聲才偶爾跳 */
+function pondFishInit() {
+  if (PONDF.on || !FISH.list.length || !WATER.ponds.length) return; const pd = WATER.ponds.reduce((a, b) => Math.hypot(a.x + 83.67, a.z - 25.14) < Math.hypot(b.x + 83.67, b.z - 25.14) ? a : b); if (Math.hypot(pd.x + 83.67, pd.z - 25.14) > 40) return; PONDF.on = true;
+  const src = FISH.list.filter(f => !f.cue); for (let k = 0; k < 3; k++) { const b = src[k % src.length]; if (!b) break; const g = b.g.clone(true); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); PONDF.list.push({ g, pd, a: k * 2.1, rr: .45 + k * .12, dir: k % 2 ? -1 : 1, ph: k * 1.7, wy: b.wy }); }
+}
+function pondFishFrame(dt, now) {
+  if (!PONDF.on) { pondFishInit(); return; }
+  for (const f of PONDF.list) { const p = f.pd, R = Math.min(...p.r) * f.rr; f.a += f.dir * dt * .55 * 1.6 / Math.max(3, R); const x = p.x + Math.cos(f.a) * R, z = p.z + Math.sin(f.a) * R; f.g.position.set(x, f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012, -z); f.g.rotation.set(0, Math.atan2(-f.dir * Math.sin(f.a), -f.dir * Math.cos(f.a)), 0, 'YXZ'); f.g.visible = !!WATER.on; }
+}
 function fishFrame(dt, now) {
-  if (!FISH.on) return; const R = WATER.river, n = R.length;
+  if (!FISH.on) return; try { pondFishFrame(dt, now); } catch (e) {} const R = WATER.river, n = R.length;
   for (const f of FISH.list) {
     if (f.cue && !f.cuing && f.rt < 0) { f.g.visible = false; f.sh.visible = false; if (f.wl) f.wl.visible = false; f.rg.visible = false; continue; }   /* 提示魚平常藏著，只在提示／慶祝時跳一下 */
     const seg = Math.max(0, Math.min(n - 2, Math.floor(f.i))), sl = Math.hypot(R[seg + 1][0] - R[seg][0], R[seg + 1][1] - R[seg][1]) || 4;
@@ -798,7 +828,7 @@ function fishFrame(dt, now) {
     const i0 = Math.max(0, Math.min(n - 2, Math.floor(f.i))), u = Math.min(1, f.i - i0), A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     const w = Math.sin(now / 1000 * .6 + f.ph) * .3 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
     let y = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012;
-    if (!jumping) { f.nj -= dt; if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
+    if (!jumping && (f.cue || unl('drop', 'frog', 'sea'))) { f.nj -= dt; if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
     let air = 0;
     if (f.jc >= 0) {
       if (!f.ex && f.jc >= FSH.EX) { f.ex = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); fishSnd(px, pz, .6); }
@@ -1276,6 +1306,8 @@ setInterval(() => { if (PAUSED) return; try { voiceTick(); } catch (e) {} }, 500
 setInterval(() => { if (PAUSED) return; try { hudSend(); } catch (e) {} }, 500);
 /* ═════════ [T21] 聲音點：小鎮裡會發出聲音的光點（探測器開啟才看得到／聽得到），靠近到 radius 內交給 play.html 的調頻面板 ═════════ */
 const SPOT = { cfg: null, list: [], got: {}, t: 0 };
+const UNL = new Set();   /* [S77] 這一輪收集到的聲音種類（伺服器 unlock＋自己剛收的）：收到對應聲音，小鎮的事件才開始 */
+const unl = (...ks) => ks.some(k => UNL.has(k));
 /* [T23] 開場教學：教學中只開「一個」離玩家 10～22 公尺的教學聲音點，活動範圍限縮在它附近；做完（play.html 送 tut off）才解鎖全圖 */
 const TUT = { on: false, id: '', cx: 0, cz: 0, R: 28, edgeT: 0 };
 SPOT.heard = {};   /* [S57] Blip 說過哪些聲音（id→時間） */
@@ -1394,7 +1426,7 @@ function townFxFrame(now, dt) {
   B.set(TOWNFX.x, TOWNFX.z, age, Math.max(0, 1 - age / 3.6) * (TOWNFX.amp || 1));
 }
 function spotTake(id) {
-  const o = spotGet(id); if (!o || o.got) return; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave();
+  const o = spotGet(id); if (!o || o.got) return; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
   try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
   try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
@@ -2045,6 +2077,7 @@ let RES = null;
 function applyState(j) {
   if (!j || !me) return; if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
+  try { if (Array.isArray(j.unlock)) { if (!j.unlock.length && UNL.size && j.round !== applyState._r) UNL.clear(); j.unlock.forEach(k => UNL.add(k)); applyState._r = j.round; } } catch (e) {}
   try { spotAdopt(j.spots); } catch (e) {}
   if (j.now) SRVOFF = j.now - Date.now();
   if (j.residents) RES = j.residents;
