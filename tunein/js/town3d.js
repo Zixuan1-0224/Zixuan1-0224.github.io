@@ -1030,7 +1030,7 @@ function mouseFrame(n, now, dt) {
   const u = n.obj && n.obj.userData; if (!u || !u.mw || !u.acts.idle) return; const A = u.acts;
   const dn = me ? Math.hypot(n.x - me.x, n.z - me.z) : 99;
   if (dn < 10 && !n.near) { n.near = true; if (!(TK.on && TK.id === n.id) && now - (n.lastWave || -1e9) > 30000) mousePlay(n, 'wave', now); } else if (dn > 14) n.near = false;
-  const talking = TK.on && TK.id === n.id, once = n.once && (n.onceUntil || 0) > now ? n.once : null, body = once || (talking && A.talk ? 'talk' : 'idle');
+  const talking = TK.on && TK.id === n.id, once = n.once && (n.onceUntil || 0) > now ? n.once : null, body = once || (talking && A.talk ? 'talk' : (n.mvNow && A.walk ? 'walk' : 'idle'));
   if (u.mwBody !== body) { const a = A[body], b = A[u.mwBody || 'idle']; a.reset().play(); if (b && b !== a) a.crossFadeFrom(b, .2, false); u.mwBody = body; }
 }
 window.__mouseAct = k => { const n = NPCS.find(x => x.kind === 'mouse'); if (n && n.obj) mousePlay(n, k, performance.now()); };
@@ -1133,7 +1133,7 @@ function buildNpcs() {
     { const bb = new THREE.Box3(); n.obj.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type !== 'CircleGeometry') bb.expandByObject(o, true); });   // precise：吃骨架姿勢
       if (!bb.isEmpty() && isFinite(bb.max.y) && bb.max.y - bb.min.y < 12) { const top = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2); n.obj.worldToLocal(top); n.m.userData.bx = Math.abs(top.x) < .5 ? top.x : 0; n.m.userData.by = top.y + .85; } else { n.m.userData.bx = 0; n.m.userData.by = n.h + .2; } }
     n.m.position.set(n.m.userData.bx, n.m.userData.by - .4, 0); n.obj.add(n.m);
-    scene.add(n.obj); colliders.push({ x: n.x, z: n.z, r: n.r });
+    scene.add(n.obj); n.col = { x: n.x, z: n.z, r: n.r }; colliders.push(n.col);
   });
 }
 
@@ -1830,9 +1830,11 @@ async function api(path, opt) {
   for (const b of bs) { try { const r = await fetch(b + path, opt); if (r.ok) { base = b; return await r.json(); } } catch (e) {} }
   return null;
 }
+/* [S72] 多人防護：伺服器在 /state 的 pk 欄位回報「建議輪詢倍率」（人多或伺服器忙時 1→3），所有輪詢間隔乘上它；人少時 pk＝1，和以前完全一樣 */
+let PK = 1; const DUE = {}; function due(k, base) { const n = performance.now(); if (n - (DUE[k] || 0) < base * PK - 40) return false; DUE[k] = n; return true; }
 let lastPost = 0, inflight = false;
 function postMove(now) {
-  if (!PID || inflight || now - lastPost < 250) return; lastPost = now; inflight = true;
+  if (!PID || inflight || now - lastPost < 250 * PK) return; lastPost = now; inflight = true;
   const [mx, my] = worldToMap(me.x, me.z);
   api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1) }) }).finally(() => { inflight = false; });
 }
@@ -1869,7 +1871,8 @@ function plantBeat(rh, now, k) {
 }
 /* [S71] 喇叭花「播放」動態：花冠隨節奏一張一合（花口變寬、略變矮）＋一圈聲波從花口散開淡出；沒在播的空檔（一陣一陣的花）花冠安靜、不發聲波。節奏同 plantBeat／Unity SoundGarden */
 function plantPlay(q, now, k, on) {
-  if (!q.bell) return; const rh = q.p.rh, tt = now / 1000; let b = 0, u = -1;   /* b＝花冠張開程度 0..1，u＝聲波進度 0..1（-1＝沒有） */
+  if (!q.bell) return;
+  if (me && (Math.abs(q.obj.position.x - me.x) > 48 || Math.abs(q.obj.position.z + me.z) > 48)) { if (q.far !== 1) { q.far = 1; q.waves.forEach(w => w.visible = false); q.bell.scale.set(1, 1, 1); } return; } q.far = 0;   /* 48 公尺外不演（看不清楚，也少一點繪製） */ const rh = q.p.rh, tt = now / 1000; let b = 0, u = -1;   /* b＝花冠張開程度 0..1，u＝聲波進度 0..1（-1＝沒有） */
   if (rh === 0) { const x = ((tt + k * .37) % 1.1) / 1.1; b = Math.pow(Math.max(0, Math.sin(x * Math.PI)), 3); u = x; }
   else if (rh === 1) { const x = (tt + k * .5) % 3; if (x < 1.4) { b = .5 + .5 * Math.sin(x / 1.4 * Math.PI * 4); u = (x / 1.4 * 2) % 1; } }
   else { b = .5 + .5 * Math.sin(tt * 2.2 + k); u = ((tt * .55 + k * .13) % 1); }
@@ -1913,10 +1916,11 @@ function actSpawn(r) {
   return o;
 }
 async function actPoll() {
-  if (ACT.busy || document.hidden || PAUSED) return; ACT.busy = true;
+  if (ACT.busy || document.hidden || PAUSED || !due('ac', 400)) return; ACT.busy = true;
   try {
     const j = await api('/actors'), now = performance.now();
-    ((j && j.a) || []).forEach(r => { const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
+    ((j && j.a) || []).forEach(r => { if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
+      const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
@@ -1925,6 +1929,7 @@ async function actPoll() {
 setInterval(actPoll, 400);
 function actFrame(dt) {
   const t = 1 - Math.exp(-dt * 9);
+  try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
   ACT.map.forEach(o => { const g = o.g;
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
     else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }
@@ -1978,7 +1983,7 @@ function blipFrame(dt) {
 }
 let RES = null;
 function applyState(j) {
-  if (!j || !me) return;
+  if (!j || !me) return; if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
   try { spotAdopt(j.spots); } catch (e) {}
   if (j.now) SRVOFF = j.now - Date.now();
@@ -2140,6 +2145,7 @@ function checkNear() {
 let READY_AT = 0, readySent = false, meAppeared = false; const WD = { t: 0 };
 let last = performance.now(), fr = 0, camOverride = null, shot = null;
 /* [P89] 自動畫質（卡就降、不升回，避免忽高忽低）：每 2 秒看平均幀率，低於 45 fps 依序 ①像素比降到 1.25／1 ②陰影圖 1024 ③關光暈；?q=0 關閉 */
+const SHADOW_EVERY = /[?&]sh=1/.test(location.search);
 const QG = { on: !/[?&]q=0/.test(location.search), t0: 0, n: 0, lv: 0, warm: 0, prev: 0 };
 function qGov(now, dt) {
   if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; }   // 切分頁／暫停回來的那一幀不算
@@ -2192,7 +2198,7 @@ function frame(now) {
   blipFrame(dt);
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
-  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
+  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
@@ -2206,7 +2212,10 @@ function frame(now) {
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */
-  if (fr % 8 === 0) { try { charCull(); } catch (e) {} } renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
+  if (fr % 8 === 0) { try { charCull(); } catch (e) {} }
+  /* [S72] 陰影圖是最吃手機的一步（2048 的圖每幀重畫所有樹、花、角色）：幀率夠高（≥52）每幀畫；不夠高就隔一幀畫一次，角色陰影慢半拍但不明顯，整體約省 1/4 的繪製時間。?sh=1 回到每幀畫 */
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (fr & 1) === 0;
+  renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 
@@ -2223,9 +2232,9 @@ async function boot() {
   // 先把第一份狀態拿到（我的位置、其他人、花），整個場景一次長好，才讓畫面出現
   try { applyState(await Promise.race([pState, new Promise(r => setTimeout(r, 4000))])); } catch (e) {} mark('state');
   firstStateDone = true;
-  { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, EMBED ? 900 : 500); }   /* [S60] 手機頁裡手機自己已在輪詢：小鎮畫面放慢到 0.9 秒一次，少一半請求與解析 */   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
+  { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED || !due('st', EMBED ? 900 : 500)) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, EMBED ? 900 : 500); }   /* [S60] 手機頁裡手機自己已在輪詢：小鎮畫面放慢到 0.9 秒一次，少一半請求與解析 */   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
-  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
+  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED || !due('bl', 250)) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
