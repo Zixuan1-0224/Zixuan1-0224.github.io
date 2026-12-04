@@ -2387,3 +2387,18 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 .bcall span{font-size:10px;font-weight:700;line-height:1;margin-top:-1px}
 .bcall:active{transform:scale(.92)}
 .bcall.cd{opacity:.45;pointer-events:none}
+
+/* [S75] 跟 Blip 說話：小對話卡（Fresh Spring：白底、黑字、黃／青／粉按鈕；觸控區 ≥44px、字 ≥14px） */
+.bchat{position:absolute;left:12px;right:66px;top:152px;z-index:8;background:#FCFCFC;color:#1F1F1F;border-radius:22px;padding:12px 14px 14px;box-shadow:0 6px 18px rgba(0,0,0,.16)}
+.bchat[hidden]{display:none}
+.bch-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.bch-top b{font-size:14px;font-weight:700;letter-spacing:.02em}
+.bch-x{width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:transparent;color:#1F1F1F;display:flex;align-items:center;justify-content:center}
+.bch-x svg{width:18px;height:18px}
+.bch-say{font-size:15px;line-height:1.5;margin:0 0 10px;min-height:22px}
+.bch-act{display:flex;flex-wrap:wrap;gap:8px}
+.bch-b{flex:1 1 auto;min-height:44px;padding:0 14px;border:0;border-radius:22px;font-size:14px;font-weight:700;color:#1F1F1F;font-family:inherit}
+.bch-b.b1{background:#FDDB88}.bch-b.b2{background:#66CCCC}.bch-b.b3{background:#FFDBDB}
+.bch-b:active{transform:scale(.96)}
+.bch-b:disabled{opacity:.45}
+.bcall.here{background:#FDDB88}

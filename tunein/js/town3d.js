@@ -1650,6 +1650,20 @@ function weatherRain(now, u) {
   } else { if (WEA.snd) { WEA.snd = false; post({ tunein: 'snd', ev: 'rain', on: false }); } if (RAIN.mesh.visible) RAIN.mesh.visible = false; }
 }
 TOWNFX.fin = false; TOWNFX.nx = 0;
+/* [S75] 跟 Blip 說話：手機問「這是什麼聲音？」「我找不到了」→ 這裡用小鎮裡的真實聲音點回答（story＝一段聲音的樣子；hint＝最近一個還沒收的聲音在哪個方向、約幾公尺） */
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.tunein !== 'blipAsk' || !me) return; const out = { tunein: 'blipAns', rid: d.rid, kind: d.kind, ok: 0 };
+  try {
+    if (d.kind === 'hint') {
+      const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x; let nb = null;
+      SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), dd = Math.hypot(dx, dz); if (!nb || dd < nb.d) nb = { d: dd, o, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; });
+      if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; out.ok = 1; out.dir = D[k]; out.dist = Math.max(5, Math.round(nb.d / 5) * 5); out.sid = nb.o.sp.id; out.hab = nb.o.sp.hab || ''; }
+    } else {
+      const L = voicePool('blip'); if (L.length) { const q = L[VOICE.bi++ % L.length]; out.ok = 1; out.text = q[0]; out.short = q[1] || ''; if (q[2]) { out.sid = q[2]; SPOT.heard[q[2]] = performance.now(); } }
+    }
+  } catch (x) {}
+  post(out);
+});
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'fin') TOWNFX.fin = !!d.on; if (d && d.tunein === 'weather') weatherSet(d.kind, +d.lv || 1); });
 { const qp = new URLSearchParams(location.search), q = qp.get('wx'); if (q) weatherSet(q, +qp.get('lv') || 1); }
 function rainFx(now) {

@@ -1465,7 +1465,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         NET.noteId = top;
       }
       try { swapSync(s2.swaps); } catch (e) {}
-      NET.blipOn = !!s2.blip; try { const bv = (s2.blip && s2.blip.vis) || ''; if (bv !== NET.blipVis) { NET.blipVis = bv; if (bv && bv === NET.pid) { toast('Blip 來找你了', 'ok', 2600); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} } } } catch (e) {}   /* [S53] Blip 走向你時：一句短話＋震動 */
+      NET.blipOn = !!s2.blip; try { const bv = (s2.blip && s2.blip.vis) || ''; if (bv !== NET.blipVis) { NET.blipVis = bv; if (BCH.on && bv !== NET.pid) bchatClose(); if (bv && bv === NET.pid) { toast('Blip 來找你了，點右邊的 Blip 跟牠說話', 'ok', 3200); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} } } } catch (e) {}   /* [S53] Blip 走向你時：一句短話＋震動 */
       try { if (s2.players) { const mm0 = s2.players.find(q => q.pid === NET.pid); if (mm0) netSocial(mm0, s2.players.filter(q => q.pid !== NET.pid)); } } catch (e) {}
       try { const cm = s2.players && s2.players.find(q => q.pid === NET.pid); if (cm && cm.cue) { if (NET.cueId == null) NET.cueId = cm.cue.id; else if (cm.cue.id !== NET.cueId) { NET.cueId = cm.cue.id; const cf = { lock: 'note', got: 'got', oops: 'oops' }[cm.cue.kind]; if (cf && sfx[cf]) { ensureAudio(); sfx[cf](); } } } } catch (e) {}   /* Unity 鎖定／確認結果：手機播提示音 */
       if (s2.players) { const mm = s2.players.find(q => q.pid === NET.pid); if (mm) { NET.mx = mm.x; NET.my = mm.y; NET.assign = mm.assign || NET.assign; NET.me = mm; NET.list = s2.players.filter(q => q.pid !== NET.pid); if (mm.quest && !S.quest && !S.woke[mm.quest]) { S.quest = mm.quest; S.acc = Date.now(); accOK(); renderGuide(); setTimeout(renderGuide, 4200); } } { const qs = NET.list.map(q => q.pid + ':' + (q.quest || '')).join('|'); if (qs !== NET.qs) { NET.qs = qs; renderGuide(); } } uqUpdate(); netOthers(s2.players); NET.count = s2.players.length; const c = $('.lvp'); if (c) c.textContent = (NET.count + 2) + ' 位訪客在線'; }
@@ -1576,7 +1576,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const lv = sp.lv || 2;   /* 難度分級：1 簡單（寬、短、不跳頻、無假位置）／2 普通／3 較難 */
     if (lv === 1) { T.h *= 1.25; T.hold *= .85; T.hop = 0; T.decoy = 0; } else if (lv >= 3) { T.h *= .9; T.hold *= 1.1; }
     /* [P136] 難度回調＋會幫忙：基本容許 ×.85、穩住 ×1.15；只有較難(lv≥3)才跳頻；失敗過的聲音每次再放寬 25%（教學不受影響）；調太久容許範圍也慢慢變大（見 tnLoop） */
-    { const fl = (TNC.fail && TNC.fail[sp.id]) | 0; T.h = Math.max(.035, T.h * .85 * (1 + .25 * Math.min(fl, 4))); T.hold *= 1.15; T.amp = Math.max(T.amp * 1.2, .08); T.spd *= 1.15; if (lv >= 3 && !T.hop) T.hop = 14; if (T.time) T.time = Math.max(T.time, 40); }
+    { const fl = (TNC.fail && TNC.fail[sp.id]) | 0; T.h = Math.max(.035, T.h * .85 * (1 + .25 * Math.min(fl, 4))); T.hold *= 1.15; if (Date.now() < BCH.stayUntil) T.hold *= .8; T.amp = Math.max(T.amp * 1.2, .08); T.spd *= 1.15; if (lv >= 3 && !T.hop) T.hop = 14; if (T.time) T.time = Math.max(T.time, 40); }
     return T;
   }
   function tnOpen(id) {
@@ -1918,12 +1918,46 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const w = $('#mapWrap'); if (!w) return; let b = $('#bcall'); const on = U.m === 1 && S.started && !S.ended && NET.joined && NET.blipOn && !S.talkOn;
     if (!b) { if (!on) return; b = document.createElement('button'); b.id = 'bcall'; b.type = 'button'; b.className = 'bcall'; b.setAttribute('aria-label', '叫 Blip 過來');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><ellipse cx="15.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><circle cx="12" cy="16" r="5.6" fill="currentColor"/><circle cx="10" cy="15.4" r=".9" fill="#FCFCFC"/><circle cx="14" cy="15.4" r=".9" fill="#FCFCFC"/></svg><span>Blip</span>'; w.appendChild(b);
-      b.addEventListener('click', async () => { if (Date.now() < BC.cd) return; BC.cd = Date.now() + 15000; b.classList.add('cd'); try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {} toast('叫 Blip 過來了', 'ok', 2200);
+      b.addEventListener('click', async () => { if (NET.blipVis && NET.blipVis === NET.pid) { try { ensureAudio(); sfx.pop(); } catch (x) {} bchatOpen(); return; } if (Date.now() < BC.cd) return; BC.cd = Date.now() + 15000; b.classList.add('cd'); try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {} toast('叫 Blip 過來了', 'ok', 2200);
         try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} setTimeout(() => { b.classList.remove('cd'); }, Math.max(0, BC.cd - Date.now())); });
       try { if (!localStorage.getItem('ti_bcall')) { localStorage.setItem('ti_bcall', '1'); setTimeout(() => toast('點右邊的 Blip，可以叫牠過來陪你', 'ok', 3600), 1200); } } catch (x) {} }
-    b.hidden = !on; b.classList.toggle('cd', Date.now() < BC.cd);
+    b.hidden = !on; b.classList.toggle('cd', Date.now() < BC.cd && !(NET.blipVis && NET.blipVis === NET.pid)); b.classList.toggle('here', !!(NET.blipVis && NET.blipVis === NET.pid));
   }
   setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);
+  /* ═════════ [S75] 跟 Blip 說話：Blip 在你身邊時，點右邊的 Blip → 小對話卡（說的話看小鎮裡真實的聲音點）。
+     三個選擇有不同後果：「這是什麼聲音？」＝聽一段聲音的樣子（Unity 的 Blip 也說一句）／「陪我聽一下」＝Blip 坐下陪聽，30 秒內調清晰穩住時間 ×0.8／
+     「我找不到了」＝說方向與距離（文字）＋Unity 的 Blip 面向那個聲音、豎耳朵（15 秒冷卻） ═════════ */
+  const BCH = { on: false, to: 0, rid: 0, pend: {}, hintAt: 0, stayUntil: 0, used: {} };
+  const BCH_HI = ['我來啦！想聊什麼？', '嗨～耳朵豎好了，說吧。', '我在這裡，要聽什麼？'];
+  function bchatSay(t) { const e = $('#bchSay'); if (e) e.textContent = t; }
+  function bchatClose() { const c = $('#bchat'); if (c) c.hidden = true; BCH.on = false; clearTimeout(BCH.to); }
+  function bchatKeep() { clearTimeout(BCH.to); BCH.to = setTimeout(bchatClose, 16000); }
+  function bchatAsk(kind) { return new Promise(res => { const rid = ++BCH.rid; BCH.pend[rid] = res; try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'blipAsk', kind, rid }, '*'); } catch (x) {} setTimeout(() => { if (BCH.pend[rid]) { delete BCH.pend[rid]; res(null); } }, 1500); }); }
+  window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'blipAns') return; const f = BCH.pend[d.rid]; if (f) { delete BCH.pend[d.rid]; f(d); } });
+  async function bchatSend(kind, say, sid) { try { return await netPost('/blipchat', { pid: NET.pid, kind, say: (say || '').slice(0, 28), sid: sid || '' }); } catch (x) { return null; } }
+  async function bchatPick(kind) {
+    bchatKeep(); try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(15); } catch (x) {}
+    if (kind === 'story') {
+      const a = await bchatAsk('story'); if (!a || !a.ok) { bchatSay('嗯……我一時想不起來，等一下再聊。'); return; }
+      bchatSay(a.text); const j = await bchatSend('story', a.short || '我來說一個聲音～', a.sid); if (j && j.away) bchatSay('咦，Blip 剛剛走開了，再叫牠一次吧。');
+    } else if (kind === 'stay') {
+      if (BCH.used.stay) { bchatSay('我已經坐在你旁邊啦。'); return; }
+      const j = await bchatSend('stay', '我陪你聽～'); if (j && j.away) { bchatSay('咦，Blip 剛剛走開了，再叫牠一次吧。'); return; }
+      BCH.used.stay = 1; BCH.stayUntil = Date.now() + 30000; bchatSay('我坐下來陪你聽。接下來 30 秒，調清晰會比較好穩住。'); const b = document.querySelector('#bchat [data-bc="stay"]'); if (b) b.disabled = true;
+    } else {
+      const left = BCH.hintAt + 15000 - Date.now(); if (left > 0) { bchatSay('再等 ' + Math.ceil(left / 1000) + ' 秒，我的耳朵還在休息。'); return; }
+      const a = await bchatAsk('hint'); if (!a || !a.ok) { bchatSay('現在附近好像很安靜……換個地方走走看。'); return; }
+      const j = await bchatSend('hint', a.dir + '有聲音！', a.sid); if (j && j.away) { bchatSay('咦，Blip 剛剛走開了，再叫牠一次吧。'); return; } if (j && j.cd) { bchatSay('再等 ' + j.cd + ' 秒，我的耳朵還在休息。'); return; }
+      BCH.hintAt = Date.now(); bchatSay('我聽到了！在你的' + a.dir + '，大概 ' + a.dist + ' 公尺。看，我的耳朵朝那邊豎起來了。');
+    }
+  }
+  function bchatOpen() {
+    const w = $('#mapWrap'); if (!w) return; let c = $('#bchat');
+    if (!c) { c = document.createElement('div'); c.id = 'bchat'; c.className = 'bchat'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', '跟 Blip 說話');
+      c.innerHTML = '<div class="bch-top"><b>Blip</b><button type="button" class="bch-x" data-bcx aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div><p id="bchSay" class="bch-say" aria-live="polite"></p><div class="bch-act"><button type="button" class="bch-b b1" data-bc="story">這是什麼聲音？</button><button type="button" class="bch-b b2" data-bc="stay">陪我聽一下</button><button type="button" class="bch-b b3" data-bc="hint">我找不到了……</button></div>';
+      w.appendChild(c); c.addEventListener('click', e => { const t = e.target.closest('[data-bc],[data-bcx]'); if (!t) return; if (t.hasAttribute('data-bcx')) { bchatClose(); return; } bchatPick(t.getAttribute('data-bc')); }); }
+    BCH.used = {}; const sb = c.querySelector('[data-bc="stay"]'); if (sb) sb.disabled = false; bchatSay(BCH_HI[(Math.random() * BCH_HI.length) | 0]); c.hidden = false; BCH.on = true; bchatKeep();
+  }
   function uqUpdate() {
     const el = $('#uq'); if (!el) return; if (U.m !== 1 || !S.started) { el.hidden = true; return; }
     const cur = S.quest && !S.woke[S.quest] ? S.quest : null, gv = giver();
