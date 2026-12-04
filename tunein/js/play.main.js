@@ -1214,7 +1214,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const seg = () => '<div class="seg2" id="srcSeg"><button type="button" data-src="demo" class="' + (A.mode === 'demo' ? 'on' : '') + '">示範聲音</button><button type="button" data-src="mic" class="' + (A.mode === 'mic' ? 'on' : '') + '">麥克風</button></div><p class="cap" id="srcMsg">' + (A.mode === 'mic' ? '麥克風已開，關閉降噪和自動增益。' : '用按鈕播出聲音，不需要麥克風。') + '</p>';
   async function chooseSrc(m, afterFn) {
     A.init(); const msg = $('#srcMsg');
-    if (m === 'mic') { if (msg) msg.textContent = '正在請求麥克風…'; if (!(await A.useMic())) { A.useDemo(); if (msg) msg.textContent = '這個頁面拿不到麥克風（瀏覽器或嵌入限制），已改回示範聲音。'; } else if (msg) msg.textContent = '麥克風已開，關閉降噪和自動增益。請先校準。'; } else A.useDemo();
+    if (m === 'mic') { if (msg) msg.textContent = '正在請求麥克風…'; if (!(await A.useMic())) { A.useDemo(); if (msg) msg.textContent = '這裡打不開麥克風，先用示範聲音玩。'; } else if (msg) msg.textContent = '麥克風已開，關閉降噪和自動增益。請先校準。'; } else A.useDemo();
     A.calibrated = false; $$('#srcSeg button').forEach(b => b.classList.toggle('on', b.getAttribute('data-src') === A.mode)); $$('[data-pads]').forEach(e => { e.style.display = A.mode === 'demo' ? '' : 'none'; }); if (afterFn) afterFn();
   }
   function enterTeach() { ensureAudio(); T.step = 1; T.ok = false; show('teach'); renderTeach(); }
@@ -1261,10 +1261,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function renderMic() {
     $('#s-mic').innerHTML = '<div class="mic-head"><button class="icon-btn" id="mBack" type="button" aria-label="返回"><svg aria-hidden="true"><use href="#i-back"/></svg></button><h2>收音和聲音測試</h2></div>' +
-      '<div class="card mic-card"><h3>1　聲音來源</h3>' + seg() + '</div>' +
-      '<div class="card mic-card"><h3>2　即時聽到</h3><div class="mbar"><i class="mtl"></i></div><p class="mread mtx" role="status"></p><div style="display:flex;gap:8px;align-items:center"><span class="cap" id="baseMsg">' + (A.calibrated ? '底噪 ' + A.base.toFixed(4) + '　已校準' : '還沒校準') + '</span><button class="btn btn-soft" id="mCal" type="button" style="margin-left:auto">校準 3 秒</button></div></div>' +
-      '<div class="card mic-card"><h3>3　示範聲音</h3><p class="cap">點一個播出聲音，看上面的數字怎麼動。</p>' + padsHTML() + '</div>' +
-      '<div class="card mic-card"><h3>4　試收</h3><button class="btn btn-ink" id="mTest" type="button">試收 3 秒</button><div id="mOut"></div></div>';
+      '<div class="card mic-card"><h3>選聲音來源</h3>' + seg() + '</div>' +
+      '<div class="card mic-card"><h3>現在聽到的</h3><div class="mbar"><i class="mtl"></i></div><p class="mread mtx" role="status"></p><div style="display:flex;gap:8px;align-items:center"><span class="cap" id="baseMsg">' + (A.calibrated ? '底噪 ' + A.base.toFixed(4) + '　已校準' : '還沒校準') + '</span><button class="btn btn-soft" id="mCal" type="button" style="margin-left:auto">校準 3 秒</button></div></div>' +
+      '<div class="card mic-card"><h3>放一段示範</h3><p class="cap">點一個聽聽看，上面的數字會跟著動。</p>' + padsHTML() + '</div>' +
+      '<div class="card mic-card"><h3>試收一次</h3><button class="btn btn-ink" id="mTest" type="button">試收 3 秒</button><div id="mOut"></div></div>';
     $('#mBack').addEventListener('click', () => show(S.micFrom === 'explore' ? 'explore' : 'join'));
     $$('#srcSeg button').forEach(b => b.addEventListener('click', () => chooseSrc(b.getAttribute('data-src'))));
     $('#mCal').addEventListener('click', async () => { $('#baseMsg').textContent = '校準中，請保持安靜…'; A.init(); await calibrate(); $('#baseMsg').textContent = '底噪 ' + A.base.toFixed(4) + '　已校準'; });
@@ -1486,7 +1486,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=209&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=210&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1509,7 +1509,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (on) {
       const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null, br = $('#bandRow'), off = br && !br.hidden ? 104 : 58; c.style.top = ((r0 && r0.width > 40 ? r0.top : 0) + off) + 'px';
       let seen = false; try { seen = localStorage.getItem('tunein.slowIntro') === '1'; } catch (e) {}
-      if (!seen && !listenChip.t) { listenChip.t = 1; try { localStorage.setItem('tunein.slowIntro', '1'); } catch (e) {} toast('探測器開著時要側耳聽，所以走路會變慢；趕路先關掉，到了再開', 'info', 4800); }
+      if (!seen && !listenChip.t) { listenChip.t = 1; try { localStorage.setItem('tunein.slowIntro', '1'); } catch (e) {} toast('開著探測器要側耳聽，腳步會慢下來。趕路先關掉。', 'info', 4800); }
     }
   }
   function bandIntro() {   // [P41] 新功能說明：教學後第一次看到聽法列時跳一次（探測器電量、三種聽法、找不到就換聽法）
@@ -1914,6 +1914,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const T3N = { id: '', t: 0 };   /* [S60] 小鎮畫面（我的角色）此刻靠近的居民；說話鈕要「真的在他旁邊、看得到他」才出現 */
   /* [S63] 叫 Blip：玩家主動找 Blip（以前只有 Blip 找玩家）。按一下 → 伺服器 → Unity 的 Blip 走到我旁邊；15 秒冷卻 */
   const BC = { cd: 0 };
+  /* [S76] Blip 按鈕／對話卡的位置：以前寫死 top:104／152，會和右上其他東西（視角、籃子、進度點、教學按鈕）疊在一起。
+     改成執行時量測「右欄、上半部」已顯示元件的實際底邊，排在它們下面；對話卡再避開左上的狀態列。 */
+  function hudPlace() {
+    const w = $('#mapWrap'); if (!w) return; const b = $('#bcall'), c = $('#bchat'); if (!b && !c) return; const wr = w.getBoundingClientRect(); if (wr.height < 50) return;
+    const vis = e => { if (!e || e.hidden) return null; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 ? r : null; };
+    let low = 8;
+    ['#chip', '#cdots', '#mapWrap .camb', '#dockbar', '#guide .tk-top', '#btnDet'].forEach(q => { const r = vis($(q)); if (r && r.right > wr.right - 90 && r.top < wr.top + wr.height * .45) low = Math.max(low, r.bottom - wr.top + 8); });
+    if (b) { b.style.top = Math.round(low) + 'px'; b.style.right = '12px'; }
+    if (c && !c.hidden) { let t = low; const hr = vis($('#t3hud')); if (hr) t = Math.max(t, hr.bottom - wr.top + 8); c.style.top = Math.round(t) + 'px'; c.style.maxHeight = Math.max(120, Math.round(wr.height - t - 96)) + 'px'; c.style.overflowY = 'auto'; }
+  }
   function bcallUpdate() {
     const w = $('#mapWrap'); if (!w) return; let b = $('#bcall'); const on = U.m === 1 && S.started && !S.ended && NET.joined && NET.blipOn && !S.talkOn;
     if (!b) { if (!on) return; b = document.createElement('button'); b.id = 'bcall'; b.type = 'button'; b.className = 'bcall'; b.setAttribute('aria-label', '叫 Blip 過來');
@@ -1922,6 +1932,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} setTimeout(() => { b.classList.remove('cd'); }, Math.max(0, BC.cd - Date.now())); });
       try { if (!localStorage.getItem('ti_bcall')) { localStorage.setItem('ti_bcall', '1'); setTimeout(() => toast('點右邊的 Blip，可以叫牠過來陪你', 'ok', 3600), 1200); } } catch (x) {} }
     b.hidden = !on; b.classList.toggle('cd', Date.now() < BC.cd && !(NET.blipVis && NET.blipVis === NET.pid)); b.classList.toggle('here', !!(NET.blipVis && NET.blipVis === NET.pid));
+    hudPlace();
   }
   setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);
   /* ═════════ [S75] 跟 Blip 說話：Blip 在你身邊時，點右邊的 Blip → 小對話卡（說的話看小鎮裡真實的聲音點）。
@@ -1956,7 +1967,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!c) { c = document.createElement('div'); c.id = 'bchat'; c.className = 'bchat'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', '跟 Blip 說話');
       c.innerHTML = '<div class="bch-top"><b>Blip</b><button type="button" class="bch-x" data-bcx aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div><p id="bchSay" class="bch-say" aria-live="polite"></p><div class="bch-act"><button type="button" class="bch-b b1" data-bc="story">這是什麼聲音？</button><button type="button" class="bch-b b2" data-bc="stay">陪我聽一下</button><button type="button" class="bch-b b3" data-bc="hint">我找不到了……</button></div>';
       w.appendChild(c); c.addEventListener('click', e => { const t = e.target.closest('[data-bc],[data-bcx]'); if (!t) return; if (t.hasAttribute('data-bcx')) { bchatClose(); return; } bchatPick(t.getAttribute('data-bc')); }); }
-    BCH.used = {}; const sb = c.querySelector('[data-bc="stay"]'); if (sb) sb.disabled = false; bchatSay(BCH_HI[(Math.random() * BCH_HI.length) | 0]); c.hidden = false; BCH.on = true; bchatKeep();
+    BCH.used = {}; const sb = c.querySelector('[data-bc="stay"]'); if (sb) sb.disabled = false; bchatSay(BCH_HI[(Math.random() * BCH_HI.length) | 0]); c.hidden = false; BCH.on = true; hudPlace(); bchatKeep();
   }
   function uqUpdate() {
     const el = $('#uq'); if (!el) return; if (U.m !== 1 || !S.started) { el.hidden = true; return; }
@@ -2546,7 +2557,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         if (dt > 8000) gate(false);
         if (dt > 700) ov.hidden = false;
         if (dt > 4000 && !auto) { auto = true; try { window.__pvReload && window.__pvReload(); } catch (x) {} rt.hidden = false; sm.textContent = '正在重新準備，不用離開這頁'; }
-        if (dt > 10000) sm.textContent = '網路比較慢，也可以先按下面的「再玩一次」直接開始';
+        if (dt > 10000) sm.textContent = '網路有點慢，可以先按下面的「再玩一次」開始';
       }, 250);
     }
     rt.addEventListener('click', () => { try { window.__pvReload && window.__pvReload(); } catch (x) {} rt.hidden = true; t0 = Date.now(); auto = false; sm.textContent = '重新準備中…'; });

@@ -416,7 +416,7 @@ function loadTex(k) { return retry(() => new Promise((res, rej) => tl.load('./mo
 const LATE = ['cheese'];
 async function loadLate() {
   try {
-    for (const k of LATE) { M[k] = await retry(() => gl.loadAsync('./models/' + k + '.glb')); for (const t of TEXS[k] || []) T[t] = await loadTex(t); }
+    for (const k of LATE) { M[k] = await retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''))); for (const t of TEXS[k] || []) T[t] = await loadTex(t); }
     if (M.cheese) { { const CH2 = LMK.cheese || [47.4, .47, 93.5]; placeStatic('cheese', CH2[0], CH2[1], CH2[2], 0); } try { scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { if (m.map) try { renderer.initTexture(m.map); } catch (e) {} }); }); } catch (e) {} updateGrass(me.x, me.z, true); }
     try { await loadLamps(); } catch (e) { console.warn('lamps', e); }
   } catch (e) { console.warn('late', e); }
@@ -434,7 +434,7 @@ async function loadModels() {
   await registerAutoKinds();
   const names = Object.keys(MODELS).filter(k => !LATE.includes(k)), texs = [].concat(...Object.entries(TEXS).filter(([k]) => !LATE.includes(k)).map(e => e[1])); let n = 0; const tot = names.length + texs.length;
   const tick = () => { n++; const p = Math.round(n / tot * 100); document.getElementById('bi').style.width = p + '%'; document.getElementById('lt').textContent = 'Blip 正在布置小鎮… ' + p + '%'; parent.postMessage({ tunein: 'prog', p: Math.min(95, p) }, '*'); };
-  await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb')).then(g => { M[k] = g; }).catch(e => { console.warn('model', k, e); }).then(tick)
+  await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''))).then(g => { M[k] = g; }).catch(e => { console.warn('model', k, e); }).then(tick)
     ).concat(texs.map(k => loadTex(k).then(t => { T[k] = t; }).then(tick))));
   const miss = names.filter(k => !M[k]).concat(texs.filter(k => !T[k]));
   if (miss.length) {   /* 重試後還是缺：整頁自動重新載入一次（已存好的檔案會直接用），再不行才用備用造型 */
@@ -494,7 +494,7 @@ function instParts(parts, list, colors, cast) {   // parts: [{geometry, material
     let cx = 0, cz = 0; arr.forEach(a => { cx += a.p.x; cz += a.p.z; }); cx /= arr.length; cz /= arr.length;
     parts.forEach(pt => {
       const im = new THREE.InstancedMesh(pt.geometry, pt.material, arr.length);
-      arr.forEach((a, i) => { d.position.copy(a.p); d.rotation.set(0, a.ry || 0, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, pt.m); im.setMatrixAt(i, mm); if (colors) im.setColorAt(i, col.set(colors[a.i % colors.length])); });
+      arr.forEach((a, i) => { a.im = im; a.ii = i; a.pm = pt.m; d.position.copy(a.p); d.rotation.set(0, a.ry || 0, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, pt.m); im.setMatrixAt(i, mm); if (colors) im.setColorAt(i, col.set(colors[a.i % colors.length])); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = !!cast; im.receiveShadow = true;
       if (pt.material.userData.depth) im.customDepthMaterial = pt.material.userData.depth;
       scene.add(im); chunks.push({ mesh: im, cx, cz, kind: pt.kind, name: pt.name }); if (cast) SOLIDS.push(im);
@@ -574,6 +574,13 @@ function instSet(name, list, texKey, ground, cast) {
   const pre = new THREE.Matrix4();
   if (ground) { const b = new THREE.Box3().setFromObject(g); pre.makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); }   // 原點不在腳底的模型：置中、貼地
   const parts = []; g.traverse(o => { if (o.isMesh) parts.push({ geometry: o.geometry, material: o.material, name: o.name, kind: name, m: new THREE.Matrix4().multiplyMatrices(pre, o.matrixWorld) }); });
+  if (/^(mush|home)/.test(name) && parts.length > 1 && parts.every(pt => pt.material.map === parts[0].material.map && pt.material.color.equals(parts[0].material.color) && !!pt.geometry.attributes.color === !!parts[0].geometry.attributes.color && pt.material.type === parts[0].material.type)) {   /* [S76] 香菇一朵有 18 個零件、房子也有十幾個＝每個零件都是一次繪製：貼圖顏色都一樣的就合併成 1 個網格（看起來一樣，繪製次數大減） */
+    try {
+      const f32 = geo => { const o = new THREE.BufferGeometry(); ['position', 'normal', 'uv'].forEach(n => { const at = geo.attributes[n]; if (!at) return; const ar = new Float32Array(at.count * at.itemSize); for (let i = 0; i < at.count; i++) { ar[i * at.itemSize] = at.getX(i); if (at.itemSize > 1) ar[i * at.itemSize + 1] = at.getY(i); if (at.itemSize > 2) ar[i * at.itemSize + 2] = at.getZ(i); } o.setAttribute(n, new THREE.BufferAttribute(ar, at.itemSize)); }); if (geo.index) o.setIndex(geo.index.clone()); return o; };
+      const mg = mergeGeometries(parts.map(pt => { const g2 = f32(pt.geometry); g2.applyMatrix4(pt.m); return g2; }));
+      if (mg) { mg.computeBoundingSphere(); const mat = parts[0].material, kd = parts[0].kind; parts.length = 0; parts.push({ geometry: mg, material: mat, name: 'mush', kind: kd, m: new THREE.Matrix4() }); }
+    } catch (e) { console.warn('香菇合併失敗，維持原樣', e); }
+  }
   instParts(parts, list, null, cast);
 }
 const modelBox = name => { const b = new THREE.Box3().setFromObject(M[name].scene), s = b.getSize(new THREE.Vector3()); return { b, s }; };
@@ -581,7 +588,7 @@ const modelBox = name => { const b = new THREE.Box3().setFromObject(M[name].scen
 const ANIMPROPS = [];
 function placeAnimProp(k, rows, gh) {
   const base = M[k].scene, bb = modelBox(k).b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
-  lambertize(base, k, T[k]);
+  if (ACT_KINDS.includes(k)) actPrep(k); else lambertize(base, k, T[k]);   /* [S76] 雞類走同一套材質整理 */
   const clips = (M[k].animations || []).filter(a => a.duration > .05), clip = clips.find(a => /idle|loop/i.test(a.name)) || clips.slice().sort((x, y) => y.duration - x.duration)[0];
   rows.forEach(t => {
     const root = SkeletonUtils.clone(base), g = new THREE.Group();
@@ -894,7 +901,7 @@ function buildWorld(L) {
     kinds.forEach(k => { const rowsAll = PR.filter(t => t[0] === k); if (!rowsAll.length || !M[k]) return; const gh = modelBox(k).s.y || 1;
       const rows = rowsAll, cols = [...new Set(rowsAll.map(t => t[6] || ''))];   /* [S42] t[6]＝顏色變體（沒有＝原色）：同款式依顏色分組，各用自己的貼圖 */
       if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
-      else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; instSet(k, rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh })), tk, true, true); });
+      else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; const lst = rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh, t })); instSet(k, lst, tk, true, true); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
       { const bs = modelBox(k).s, cb = new THREE.Box3(new THREE.Vector3(-bs.x / 2, 0, -bs.z / 2), new THREE.Vector3(bs.x / 2, bs.y, bs.z / 2));
         rows.forEach(t => addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb)); } }); }
@@ -1909,17 +1916,45 @@ function holdView(on) { try { const cv = renderer.domElement; cv.style.transitio
 /* ═════════ [S69] Unity 會自己跑來跑去的角色（實驗一號、公雞、小雞）：Unity ActorSync 每 0.2 秒回報 → server /actors → 這裡 ═════════
    以前這些角色在網頁完全沒有（或只是匯出當下的一個固定位置），所以兩邊永遠對不上。列 [款式, id, 外框中心x, 底y, 外框中心z, 轉向Y, 外框高, 走路中]；
    位置與縮放用和固定物件完全一樣的規則（外框置中、貼地、依外框高縮放），再用指數平滑追過去。沒有 models/<款式>.glb 就不顯示。 */
+/* [S76] 香菇同步：Unity 的香菇會成群靠近／後退／蹦跳，網頁以前是固定實例所以永遠對不上。
+   Unity（ActorSync）只回報「離開原位」的香菇：['mush', id, 外框中心x, 底y, 外框中心z, 轉向Y, 高, 動作中, 原位x, 原位z]；網頁用原位對到同一朵，改它在 InstancedMesh 裡的那一格；沒再收到就走回原位。 */
+const MUSH = { items: [], act: new Map(), tmpD: new THREE.Object3D(), tmpM: new THREE.Matrix4() };
+function mushRow(r, now) {
+  const hx = r[8], hz = r[9]; let best = null, bd = .6; if (hx === undefined) return;
+  for (const a of MUSH.items) { const d = Math.hypot(a.t[1] - hx, a.t[3] - hz); if (d < bd) { bd = d; best = a; } }
+  if (!best) return; let st = MUSH.act.get(best);
+  if (!st) { st = { x: best.t[1], y: best.t[2], z: best.t[3], ry: best.t[4] }; MUSH.act.set(best, st); }
+  st.tx = r[2]; st.ty = r[3]; st.tz = r[4]; st.tr = r[5]; st.seen = now;
+}
+function mushFrame(dt, now) {
+  if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 10), d = MUSH.tmpD, mm = MUSH.tmpM;
+  MUSH.act.forEach((st, a) => {
+    const lost = now - st.seen > 1500, tx = lost ? a.t[1] : st.tx, ty = lost ? a.t[2] : st.ty, tz = lost ? a.t[3] : st.tz;
+    let dr = (lost ? a.t[4] : st.tr) - st.ry; dr = ((dr + 540) % 360) - 180;
+    st.x += (tx - st.x) * k; st.y += (ty - st.y) * k; st.z += (tz - st.z) * k; st.ry += dr * k;
+    const done = lost && Math.hypot(st.x - tx, st.z - tz) < .01 && Math.abs(dr) < 1;
+    if (done) { st.x = a.t[1]; st.y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; }
+    if (!a.im) return; a.im.frustumCulled = false;
+    d.position.copy(U(st.x, st.y, st.z)); d.rotation.set(0, Math.PI - st.ry * Math.PI / 180, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, a.pm); a.im.setMatrixAt(a.ii, mm); a.im.instanceMatrix.needsUpdate = true;
+    if (done) MUSH.act.delete(a);
+  });
+}
 const ACT = { map: new Map(), busy: false, lam: {} };
 const ACT_MAT = { rooster: { 'Material.001': 'tex', 'Material.002': [.2, .12, .11], 'Material.003': [.94, .78, .35], 'Material.004': [.93, .45, .42] }, chick: { 'Material.004': [.93, .45, .42], 'Material.005': 'tex', 'Material.007': [.2, .12, .11] } };   /* 身體＝貼圖；眼睛深褐、嘴黃、雞冠紅 */
+/* [S76] 走動角色的材質整理（只做一次）：FBX2glTF 轉出來每個材質都是同一個粉紅，身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照。固定擺放的雞（placeAnimProp）也要先走這一步，不然共用模型先被換掉，走動的雞就全粉紅 */
+function actPrep(k) {
+  const base = M[k] && M[k].scene; if (!base || base.userData.actPrep) return; base.userData.actPrep = 1;
+  const E = ACT_MAT[k];
+  base.traverse(o => { if (!o.isMesh || !o.material) return; const mt = o.material, nm = mt.name || '';
+    if (E && E[nm] !== undefined) { if (E[nm] === 'tex') mt.name = 'Body_Mat'; else { mt.name = 'Solid'; mt.color = C(E[nm][0], E[nm][1], E[nm][2]); mt.map = null; } }
+    else if (/Sweat/i.test(nm)) { mt.name = 'Solid'; mt.color = C(.62, .84, .98); mt.map = null; } });   /* 實驗一號的汗滴：淡藍純色 */
+  lambertize(base, k, T[k]);
+}
 function actSpawn(r) {
   const k = r[0]; if (!M[k] || !M[k].scene) return null;
   const base = M[k].scene;
-  if (!ACT.lam[k]) {   /* [S70] FBX2glTF 轉出來每個材質都是同一個粉紅（Unity 的各材質顏色沒帶過來）：身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照（Rooster／Chick 的 FBX 材質對照取自 .fbx.meta） */
-    const E = ACT_MAT[k];
-    base.traverse(o => { if (!o.isMesh || !o.material) return; const mt = o.material, nm = mt.name || '';
-      if (E && E[nm] !== undefined) { if (E[nm] === 'tex') mt.name = 'Body_Mat'; else { mt.name = 'Solid'; mt.color = C(E[nm][0], E[nm][1], E[nm][2]); mt.map = null; } }
-      else if (/Sweat/i.test(nm)) { mt.name = 'Solid'; mt.color = C(.62, .84, .98); mt.map = null; } });   /* 實驗一號的汗滴：淡藍純色 */
-    lambertize(base, k, T[k]); ACT.lam[k] = 1; }
+  if ((TEXS[k] || []).length && !T[k]) return null;   /* [S76] 貼圖還沒載好就先不生（下一輪再試），不然會永久定成沒貼圖的粉紅 */
+  actPrep(k);
   const mb = modelBox(k), bb = mb.b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
   const root = SkeletonUtils.clone(base), g = new THREE.Group(); root.position.set(-cx, -by, -cz); g.add(root);
   root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
@@ -1933,7 +1968,7 @@ async function actPoll() {
   if (ACT.busy || document.hidden || PAUSED || !due('ac', 400)) return; ACT.busy = true;
   try {
     const j = await api('/actors'), now = performance.now();
-    ((j && j.a) || []).forEach(r => { if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
+    ((j && j.a) || []).forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); } });   /* Unity 關了／角色消失：6 秒後收掉 */
@@ -2214,7 +2249,7 @@ function frame(now) {
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
-  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺

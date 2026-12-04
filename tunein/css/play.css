@@ -2381,7 +2381,7 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 @media (prefers-reduced-motion:reduce){.lischip,.lischip svg{animation:none}}
 
 /* [S63] 叫 Blip 鈕：3D 畫面右側（記事本鈕下方）；冷卻中變淡 */
-.bcall{position:absolute;right:12px;top:104px;z-index:7;width:44px;height:44px;border-radius:50%;border:0;background:#FCFCFC;color:#3E2A5A;box-shadow:0 2px 8px rgba(0,0,0,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s,transform .12s}
+.bcall{position:absolute;right:12px;top:64px;z-index:7;width:44px;height:44px;border-radius:50%;border:0;background:#FCFCFC;color:#3E2A5A;box-shadow:0 2px 8px rgba(0,0,0,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s,transform .12s}
 .bcall[hidden]{display:none}
 .bcall svg{width:22px;height:22px;display:block}
 .bcall span{font-size:10px;font-weight:700;line-height:1;margin-top:-1px}
@@ -2389,7 +2389,7 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 .bcall.cd{opacity:.45;pointer-events:none}
 
 /* [S75] 跟 Blip 說話：小對話卡（Fresh Spring：白底、黑字、黃／青／粉按鈕；觸控區 ≥44px、字 ≥14px） */
-.bchat{position:absolute;left:12px;right:66px;top:152px;z-index:8;background:#FCFCFC;color:#1F1F1F;border-radius:22px;padding:12px 14px 14px;box-shadow:0 6px 18px rgba(0,0,0,.16)}
+.bchat{position:absolute;left:12px;right:66px;top:112px;z-index:8;max-width:360px;background:#FCFCFC;color:#1F1F1F;border-radius:22px;padding:12px 14px 14px;box-shadow:0 6px 18px rgba(0,0,0,.16)}
 .bchat[hidden]{display:none}
 .bch-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 .bch-top b{font-size:14px;font-weight:700;letter-spacing:.02em}
