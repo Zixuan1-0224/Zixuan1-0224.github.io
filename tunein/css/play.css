@@ -2402,3 +2402,21 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 .bch-b:active{transform:scale(.96)}
 .bch-b:disabled{opacity:.45}
 .bcall.here{background:#FDDB88}
+
+
+/* ═════ [S77d] 下方「探測器／種花」按鈕列重整（直拿）：外框與按鈕圓角同心、主次比例、icon 與字等高對齊 ═════
+   · 探測器是主要動作 → 1.3 : 1；種花是次要 → 較窄，數量徽章放在字後面不擠字
+   · 外框 padding 8＋按鈕高 56 → 外框 72；外框圓角 36、按鈕全圓（28）＝同心
+   · icon 24px、字 18px/700，同一行置中；種花沒有聲音時字色加深（原本太淡看不清） */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull .dockbar{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) !important;gap:8px !important;padding:8px !important;border-radius:36px !important}
+  body.ufull .dockbar #btnDet,body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{height:56px !important;min-height:56px !important;border-radius:999px !important;padding:0 12px !important;flex-direction:row !important;gap:8px !important;white-space:nowrap}
+  body.ufull .dockbar #btnDet:has(.dl-s){flex-direction:column !important;gap:1px !important}
+  body.ufull .dockbar #btnDet .dl-t,body.ufull .dockbar #seedTray .sdx-go.big .dl-t{display:inline-flex !important;align-items:center;justify-content:center;gap:8px !important;font-size:18px !important;font-weight:700 !important;line-height:1 !important;letter-spacing:.06em !important;padding:0 !important}
+  body.ufull #btnDet .dl-i,body.ufull #seedTray .sdx-go.big .dl-i{width:24px !important;height:24px !important;flex:none;display:block}
+  body.ufull .dockbar #btnDet .dl-s{font-size:12px !important;line-height:1 !important;margin:0 !important}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{position:relative}
+  body.ufull #seedTray .sdx-go.big .dl-n{margin-left:0 !important;min-width:20px;height:20px;font-size:12px;line-height:20px;padding:0 5px}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big.empty{color:#3E2F55 !important}
+  body.ufull #dockbar>#guide .tk-main,body.ufull #dockbar>#guide .tk-main>div{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap}
+}
