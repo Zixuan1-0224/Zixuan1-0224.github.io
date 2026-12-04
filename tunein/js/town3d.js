@@ -1837,19 +1837,27 @@ function postMove(now) {
   api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1) }) }).finally(() => { inflight = false; });
 }
 
-/* [S3] 聲音花共用幾何：key＝尺寸；body＝莖＋兩片葉＋花心（頂點色），petals＝六片花瓣，ring＝腳下光環 */
+/* [S3/S71] 聲音花共用幾何（S71 起＝喇叭花）：key＝尺寸；body＝彎莖＋兩片心形葉（頂點色），bell＝漏斗花冠（頂點色＝深淺，乘上玩家色），wave＝聲波圈，ring＝腳下光環。花冠獨立一個 mesh，播放時才能一張一合 */
 const FLG = {}, FLM = {};
 function flowerShared(sz) {
   const key = sz.toFixed(3); if (FLG[key]) return FLG[key];
-  const d = new THREE.Object3D(), put = (geo, col, set) => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); set(d); d.updateMatrix(); const g2 = geo.clone(); g2.applyMatrix4(d.matrix); if (col) { const c = new THREE.Color(col), n = g2.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g2.setAttribute('color', new THREE.BufferAttribute(a, 3)); } if (!col || true) { g2.deleteAttribute('uv'); } return g2; };
-  const body = [], pet = [];
-  body.push(put(new THREE.CylinderGeometry(.04, .06, .95 * sz, 6), '#6BB872', o => o.position.set(0, .475 * sz, 0)));
-  [-1, 1].forEach(sd => body.push(put(new THREE.SphereGeometry(.2 * sz, 10, 8), '#79C27E', o => { o.scale.set(1.6, .22, .8); o.position.set(sd * .2 * sz, .3 * sz, 0); o.rotation.z = sd * .5; })));
-  body.push(put(new THREE.SphereGeometry(.16 * sz, 12, 10), '#FFE08A', o => o.position.set(0, .98 * sz + .08 * sz, 0)));
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; pet.push(put(new THREE.SphereGeometry(.2 * sz, 12, 10), '#FFFFFF', o => { o.scale.set(1.15, .5, .75); o.position.set(Math.cos(a) * .27 * sz, .98 * sz + .02 * sz, Math.sin(a) * .27 * sz); o.rotation.y = -a; o.rotation.z = .25; })); }
+  const d = new THREE.Object3D(), put = (geo, col, set) => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); set(d); d.updateMatrix(); const g2 = geo.clone(); g2.applyMatrix4(d.matrix); if (col) { const c = new THREE.Color(col), n = g2.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g2.setAttribute('color', new THREE.BufferAttribute(a, 3)); } g2.deleteAttribute('uv'); return g2; };
+  const body = [];
+  body.push(put(new THREE.CylinderGeometry(.035, .06, .95 * sz, 6), '#6BB872', o => o.position.set(0, .475 * sz, 0)));
+  [-1, 1].forEach(sd => { body.push(put(new THREE.SphereGeometry(.17 * sz, 10, 8), '#79C27E', o => { o.scale.set(1.5, .2, 1); o.position.set(sd * .2 * sz, .34 * sz, 0); o.rotation.z = sd * .45; })); body.push(put(new THREE.SphereGeometry(.12 * sz, 8, 6), '#79C27E', o => { o.scale.set(1.2, .2, 1); o.position.set(sd * .12 * sz, .28 * sz, .09 * sz); o.rotation.z = sd * .3; })); });
+  body.push(put(new THREE.SphereGeometry(.06 * sz, 8, 6), '#FFE08A', o => o.position.set(0, .93 * sz, 0)));   /* 花蕊（花冠中間透出來的一點黃） */
+  /* 花冠：LatheGeometry 旋轉出漏斗（喉嚨細、花口外翻），花口做 5 個淺淺的瓣緣；頂點色＝喉嚨深、花口亮（乘上玩家色） */
+  const prof = [[.03, 0], [.05, .1], [.085, .2], [.14, .3], [.23, .4], [.35, .48], [.43, .52]].map(q => new THREE.Vector2(q[0] * sz, q[1] * sz));
+  const bell = new THREE.LatheGeometry(prof, 20), bp = bell.attributes.position, hh = .52 * sz, bc = new Float32Array(bp.count * 3);
+  for (let i = 0; i < bp.count; i++) {
+    const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i), t = Math.max(0, Math.min(1, y / hh)), th = Math.atan2(z, x), lob = .5 + .5 * Math.cos(5 * th), k = 1 + .07 * Math.pow(t, 2) * Math.cos(5 * th);
+    bp.setXYZ(i, x * k, y - .035 * sz * lob * Math.pow(t, 3), z * k);
+    const m = .62 + .38 * Math.pow(t, 1.1); bc[i * 3] = m; bc[i * 3 + 1] = m; bc[i * 3 + 2] = m;
+  }
+  bell.setAttribute('color', new THREE.BufferAttribute(bc, 3)); bell.deleteAttribute('uv'); bell.computeVertexNormals();
+  const wave = new THREE.RingGeometry(.9, 1, 36); wave.rotateX(-Math.PI / 2);
   const ring = new THREE.RingGeometry(.5 * sz, .62 * sz, 32); ring.rotateX(-Math.PI / 2);
-  const petals = mergeGeometries(pet); petals.deleteAttribute('color');
-  return (FLG[key] = { body: mergeGeometries(body), petals, ring, bodyM: FLM.body || (FLM.body = unityMat(P_BLOSSOM, { color: new THREE.Color(1, 1, 1), vertexColors: true })) });
+  return (FLG[key] = { body: mergeGeometries(body), bell, wave, ring, bodyM: FLM.body || (FLM.body = unityMat(P_BLOSSOM, { color: new THREE.Color(1, 1, 1), vertexColors: true })) });
 }
 window.__flowerShared = flowerShared;   /* 除錯用 */
 const PCOL = ['#A9D3FF', '#FFB5C1', '#FFE59A'], PSZ = [.7, 1, 1.35];
@@ -1859,6 +1867,17 @@ function plantBeat(rh, now, k) {
   if (rh === 1) { const u = (now / 1000 + k * .5) % 3, on = u < 1.4; return on ? 1 + .06 * Math.sin(u / 1.4 * Math.PI * 4) : 1; }
   return 1 + .04 * Math.sin(now / 520 + k);
 }
+/* [S71] 喇叭花「播放」動態：花冠隨節奏一張一合（花口變寬、略變矮）＋一圈聲波從花口散開淡出；沒在播的空檔（一陣一陣的花）花冠安靜、不發聲波。節奏同 plantBeat／Unity SoundGarden */
+function plantPlay(q, now, k, on) {
+  if (!q.bell) return; const rh = q.p.rh, tt = now / 1000; let b = 0, u = -1;   /* b＝花冠張開程度 0..1，u＝聲波進度 0..1（-1＝沒有） */
+  if (rh === 0) { const x = ((tt + k * .37) % 1.1) / 1.1; b = Math.pow(Math.max(0, Math.sin(x * Math.PI)), 3); u = x; }
+  else if (rh === 1) { const x = (tt + k * .5) % 3; if (x < 1.4) { b = .5 + .5 * Math.sin(x / 1.4 * Math.PI * 4); u = (x / 1.4 * 2) % 1; } }
+  else { b = .5 + .5 * Math.sin(tt * 2.2 + k); u = ((tt * .55 + k * .13) % 1); }
+  if (!on) { b = 0; u = -1; }
+  const w = 1 + .22 * b, h = 1 - .08 * b; q.bell.scale.set(w, h, w); q.bell.rotation.x = Math.sin(tt * 3 + k) * .05 * b;
+  q.waves.forEach((wm, i) => { const x = u < 0 ? -1 : (u + i * .5) % 1; if (x < 0) { wm.visible = false; return; } wm.visible = true; const r = (.25 + x * 1.1) * q.sz; wm.scale.set(r, r, r); wm.material.opacity = .6 * Math.pow(1 - x, 1.6) * (i ? .6 : 1); });
+}
+function plantFree(q) { try { (q.waves || []).forEach(w => w.material.dispose()); } catch (e) {} }   /* [S71] 聲波圈的材質是每朵自己的，移除時釋放 */
 let PNEAR = { id: -1, sig: '' };
 function plantNearFrame() {
   if (!me || !EMBED) return;
@@ -1982,7 +2001,7 @@ function applyState(j) {
   const ids = new Set(PLS.map(p => p.id));
   plantEvents(PLS);
   if (!window.__plSeeded && !window.__plSeedT) window.__plSeedT = setTimeout(() => { window.__plSeeded = true; }, 1500);
-  Object.keys(plantObjs).forEach(k => { if (!ids.has(+k)) { scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; } });
+  Object.keys(plantObjs).forEach(k => { if (!ids.has(+k)) { plantFree(plantObjs[k]); scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; } });
   PLS.forEach(p => {
     if (plantObjs[p.id]) { plantObjs[p.id].p = p; return; } const [wx, wz] = mapToWorld(p.x, p.y), g = new THREE.Group(), sz = (PSZ[p.wt] || 1) * 1.6;
     // 聲音花（和 Unity SoundGarden.Build 同一個造型）：細莖＋兩片葉＋中心＋6 片花瓣＋腳下淡光環
@@ -1991,9 +2010,12 @@ function applyState(j) {
     /* [S3] 效能：同尺寸的花共用同一份幾何（莖＋葉＋花心合併成一個、花瓣合併成一個），材質依顏色共用；
        一朵花從 14 個物件（14 份幾何＋14 個材質）降到 4 個物件、0 份新幾何，種得再多也不增加記憶體、移除也不會洩漏。畫面和之前完全一樣 */
     const fp = flowerShared(sz), pk = pcol.getHexString();
-    const bodyM = fp.bodyM, petM = FLM['p' + pk] || (FLM['p' + pk] = mat(pcol)), ringM = FLM['r' + pk] || (FLM['r' + pk] = new THREE.MeshBasicMaterial({ color: pcol, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
-    g.add(new THREE.Mesh(fp.body, bodyM)); g.add(new THREE.Mesh(fp.petals, petM)); const hl = new THREE.Mesh(fp.ring, ringM); hl.position.y = .05; g.add(hl);
-    g.add(shadowDisc(.45 * sz)); g.position.copy(U(wx, 0, wz)); g.scale.setScalar(.01); scene.add(g); plantObjs[p.id] = { obj: g, born: performance.now(), p };
+    const bodyM = fp.bodyM, bellM = FLM['b' + pk] || (FLM['b' + pk] = mat(pcol, { vertexColors: true, side: THREE.DoubleSide })), ringM = FLM['r' + pk] || (FLM['r' + pk] = new THREE.MeshBasicMaterial({ color: pcol, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
+    g.add(new THREE.Mesh(fp.body, bodyM)); const hl = new THREE.Mesh(fp.ring, ringM); hl.position.y = .05; g.add(hl);
+    /* [S71] 喇叭花冠（播放時一張一合）＋兩圈從花口散開的聲波（每朵各自的材質，才能各自淡出；移除時一起釋放） */
+    const bellMesh = new THREE.Mesh(fp.bell, bellM); bellMesh.position.y = .9 * sz; bellMesh.rotation.z = .22; g.add(bellMesh);
+    const wcol = pcol.clone().lerp(new THREE.Color('#FFFFFF'), .35), waves = [0, 1].map(() => { const wm = new THREE.Mesh(fp.wave, new THREE.MeshBasicMaterial({ color: wcol, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); wm.position.set(.1 * sz, 1.42 * sz, 0); wm.visible = false; g.add(wm); return wm; });
+    g.add(shadowDisc(.45 * sz)); g.position.copy(U(wx, 0, wz)); g.scale.setScalar(.01); scene.add(g); plantObjs[p.id] = { obj: g, born: performance.now(), p, bell: bellMesh, waves, sz };
     /* 小鎮多了東西一定要有碰撞框：種下的花是圓形碰撞（半徑和 Unity SoundGarden 的 0.3 一樣）；種在腳下時把 Ping 往後推出去，不穿模 */
     const plc = { x: wx, z: wz, r: .3 }; colliders.push(plc); plantObjs[p.id].col = plc;
     if (window.__plSeeded) { try { plantAnnounce(g, sz, p, pc); } catch (e) {} }   /* [P95] 新種的花：同色漣漪＋3 秒署名浮字（初次載入不演） */
@@ -2091,7 +2113,7 @@ document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventD
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */
 function resetWorld() {
   if (TK.on) talkEnd(false); TK.cnt = {};
-  Object.keys(plantObjs).forEach(k => { scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; });
+  Object.keys(plantObjs).forEach(k => { plantFree(plantObjs[k]); scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; });
   Object.keys(others).forEach(k => { scene.remove(others[k].obj); delete others[k]; });
   seenPlants = null; lastN = 0; try { B.reset(); } catch (e) {}
   RES = null; spawned = false; meAppeared = false; appearAsked = false; appearGo = !GATE; camPos.set(0, 0, 0); nearId = ''; holdView(true);   /* 重置時先藏起來，等新位置確定再淡入，不露出舊位置 */
@@ -2168,7 +2190,7 @@ function frame(now) {
   }
   stepSfx(now);
   blipFrame(dt);
-  for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e * (t < 1 ? 1 : plantBeat(q.p.rh, now, +k)))); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
+  for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = Math.hypot(nx, nz) < 9 ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
