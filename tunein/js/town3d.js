@@ -901,7 +901,8 @@ function buildWorld(L) {
     kinds.forEach(k => { const rowsAll = PR.filter(t => t[0] === k); if (!rowsAll.length || !M[k]) return; const gh = modelBox(k).s.y || 1;
       const rows = rowsAll, cols = [...new Set(rowsAll.map(t => t[6] || ''))];   /* [S42] t[6]＝顏色變體（沒有＝原色）：同款式依顏色分組，各用自己的貼圖 */
       if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
-      else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; const lst = rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh, t })); instSet(k, lst, tk, true, true); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
+      else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; const lst = rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh, t })); if (/^mush/.test(k)) lst.forEach(a => { a.s0 = a.s; if (a.t[2] < -.3 || a.t[5] > 1.6) { a.hide = 1; a.s = 1e-4; } });   /* [S76] Unity 裡沉在水面／地面下的香菇（底部 y<-0.3，或高度異常）看不到，網頁也先藏起來；Unity 回報牠走出來才顯示 */
+ instSet(k, lst, tk, true, true); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
       { const bs = modelBox(k).s, cb = new THREE.Box3(new THREE.Vector3(-bs.x / 2, 0, -bs.z / 2), new THREE.Vector3(bs.x / 2, bs.y, bs.z / 2));
         rows.forEach(t => addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb)); } }); }
@@ -1935,7 +1936,7 @@ function mushFrame(dt, now) {
     const done = lost && Math.hypot(st.x - tx, st.z - tz) < .01 && Math.abs(dr) < 1;
     if (done) { st.x = a.t[1]; st.y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; }
     if (!a.im) return; a.im.frustumCulled = false;
-    d.position.copy(U(st.x, st.y, st.z)); d.rotation.set(0, Math.PI - st.ry * Math.PI / 180, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, a.pm); a.im.setMatrixAt(a.ii, mm); a.im.instanceMatrix.needsUpdate = true;
+    const sub = a.hide && done || (a.hide && st.y < -.3); d.position.copy(U(st.x, st.y, st.z)); d.rotation.set(0, Math.PI - st.ry * Math.PI / 180, 0); d.scale.setScalar(sub ? 1e-4 : (a.s0 || a.s)); d.updateMatrix(); mm.multiplyMatrices(d.matrix, a.pm); a.im.setMatrixAt(a.ii, mm); a.im.instanceMatrix.needsUpdate = true;
     if (done) MUSH.act.delete(a);
   });
 }
