@@ -1792,6 +1792,79 @@ function fxFrame(now, dt) {
 }
 /* 新種下的花 → 觸發事件（剛打開頁面時已存在的花不觸發；新的一輪＝花變少，事件重置） */
 let seenPlants = null, lastN = 0;
+
+/* ═════════ [S77] 種下聲音的事件特效：鳥是星星，其他事件各有自己的形狀與動作（同 Unity EventFX.cs） ═════════
+   鐘／風鈴＝黃色音波圈　水滴／泡泡／青蛙＝青色泡泡　小雞＝粉紅愛心　蘑菇電報／時鐘＝點與線　風＝薰衣草葉子　貓頭鷹／蟋蟀＝螢火蟲　土裡悄悄話＝火星　鯨歌／海＝貼地水波 */
+const EVT = { tex: {}, list: [] };
+function evTex(name) {
+  if (EVT.tex[name]) return EVT.tex[name];
+  const n = 96, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
+  const Y = '#FDDB88', T = '#66CCCC', L = '#C0C7FB', PK = '#F0B5B5', SL = '#8DB2C6';
+  const fs = (fill, rim, w) => { g.fillStyle = fill; g.fill(); if (rim) { g.lineWidth = w; g.strokeStyle = rim; g.lineJoin = 'round'; g.stroke(); } };
+  if (name === 'ring') { g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.lineWidth = u * .18; g.strokeStyle = Y; g.stroke(); }
+  else if (name === 'ripple') { g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.lineWidth = u * .14; g.strokeStyle = SL; g.stroke(); }
+  else if (name === 'bubble') { g.beginPath(); g.arc(0, 0, u * .84, 0, 7); fs('rgba(214,247,247,.9)', T, u * .16); g.beginPath(); g.arc(-u * .3, -u * .3, u * .14, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+  else if (name === 'heart') { g.beginPath(); g.moveTo(0, u * .72); g.bezierCurveTo(-u * 1.05, u * .05, -u * .62, -u * .78, 0, -u * .28); g.bezierCurveTo(u * .62, -u * .78, u * 1.05, u * .05, 0, u * .72); g.closePath(); fs(PK, '#E08AA2', u * .1); }
+  else if (name === 'dot') { g.beginPath(); g.arc(0, 0, u * .4, 0, 7); fs(T, '#2F9E9E', u * .13); }
+  else if (name === 'dash') { g.beginPath(); g.roundRect ? g.roundRect(-u * .8, -u * .27, u * 1.6, u * .54, u * .27) : g.rect(-u * .8, -u * .27, u * 1.6, u * .54); fs(T, '#2F9E9E', u * .11); }
+  else if (name === 'leaf') { g.beginPath(); g.moveTo(-u * .95, 0); g.quadraticCurveTo(0, -u * .85, u * .95, 0); g.quadraticCurveTo(0, u * .85, -u * .95, 0); g.closePath(); fs(L, '#8E98E0', u * .1); g.beginPath(); g.moveTo(-u * .7, 0); g.lineTo(u * .7, 0); g.lineWidth = u * .06; g.strokeStyle = '#8E98E0'; g.stroke(); }
+  else if (name === 'ember') { g.beginPath(); g.moveTo(0, -u * .9); g.lineTo(u * .6, 0); g.lineTo(0, u * .9); g.lineTo(-u * .6, 0); g.closePath(); fs(Y, PK, u * .2); }
+  else { const gr = g.createRadialGradient(0, 0, 0, 0, 0, u); gr.addColorStop(0, 'rgba(255,252,240,1)'); gr.addColorStop(.18, 'rgba(253,219,136,.9)'); gr.addColorStop(.5, 'rgba(253,219,136,.25)'); gr.addColorStop(1, 'rgba(253,219,136,0)'); g.fillStyle = gr; g.fillRect(-u, -u, n, n); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (EVT.tex[name] = t);
+}
+function evKind(tr) {
+  tr = String(tr || '');
+  if (/鳥|雨/.test(tr)) return null;
+  if (/蘑菇小電報|爬樓梯|時鐘/.test(tr)) return 'morse';
+  if (/水滴|冒泡泡|波波|水草|青蛙|咕嚕/.test(tr)) return 'bubble';
+  if (/小雞|降頻啾聲|啾/.test(tr)) return 'heart';
+  if (/風鈴/.test(tr)) return 'ring';
+  if (/風|沙沙/.test(tr)) return 'leaf';
+  if (/鯨|海/.test(tr)) return 'ripple';
+  if (/貓頭鷹|蟋蟀|大樹伸懶腰|低低震動/.test(tr)) return 'fly';
+  if (/土裡悄悄話|火/.test(tr)) return 'ember';
+  if (/鐘|鈴|花瓣共鳴|玻璃呼吸|拉長和音|雲朵/.test(tr)) return 'ring';
+  return null;
+}
+function evFx(kind, wx, wz) {
+  if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
+  const mk = (tex, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false }, o); ps.push(p); return p; };
+  let life = 2;
+  if (kind === 'ring') { life = 2; for (let i = 0; i < 3; i++) mk('ring', { d: i * .3 }); }
+  else if (kind === 'ripple') { life = 2.6; for (let i = 0; i < 3; i++) { const p = mk('ripple', { d: i * .45, flat: true }); p.sp.renderOrder = 3; } }
+  else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk('bubble', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
+  else if (kind === 'heart') { life = 2.2; for (let i = 0; i < 6; i++) mk('heart', { d: i * .12, a: rr() * 6.28, r: rr() * .6, s: .3 + rr() * .18 }); }
+  else if (kind === 'morse') { life = 2.6; for (let i = 0; i < 6; i++) { const dash = i === 1 || i === 4; mk(dash ? 'dash' : 'dot', { d: i * .18, i, s: dash ? .34 : .2 }); } }
+  else if (kind === 'leaf') { life = 2.6; for (let i = 0; i < 8; i++) mk('leaf', { d: i * .1, a: i / 8 * 6.28, s: .3 + rr() * .15 }); }
+  else if (kind === 'fly') { life = 3.2; for (let i = 0; i < 9; i++) mk('fly', { d: rr() * .8, a: rr() * 6.28, r: .4 + rr() * 1.4, s: .3 + rr() * .2, i }); }
+  else if (kind === 'ember') { life = 1.8; for (let i = 0; i < 10; i++) mk('ember', { d: rr() * .5, a: rr() * 6.28, r: rr() * .5, s: .14 + rr() * .12, i }); }
+  else return; EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
+}
+function evFxFrame(now) {
+  if (!EVT.list.length) return; const nowS = now / 1000, fwd = new THREE.Vector3(); cam.getWorldDirection(fwd); const right = new THREE.Vector3().crossVectors(fwd, cam.up); right.y = 0; right.normalize();
+  for (let q = EVT.list.length - 1; q >= 0; q--) {
+    const e = EVT.list[q], t = nowS - e.t0; let any = false;
+    for (const p of e.ps) {
+      const k = (t - p.d) / e.life; if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true;
+      let x = e.g.x, y = e.g.y, z = e.g.z, sc = 1, al = 1, rot = 0; const wob = Math.sin(k * 9 + p.a) * .25;
+      switch (e.kind) {
+        case 'ring': y += 1.6; sc = (.5 + 2.9 * (1 - Math.pow(1 - k, 2))) * 2; al = Math.pow(1 - k, 1.3); break;
+        case 'ripple': y += .12; sc = (.8 + 6.2 * (1 - Math.pow(1 - k, 2))) * 2; al = Math.pow(1 - k, 1.2) * .9; break;
+        case 'bubble': x += Math.cos(p.a) * p.r + right.x * wob; z += Math.sin(p.a) * p.r + right.z * wob; y += .3 + k * 3.2; sc = p.s * 2 * (k > .85 ? 1 + (k - .85) * 6 : .6 + k * .6); al = k > .85 ? 1 - (k - .85) / .15 : .95; break;
+        case 'heart': x += Math.cos(p.a) * p.r + right.x * Math.sin(k * 6 + p.a) * .3; z += Math.sin(p.a) * p.r + right.z * Math.sin(k * 6 + p.a) * .3; y += 1 + k * 2.4; sc = p.s * 2 * (k < .15 ? .2 + 1.05 * k / .15 : 1.25 - .25 * Math.min(1, (k - .15) / .1)); al = k < .7 ? 1 : 1 - (k - .7) / .3; rot = Math.sin(k * 7 + p.a) * .2; break;
+        case 'morse': { const o = (p.i - 2.5) * .55; x += right.x * o; z += right.z * o; y += 1.7 + k * .5; const bl = k < .5 ? (Math.sin(k * 40) > -.2 ? 1 : .25) : 1; sc = p.s * 2 * Math.min(1, .3 + .7 * k / .08) * 1.6; al = bl * (k < .7 ? 1 : 1 - (k - .7) / .3); break; }
+        case 'leaf': { const an = p.a + k * 5, rr = .4 + k * 2.2; x += Math.cos(an) * rr; z += Math.sin(an) * rr; y += .6 + k * 1.8; rot = an * 1.5; sc = p.s * 2; al = k < .15 ? k / .15 : k > .7 ? 1 - (k - .7) / .3 : 1; break; }
+        case 'fly': x += Math.cos(p.a + k * 1.2) * p.r; z += Math.sin(p.a + k * 1.2) * p.r; y += .8 + p.i * .18 + Math.sin(k * 3 + p.a) * .3; sc = p.s * 2 * 2.2; al = Math.sin(k * Math.PI) * (.55 + .45 * Math.sin(nowS * 9 + p.i * 1.7)); break;
+        case 'ember': x += Math.cos(p.a) * p.r + Math.sin(k * 8 + p.i) * .2; z += Math.sin(p.a) * p.r; y += .4 + k * 3.2; sc = p.s * 2 * (1 - k * .7); al = k < .8 ? 1 : 1 - (k - .8) / .2; rot = k * 3.5; break;
+      }
+      p.sp.position.set(x, y, z); p.sp.scale.set(sc, sc, 1); p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
+    }
+    if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); }); EVT.list.splice(q, 1); }
+  }
+}
+/* [S77] 測試：town3d.html?fx=1 → 上方一排按鈕，點一下就在前方 5 公尺放該種特效 */
+window.__evfx = k => { try { const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); evFx(k, me.x + f.x * 5, me.z - f.z * 5); } catch (e) { console.warn(e); } };
+try { if (/[?&]fx=1/.test(location.search)) { const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgba(252,252,252,.9)'; [['ring', '鐘／風鈴'], ['bubble', '水滴／青蛙'], ['heart', '小雞'], ['morse', '蘑菇電報'], ['leaf', '風'], ['fly', '貓頭鷹／蟋蟀'], ['ember', '土裡悄悄話'], ['ripple', '鯨歌']].forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'font:700 15px sans-serif;padding:10px 12px;border:2px solid #1F1F1F;border-radius:999px;background:#FDDB88;color:#1F1F1F'; b.onclick = () => window.__evfx(k); bar.appendChild(b); }); addEventListener('DOMContentLoaded', () => document.body.appendChild(bar)); if (document.body) document.body.appendChild(bar); } } catch (e) {}
 function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
@@ -1800,6 +1873,7 @@ function plantEvents(list) {
     /* [S61] 水聲（水滴／冒泡泡／青蛙／水草…）種在河邊 12 公尺內 → 魚跳；種在別處沒反應（Unity 同規則） */
     if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); cueFireAt(wx, wz, 12); } catch (e) {} }
     /* [S77] 風／鐘／雲朵／鯨歌 種在山邊 → 山唱歌（小雞、蘑菇電報由 Unity 帶著跑，網頁靠 /actors 同步看到） */
+    try { const ek = evKind(tr); if (ek) { const [wx, wz] = mapToWorld(p.x, p.y); evFx(ek, wx, wz); } } catch (e) {}   /* [S77] 每種事件自己的特效 */
     if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); mountainSing(wx, wz); } catch (e) {} } });
 }
 
@@ -2298,7 +2372,7 @@ function frame(now) {
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
-  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } try { evFxFrame(now); } catch (e) { EVT.list.length = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
