@@ -31,8 +31,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
    ║  【CONFIG 常改的數字】想調整手感／大小，只改這一區（每一項後面寫了作用）  ║
    ╚══════════════════════════════════════════════════════════════╝ */
 const CFG = {
-  walkSpeed: 4.5,        // 前進速度（公尺／秒）
-  backSpeed: 2.2,        // 後退速度
+  walkSpeed: 5.5,        // 前進速度（公尺／秒）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
+  backSpeed: 2.6,        // 後退速度
   turnDeg: 120,          // 左右轉速度（度／秒）
   camBack: 6.5,          // 鏡頭在 Ping 後方幾公尺
   camHeight: 3.5,        // 鏡頭高度
@@ -586,6 +586,13 @@ function instSet(name, list, texKey, ground, cast) {
 const modelBox = name => { const b = new THREE.Box3().setFromObject(M[name].scene), s = b.getSize(new THREE.Vector3()); return { b, s }; };
 /* [S40] 會動的新模型：glb 內有動畫片段 → 每個實例各自一份（SkeletonUtils.clone）＋自己的 AnimationMixer，原地循環播放；靜態款式仍走 instSet（instancing） */
 const ANIMPROPS = [];
+/* [S77] 山唱歌：種下風／鐘／鯨歌這類聲音在山附近（離山邊 25 公尺內），最近的 1～3 座山接力唱一句（同 Unity TownReactions.EnvEvents） */
+const MSING = [];
+function mountainSing(wx, wz) {
+  const c = MSING.map(q => ({ q, d: Math.hypot(wx - q.x, wz - q.z) - q.r })).filter(o => o.d < 25).sort((a, b) => a.d - b.d).slice(0, 3);
+  c.forEach((o, i) => setTimeout(() => { try { const q = o.q; q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); } catch (e) {} }, i * 1000));
+  return c.length;
+}
 function placeAnimProp(k, rows, gh) {
   const base = M[k].scene, bb = modelBox(k).b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
   if (ACT_KINDS.includes(k)) actPrep(k); else lambertize(base, k, T[k]);   /* [S76] 雞類走同一套材質整理 */
@@ -630,7 +637,8 @@ function placeMountains(list) {
     o.scale.setScalar(s); o.rotation.y = -m[4] * Math.PI / 180 + Math.PI; /* 山臉在模型 +Z，z 翻轉後多轉 180° */ o.position.copy(U(m[1], m[8] - s * pr.b.min.y, m[3]));
     o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = true; } }); scene.add(o);
     { const an = (M['mountain' + m[0]].animations || []).filter(a => a.duration > .05), cl = an.find(a => /idle/i.test(a.name)) || an[0];   /* [S42] 山有動畫（Idle）：原地循環；山離得遠，距離放寬到 170 公尺 */
-      if (cl) { const mx = new THREE.AnimationMixer(o), ac = mx.clipAction(cl); ac.play(); ac.time = Math.random() * cl.duration; ANIMPROPS.push({ mixer: mx, g: o, d2: 170 * 170 }); } }
+      if (cl) { const mx = new THREE.AnimationMixer(o), ac = mx.clipAction(cl); ac.play(); ac.time = Math.random() * cl.duration; ANIMPROPS.push({ mixer: mx, g: o, d2: 170 * 170 });
+        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10] }); mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
     colliders.push({ x: m[6], z: m[7], r: m[10] });
   });
 }
@@ -1758,7 +1766,9 @@ function plantEvents(list) {
   lastN = list.length;
   list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger();
     /* [S61] 水聲（水滴／冒泡泡／青蛙／水草…）種在河邊 12 公尺內 → 魚跳；種在別處沒反應（Unity 同規則） */
-    if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); cueFireAt(wx, wz, 12); } catch (e) {} } });
+    if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); cueFireAt(wx, wz, 12); } catch (e) {} }
+    /* [S77] 風／鐘／雲朵／鯨歌 種在山邊 → 山唱歌（小雞、蘑菇電報由 Unity 帶著跑，網頁靠 /actors 同步看到） */
+    if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); mountainSing(wx, wz); } catch (e) {} } });
 }
 
 /* ═════════ [T14] 我的 Ping、其他玩家 ═════════ */
@@ -2234,8 +2244,13 @@ function frame(now) {
   if (me && (me.lockUntil > now || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
-  me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * .4; me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw;   // Three 的 z 取負：朝向 (sin, -cos)
-  if (me.obj.userData.mixer) { setAnim(me.obj, me.moving ? (SM.f > .7 ? 'run' : 'walk') : 'idle'); me.obj.userData.mixer.update(dt); }
+  me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * (1 - Math.exp(-dt * 24));   /* [S77] 貼地平滑改成跟幀率無關 */ me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw;   // Three 的 z 取負：朝向 (sin, -cos)
+  if (me.obj.userData.mixer) {
+    me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
+    setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
+    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) ac.setEffectiveTimeScale(Math.max(.5, Math.min(1.5, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 7.65 : 4.5)))); }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
+    me.obj.userData.mixer.update(dt);
+  }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
     const o = others[k]; if (o.tx == null) continue;
@@ -2257,7 +2272,7 @@ function frame(now) {
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
   const target = U(me.x - fx * CFG.camBack, CFG.camHeight, me.z - fz * CFG.camBack), look = U(me.x + fx * CFG.camLookAhead, 1.2, me.z + fz * CFG.camLookAhead);
   if (!camPos.lengthSq()) { camPos.copy(target); camLook.copy(look); }
-  const k = 1 - Math.exp(-dt * 8); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
+  const k = 1 - Math.exp(-dt * 10); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
   if (shot && now < shot.until) { camPos.lerp(shot.p, 1 - Math.exp(-dt * 10)); camLook.lerp(shot.l, 1 - Math.exp(-dt * 10)); }
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
