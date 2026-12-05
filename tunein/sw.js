@@ -1,6 +1,6 @@
 /* [P31] 素材快取：伺服器對所有檔案都回 no-store，玩家跳出去再回來（或頁面被系統收掉重載）會把模型、貼圖、草點全部重新下載。
    這支 Service Worker 把「很少變」的素材存在手機裡：有存的直接用（秒開），背景再更新一份給下次用。網頁本身（html／json）不快取，改版會立刻生效。 */
-const V = 'tunein-assets-v140';   /* [S42] 山 glb 同名但內容變了，升版強制重抓；[S39] 升版會清掉舊素材快取 */
+const V = 'tunein-assets-v141';   /* [S42] 山 glb 同名但內容變了，升版強制重抓；[S39] 升版會清掉舊素材快取 */
 const PAGE = /\/tunein\/([^/]*\.(html|js|css|json)|)$|\/tunein\/js\/[^/]+\.js$|\/tunein\/css\/[^/]+\.css$/i;
 /* [S39] 場景資料（Unity 一鍵同步輸出的路遮罩、草點）：不能先給舊的！原本走下面「有存就先用、背景才更新」，所以 Unity 改了場景，手機要多重開一次才看得到，?v= 也被 ignoreSearch 忽略 → 改成每次先向伺服器核對 */
 const SCENE = /\/tunein\/(path_mask\.png|grass_points\.bin)$/i;

@@ -1387,7 +1387,7 @@ function spotRelocate(o, now) {
 }
 function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
 /* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
-const SPOT_ICO_REV = 6;   /* 換圖時＋1，避免手機吃到舊快取 */
+const SPOT_ICO_REV = 7;   /* 換圖時＋1，避免手機吃到舊快取 */
 const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
 function spotIcon(k) {
   const n = SPOT_ICO_MAP[k] || k; if (SPOT_ICO[n]) return SPOT_ICO[n];
@@ -1479,14 +1479,15 @@ function spotFrame(now) {
     if (tk) {   /* [T21c] 收下的瞬間：小精靈縮成一顆金黃色種子，往上飄、消失（種子進口袋） */
       o.orb.material.opacity = 1; const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
       o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; return; }
-    if (show && !o.hop && DET.on && !o.got && d < 6 && me.run && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
+    const headOn = DET.on && me.moving && SM.f > .2 && d > .01 && ((o.x - me.x) * Math.sin(me.yaw) + (o.z - me.z) * Math.cos(me.yaw)) / d > .82;   /* [S77z9] 「正面衝過來」＝朝著它走、且它在正前方約 35° 內。（以前用「跑」判斷，但探測器開著時不能跑，所以永遠不會逃） */
+    if (show && !o.hop && !o.got && headOn && d < 6.5 && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
     if (!o.shown) { o.shown = true; o.t0 = now; } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
     { const w = Math.sin(now / 330 + o.x * 1.7) * .045; spr.scale.x *= 1 + w; spr.scale.y *= 1 - w; }   /* [S77w] 果凍般軟軟地呼吸 */
-    if (DET.on && me.run && d < 9 && (o.flee || 0) < SHY_MAX && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
+    if (headOn && d < 10 && (o.flee || 0) < SHY_MAX && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
     if (o.hop) {   /* [S77w] 融球式逃跑：像水銀／史萊姆一樣貼地流過去——先被拉長（往移動方向）、拖出兩顆越來越小的水球、最後縮回圓球 */
       const H = o.hop, t = (now - H.t0) / H.dur, OS = 1.15;
       if (t >= 1) { o.hop = null; o.g.position.copy(U(o.x, 0, o.z)); o.orb.scale.set(OS, OS, 1); o.orb.material.rotation = 0; o.trail.forEach(q => { q.visible = false; }); }

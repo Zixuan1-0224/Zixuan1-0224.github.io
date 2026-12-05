@@ -24,7 +24,7 @@
    ║  【CONFIG 常改的數字】時間、口袋格數等，只改這一區                    ║
    ╚══════════════════════════════════════════════════════════════╝ */
   const CONFIG = {
-    roundSec: 480,        // 一輪幾秒（預設 8 分鐘）。實際以伺服器 roundMs 為準 → 要改請同時改 tunein-server.js 最上面的 ROUND_SEC
+    roundSec: 540,        // 一輪幾秒（預設 8 分鐘）。實際以伺服器 roundMs 為準 → 要改請同時改 tunein-server.js 最上面的 ROUND_SEC
     settleSec: 16,        // 「時間到」結算頁停幾秒（伺服器重置時間＝結算＋離場卡，兩邊要一致）
     leaveAutoSec: 30,     // 離場卡幾秒後自動「再玩一次」
     pocket: 2,            // 種子口袋格數
@@ -571,9 +571,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (DETS.on) {   /* [S77z9] 探測器開著：依「距離／有沒有嚇跑」說這一步該做什麼（原本一律只說跟著箭頭） */
         if (!I) { t.h = '正在聽…'; t.p = pg + '站著不動，等它找方向'; return t; }
         if (I.d < 0) { t.h = '這裡沒有聲音'; t.p = pg + '換一種聽法，或往別處走走'; return t; }
-        if (I.d > 8) { t.h = '往箭頭走'; t.p = pg + '快到了改用「走」，聲音怕被嚇到'; return t; }
-        if (I.shy === 2) { t.h = '它逃走了'; t.p = pg + '從旁邊用「走」的，慢慢靠近'; return t; }
-        if (I.shy === 1) { t.h = '快到了，放慢'; t.p = pg + '用「走」的慢慢靠近，再調頻收下'; return t; }
+        if (I.d > 8) { t.h = '往箭頭走'; t.p = pg + '快到了別正面衝，繞到側邊靠近'; return t; }
+        if (I.shy === 2) { t.h = '它逃走了'; t.p = pg + '繞到旁邊，慢慢靠近'; return t; }
+        if (I.shy === 1) { t.h = '它很怕生'; t.p = pg + '別正面衝，從側邊靠近再調頻'; return t; }
         t.h = '再靠近一點'; t.p = pg + '到身邊會自動出現調頻，調清楚就收下'; return t;
       }
       t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '按下「探測器」，聽哪裡有聲音'; return t;
@@ -1509,7 +1509,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=231&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=232&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1703,7 +1703,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let txt, ang = null, ok = false;   // [P37/P39] 方向＋距離分兩行（大／小）；這個聽法沒有聲音時，直接說換聽法
     if (!I) txt = '<b>正在聽…</b>'; else if (I.left <= 0) txt = '<b>' + (I.locked > 0 ? '去問問居民' : '聲音都收完了') + '</b>'; else if (I.d < 0) txt = '<b>' + BANDS[DETS.band] + '：這裡沒有聲音</b><i>換一種聽法試試</i>'; else {
       const a = Math.abs(I.ang), side = I.ang >= 0 ? '右' : '左'; ang = I.ang; ok = a < .35;
-      txt = I.d <= 6 ? (I.shy === 2 ? '<b>它逃走了！</b><i>用「走」的，從旁邊慢慢靠近</i>' : I.shy === 1 ? '<b>它很怕生</b><i>用「走」的，慢慢靠近</i>' : '<b>它累了，快去收！</b>') : '<b>' + (ok ? '對了，往前走' : a >= 2.2 ? '轉身' : '向' + side + '轉') + '</b><i>約 ' + I.d + ' 公尺</i>';
+      txt = I.d <= 6 ? (I.shy === 2 ? '<b>它逃走了！</b><i>繞到旁邊，慢慢靠近</i>' : I.shy === 1 ? '<b>它很怕生</b><i>別正面衝，從側邊靠近</i>' : '<b>它累了，快去收！</b>') : '<b>' + (ok ? '對了，往前走' : a >= 2.2 ? '轉身' : '向' + side + '轉') + '</b><i>約 ' + I.d + ' 公尺</i>';
     }
     el.classList.toggle('sdx-ok', ok);
     el.innerHTML = '<span class="sdx-ar" style="' + (ang === null ? 'display:none' : 'transform:rotate(' + ang + 'rad)') + '"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span class="sdx-tx">' + txt + '</span>';
