@@ -2469,3 +2469,35 @@ body.ufull #mapWrap .dpad{background:transparent !important;border:0 !important}
 }
 /* 對話卡：上下留白縮小、「跳過」不要離很遠 */
 #t3talk,.sdx-dlg{row-gap:10px}
+
+/* ═════ [S77z21] 調頻面板：小訊號精靈＋三種玩法＋收集成就卡 ═════ */
+.sdx-tn{background:#FFF2E9;border:3px solid #F6CDC9;border-radius:30px;padding:10px 18px 16px;gap:8px;box-shadow:0 8px 0 rgba(243,170,177,.55),0 14px 28px rgba(17,17,17,.2)}
+.sdx-tn-t{align-self:center;background:#fff;border:2px solid #1F1F1F;border-radius:999px;padding:5px 16px;font-size:15px;font-weight:800;color:#1F1F1F;min-height:20px}
+.sdx-tn-t:empty{visibility:hidden}
+.tn-st{position:relative;width:100%}
+.sdx-tn-w{width:100%;height:104px;display:block;transition:filter .15s}
+.tn-ico{position:absolute;right:6px;top:4px;width:38px;height:38px;border-radius:50%;background:#fff;border:2px solid #1F1F1F;display:flex;align-items:center;justify-content:center;color:#1F1F1F}
+.tn-ico:empty{display:none}
+.tn-sl{position:relative;width:100%}
+.tn-sl input{width:100%;margin:0}
+.sdx-tn input::-webkit-slider-runnable-track{height:14px;border-radius:999px;background:#F6CDC9;border:2px solid #1F1F1F}
+.sdx-tn input::-moz-range-track{height:14px;border-radius:999px;background:#F6CDC9;border:2px solid #1F1F1F}
+.sdx-tn input::-webkit-slider-thumb{width:40px;height:40px;margin-top:-15px;border:5px solid #F3AAB1;background:#fff;box-shadow:0 3px 0 rgba(31,31,31,.25)}
+.sdx-tn input::-moz-range-thumb{width:30px;height:30px;border:5px solid #F3AAB1;background:#fff}
+.tn-fly{display:none;position:absolute;top:-16px;left:calc(20px + var(--fv,.5) * (100% - 40px));width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#FDDB88;box-shadow:0 0 0 5px rgba(253,219,136,.45),0 0 14px 4px rgba(253,219,136,.8);pointer-events:none;animation:tnfly 1.2s ease-in-out infinite alternate}
+@keyframes tnfly{to{transform:translateY(-5px) scale(1.15)}}
+.sdx-tn[data-mode=follow] .tn-fly{display:block}
+.tn-tap{display:none;align-self:center;width:112px;height:60px;border-radius:999px;border:3px solid #1F1F1F;background:#F3AAB1;color:#1F1F1F;font:800 17px/1 inherit;box-shadow:0 5px 0 #E58E98;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tn-tap:active,.tn-tap.on{transform:translateY(3px);box-shadow:0 2px 0 #E58E98;background:#F6CDC9}
+.sdx-tn[data-mode=tap] .tn-tap{display:block}
+.sdx-tn[data-mode=tap] .tn-sl{display:none}
+.sdx-tn-h{height:12px;border-radius:999px;background:#fff;border:2px solid #1F1F1F;overflow:hidden}
+.sdx-tn-h i{display:block;height:100%;background:#F3AAB1;border-radius:999px;transition:width .1s}
+.sdx-res{position:fixed;transform:translateX(-50%);z-index:12;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 22px 12px;background:#FFF2E9;border:3px solid #1F1F1F;border-radius:28px;box-shadow:0 6px 0 #F3AAB1;color:#1F1F1F;text-align:center;animation:rsin .35s cubic-bezier(.2,1.4,.4,1) both}
+.sdx-res.out{opacity:0;transition:opacity .3s}
+.sdx-res b{font-size:17px}.sdx-res span{font-size:14px;font-weight:700}.sdx-res em{font-style:normal;font-size:13px;opacity:.7}
+.rs-st{display:flex;gap:6px}
+.rs-s{width:38px;height:38px;fill:#EFE9F4;stroke:#1F1F1F;stroke-width:1.5;stroke-linejoin:round}
+.rs-s.on{fill:#FDDB88;animation:rsstar .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes rsin{from{opacity:0;transform:translateX(-50%) translateY(14px) scale(.9)}}
+@keyframes rsstar{from{transform:scale(0) rotate(-40deg)}}
