@@ -1302,8 +1302,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const full = x => !!(x && x.active && ((x.left || 0) < 90000 || x.finale));
     let s = await get(); if (!full(s)) return;
     let el = document.getElementById('joinWait');
-    if (!el) { el = document.createElement('div'); el.id = 'joinWait'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:min(86vw,320px);padding:22px 20px;border-radius:24px;background:#FCFCFC;color:#1F1F1F;text-align:center;box-shadow:0 8px 28px rgba(31,31,31,.14);font:600 18px/1.5 inherit'; document.body.appendChild(el); }
-    el.innerHTML = '這一輪快結束了<br><span style="font-weight:400;font-size:15px;opacity:.7">等下一輪開始，就一起加入小鎮</span>'; el.hidden = false;
+    if (!el) {
+      el = document.createElement('div'); el.id = 'joinWait'; el.className = 'jwait'; el.setAttribute('role', 'status');
+      el.innerHTML = '<div class="jw-card"><div class="jw-blip" aria-hidden="true"><img class="jw-ear l" src="/tunein/blip_earL.png?v=1" alt=""><img class="jw-ear r" src="/tunein/blip_earR.png?v=1" alt=""><img class="jw-body" src="/tunein/blip_body.png?v=1" alt=""></div><h2 class="jw-t">等待中<span class="jw-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></h2><p class="jw-p">這一輪快結束了，下一輪開始就一起加入小鎮</p></div>';
+      document.body.appendChild(el);
+    }
+    el.hidden = false;
     for (let i = 0; i < 150 && full(s); i++) { await new Promise(r => setTimeout(r, 2000)); s = await get(); }   // 最多等 5 分鐘
     el.hidden = true;
   }
@@ -1498,7 +1502,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=229&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=230&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
