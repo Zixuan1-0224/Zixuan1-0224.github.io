@@ -1381,7 +1381,7 @@ function spotRelocate(o, now) {
   for (let i = 0; i < 160 && !ok; i++) { const an = spotAnchor(o.sp.hab, L, Math.random); if (!an) break; x = an[0]; z = an[1]; ok = inTown(o.sp, x, z, maxR) && nearNpc(o.sp, x, z) && spotFree(x, z) && !waterBlocked(x, z) && far(x, z); }
   for (let i = 0; i < 300 && !ok; i++) { const an = aroundNpc(o.sp, Math.random); x = an[0]; z = an[1]; ok = spotFree(x, z) && !waterBlocked(x, z) && far(x, z); generic = true; }
   if (!ok) { o.born = now; return; }
-  o.x = x; o.z = z; o.g.position.copy(U(x, 0, z)); o.lost = false; o.shown = false; o.born = now; o.life = spotLife(); o.clue = generic ? '小鎮的某處有聲音' : (o.sp.clue || '');
+  o.x = x; o.z = z; o.flee = 0; o.hop = null; o.g.position.copy(U(x, 0, z)); o.lost = false; o.shown = false; o.born = now; o.life = spotLife(); o.clue = generic ? '小鎮的某處有聲音' : (o.sp.clue || '');
   if (SPOT.nid === o.sp.id) SPOT.nid = '';
   spotPost(o, false);
 }
@@ -1411,7 +1411,7 @@ function buildSpots(L) {
     /* [T21b] 聲音小精靈：圓圓軟軟的小團子（淡色身體，沒有臉），會浮動；出現時彈出來，靠近會跳 */
     const pc = new THREE.Color(col).lerp(new THREE.Color(0xFFFFFF), .45), spr = new THREE.Group(); spr.position.y = 1.2; g.add(spr);
     /* [S77u] 聲音點造型：圓形徽章＋各聲音的圖案（與 Unity SoundIcons 同一批圖）；orb 仍是 .material.color 可調色的物件，收下時照舊染成金黃 */
-    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotIcon(sp.k), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.05, 1.05, 1); orb.renderOrder = 8; spr.add(orb);
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotIcon(sp.k), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.02, .94, 1); orb.renderOrder = 8; spr.add(orb);
     const dk = new THREE.MeshBasicMaterial({ color: 0x5A3E6B }), pk = new THREE.MeshBasicMaterial({ color: 0xFF9DB5, transparent: true, opacity: .75 });
     const eyes = new THREE.Group(); spr.add(eyes);   // 不畫臉（眼睛組留空，避免其他程式出錯）
     /* [S33] 小呆毛移除（她不要） */
@@ -1448,6 +1448,17 @@ function spotTake(id) {
   try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); } catch (e) {}
 }
 function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = false; o.born = performance.now(); }); SPOT.nid = ''; }
+/* [S77w] 聲音怕生：探測器找到它之後，Ping「跑」著靠近（4.6 公尺內）它會嚇一跳、蹦蹦跳開（最多 3 次，之後累了不跑）；用「走」的慢慢靠近就不會嚇到它。Unity 讀伺服器位置，同步看到它跳開 */
+const SHY_MAX = 3;
+function spotHop(o, now) {
+  const C = SPOT.cfg || {}, maxR = C.maxR || 75; let ax = o.x - me.x, az = o.z - me.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
+  for (let i = 0; i < 16; i++) {
+    const ang = (Math.random() - .5) * (i < 9 ? 1.4 : 3.6), c = Math.cos(ang), sn = Math.sin(ang), dx = ax * c - az * sn, dz = ax * sn + az * c, dist = 6 + Math.random() * 4, x = o.x + dx * dist, z = o.z + dz * dist;
+    if (!(inTown(o.sp, x, z, maxR) && spotFree(x, z) && !waterBlocked(x, z))) continue;
+    o.hop = { x0: o.x, z0: o.z, t0: now, dur: 750 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1100; o.shown = true; o.t0 = now - 800;
+    try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); return true; }
+  o.fleeAt = now + 1500; return false;
+}
 function spotFrame(now) {
   const C = SPOT.cfg; if (!C || !SPOT.list.length || !me) return; const R = C.radius || 3.5; let best = null;
   SPOT.list.forEach(o => {
@@ -1460,11 +1471,14 @@ function spotFrame(now) {
     if (tk) {   /* [T21c] 收下的瞬間：小精靈縮成一顆金黃色種子，往上飄、消失（種子進口袋） */
       const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
       o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; return; }
+    if (!o.hop && DET.on && !o.got && d < 4.6 && me.run && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
     if (!o.shown) { o.shown = true; o.t0 = now; } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
+    if (DET.on && me.run && d < 9 && (o.flee || 0) < SHY_MAX && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
+    if (o.hop) { const t = (now - o.hop.t0) / o.hop.dur; if (t >= 1) { o.hop = null; o.g.position.copy(U(o.x, 0, o.z)); } else { const e = t * t * (3 - 2 * t), px = o.hop.x0 + (o.x - o.hop.x0) * e, pz = o.hop.z0 + (o.z - o.hop.z0) * e; o.g.position.copy(U(px, 0, pz)); spr.position.y += Math.sin(t * Math.PI) * 2.2; spr.scale.y *= 1 + Math.sin(t * Math.PI) * .18; spr.scale.x *= 1 - Math.sin(t * Math.PI) * .08; } }
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .05 + near * .09;
     o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .8; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .6;
     if (d < R && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };
@@ -1485,8 +1499,8 @@ function sndSend() {
   }
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
-    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
-    post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' });
+    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) < SHY_MAX ? 1 : 0, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
+    post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' });
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
@@ -2358,9 +2372,12 @@ function charCull() {
 }
 window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
+const DTS = { v: 0 };
 function frame(now) {
   if (PAUSED) { last = now; requestAnimationFrame(frame); return; }
-  const dt = Math.min(.05, (now - last) / 1000); last = now; fr++;
+  /* [S77v] 手機實測約 30 FPS 且幀間隔忽長忽短（隔 1～3 幀才更新一次）→ 走路卡卡抖抖。移動／鏡頭／動畫一律用「平滑後的幀間隔」，位置每幀前進量一致，不再忽快忽慢 */
+  const dtRaw = Math.min(.1, (now - last) / 1000); last = now; fr++;
+  DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, DTS.v));
   if (GATE && now - (CTLDBG.t || 0) > 700) { CTLDBG.t = now; const sg = [CTLDBG.n, +!!appearGo, +!!spawned, +!!meAppeared, me && me.lockUntil > now ? 1 : 0, ctl.fwd, ctl.turn, TK.on ? 1 : 0, Math.round(me ? me.x : 0), Math.round(me ? me.z : 0)].join(','); if (sg !== CTLDBG.last) { CTLDBG.last = sg; post({ tunein: 'dbg', s: 'n=' + CTLDBG.n + ' go=' + +!!appearGo + ' pid=' + +!!PID + ' sp=' + +!!spawned + ' ap=' + +!!meAppeared + ' lock=' + (me && me.lockUntil > now ? 1 : 0) + ' f=' + ctl.fwd + ' t=' + ctl.turn + ' talk=' + (TK.on ? 1 : 0) + ' x=' + (me ? me.x.toFixed(1) : '-') + ' z=' + (me ? me.z.toFixed(1) : '-') }); } }
   if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
   if (me && (me.lockUntil > now || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
