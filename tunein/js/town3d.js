@@ -1447,11 +1447,11 @@ function spotTake(id) {
   try { spotEvent(o); } catch (e) {}   /* [S77u] 事件從聲音點發生 */
   try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
-  try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); } catch (e) {}
+  try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, pid: PID }) }); } catch (e) {}
 }
-function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = false; o.born = performance.now(); }); SPOT.nid = ''; }
+function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = true; o.relocAt = performance.now() + 400; o.hop = null; o.flee = 0; o.shown = false; o.seenOn = false; o.born = performance.now(); }); SPOT.nid = ''; }   /* [S77z11] 新的一輪：全部換新地方（以前原地復活，像是又出現同一個） */
 /* [S77w] 聲音怕生：探測器找到它之後，Ping「跑」著靠近（4.6 公尺內）它會嚇一跳、蹦蹦跳開（最多 3 次，之後累了不跑）；用「走」的慢慢靠近就不會嚇到它。Unity 讀伺服器位置，同步看到它跳開 */
-const SHY_MAX = 3;
+const SHY_MAX = 1;   /* [S77z10] 只躲一次：以前最多 3 次，玩家追著跳來跳去、重複調頻，不知道為什麼 */
 /* [S77y] 回報「這個聲音點被我的探測器偵測到了」給伺服器：大螢幕（Unity）只畫被偵測到的點 */
 const seenPost = (o, on) => { try { api('/spotseen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, pid: PID, on: on ? 1 : 0 }) }); } catch (e) {} };
 function spotHop(o, now) {
@@ -1471,7 +1471,7 @@ function spotFrame(now) {
     else if (!o.got && !TUT.on && now - o.born > o.life && Math.hypot(o.x - me.x, o.z - me.z) > 30) spotRelocate(o, now);   /* 沒人收的聲音點：消失、換地方 */
     const d = Math.hypot(o.x - me.x, o.z - me.z), H = (C.hear || 14), tk = o.got && o.tk && (now - o.tk) < 1500, on0 = DET.on && !o.got && d < (o.shown ? H + 2.5 : H) && bandOf(o) === DET.band;
     if (on0) o.onT = now; const show = tk || on0 || (o.shown && o.onT && now - o.onT < 350);   /* P70：邊界遲滯＋離開後多留 0.35 秒，聲音點不會在範圍邊緣閃現 */
-    if (show) { if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { o.seenOn = false; seenPost(o, 0); }
+    if (show && !o.got) { if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { o.seenOn = false; seenPost(o, 0); }
     /* [S77y] 出現／消失動畫：出現＝由地面鼓成球（變透明→實體、彈兩下）；消失＝像融球一樣壓扁、沉進地面、淡出 */
     { const vt = o.vt || now; o.vt = now; const dtv = Math.min(100, now - vt); o.vis = Math.max(0, Math.min(1, (o.vis == null ? 0 : o.vis) + (show ? dtv / 450 : -dtv / 420))); }
     if (!show && o.vis <= 0) { o.g.visible = false; o.shown = false; return; }
@@ -1527,7 +1527,7 @@ function sndSend() {
   }
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
-    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) >= SHY_MAX ? 0 : (o.flee || 0) > 0 ? 2 : 1, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
+    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) > 0 ? 2 : 1, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
     post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' });
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
@@ -2210,6 +2210,8 @@ function applyState(j) {
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
   try { if (Array.isArray(j.unlock)) { if (!j.unlock.length && UNL.size && j.round !== applyState._r) UNL.clear(); j.unlock.forEach(k => UNL.add(k)); applyState._r = j.round; } } catch (e) {}
   try { spotAdopt(j.spots); } catch (e) {}
+  /* [S77z12] 自動單人／多人：多人時別人收走的聲音點，我這邊也消失（過幾秒在別處重生）；單人（multi＝0）完全不受影響 */
+  try { if (Array.isArray(j.spotFx)) { const mx = j.spotFx.reduce((m, f) => Math.max(m, f.n || 0), 0); if (applyState._fx == null) applyState._fx = mx; else { j.spotFx.forEach(f => { if ((f.n || 0) > applyState._fx && f.multi && f.pid && f.pid !== PID) { try { spotLost(f.id); } catch (e) {} } }); applyState._fx = Math.max(applyState._fx, mx); } } } catch (e) {}
   if (j.now) SRVOFF = j.now - Date.now();
   if (j.residents) RES = j.residents;
   try { if (!BLIP_FAST) applyBlip(j.blip); } catch (e) { console.warn('blip', e); }   /* [S11] 快速通道 /blip 能用就只聽它，兩條線交錯送舊位置會讓 Blip 來回跳 */
