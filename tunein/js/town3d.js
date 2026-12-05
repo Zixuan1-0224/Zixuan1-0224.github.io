@@ -1386,6 +1386,19 @@ function spotRelocate(o, now) {
   spotPost(o, false);
 }
 function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
+/* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
+const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
+function spotIcon(k) {
+  const n = SPOT_ICO_MAP[k] || k; if (SPOT_ICO[n]) return SPOT_ICO[n];
+  const t = new THREE.TextureLoader().load('./spotico/' + n + '.png?v=' + (QP.get('v') || ''), tx => { tx.needsUpdate = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (SPOT_ICO[n] = t);
+}
+/* [S77u] 收下聲音 → 事件就在這個聲音點發生（k → 事件種類；鳥沒有事件）；與 Unity SoundSpotView→TownReactions.SpotEvent 同規則 */
+const SPOT_EV = { clock: 'morse', drop: 'bubble', frog: 'bubble', chick: 'heart', chime: 'ring', bell: 'ring', odd4: 'ring', wind: 'leaf', down4: 'ripple', owl: 'fly', cricket: 'fly', fire: 'ember' };
+const SPOT_MTN = { wind: 1, bell: 1, chime: 1, down4: 1 }, SPOT_FISH = { drop: 1, frog: 1, down4: 1 };
+function spotEvent(o) {
+  const k = o.sp.k, ek = SPOT_EV[k]; if (ek) { try { evFx(ek, o.x, o.z); } catch (e) {} }
+  if (SPOT_MTN[k]) { try { mountainSing(o.x, o.z); } catch (e) {} }
+}
 function buildSpots(L) {
   SPOT.L = L; const C = SPOT.cfg; if (!C || !C.spots) return; const rnd = spotRng(C.seed || 1), COL = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 };
   C.spots.forEach(sp => {
@@ -1397,7 +1410,8 @@ function buildSpots(L) {
     const g = new THREE.Group(), col = COL[sp.type] || 0xFFE59A, bm = (o, op) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     /* [T21b] 聲音小精靈：圓圓軟軟的小團子（淡色身體，沒有臉），會浮動；出現時彈出來，靠近會跳 */
     const pc = new THREE.Color(col).lerp(new THREE.Color(0xFFFFFF), .45), spr = new THREE.Group(); spr.position.y = 1.2; g.add(spr);
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 16), new THREE.MeshBasicMaterial({ color: pc })); orb.scale.set(1, .9, 1); spr.add(orb);
+    /* [S77u] 聲音點造型：圓形徽章＋各聲音的圖案（與 Unity SoundIcons 同一批圖）；orb 仍是 .material.color 可調色的物件，收下時照舊染成金黃 */
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotIcon(sp.k), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.05, 1.05, 1); orb.renderOrder = 8; spr.add(orb);
     const dk = new THREE.MeshBasicMaterial({ color: 0x5A3E6B }), pk = new THREE.MeshBasicMaterial({ color: 0xFF9DB5, transparent: true, opacity: .75 });
     const eyes = new THREE.Group(); spr.add(eyes);   // 不畫臉（眼睛組留空，避免其他程式出錯）
     /* [S33] 小呆毛移除（她不要） */
@@ -1428,6 +1442,7 @@ function townFxFrame(now, dt) {
 function spotTake(id) {
   const o = spotGet(id); if (!o || o.got) return; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
   try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
+  try { spotEvent(o); } catch (e) {}   /* [S77u] 事件從聲音點發生 */
   try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
   try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); } catch (e) {}
