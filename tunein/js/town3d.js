@@ -1387,10 +1387,11 @@ function spotRelocate(o, now) {
 }
 function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
 /* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
+const SPOT_ICO_REV = 5;   /* 換圖時＋1，避免手機吃到舊快取 */
 const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
 function spotIcon(k) {
   const n = SPOT_ICO_MAP[k] || k; if (SPOT_ICO[n]) return SPOT_ICO[n];
-  const t = new THREE.TextureLoader().load('./spotico/' + n + '.png?v=' + (QP.get('v') || ''), tx => { tx.needsUpdate = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (SPOT_ICO[n] = t);
+  const t = new THREE.TextureLoader().load('./spotico/' + n + '.png?r=' + SPOT_ICO_REV, tx => { tx.needsUpdate = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (SPOT_ICO[n] = t);
 }
 /* [S77u] 收下聲音 → 事件就在這個聲音點發生（k → 事件種類；鳥沒有事件）；與 Unity SoundSpotView→TownReactions.SpotEvent 同規則 */
 const SPOT_EV = { clock: 'morse', drop: 'bubble', frog: 'bubble', chick: 'heart', chime: 'ring', bell: 'ring', odd4: 'ring', wind: 'leaf', down4: 'ripple', owl: 'fly', cricket: 'fly', fire: 'ember' };
@@ -1411,17 +1412,18 @@ function buildSpots(L) {
     /* [T21b] 聲音小精靈：圓圓軟軟的小團子（淡色身體，沒有臉），會浮動；出現時彈出來，靠近會跳 */
     const pc = new THREE.Color(col).lerp(new THREE.Color(0xFFFFFF), .45), spr = new THREE.Group(); spr.position.y = 1.2; g.add(spr);
     /* [S77u] 聲音點造型：圓形徽章＋各聲音的圖案（與 Unity SoundIcons 同一批圖）；orb 仍是 .material.color 可調色的物件，收下時照舊染成金黃 */
-    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotIcon(sp.k), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.02, .94, 1); orb.renderOrder = 8; spr.add(orb);
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotIcon(sp.k), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.15, 1.15, 1); orb.renderOrder = 8; spr.add(orb);
+    const trail = [0, 1].map(() => { const t = new THREE.Sprite(orb.material.clone()); t.renderOrder = 7; t.visible = false; g.add(t); return t; });   /* [S77w] 融球移動的拖尾小水球 */
     const dk = new THREE.MeshBasicMaterial({ color: 0x5A3E6B }), pk = new THREE.MeshBasicMaterial({ color: 0xFF9DB5, transparent: true, opacity: .75 });
     const eyes = new THREE.Group(); spr.add(eyes);   // 不畫臉（眼睛組留空，避免其他程式出錯）
     /* [S33] 小呆毛移除（她不要） */
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(.85, 18, 14), bm(0, .22)); halo.position.y = 1.2; g.add(halo);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(.85, 18, 14), bm(0, .22)); halo.position.y = 1.2; halo.visible = false; g.add(halo);   /* [S77z] 球後面那個大光暈盤很怪 → 不畫（保留物件避免其他程式出錯） */
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .1, 6, 1, true), bm(0, 0)); beam.visible = false; g.add(beam);   // 光柱取消（太生硬）；保留欄位避免其他程式出錯
     const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .75, 40), bm(0, .8)); ring.rotation.x = -Math.PI / 2; ring.position.y = .07; g.add(ring);
     const ring2 = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 40), bm(0, .6)); ring2.rotation.x = -Math.PI / 2; ring2.position.y = .08; g.add(ring2);
     g.userData.spr = spr; g.userData.eyes = eyes;
     g.position.copy(U(x, 0, z)); g.visible = false; scene.add(g);
-    SPOT.list.push({ sp, x, z, g, orb, halo, beam, ring, ring2, still: 0, got: !!SPOT.got[sp.id], born: performance.now(), life: spotLife(), clue: sp.clue || '' });
+    SPOT.list.push({ sp, x, z, g, orb, trail, halo, beam, ring, ring2, still: 0, got: !!SPOT.got[sp.id], born: performance.now(), life: spotLife(), clue: sp.clue || '' });
   });
   SPOT.list.forEach(o => spotPost(o, true));
 }
@@ -1450,38 +1452,63 @@ function spotTake(id) {
 function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = false; o.born = performance.now(); }); SPOT.nid = ''; }
 /* [S77w] 聲音怕生：探測器找到它之後，Ping「跑」著靠近（4.6 公尺內）它會嚇一跳、蹦蹦跳開（最多 3 次，之後累了不跑）；用「走」的慢慢靠近就不會嚇到它。Unity 讀伺服器位置，同步看到它跳開 */
 const SHY_MAX = 3;
+/* [S77y] 回報「這個聲音點被我的探測器偵測到了」給伺服器：大螢幕（Unity）只畫被偵測到的點 */
+const seenPost = (o, on) => { try { api('/spotseen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, pid: PID, on: on ? 1 : 0 }) }); } catch (e) {} };
 function spotHop(o, now) {
   const C = SPOT.cfg || {}, maxR = C.maxR || 75; let ax = o.x - me.x, az = o.z - me.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
   for (let i = 0; i < 16; i++) {
     const ang = (Math.random() - .5) * (i < 9 ? 1.4 : 3.6), c = Math.cos(ang), sn = Math.sin(ang), dx = ax * c - az * sn, dz = ax * sn + az * c, dist = 6 + Math.random() * 4, x = o.x + dx * dist, z = o.z + dz * dist;
     if (!(inTown(o.sp, x, z, maxR) && spotFree(x, z) && !waterBlocked(x, z))) continue;
-    o.hop = { x0: o.x, z0: o.z, t0: now, dur: 750 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1100; o.shown = true; o.t0 = now - 800;
+    o.hop = { x0: o.x, z0: o.z, t0: now, dur: 1100 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1100; o.shown = true; o.t0 = now - 800;
     try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); return true; }
   o.fleeAt = now + 1500; return false;
 }
 function spotFrame(now) {
   const C = SPOT.cfg; if (!C || !SPOT.list.length || !me) return; const R = C.radius || 3.5; let best = null;
   SPOT.list.forEach(o => {
-    if (!spotAct(o)) { o.g.visible = false; o.shown = false; o.born = now; return; }
+    if (!spotAct(o)) { o.g.visible = false; o.shown = false; o.born = now; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } return; }
     if (o.lost) { if (now >= o.relocAt) spotRelocate(o, now); else { o.g.visible = false; return; } }
     else if (!o.got && !TUT.on && now - o.born > o.life && Math.hypot(o.x - me.x, o.z - me.z) > 30) spotRelocate(o, now);   /* 沒人收的聲音點：消失、換地方 */
     const d = Math.hypot(o.x - me.x, o.z - me.z), H = (C.hear || 14), tk = o.got && o.tk && (now - o.tk) < 1500, on0 = DET.on && !o.got && d < (o.shown ? H + 2.5 : H) && bandOf(o) === DET.band;
     if (on0) o.onT = now; const show = tk || on0 || (o.shown && o.onT && now - o.onT < 350);   /* P70：邊界遲滯＋離開後多留 0.35 秒，聲音點不會在範圍邊緣閃現 */
-    o.g.visible = show; if (!show) { o.shown = false; return; }
+    if (show) { if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { o.seenOn = false; seenPost(o, 0); }
+    /* [S77y] 出現／消失動畫：出現＝由地面鼓成球（變透明→實體、彈兩下）；消失＝像融球一樣壓扁、沉進地面、淡出 */
+    { const vt = o.vt || now; o.vt = now; const dtv = Math.min(100, now - vt); o.vis = Math.max(0, Math.min(1, (o.vis == null ? 0 : o.vis) + (show ? dtv / 450 : -dtv / 420))); }
+    if (!show && o.vis <= 0) { o.g.visible = false; o.shown = false; return; }
+    o.g.visible = true;
     if (tk) {   /* [T21c] 收下的瞬間：小精靈縮成一顆金黃色種子，往上飄、消失（種子進口袋） */
-      const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
+      o.orb.material.opacity = 1; const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
       o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; return; }
-    if (!o.hop && DET.on && !o.got && d < 4.6 && me.run && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
+    if (show && !o.hop && DET.on && !o.got && d < 6 && me.run && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
     if (!o.shown) { o.shown = true; o.t0 = now; } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
+    { const w = Math.sin(now / 330 + o.x * 1.7) * .045; spr.scale.x *= 1 + w; spr.scale.y *= 1 - w; }   /* [S77w] 果凍般軟軟地呼吸 */
     if (DET.on && me.run && d < 9 && (o.flee || 0) < SHY_MAX && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
-    if (o.hop) { const t = (now - o.hop.t0) / o.hop.dur; if (t >= 1) { o.hop = null; o.g.position.copy(U(o.x, 0, o.z)); } else { const e = t * t * (3 - 2 * t), px = o.hop.x0 + (o.x - o.hop.x0) * e, pz = o.hop.z0 + (o.z - o.hop.z0) * e; o.g.position.copy(U(px, 0, pz)); spr.position.y += Math.sin(t * Math.PI) * 2.2; spr.scale.y *= 1 + Math.sin(t * Math.PI) * .18; spr.scale.x *= 1 - Math.sin(t * Math.PI) * .08; } }
-    o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .05 + near * .09;
-    o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .8; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .6;
-    if (d < R && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };
+    if (o.hop) {   /* [S77w] 融球式逃跑：像水銀／史萊姆一樣貼地流過去——先被拉長（往移動方向）、拖出兩顆越來越小的水球、最後縮回圓球 */
+      const H = o.hop, t = (now - H.t0) / H.dur, OS = 1.15;
+      if (t >= 1) { o.hop = null; o.g.position.copy(U(o.x, 0, o.z)); o.orb.scale.set(OS, OS, 1); o.orb.material.rotation = 0; o.trail.forEach(q => { q.visible = false; }); }
+      else {
+        const ez = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3), e = ez(t * 1.2), px = H.x0 + (o.x - H.x0) * e, pz = H.z0 + (o.z - H.z0) * e; o.g.position.copy(U(px, 0, pz));
+        const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rt = new THREE.Vector3(-fw.z, 0, fw.x).normalize(), ff = new THREE.Vector3(fw.x, 0, fw.z).normalize(), dd = U(o.x, 0, o.z).sub(U(H.x0, 0, H.z0));
+        let sx = dd.dot(rt), sy = -dd.dot(ff) * .45; if (sx < 0) { sx = -sx; sy = -sy; }
+        const sp0 = Math.pow(1 - Math.min(1, t * 1.2), 2), st = 1 + .95 * sp0 + (t > .55 ? Math.sin((t - .55) * 26) * .12 * (1 - t) : 0), th = 1 / Math.sqrt(st);
+        o.orb.material.rotation = Math.atan2(sy, sx); o.orb.scale.set(OS * st, OS * th, 1);
+        spr.position.y -= .25 * sp0; 
+        o.trail.forEach((q, i) => {
+          const tt = t - (i + 1) * .13, f = ez(tt * 1.2), vis = tt > 0 && t < .97; q.visible = vis; if (!vis) return;
+          const qx = H.x0 + (o.x - H.x0) * f, qz = H.z0 + (o.z - H.z0) * f, w = U(qx, 0, qz); q.position.set(w.x - o.g.position.x, spr.position.y - .05 * i, w.z - o.g.position.z);
+          const ss = OS * (.78 - .24 * i) * (1 - Math.pow(t, 2.2)); q.scale.set(ss * (1 + .3 * sp0), ss * (1 - .1 * sp0), 1); q.material.rotation = o.orb.material.rotation; q.material.opacity = .9;
+        });
+      }
+    }
+    { const vv = o.vis, ee = vv * vv * (3 - 2 * vv); o.orb.material.opacity = ee; if (vv < 1) { const k2 = .2 + .8 * ee; spr.scale.x *= k2 * (1 + (1 - ee) * .45); spr.scale.y *= k2 * (.35 + .65 * ee); spr.position.y -= (1 - ee) * .95; } }
+    o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
+    o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .3; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .2;
+    if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
+    if (show && d < R && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };
   });
   const nid = DET.on && best ? best.id : ''; if (nid !== SPOT.nid) { SPOT.nid = nid; post({ tunein: 'spotNear', on: !!nid, id: nid, type: best ? best.type : '', k: best ? best.k : '' }); }
 }
@@ -1499,12 +1526,12 @@ function sndSend() {
   }
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
-    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) < SHY_MAX ? 1 : 0, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
+    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) >= SHY_MAX ? 0 : (o.flee || 0) > 0 ? 2 : 1, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
     post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' });
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
-addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { o.g.visible = false; }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { o.g.visible = false; o.shown = false; }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
+addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
