@@ -2420,3 +2420,9 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
   body.ufull .dockbar #seedTray:not(.open) .sdx-go.big.empty{color:#3E2F55 !important}
   body.ufull #dockbar>#guide .tk-main,body.ufull #dockbar>#guide .tk-main>div{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap}
 }
+
+
+/* [S77z] 小鎮畫面四個角都圓；外面那塊卡片不要灰色陰影／底色（之前只有上面圓、下面是方的，卡片底部又多一圈灰灰的圓角） */
+body.ufull #mapWrap,body.ufull #mapWrap.ufull{box-shadow:none !important;background:transparent !important;border:0 !important}
+body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{border-radius:20px !important;overflow:hidden}
+body.ufull #mapWrap .dpad{background:transparent !important;border:0 !important}

@@ -1387,7 +1387,7 @@ function spotRelocate(o, now) {
 }
 function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
 /* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
-const SPOT_ICO_REV = 5;   /* 換圖時＋1，避免手機吃到舊快取 */
+const SPOT_ICO_REV = 6;   /* 換圖時＋1，避免手機吃到舊快取 */
 const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
 function spotIcon(k) {
   const n = SPOT_ICO_MAP[k] || k; if (SPOT_ICO[n]) return SPOT_ICO[n];
