@@ -99,14 +99,21 @@
     s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     if (s.length < 7) return e(s); return e(s.slice(0, -3)) + '<span class="nw">' + e(s.slice(-3)) + '</span>';
   }
-  function cutTxt(text, mx) {   /* [S15] 長句切段：先照句號切，太長再照逗號、頓號切，每段約 mx 字內；短段合併；最後一段不會只剩 1～2 個字 */
-    mx = mx || 16; const pc = [];
-    String(text || '').split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean).forEach(x => { if (x.length <= mx) pc.push(x); else x.split(/(?<=[，、,；;：:])/).filter(Boolean).forEach(y => pc.push(y)); });
+  /* [S77z20] 輸入法跳出來時畫面變矮，不要誤判成橫拿 */
+  try { const kb = on => document.documentElement.classList.toggle('kb', on); addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) kb(true); }); addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; kb(!!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }, 120)); } catch (e) {}
+  function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
+    const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
+    const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
+    sen.forEach(x => {
+      if (x.length <= MAXP) { parts.push(x); return; }
+      const n = Math.ceil(x.length / 20), idx = []; for (let i = 0; i < x.length - 1; i++) if (/[，、,；;：:]/.test(x[i])) idx.push(i + 1);
+      let last = 0; for (let k = 1; k < n; k++) { const want = x.length * k / n; let best = -1, bd = 1e9; idx.forEach(p => { if (p > last + 4 && p < x.length - 3 && Math.abs(p - want) < bd) { bd = Math.abs(p - want); best = p; } }); if (best < 0) best = Math.round(want); if (best > last) { parts.push(x.slice(last, best)); last = best; } }
+      parts.push(x.slice(last));
+    });
     const out = []; let cur = '';
-    pc.forEach(x => { if (cur && (cur + x).length > mx) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
-    const m = []; out.forEach((x, i) => { if (m.length && x.length < 4) m[m.length - 1] += x; else m.push(x); });
-    const f = []; m.forEach(x => { if (x.length <= mx + 6) f.push(x); else { const h = Math.ceil(x.length / 2); f.push(x.slice(0, h), x.slice(h)); } });
-    return f.length ? f : [String(text || '')];
+    parts.forEach(x => { if (cur && (cur + x).length > GOAL && cur.length >= 8) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
+    const m = []; out.forEach(x => { if (m.length && x.length < 7 && (m[m.length - 1] + x).length <= 30) m[m.length - 1] += x; else m.push(x); });
+    return m.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
   }
   function toast(t, k, ms) {
     if (typeof CINE !== 'undefined' && CINE.on) { setTimeout(() => toast(t, k, ms), 600); return; }
@@ -1510,7 +1517,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=239&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=240&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1682,7 +1689,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function cuePlay(k) {
     try { ensureAudio(); const e = window.__env, r = e ? .85 + .3 * ((e.at || .5) * .6 + (e.sw || .5) * .4) : 1; (CUE[k] || CUE.bird)(r); } catch (e) {}
   }
-  function npcPages(text) { return cutTxt(text, 14); }   /* [P111/S15] 長句拆段 */
+  function npcPages(text) { return cutTxt(text, 22); }   /* [P111/S15] 長句拆段 */
   function npcSay(who, text, tag) {   // NPC 說話卡：名字、一個氣泡（分段）、一顆按鈕（下一句／好）
     if (TN.on || S.talkOn) return; const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');

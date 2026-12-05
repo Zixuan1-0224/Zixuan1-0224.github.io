@@ -2200,8 +2200,8 @@ body.ufull #iab{display:none}
 
 /* ═════ [S18] 不再支援橫拿：手機橫著拿時整頁蓋上「請直拿手機」，避免橫式版面錯亂 ═════ */
 #rotHint{display:none}
-@media (orientation:landscape) and (max-height:520px){
-  #rotHint{display:flex;position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#F5F3F0;color:#3A2A4A;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC',sans-serif;touch-action:none}
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px){
+  html:not(.kb) #rotHint{display:flex;position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#F5F3F0;color:#3A2A4A;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC',sans-serif;touch-action:none}
   #rotHint .rot-i{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#FFB4C0;font-size:34px;line-height:1;animation:rotNudge 2.2s ease-in-out infinite}
   #rotHint b{font-size:22px;letter-spacing:.04em}
   #rotHint span{font-size:15px;opacity:.7}
@@ -2449,3 +2449,23 @@ body.ufull #mapWrap .dpad{background:transparent !important;border:0 !important}
 /* [S77z19] 種花卡的 NPC 回應行、調頻提示 */
 .sdx-pf .pf-n{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(31,31,31,.18);font-size:13px;font-weight:500}
 .sdx-pf .pf-n b{font-weight:900;margin-right:4px;color:#C94F66}
+
+
+/* ═════ [S77z20] 下方按鈕列重畫、留白、小圖示 ═════
+   · 探測器／種花 等寬（1:1）、同高 52、同一種「平面」質感（拿掉硬陰影與左側色塊），主＝粉、次＝白底細框；沒有聲音時文字仍清楚
+   · 外框 padding 6＋按鈕 52＝64，圓角 32／26 同心；與下緣、提示字之間各留 10～12 的空氣
+   · 計時膠囊前面的天氣符號（模糊的灰塊）拿掉 */
+#wx{display:none !important}
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull .dockbar{grid-template-columns:1fr 1fr !important;gap:10px !important;padding:6px !important;border-radius:32px !important;border:0 !important;box-shadow:0 2px 14px rgba(31,31,31,.08) !important;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important}
+  body.ufull .dockbar #btnDet,body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{height:52px !important;min-height:52px !important;border:0 !important;box-shadow:none !important;background-image:none !important;border-radius:26px !important;padding:0 10px !important;opacity:1 !important}
+  body.ufull .dockbar #btnDet{background:#F3AAB1 !important;color:#1F1F1F !important}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#FFFFFF !important;color:#1F1F1F !important;box-shadow:inset 0 0 0 1.5px rgba(31,31,31,.14) !important}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big.empty{color:#6B5F73 !important}
+  body.ufull .dockbar #seedTray:not(.open) .sdx-go.big::before,body.ufull .dockbar #seedTray:not(.open) .sdx-go.big::after,body.ufull .dockbar #btnDet::before,body.ufull .dockbar #btnDet::after{display:none !important}
+  body.ufull .dockbar #btnDet:active,body.ufull .dockbar #seedTray:not(.open) .sdx-go.big:active{transform:scale(.97) !important}
+  body.ufull #dockbar>#guide{margin:0 0 10px !important;padding:0 20px !important}
+  body.ufull #mapWrap{margin-bottom:6px !important}
+}
+/* 對話卡：上下留白縮小、「跳過」不要離很遠 */
+#t3talk,.sdx-dlg{row-gap:10px}

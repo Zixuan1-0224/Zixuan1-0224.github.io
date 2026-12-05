@@ -158,7 +158,7 @@ function dustFrame(now) {
 /* ═════════ [S9] 腳步白煙（Unity PingFootDust 的網頁版）═════════
    走路／原地轉身時，在腳後方留一團白煙：先脹大、再縮小、慢慢往上飄、淡出。參數照 Unity：每秒約 4 次、一次 1–2 團、25% 機率跳過、
    大小 0.4–1.0 m、壽命 1–1.5 秒、4 種煙團造型（越下面越帶一點藍灰）。一個 Points＝1 次繪製，自己和別的玩家共用。要改外觀→改 PF_CFG */
-const PF_CFG = { perSec: 4, skip: .25, size: [.4, 1], life: [1, 1.5], rise: .2, drift: .15, behind: .7, spread: .45, minSpeed: .3, turnDeg: 10 };
+const PF_CFG = { perSec: 3, skip: .25, size: [.18, .42], life: [.8, 1.2],   /* [S77z20] 腳後白煙：太大太白像塊狀（她說很醜）→ 變小、變淡 */ rise: .2, drift: .15, behind: .7, spread: .45, minSpeed: .3, turnDeg: 10 };
 const PF = { n: 72, k: 0, pts: null, off: false, tr: new WeakMap() };
 const PF_SHAPES = [[[-.35, -.10, .50], [.30, .10, .55]], [[-.40, 0, .40], [.10, .15, .55], [.45, -.20, .35]], [[0, .10, .60], [.50, -.25, .35]], [[-.45, -.15, .38], [0, 0, .50], [.40, .20, .40]]];
 function puffInit() {
@@ -178,7 +178,7 @@ function puffInit() {
         gl_PointSize = l >= 1. ? 0. : clamp(aux.y*sc*uSc/max(-mv.z,.5), 0., 120.); gl_Position = projectionMatrix*mv; vX = vec4(l, aux.z, aux.w, 0.); }`,
     fragmentShader: `uniform sampler2D uMap; varying vec4 vX;
       void main(){ vec2 p = gl_PointCoord - .5; float c = cos(vX.y), s = sin(vX.y); p = vec2(c*p.x - s*p.y, s*p.x + c*p.y) + .5; if (p.x < .02 || p.x > .98 || p.y < .02 || p.y > .98) discard;
-        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb, a); }` });
+        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .38*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb, a); }` });
   PF.pts = new THREE.Points(g, m); PF.pts.frustumCulled = false; PF.pts.renderOrder = 6; scene.add(PF.pts);
 }
 const pfR = (a, b) => a + Math.random() * (b - a);
@@ -2304,15 +2304,21 @@ const OWNER_INTRO = [
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0 };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0 }; });
-function cutTxt(text, mx) {   /* [S15] 長句切段（同手機頁）：照句號、逗號切，每段約 mx 字，最後一段不剩 1～2 個字 */
-  mx = mx || 16; const pc = [];
-  String(text || '').split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean).forEach(x => { if (x.length <= mx) pc.push(x); else x.split(/(?<=[，、,；;：:])/).filter(Boolean).forEach(y => pc.push(y)); });
-  const out = []; let cur = ''; pc.forEach(x => { if (cur && (cur + x).length > mx) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
-  const m = []; out.forEach(x => { if (m.length && x.length < 4) m[m.length - 1] += x; else m.push(x); });
-  const f = []; m.forEach(x => { if (x.length <= mx + 6) f.push(x); else { const h = Math.ceil(x.length / 2); f.push(x.slice(0, h), x.slice(h)); } });
-  return f.length ? f : [String(text || '')];
+function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
+  const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
+  const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
+  sen.forEach(x => {
+    if (x.length <= MAXP) { parts.push(x); return; }
+    const n = Math.ceil(x.length / 20), idx = []; for (let i = 0; i < x.length - 1; i++) if (/[，、,；;：:]/.test(x[i])) idx.push(i + 1);
+    let last = 0; for (let k = 1; k < n; k++) { const want = x.length * k / n; let best = -1, bd = 1e9; idx.forEach(p => { if (p > last + 4 && p < x.length - 3 && Math.abs(p - want) < bd) { bd = Math.abs(p - want); best = p; } }); if (best < 0) best = Math.round(want); if (best > last) { parts.push(x.slice(last, best)); last = best; } }
+    parts.push(x.slice(last));
+  });
+  const out = []; let cur = '';
+  parts.forEach(x => { if (cur && (cur + x).length > GOAL && cur.length >= 8) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
+  const m = []; out.forEach(x => { if (m.length && x.length < 7 && (m[m.length - 1] + x).length <= 30) m[m.length - 1] += x; else m.push(x); });
+  return m.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
 }
-function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 14).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
+function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 22).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
 function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
   const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家旁邊' : '水邊';
   if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！按「種花」，種在' + near + '吧。';
@@ -2352,7 +2358,7 @@ function talkShow() {
 }
 function talkStart(id) {
   const n = NPCS.find(x => x.id === id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.lines = id === 'flower' && CTX.ow ? OWNER_INTRO.slice() : splitLines(visitLines(id)); TK.i = 0;
+   TK.on = true; TK.id = id; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(visitLines(id)); TK.i = 0;
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
