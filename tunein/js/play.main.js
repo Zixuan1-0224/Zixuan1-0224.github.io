@@ -568,8 +568,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const I = DETS.info;
       if (DETS.on && I && I.left <= 0 && I.locked > 0) { t.h = '找居民聊聊'; t.p = '他們知道更多聲音'; return t; }
       const pn = S.planted.length, pg = pn ? '已種 ' + pn + '／5　' : '';
-      if (DETS.on) { t.h = '跟著箭頭'; t.p = pg + '靠近聲音再調頻'; return t; }
-      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '打開探測器聽聽看'; return t;
+      if (DETS.on) {   /* [S77z9] 探測器開著：依「距離／有沒有嚇跑」說這一步該做什麼（原本一律只說跟著箭頭） */
+        if (!I) { t.h = '正在聽…'; t.p = pg + '站著不動，等它找方向'; return t; }
+        if (I.d < 0) { t.h = '這裡沒有聲音'; t.p = pg + '換一種聽法，或往別處走走'; return t; }
+        if (I.d > 8) { t.h = '往箭頭走'; t.p = pg + '快到了改用「走」，聲音怕被嚇到'; return t; }
+        if (I.shy === 2) { t.h = '它逃走了'; t.p = pg + '從旁邊用「走」的，慢慢靠近'; return t; }
+        if (I.shy === 1) { t.h = '快到了，放慢'; t.p = pg + '用「走」的慢慢靠近，再調頻收下'; return t; }
+        t.h = '再靠近一點'; t.p = pg + '到身邊會自動出現調頻，調清楚就收下'; return t;
+      }
+      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '按下「探測器」，聽哪裡有聲音'; return t;
     } } catch (e) {}
     if (awake >= 4) { t.h = '四位居民都醒了'; t.p = '等時間到，看小鎮的結局'; return t; }
     if (!S.quest || S.woke[S.quest]) { const gv = giver(), gn = N[gv]; t.id = gv; t.h = rname(gv) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
@@ -1502,7 +1509,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=230&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=231&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
