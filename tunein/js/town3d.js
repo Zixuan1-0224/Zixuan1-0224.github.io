@@ -2134,6 +2134,8 @@ function actSpawn(r) {
   root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
   g.visible = false; scene.add(g);
   const o = { k, g, gh: mb.s.y || 1, tx: 0, ty: 0, tz: 0, tr: 0, mv: 0, seen: 0, init: false, mixer: null, acts: {}, cur: '' };
+  /* [S77z17] 會跑來跑去的角色（實驗一號、小雞、公雞…任何新增的款式）自動有碰撞框：圓形跟著角色走，Ping 不會穿過去；角色被收掉時一起移除 */
+  o.fp = Math.max(mb.s.x, mb.s.z) * .5; o.col = { x: 0, z: 0, r: 0 }; colliders.push(o.col);
   const clips = (M[k].animations || []).filter(a => a.duration > .05);
   if (k === 'exp1' && clips.length) {   /* [S77z16] 實驗一號：照動畫名稱分好（走／開心走／待機／開心待機／笑／歡呼），依熱鬧度切換，和 Unity Exp1Wander 同規則 */
     o.mixer = new THREE.AnimationMixer(root); o.exp = true; o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
@@ -2151,7 +2153,7 @@ async function actPoll() {
     ((j && j.a) || []).forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
-    ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); } });   /* Unity 關了／角色消失：6 秒後收掉 */
+    ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
   ACT.busy = false;
 }
@@ -2173,6 +2175,7 @@ function actFrame(dt) {
   try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
   ACT.map.forEach(o => { const g = o.g;
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
+    if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.3, Math.min(1.3, o.fp * g.scale.x * .8)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }
     if (o.exp) expMood(o, dt);   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
