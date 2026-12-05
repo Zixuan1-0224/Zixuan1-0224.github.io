@@ -2113,7 +2113,7 @@ function mushFrame(dt, now) {
     if (done) MUSH.act.delete(a);
   });
 }
-const ACT = { map: new Map(), busy: false, lam: {} };
+const ACT = { map: new Map(), busy: false, lam: {}, gd: null };   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
 const ACT_MAT = { rooster: { 'Material.001': 'tex', 'Material.002': [.2, .12, .11], 'Material.003': [.94, .78, .35], 'Material.004': [.93, .45, .42] }, chick: { 'Material.004': [.93, .45, .42], 'Material.005': 'tex', 'Material.007': [.2, .12, .11] } };   /* 身體＝貼圖；眼睛深褐、嘴黃、雞冠紅 */
 /* [S76] 走動角色的材質整理（只做一次）：FBX2glTF 轉出來每個材質都是同一個粉紅，身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照。固定擺放的雞（placeAnimProp）也要先走這一步，不然共用模型先被換掉，走動的雞就全粉紅 */
 function actPrep(k) {
@@ -2135,6 +2135,12 @@ function actSpawn(r) {
   g.visible = false; scene.add(g);
   const o = { k, g, gh: mb.s.y || 1, tx: 0, ty: 0, tz: 0, tr: 0, mv: 0, seen: 0, init: false, mixer: null, acts: {}, cur: '' };
   const clips = (M[k].animations || []).filter(a => a.duration > .05);
+  if (k === 'exp1' && clips.length) {   /* [S77z16] 實驗一號：照動畫名稱分好（走／開心走／待機／開心待機／笑／歡呼），依熱鬧度切換，和 Unity Exp1Wander 同規則 */
+    o.mixer = new THREE.AnimationMixer(root); o.exp = true; o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
+    const nm = { Walk: 'walk', Walk_Happy: 'walkH', Idle: 'idle', Idle_Happy: 'idleH', Giggle: 'giggle', Happy: 'cheer' };
+    clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (n === 'giggle' || n === 'cheer') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
+    if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle';
+  } else
   if (clips.length) { o.mixer = new THREE.AnimationMixer(root); clips.forEach(a => { const n = /walk|run/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : ''; if (n && !o.acts[n]) o.acts[n] = o.mixer.clipAction(a); }); if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle'; }
   return o;
 }
@@ -2150,12 +2156,26 @@ async function actPoll() {
   ACT.busy = false;
 }
 setInterval(actPoll, 400);
+/* [S77z16] 實驗一號跟著小鎮熱鬧度變心情（和 Unity Exp1Wander.TownReact 同規則）：
+   <18 靜悄悄＝原本；18–31 慢慢熱鬧；32–44 熱鬧起來＝每隻到自己門檻（20～44）就變開心（開心走路／待機）並笑一下；≥45(lv2) 好熱鬧＝全部開心、各自錯開後歡呼，之後每 25～50 秒偶爾再歡呼；熱鬧度歸零回到原樣 */
+function expMood(o, dt) {
+  const gd = ACT.gd, loud = gd ? +gd.loud || 0 : 0, lv = gd ? +gd.lv || 0 : 0, A = o.acts, now = performance.now();
+  const tier = lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0, wantH = tier >= 3 || (tier >= 1 && loud >= o.hat);
+  const play = n => { const nx = A[n]; if (!nx) return false; const pv = A[o.cur]; nx.reset().play(); if (pv && pv !== nx) nx.crossFadeFrom(pv, .3, false); o.cur = n; return true; };
+  if (wantH !== o.happy) { o.happy = wantH; if (wantH && now > o.once && now > o.gigT && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }
+  if (tier !== o.tier) { if (tier === 3 && o.tier >= 0) o.cheerT = now + 300 + Math.random() * 2200; o.tier = tier; }
+  if (tier === 3) { if (o.cheerT && now > o.cheerT && now > o.once) { if (play('cheer')) { o.once = now + 2200; } o.cheerT = now + 25000 + Math.random() * 25000; } else if (!o.cheerT) o.cheerT = now + 8000 + Math.random() * 17000; } else o.cheerT = 0;
+  if (now > o.once) { const want = (o.mv ? (o.happy ? 'walkH' : 'walk') : (o.happy ? 'idleH' : 'idle')), w2 = A[want] ? want : (o.mv && A.walk ? 'walk' : 'idle'); if (w2 !== o.cur) play(w2); }
+  if (o.g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt);
+}
 function actFrame(dt) {
   const t = 1 - Math.exp(-dt * 9);
   try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
   ACT.map.forEach(o => { const g = o.g;
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
     else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }
+    if (o.exp) expMood(o, dt);   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
+    else
     if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
       if (g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt); } });
 }
@@ -2208,6 +2228,7 @@ let RES = null;
 function applyState(j) {
   if (!j || !me) return; if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
+  try { if (j.garden) ACT.gd = j.garden; } catch (e) {}   /* [S77z16] 熱鬧度給實驗一號用 */
   try { if (Array.isArray(j.unlock)) { if (!j.unlock.length && UNL.size && j.round !== applyState._r) UNL.clear(); j.unlock.forEach(k => UNL.add(k)); applyState._r = j.round; } } catch (e) {}
   try { spotAdopt(j.spots); } catch (e) {}
   /* [S77z12] 自動單人／多人：多人時別人收走的聲音點，我這邊也消失（過幾秒在別處重生）；單人（multi＝0）完全不受影響 */
