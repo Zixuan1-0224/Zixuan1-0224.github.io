@@ -1357,13 +1357,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   /* [P125] 種花回饋卡：種下去後出現「合奏＋1」——哪一層加進來、現在幾層（小鎮合奏層＝伺服器 garden.kinds） */
   const LAYN = ['樹的低音', '土的木魚', '草的波波', '蘑菇電報', '花瓣顫音', '野草泡泡', '雲的八音盒', '蟋蟀', '小雞', '風', '鯨歌', '露珠'], PLF = { t: 0, name: '', k: '', before: 0, done: true, el: null, tm: 0 };
-  function plantFxStart(name, k) { PLF.t = Date.now(); PLF.name = name || '聲音'; PLF.k = k || ''; PLF.before = ENS.tier; PLF.done = false; clearTimeout(PLF.tm); PLF.tm = setTimeout(() => plantFxShow(), 5000); }
+  function plantFxStart(name, k) { PLF.t = Date.now(); PLF.name = name || '聲音'; PLF.k = k || ''; PLF.before = ENS.tier; PLF.done = false; PLF.sp = ((CODEX.cfg && CODEX.cfg.spots) || []).find(x => x.k === k) || null; clearTimeout(PLF.tm); PLF.tm = setTimeout(() => plantFxShow(), 5000); }
   function plantFxShow() {
     if (PLF.done) return; PLF.done = true; clearTimeout(PLF.tm); const now = ENS.tier, up = now > PLF.before;
     if (!PLF.el) { PLF.el = document.createElement('div'); PLF.el.className = 'sdx-pf'; PLF.el.setAttribute('role', 'status'); document.body.appendChild(PLF.el); }
     let dots = ''; for (let i = 0; i < 12; i++) dots += '<i class="' + (i < PLF.before ? 'on' : i < now ? 'on new' : '') + '"></i>';
-    PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>加入了「' + PLF.name + '」的聲部' : '小鎮已經有這種聲音了<br>換一種來種，合奏會多一層') + '</p>';
-    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.bottom = 'auto'; PLF.el.style.top = Math.max(r.top + 56, Math.min(r.bottom + 14, innerHeight - (PLF.el.offsetHeight || 120) - 14)) + 'px'; }   /* [S64] 放在 3D 畫面「下面」：小鳥／星星等事件在畫面裡演，不被種下卡遮住 */
+    const sp0 = PLF.sp, nl = sp0 && (sp0.bub || sp0.egg) ? '<p class="pf-n"><b>' + (sp0.npc || 'Blip') + '</b>聽到了：「' + String(sp0.bub || sp0.egg).slice(0, 22) + '」</p>' : '';   /* [S77z19] 種下後，對應的 NPC／Blip 隔空回你一句（不用跑去找他們） */
+    PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>加入了「' + PLF.name + '」的聲部' : '小鎮已經有這種聲音了<br>換一種來種，合奏會多一層') + '</p>' + nl;
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.bottom = 'auto'; PLF.el.style.top = (r.top + 96) + 'px'; }   /* [S64] 放在 3D 畫面「下面」：小鳥／星星等事件在畫面裡演，不被種下卡遮住 */
     PLF.el.classList.remove('in'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
     setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2800) PLF.el.hidden = true; }, 3200);
@@ -1509,7 +1510,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=237&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=239&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1634,7 +1635,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     TN.hold = ok ? TN.hold + dt : Math.max(0, TN.hold - dt * 1.5);
     tnEl.querySelector('.sdx-tn-h i').style.width = Math.round(Math.min(1, TN.hold / T.hold) * 100) + '%';
     const left = T.time ? T.time - (now - TN.t0) / 1000 : 99;
-    tnEl.querySelector('.sdx-tn-t').textContent = ok ? '穩住…' : left < 8 ? '聲音快溜走了！' : TN.c > .5 ? '接近了，慢慢轉' : '轉動滑桿，找訊號';
+    const hd = (TNC.n | 0) < 3 || ((TNC.fail && TNC.fail[TN.id]) | 0) > 0;   /* [S77z19] 前 3 次收集、或失敗過：多給「往哪邊轉」的提示（像收音機：偏左／偏右），之後不再提示 */
+    tnEl.querySelector('.sdx-tn-t').textContent = ok ? '穩住…' : left < 8 ? '聲音快溜走了！' : TN.c > .5 ? '接近了，慢慢轉' : hd ? (v < target ? '往右轉一點 →' : '← 往左轉一點') : '轉動滑桿，找訊號';
     tnWave(TN.c, now, ok);
     try { const sl = TSND.sl['sp_' + TN.id]; if (sl && sl.f) { sl.f.frequency.setTargetAtTime(tnLp(TN.c), AC.currentTime, .05); sl.g.gain.setTargetAtTime(tnGain(TN.c), AC.currentTime, .05); }
       if (TN.ng) TN.ng.gain.setTargetAtTime(tnNoise(TN.c), AC.currentTime, .05); } catch (e) {}
@@ -1642,9 +1644,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (left <= 0) { tnFlee(); return; }
     TN.raf = requestAnimationFrame(tnLoop);
   }
-  function seedFly() {   // [P28e] 收下時：一顆種子從畫面中央飛進「種花」按鈕
+  /* [S77z19] 事件跟聲音連起來：收下聲音後，用一行字說明「小鎮因為這個聲音發生了什麼」（和 town3d 的 SPOT_EV／山／魚同一份對照） */
+  const EV_TXT = { ring: '空氣盪開一圈圈漣漪', ripple: '水面盪開了波紋', bubble: '冒出一串小泡泡', heart: '飄起小愛心', morse: '閃出嘀嘀答答的電報光點', leaf: '樹葉沙沙地飄起來', fly: '小小的蟲鳥飛了起來', ember: '冒出暖暖的小火花' }, EV_K = { clock: 'morse', drop: 'bubble', frog: 'bubble', chick: 'heart', chime: 'ring', bell: 'ring', odd4: 'ring', wind: 'leaf', down4: 'ripple', owl: 'fly', cricket: 'fly', fire: 'ember' };
+  function evCaption(sp) {
+    const parts = []; if (EV_TXT[EV_K[sp.k]]) parts.push(EV_TXT[EV_K[sp.k]]); if ({ wind: 1, bell: 1, chime: 1, down4: 1 }[sp.k]) parts.push('遠方的山也跟著哼了一聲'); if ({ drop: 1, frog: 1, down4: 1 }[sp.k]) parts.push('河裡的魚跳了一下');
+    if (parts.length) toast('「' + sp.name + '」讓小鎮回應了：' + parts.join('、'), 'ok', 2600);
+  }
+  function seedFly(k) {   // [P28e] 收下時：一顆種子從畫面中央飛進「種花」按鈕
     try { const f = $('#uFrame'), r = f && f.getBoundingClientRect(), tb = document.querySelector('.sdx-go.big'), tr = tb && tb.getBoundingClientRect(); if (!r || !tr) return;
-      const e = document.createElement('div'); e.style.cssText = 'position:fixed;z-index:99;width:22px;height:28px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#F6CDC9;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.18);pointer-events:none;left:' + (r.left + r.width / 2 - 11) + 'px;top:' + (r.top + r.height * .45) + 'px';
+      const e = document.createElement('div'); e.innerHTML = k && BKI[k] ? bkSvg(k, 1, 26) : ''; e.style.cssText = 'position:fixed;z-index:99;width:44px;height:44px;margin:-11px 0 0 -11px;border-radius:50%;background:#FCFCFC;color:#1F1F1F;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px rgba(246,205,201,.55),0 6px 16px rgba(31,31,31,.18);pointer-events:none;left:' + (r.left + r.width / 2 - 11) + 'px;top:' + (r.top + r.height * .45) + 'px';
       document.body.appendChild(e); const dx = tr.left + tr.width / 2 - 11 - (r.left + r.width / 2 - 11), dy = tr.top + tr.height / 2 - 14 - (r.top + r.height * .45);
       const a = e.animate([{ transform: 'translate(0,0) scale(1.6)', opacity: 1 }, { transform: 'translate(' + dx * .5 + 'px,' + (dy * .5 - 60) + 'px) scale(1.1)', opacity: 1, offset: .5 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5)', opacity: .2 }], { duration: 900, easing: 'ease-in-out' });
       a.onfinish = () => { e.remove(); if (tb) tb.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300 }); }; } catch (x) {}
@@ -1685,8 +1693,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tnDone() {
     const sp = TN.sp; const sd = seedsGet(); sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); toTown({ tunein: 'spotTake', id: sp.id }); tnClose();
-    cuePlay(sp.k); try { bookAdd(sp.id); } catch (x) {} seedFly(); let live = '';   /* [S77z4] 不再把即時數據直接講出來 */
-    if (sp.egg) setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), 900); else toast('收下了：' + sp.name, 'ok', 3000);   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
+    TNC.n = (TNC.n | 0) + 1; cuePlay(sp.k); try { bookAdd(sp.id); } catch (x) {} seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
+    if (sp.egg) setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), 2300); else toast('收下了：' + sp.name, 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
     try { trayRender(); } catch (e) {}
   }
   function detSet(on) {

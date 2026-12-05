@@ -31,8 +31,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
    ║  【CONFIG 常改的數字】想調整手感／大小，只改這一區（每一項後面寫了作用）  ║
    ╚══════════════════════════════════════════════════════════════╝ */
 const CFG = {
-  walkSpeed: 5.5,        // 前進速度（公尺／秒）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
-  backSpeed: 2.6,        // 後退速度
+  walkSpeed: 3,          // 前進速度（公尺／秒）[S77z18] 5.5→3（Unity 實際約 2 m/s；原本快 2.7 倍，腳步來不及＝看起來抖）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
+  backSpeed: 1.8,        // 後退速度
   turnDeg: 120,          // 左右轉速度（度／秒）
   camBack: 6.5,          // 鏡頭在 Ping 後方幾公尺
   camHeight: 3.5,        // 鏡頭高度
@@ -2072,6 +2072,8 @@ function plantPlay(q, now, k, on) {
   else if (rh === 1) { const x = (tt + k * .5) % 3; if (x < 1.4) { b = .5 + .5 * Math.sin(x / 1.4 * Math.PI * 4); u = (x / 1.4 * 2) % 1; } }
   else { b = .5 + .5 * Math.sin(tt * 2.2 + k); u = ((tt * .55 + k * .13) % 1); }
   if (!on) { b = 0; u = -1; }
+  /* [S77z19] 花朵「播放聲音」看得到：花冠張開的那一拍，放出和這個聲音同款的小效果（泡泡／葉子／愛心／漣漪…，同收聲音時的事件），附近 30 公尺內、同時最多 5 組、每朵至少隔 3.5 秒 */
+  if (on && b > .85 && (q.fxT || 0) < tt && EVT.list.length < 5 && me && Math.abs(q.obj.position.x - me.x) < 30 && Math.abs(q.obj.position.z + me.z) < 30) { const ek = SPOT_EV[q.p.sk]; if (ek) { q.fxT = tt + 3.5 + Math.random() * 2; try { evFx(ek, q.obj.position.x, -q.obj.position.z); } catch (e) {} } }
   const w = 1 + .22 * b, h = 1 - .08 * b; q.bell.scale.set(w, h, w); q.bell.rotation.x = Math.sin(tt * 3 + k) * .05 * b;
   q.waves.forEach((wm, i) => { const x = u < 0 ? -1 : (u + i * .5) % 1; if (x < 0) { wm.visible = false; return; } wm.visible = true; const r = (.25 + x * 1.1) * q.sz; wm.scale.set(r, r, r); wm.material.opacity = .6 * Math.pow(1 - x, 1.6) * (i ? .6 : 1); });
 }
@@ -2441,7 +2443,7 @@ function frame(now) {
   if (me.obj.userData.mixer) {
     me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
-    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) ac.setEffectiveTimeScale(Math.max(.5, Math.min(1.5, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 7.65 : 4.5)))); }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
+    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
     me.obj.userData.mixer.update(dt);
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);

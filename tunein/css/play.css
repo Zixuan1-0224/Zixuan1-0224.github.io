@@ -2445,3 +2445,7 @@ body.ufull #mapWrap .dpad{background:transparent !important;border:0 !important}
 @keyframes jwBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes jwDot{0%,100%{opacity:.25}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.jw-blip,.jw-ear,.jw-dots i{animation:none}}
+
+/* [S77z19] 種花卡的 NPC 回應行、調頻提示 */
+.sdx-pf .pf-n{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(31,31,31,.18);font-size:13px;font-weight:500}
+.sdx-pf .pf-n b{font-weight:900;margin-right:4px;color:#C94F66}
