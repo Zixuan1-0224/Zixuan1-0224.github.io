@@ -117,7 +117,7 @@ function glowFrame() {
   try { glowCx.drawImage(renderer.domElement, 0, 0, w, h); } catch (e) { BLOOM.on = false; }
 }
 /* ═════════ [T03] 渲染 ═════════ */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;font:700 18px/1.5 sans-serif;color:#111;background:#F7F5F2">這支手機打不開小鎮<button type="button" onclick="location.reload()" style="min-height:48px;padding:0 24px;border:2px solid #111;border-radius:24px;background:#fff;font:700 16px sans-serif">重新整理</button></div>'; try { parent.postMessage({ tunein: 'webglFail' }, '*'); } catch (e2) {} throw e; }
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -2489,7 +2489,7 @@ async function boot() {
   const lt = document.getElementById('lt');
   const T0 = performance.now(), prof = new URLSearchParams(location.search).get('prof') === '1', mark = s => { if (prof) console.log('PROF ' + s + ' ' + Math.round(performance.now() - T0)); };
   const pGrass = fetch('grass_points.bin?v=' + (Date.now() / 6e5 | 0)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), pState = api('/state').catch(() => null), pMask = loadMask(), pLayout = loadLayout(), pModels = loadModels();   // 狀態、地圖遮罩、配置、模型 同時開始載入（以前是一個等一個）
-  let L; try { L = await pLayout; } catch (e) { lt.textContent = '小鎮資料載入失敗：' + e.message; return; }
+  let L; try { L = await pLayout; } catch (e) { lt.textContent = '小鎮還沒準備好，請重新整理'; return; }
   await pModels; mark('models'); buildGround(await pMask); mark('ground');
   buildWorld(L); buildNpcs(); buildFrog(L); buildSpots(L); { const gb = await pGrass; if (!(gb && buildStaticGrass(gb))) buildGrass(); } buildBirds(); buildRain(); mark('built');
   me = { x: 6.37, z: -18.48, yaw: 0, moving: false, obj: null };
