@@ -1913,6 +1913,17 @@ function evFx(kind, wx, wz) {
   if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
   const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); ps.push(p); return p; };
   let life = 2;
+  const base = nb => {   /* [S86b] 所有事件共用的開場：柔光暈＋三圈貼地波紋＋粉彩 2D 星星／圓點／空心圈往外炸開（淡色、圓潤、白高光） */
+    const SC = ['sY', 'sP', 'sM', 'sL'], BC = ['cY', 'cP', 'cM', 'cL'];
+    mk('glow', { add: true, ro: 6, role: 'glow', L: 1.2, s: 5.2 });
+    for (let i = 0; i < 3; i++) mk('wave', { flat: true, ro: 4, role: 'wave', d: i * .2, L: 1.45, s: 6 - i * .5 });
+    for (let i = 0; i < nb; i++) {
+      const an = rr() * 6.283, el = -.1 + rr() * 1.1, tx = i < 8 ? SC[i % 4] : i < 14 ? BC[i % 4] : i < 17 ? 'cr' : 'spark', big = i < 8;
+      mk(tx, { role: 'bit', i, d: rr() * .1, L: .95 + rr() * .7, dx: Math.cos(an) * Math.cos(el), dz: Math.sin(an) * Math.cos(el), dy: Math.sin(el), v: (big ? 1.5 : 1.1) + rr() * 1.5, s: big ? .5 + rr() * .35 : tx === 'spark' ? .3 : .2 + rr() * .18, tw: (rr() - .5) * 5 });
+    }
+  };
+  if (['ring', 'ripple', 'bubble', 'heart', 'morse', 'leaf', 'fly', 'ember', 'appear'].indexOf(kind) < 0) return;
+  base(kind === 'appear' ? 20 : 14);
   if (kind === 'ring') { life = 2.3; for (let i = 0; i < 5; i++) mk('note' + (i % 3), { d: i * .11, a: (i - 2) * .55 + (rr() - .5) * .2, s: .36 + rr() * .1, i }); for (let i = 0; i < 4; i++) mk('spark', { d: .05 + i * .2, a: rr() * 6.28, r: .3 + rr() * .9, s: .3 + rr() * .2, i }); }   /* [S85] 鐘／風鈴：音符蹦出來＋閃光 */
   else if (kind === 'ripple') { life = 2.6; for (let i = 0; i < 3; i++) { const p = mk('ripple', { d: i * .45, flat: true }); p.sp.renderOrder = 3; } }
   else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk('bubble', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
@@ -1921,15 +1932,7 @@ function evFx(kind, wx, wz) {
   else if (kind === 'leaf') { life = 2.6; for (let i = 0; i < 8; i++) mk('leaf', { d: i * .1, a: i / 8 * 6.28, s: .3 + rr() * .15 }); }
   else if (kind === 'fly') { life = 3.2; for (let i = 0; i < 9; i++) mk('fly', { d: rr() * .8, a: rr() * 6.28, r: .4 + rr() * 1.4, s: .3 + rr() * .2, i }); }
   else if (kind === 'ember') { life = 1.8; for (let i = 0; i < 10; i++) mk('ember', { d: rr() * .5, a: rr() * 6.28, r: rr() * .5, s: .14 + rr() * .12, i }); }
-  else if (kind === 'appear') {   /* [S86] 聲音點出現：柔光暈＋三圈貼地波紋＋粉彩 2D 星星／圓點／空心圈往外炸開（淡色、圓潤、白色高光） */
-    life = 1.7; const SC = ['sY', 'sP', 'sM', 'sL'], BC = ['cY', 'cP', 'cM', 'cL'];
-    mk('glow', { add: true, ro: 6, role: 'glow', L: 1.2, s: 5.2 });
-    for (let i = 0; i < 3; i++) mk('wave', { flat: true, ro: 4, role: 'wave', d: i * .2, L: 1.45, s: 6 - i * .5 });
-    for (let i = 0; i < 20; i++) {
-      const an = rr() * 6.283, el = -.1 + rr() * 1.1, tx = i < 8 ? SC[i % 4] : i < 14 ? BC[i % 4] : i < 17 ? 'cr' : 'spark', big = i < 8;
-      mk(tx, { role: 'bit', i, d: rr() * .1, L: .95 + rr() * .7, dx: Math.cos(an) * Math.cos(el), dz: Math.sin(an) * Math.cos(el), dy: Math.sin(el), v: (big ? 1.5 : 1.1) + rr() * 1.5, s: big ? .5 + rr() * .35 : tx === 'spark' ? .3 : .2 + rr() * .18, tw: (rr() - .5) * 5 });
-    }
-  }
+  else if (kind === 'appear') { life = 1.7; }
   else return; EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
 }
 function evFxFrame(now) {
@@ -1939,7 +1942,7 @@ function evFxFrame(now) {
     for (const p of e.ps) {
       const k = (t - p.d) / (p.L || e.life); if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true;
       let x = e.g.x, y = e.g.y, z = e.g.z, sc = 1, al = 1, rot = 0; const wob = Math.sin(k * 9 + p.a) * .25;
-      switch (e.kind) {
+      switch (p.role ? 'appear' : e.kind) {
         case 'ring': if (p.tex === 'spark') { x += Math.cos(p.a) * p.r; z += Math.sin(p.a) * p.r; y += 1.3 + k * .7; sc = p.s * 2 * Math.sin(k * Math.PI) * (.85 + .15 * Math.sin(nowS * 16 + p.i)); al = 1; rot = k * 2; }
           else { const ax = p.a * (.5 + k * 1.6); x += right.x * ax; z += right.z * ax; y += 1.2 + Math.sin(Math.min(1, k * 1.25) * Math.PI) * 1.3 + k * .5; sc = p.s * 2; al = k < .78 ? 1 : 1 - (k - .78) / .22; rot = Math.sin(k * 9 + p.i) * .3; } break;
         case 'appear': { if (p.role === 'glow') { const ez = 1 - Math.pow(1 - k, 2); y += 1.2; sc = p.s * (.35 + .65 * ez); al = (1 - k) * (k < .12 ? k / .12 : 1) * .85; }
@@ -1953,7 +1956,8 @@ function evFxFrame(now) {
         case 'fly': x += Math.cos(p.a + k * 1.2) * p.r; z += Math.sin(p.a + k * 1.2) * p.r; y += .8 + p.i * .18 + Math.sin(k * 3 + p.a) * .3; sc = p.s * 2 * 2.2; al = Math.sin(k * Math.PI) * (.55 + .45 * Math.sin(nowS * 9 + p.i * 1.7)); break;
         case 'ember': x += Math.cos(p.a) * p.r + Math.sin(k * 8 + p.i) * .2; z += Math.sin(p.a) * p.r; y += .4 + k * 3.2; sc = p.s * 2 * (1 - k * .7); al = k < .8 ? 1 : 1 - (k - .8) / .2; rot = k * 3.5; break;
       }
-      if (e.kind !== 'ripple' && e.kind !== 'fly' && e.kind !== 'appear' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
+      if (!p.role && e.kind !== 'ripple') sc *= 1.5;   /* [S86b] 事件本體圖案放大，遠看也看得到 */
+      if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
       p.sp.position.set(x, y, z); p.sp.scale.set(sc, sc, 1); p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
     }
     if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); if (p.sp.geometry) p.sp.geometry.dispose(); }); EVT.list.splice(q, 1); }
