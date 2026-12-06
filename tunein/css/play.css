@@ -2543,3 +2543,27 @@ body.ufull #mapWrap .dpad .dk{height:var(--dk-h) !important;min-height:var(--dk-
   #t3talk .tk-tx b{font-size:17px;line-height:1.2}
   #t3talk .tk-tx small{font-size:14px;line-height:1.2;opacity:1;color:#5A5560}
 }
+
+
+/* ═════ [S80] 繽紛舒適配色：只用現有色票（Rose / Lilac / Lemon / Blueberry / 薄荷底），文字一律深色 #111，不新增色相 ═════ */
+body{background-image:radial-gradient(90% 38% at 0% 0%,rgba(240,181,181,.30),transparent 70%),radial-gradient(90% 40% at 100% 100%,rgba(192,199,251,.38),transparent 70%),var(--grid);background-size:auto,auto,24px 24px;background-attachment:fixed,fixed,scroll}
+/* 通知：依類型上色（成功＝薄荷、提醒＝檸檬、一般＝薰衣草） */
+.toast{border:2px solid var(--lilac);background:#F3F4FF}
+.toast.ok{background:#E1F4F4;border-color:#6FBF9F}
+.toast.warn{background:#FEF0C4;border-color:#E9C25A}
+/* 對話卡：氣泡與繼續鈕跟著說話的居民換色 */
+.dlg .dlg-bub{background:var(--t,#FBF8F1)}
+.dlg .dlg-go{background:var(--c,#1F1F1F);color:var(--ink);box-shadow:0 4px 0 rgba(17,17,17,.14)}
+.dlg .dlg-who .ico{background:var(--c,#FFDBDB)}
+/* 調音卡：三種玩法三個底色 */
+.sdx-tn{background:rgba(233,235,254,.98)}
+.sdx-tn[data-mode=tap]{background:rgba(254,240,196,.98)}
+.sdx-tn[data-mode=follow]{background:rgba(227,237,243,.98)}
+.sdx-tn[data-mode=tap] .tn-tap{background:var(--h-market);color:var(--ink);box-shadow:0 4px 0 rgba(17,17,17,.14)}
+/* 上排小標籤：名字＝檸檬、倒數＝薰衣草，彼此分得開 */
+.mychip,#myName{background:var(--t-market)}
+#chip{background:var(--t-purple)}
+#chip.low{background:var(--h-flower)}
+#chip.idle{display:none !important}
+/* 結算卡 */
+.sdx-res{background:var(--t-flower)}

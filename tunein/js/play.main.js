@@ -849,7 +849,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     b.textContent = '收聲音'; tip.textContent = (typeof U !== 'undefined' && U.m === 1 && CONFIG.hideMicListen) ? '' : (typeof U !== 'undefined' && U.m === 1) ? '去花旁邊「收聲音」，再「種花」'   : '走到會唱歌的花旁邊，按「收聲音」';
   }
   function tickRound() {
-    if (!S.started || S.ended) return; const left = S.roundEnd - Date.now(); $('#chipText').textContent = left <= 90000 ? '剩 ' + fmt(left) : '探索中';   /* [S77z6] 前面不倒數數字（壓迫感），最後 90 秒才顯示 */ $('#chip').classList.toggle('low', left <= 30000 && left > 0);
+    if (!S.started || S.ended) return; const left = S.roundEnd - Date.now(); $('#chipText').textContent = left <= 90000 ? '剩 ' + fmt(left) : ''; $('#chip').classList.toggle('idle', left > 90000);   /* [S80] 前面不顯示沒有資訊的「探索中」，只在最後 90 秒出現倒數 */   /* [S77z6] 前面不倒數數字（壓迫感），最後 90 秒才顯示 */ $('#chip').classList.toggle('low', left <= 30000 && left > 0);
     const e = (ROUND_MS - left) / 1000; S.quiet = false; const q = $('#quiet'); if (q) q.hidden = !(S.quiet && S.screen === 'explore' && S.view === 'map');
     if (left <= 0 && $('#sheet').hidden && S.screen !== 'listen') endBeat();
   }
