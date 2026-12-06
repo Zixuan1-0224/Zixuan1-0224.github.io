@@ -1042,20 +1042,32 @@ function plantAnnounce(g, sz, p, col) {
     const a = (performance.now() - t0) / 1000;
     if (a >= 3) { g.remove(sp); g.remove(rg); t.dispose(); sp.material.dispose(); rg.geometry.dispose(); rg.material.dispose(); return; }
     sp.material.opacity = a < .25 ? a / .25 : a > 2.6 ? (3 - a) / .4 : 1;
-    const q = Math.min(1, a / 1.2); rg.scale.setScalar(1 + 7 * (1 - (1 - q) * (1 - q))); rg.material.opacity = .8 * (1 - q);
+    const q = Math.min(1, a / 1.2); rg.scale.setScalar(1 + 4.5 * (1 - (1 - q) * (1 - q))); rg.material.opacity = .8 * (1 - q);
     requestAnimationFrame(tick);
   })();
 }
-function nameTag(text, bg, big) {   // [S79] 名字牌：2 倍解析度、字更大更深、白色描邊，手機上不再糊
-  const lines = String(text).split('\n'), W = 480, lh = 80, H = lines.length * lh + 36, c = document.createElement('canvas'); c.width = W; c.height = H + 14; const g = c.getContext('2d');
-  const col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString();
-  g.font = '700 56px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif'; const tw = Math.min(W - 16, Math.max(...lines.map(l => g.measureText(l).width)) + 84), x0 = (W - tw) / 2, r = Math.min(40, H / 2);
-  g.fillStyle = 'rgba(42,26,68,.22)'; g.beginPath(); g.roundRect(x0, 10, tw, H, r); g.fill();             // 柔影
-  g.fillStyle = css; g.beginPath(); g.roundRect(x0, 4, tw, H, r); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(42,26,68,.55)'; g.stroke();   // 底＋細框
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,.9)'; g.fillStyle = '#2A1A44';
-  lines.forEach((l, i) => { const y = 4 + 18 + lh / 2 + i * lh; g.strokeText(l, W / 2, y); g.fillText(l, W / 2, y); });
+try { document.fonts.load('600 44px "jf-openhuninn"', '哎噗通名字'); } catch (e) {}
+/* [S90] 氣泡斷句：整句為單位換行（優先在 。！？ 後，其次 ，、 後），不在詞中間硬切；超過行數時只留完整的前幾句 */
+function bubLines(t, per, maxL) {
+  t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t) return [];
+  const sents = t.match(/[^。！？!?～…]+[。！？!?～…]*/g) || [t], out = [];
+  const wrap = x => { const r = []; while (x.length > per) { let cut = -1; for (let i = Math.min(per, x.length - 1); i >= Math.ceil(per * .5); i--) if ('，、,；;'.includes(x[i - 1])) { cut = i; break; } if (cut < 0) cut = per; r.push(x.slice(0, cut)); x = x.slice(cut); } if (x) r.push(x); return r; };
+  for (const se of sents) { const ls = wrap(se.trim()); if (out.length + ls.length > maxL) { if (!out.length) out.push(...ls.slice(0, maxL)); break; } out.push(...ls); }
+  return out;
+}
+function nameTag(text, bg, big) {   // [S90] 名字牌改版：白色半透明圓角卡＋柔影＋左側玩家色小圓點＋小尖角，字細一點、不描邊（原本粗字＋白描邊＋深框太重）
+  const lines = String(text).split('\n'), W = 480, fs = big ? 42 : 44, lh = Math.round(fs * 1.5), pad = 24, H = lines.length * lh + pad * 2, tail = 16, top = 10, c = document.createElement('canvas'); c.width = W; c.height = H + tail + top + 22; const g = c.getContext('2d');
+  const col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString(), dot = !big;
+  g.font = '600 ' + fs + 'px "jf-openhuninn","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif';
+  const tw = Math.min(W - 28, Math.max(...lines.map(l => g.measureText(l).width)) + (dot ? 96 : 76)), x0 = (W - tw) / 2, r = Math.min(34, H / 2);
+  g.save(); g.shadowColor = 'rgba(58,44,74,.22)'; g.shadowBlur = 16; g.shadowOffsetY = 6; g.fillStyle = 'rgba(255,255,255,.93)';
+  g.beginPath(); g.roundRect(x0, top, tw, H, r); g.fill();
+  g.beginPath(); g.moveTo(W / 2 - 13, top + H - 1); g.lineTo(W / 2 + 13, top + H - 1); g.lineTo(W / 2, top + H + tail); g.closePath(); g.fill(); g.restore();
+  g.textBaseline = 'middle'; g.fillStyle = '#3A2C4A';
+  if (dot) { g.fillStyle = css; g.strokeStyle = 'rgba(58,44,74,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(x0 + 38, top + H / 2, 12, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = '#3A2C4A'; g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, x0 + 62, top + pad + lh / 2 + i * lh)); }
+  else { g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, top + pad + lh / 2 + i * lh)); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = big ? 2.3 : 1.95; s.scale.set(k, k * c.height / W, 1); s.renderOrder = 10; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = big ? 2.2 : 1.7; s.center.set(.5, .08); s.scale.set(k, k * c.height / W, 1); s.renderOrder = 10; return s;
 }
 function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */
@@ -1425,7 +1437,7 @@ function buildSpots(L) {
     /* [T21b] 聲音小精靈：圓圓軟軟的小團子（淡色身體，沒有臉），會浮動；出現時彈出來，靠近會跳 */
     const pc = new THREE.Color(col).lerp(new THREE.Color(0xFFFFFF), .45), spr = new THREE.Group(); spr.position.y = 1.2; g.add(spr);
     /* [S77u] 聲音點造型：圓形徽章＋各聲音的圖案（與 Unity SoundIcons 同一批圖）；orb 仍是 .material.color 可調色的物件，收下時照舊染成金黃 */
-    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotBall(sp.type), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.5, 1.5, 1); orb.renderOrder = 8; spr.add(orb);
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotBall(sp.type), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.1, 1.1, 1); orb.renderOrder = 8; spr.add(orb);
     const trail = [0, 1].map(() => { const t = new THREE.Sprite(orb.material.clone()); t.renderOrder = 7; t.visible = false; g.add(t); return t; });   /* [S77w] 融球移動的拖尾小水球 */
     const dk = new THREE.MeshBasicMaterial({ color: 0x5A3E6B }), pk = new THREE.MeshBasicMaterial({ color: 0xFF9DB5, transparent: true, opacity: .75 });
     const eyes = new THREE.Group(); spr.add(eyes);   // 不畫臉（眼睛組留空，避免其他程式出錯）
@@ -1434,7 +1446,7 @@ function buildSpots(L) {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .1, 6, 1, true), bm(0, 0)); beam.visible = false; g.add(beam);   // 光柱取消（太生硬）；保留欄位避免其他程式出錯
     const ringMk = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: evTex('wave'), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; return m; };   /* [S86] 貼地的柔和波圈（淡黃白、有外暈），取代以前生硬的細環 */
     const ring = ringMk(); ring.position.y = .07; g.add(ring); const ring2 = ringMk(); ring2.position.y = .08; g.add(ring2);
-    let glow = null; try { glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('glow'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })); glow.scale.set(2.3, 2.3, 1); glow.renderOrder = 7; spr.add(glow); } catch (e) { glow = null; }   /* [S86] 球後面一層柔光暈（參考圖 1 的光暈感） */
+    let glow = null; try { glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('glow'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })); glow.scale.set(1.6, 1.6, 1); glow.renderOrder = 7; spr.add(glow); } catch (e) { glow = null; }   /* [S86] 球後面一層柔光暈（參考圖 1 的光暈感） */
     g.userData.spr = spr; g.userData.eyes = eyes;
     g.position.copy(U(x, 0, z)); g.visible = false; scene.add(g);
     SPOT.list.push({ sp, x, z, g, orb, trail, halo, beam, ring, ring2, glow, still: 0, got: !!SPOT.got[sp.id], born: performance.now(), life: spotLife(), clue: sp.clue || '' });
@@ -1629,7 +1641,7 @@ function birdFx(now) {
     const DK = k => k <= .35 ? 1.4 * k - 1.2143 * k * k : .3412 + .55 * (k - .35) - .3308 * (k - .35) * (k - .35);
     B.stars.forEach(s => { const u = s.userData, tt = ts - u.d, k = tt / u.life; if (k <= 0 || k >= 1) { s.visible = false; return; } s.visible = true;
       const r = u.r0 + u.sp * u.life * DK(k), up = .589 * tt * tt;
-      s.position.copy(fp).addScaledVector(right, Math.cos(u.a) * r).add(new THREE.Vector3(0, 2 + Math.sin(u.a) * r + up, 0)); s.scale.setScalar(Math.max(.01, u.sz * 2.7 * szAt(k))); s.material.rotation = u.rot0 + u.w * tt; s.material.opacity = k < .45 ? 1 : 1 - (k - .45) / .55; });
+      s.position.copy(fp).addScaledVector(right, Math.cos(u.a) * r).add(new THREE.Vector3(0, 2 + Math.sin(u.a) * r + up, 0)); s.scale.setScalar(Math.max(.01, u.sz * 1.8 * szAt(k))); s.material.rotation = u.rot0 + u.w * tt; s.material.opacity = k < .45 ? 1 : 1 - (k - .45) / .55; });
   }
   if (B.phase === 2 && t > 2.3) { B.phase = 3; B.flock.forEach((f, i) => { f.t0 = now + i * 300; f.sx = BIRD_HOME.x + f.side * 4; f.sz = BIRD_HOME.z - 1; f.ex = BIRD_HOME.x + f.side * 1.4; f.ez = BIRD_HOME.z - .6; const a = f.obj.userData.acts.clip; if (a) a.reset().play(); }); }
   if (B.phase === 3) {
@@ -1996,7 +2008,7 @@ function evFxFrame(now) {
         case 'fly': x += Math.cos(p.a + k * 1.2) * p.r; z += Math.sin(p.a + k * 1.2) * p.r; y += .8 + p.i * .18 + Math.sin(k * 3 + p.a) * .3; sc = p.s * 2 * 2.2; al = Math.sin(k * Math.PI) * (.55 + .45 * Math.sin(nowS * 9 + p.i * 1.7)); break;
         case 'ember': x += Math.cos(p.a) * p.r + Math.sin(k * 8 + p.i) * .2; z += Math.sin(p.a) * p.r; y += .4 + k * 3.2; sc = p.s * 2 * (1 - k * .7); al = k < .8 ? 1 : 1 - (k - .8) / .2; rot = k * 3.5; break;
       }
-      if (!p.role && e.kind !== 'ripple') sc *= 1.9;   /* [S86b] 事件本體圖案放大，遠看也看得到 */
+      if (!p.role && e.kind !== 'ripple') sc *= 1.05;   /* [S90] 特效圖案縮小（原 1.9 太大）*/ //   /* [S86b] 事件本體圖案放大，遠看也看得到 */
       if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
       p.sp.position.set(x, y, z); p.sp.scale.set(sc * (p.ax || 1), sc * (p.ay || 1), 1); p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
     }
@@ -2040,7 +2052,7 @@ function rxTag(lines, ok) {   /* 小提示牌：字會自動縮到放得下 */
   const x0 = (W - tw) / 2, bg = ok ? '#E3F9EC' : '#FFF1D6';
   g.fillStyle = 'rgba(42,26,68,.22)'; g.beginPath(); g.roundRect(x0, 10, tw, H, 34); g.fill(); g.fillStyle = bg; g.beginPath(); g.roundRect(x0, 4, tw, H, 34); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(42,26,68,.55)'; g.stroke();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2A1A44'; lines.forEach((l, i) => g.fillText(l, W / 2, 4 + 15 + lh / 2 + i * lh));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = 3.4; sp.scale.set(k, k * c.height / W, 1); sp.renderOrder = 10; return sp;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = 2.3; sp.scale.set(k, k * c.height / W, 1); sp.renderOrder = 10; return sp;
 }
 function rxSay(lines, wx, wz, ok) {
   const sp = rxTag(lines, ok); sp.position.set(wx, 3.2, -wz); scene.add(sp); const t0 = performance.now();
@@ -2124,7 +2136,7 @@ function guidePost(force) {
 }
 function guideSay(t) {
   const b = GD.gb; if (!b || b.say === t) return; b.say = t; if (b.tag) { b.obj.remove(b.tag); b.tag.material.map.dispose(); b.tag.material.dispose(); b.tag = null; }
-  if (t) { const ls = []; for (let i = 0; i < t.length && ls.length < 3; i += 9) ls.push(t.slice(i, i + 9)); const tg = nameTag(ls.join('\n'), '#FFF6BE', false); tg.position.set(0, CFG.blipBubbleY, 0); b.obj.add(tg); b.tag = tg; }
+  if (t) { const ls = bubLines(t, 10, 3); const tg = nameTag(ls.join('\n'), '#FFF6BE', false); tg.position.set(0, CFG.blipBubbleY, 0); b.obj.add(tg); b.tag = tg; }
 }
 function guideFrame(dt) {
   if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
@@ -2373,12 +2385,28 @@ async function actPoll() {
   if (ACT.busy || document.hidden || PAUSED || !due('ac', 400)) return; ACT.busy = true;
   try {
     const j = await api('/actors'), now = performance.now();
-    ((j && j.a) || []).forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
+    const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now;
+    const rows = rowsU.slice(); if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
+    rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
   ACT.busy = false;
+}
+/* [S90] 網頁自己的實驗一號（備援）：4 隻各自繞著「家」走走停停，欄位格式同 Unity /actors：[款式, id, x, y, z, 朝向度, 身高, 走路中] */
+const EXPL = { list: null, t: 0 };
+function expLocal(rows, now) {
+  if (!M.exp1 || !M.exp1.scene) return;
+  if (!EXPL.list) EXPL.list = [[-22.6, -69.5], [-31, -61], [-14, -77], [-27, -84]].map((h, i) => ({ id: 'w' + i, hx: h[0], hz: h[1], x: h[0], z: h[1], tx: h[0], tz: h[1], ry: Math.random() * 360, wait: i * 1.3, mv: 0 }));
+  const dt = EXPL.t ? Math.min(1, (now - EXPL.t) / 1000) : .4; EXPL.t = now;
+  EXPL.list.forEach(e => {
+    if (e.wait > 0) { e.wait -= dt; e.mv = 0; }
+    else { const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
+      if (d < .4) { e.wait = 2 + Math.random() * 5; e.mv = 0; const a = Math.random() * 6.283, r = 2 + Math.random() * 7; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; }
+      else { const st = Math.min(d, 1.5 * dt); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
+    rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]);
+  });
 }
 setInterval(actPoll, 400);
 /* [S77z16] 實驗一號跟著小鎮熱鬧度變心情（和 Unity Exp1Wander.TownReact 同規則）：
@@ -2423,7 +2451,7 @@ function blipBub() {
   if (say !== BLIP.say) {   // 說話泡泡：奶油底（Unity WorldTags Blip bubble），高 2.5 m
     BLIP.say = say; const u = BLIP.obj.userData;
     if (u.bub) { BLIP.obj.remove(u.bub); u.bub.material.map.dispose(); u.bub.material.dispose(); u.bub = null; }
-    if (say && !EMBED) { const ls = []; for (let i = 0; i < say.length && ls.length < CFG.bubbleLines; i += CFG.bubbleChars) ls.push(say.slice(i, i + CFG.bubbleChars)); const t = nameTag(ls.join('\n'), '#FFF6BE', true); t.position.set(0, CFG.blipBubbleY, 0); BLIP.obj.add(t); u.bub = t; }
+    if (say && !EMBED) { const ls = bubLines(say, CFG.bubbleChars, CFG.bubbleLines); const t = nameTag(ls.join('\n'), '#FFF6BE', true); t.position.set(0, CFG.blipBubbleY, 0); BLIP.obj.add(t); u.bub = t; }
   }
 }
 
@@ -2593,6 +2621,10 @@ function talkStart(id) {
 }
 function talkEnd(notify) { try { if (TK.on && TK.id === 'flower') window.__rowanHappy(); } catch (e) {} TK.on = false; shot = null; document.getElementById('dlg').hidden = true; post({ tunein: 'dlgClose' }); if (notify) post({ tunein: 'talkEnd', id: TK.id }); }
 function talkNext() { if (!TK.on) return; if (++TK.i >= TK.lines.length) talkEnd(true); else talkShow(); }
+/* [S90] 點 Blip 本人＝問路／聊天（取代手機畫面的 Blip 按鈕）：把 Blip 投影到螢幕，手指落在 64px 內就通知外層 */
+renderer.domElement.addEventListener('pointerdown', e => {
+  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) post({ tunein: 'blipTap' }); } catch (x) {}
+});
 document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventDefault(); talkNext(); });
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */
 function resetWorld() {

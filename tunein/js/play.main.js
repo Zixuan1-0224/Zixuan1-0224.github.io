@@ -1560,7 +1560,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=253&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=254&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1689,7 +1689,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const TN_MODE = { clock: 'tap', fire: 'tap', chick: 'tap', bell: 'tap', owl: 'follow', frog: 'follow', down4: 'follow', odd4: 'follow' }, TN_IV = { clock: .6, fire: .9, chick: .5, bell: 1 };
   const TN_PROBE = false;   /* [S84] 摸索收法先關閉（兩個操作並排讓人更不知道在幹嘛）；收集手法討論定案後再決定要不要用 */
   const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 6 次', follow: '讓滑桿跟上螢火蟲' };
-  const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在怦怦跳…', follow: '它飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
+  const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在噗通跳…', follow: '它飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
   const TN_HINT2 = { dial: '慢慢轉滑桿，找到清楚的位置', tap: '提示：跟著心跳的節拍點「點一下」', follow: '提示：滑桿要一直跟著它移動' };
   function tnKnown(k) { try { return !!JSON.parse(localStorage.getItem('tunein.known') || '{}')[k]; } catch (e) { return false; } }
   function tnLearn(k) { try { const m = JSON.parse(localStorage.getItem('tunein.known') || '{}'); m[k] = 1; localStorage.setItem('tunein.known', JSON.stringify(m)); } catch (e) {} }
@@ -2097,19 +2097,20 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (b) { b.style.top = Math.round(low) + 'px'; b.style.right = '12px'; }
     if (c && !c.hidden) { let t = low; const hr = vis($('#t3hud')); if (hr) t = Math.max(t, hr.bottom - wr.top + 8); c.style.top = Math.round(t) + 'px'; c.style.maxHeight = Math.max(120, Math.round(wr.height - t - 96)) + 'px'; c.style.overflowY = 'auto'; }
   }
+  /* [S90] 拿掉右上角黃色 Blip 按鈕：改成「直接點小鎮裡的 Blip」（3D 傳 blipTap 過來）；第一次進場提示一次 */
+  async function blipTap() {
+    if (!(U.m === 1 && S.started && !S.ended && NET.joined && !S.talkOn)) return;
+    try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {}
+    if (NET.blipVis && NET.blipVis === NET.pid) { bchatOpen(); return; }
+    if (GDE.on) { guideAsk(true); return; }
+    guideAsk(false);
+    if (NET.blipOn && Date.now() >= BC.cd) { BC.cd = Date.now() + 15000; try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} }
+  }
+  window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'blipTap') { try { blipTap(); } catch (x) {} } });
   function bcallUpdate() {
-    const w = $('#mapWrap'); if (!w) return; let b = $('#bcall'); const on = U.m === 1 && S.started && !S.ended && NET.joined && !S.talkOn;   /* [S88] 不再要求 Unity 的 Blip 在場：沒有 Unity 也能按，網頁自己放一隻 Blip 帶路 */
-    if (!b) { if (!on) return; b = document.createElement('button'); b.id = 'bcall'; b.type = 'button'; b.className = 'bcall'; b.setAttribute('aria-label', '叫 Blip 過來');
-      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><ellipse cx="15.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><circle cx="12" cy="16" r="5.6" fill="currentColor"/><circle cx="10" cy="15.4" r=".9" fill="#FCFCFC"/><circle cx="14" cy="15.4" r=".9" fill="#FCFCFC"/></svg><span>Blip</span>'; w.appendChild(b);
-      b.addEventListener('click', async () => {
-        try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {}
-        if (NET.blipVis && NET.blipVis === NET.pid) { bchatOpen(); return; }   /* Unity 的 Blip 已經在身邊 → 跟牠說話 */
-        if (GDE.on) { guideAsk(true); return; }   /* 正在帶路再按一次＝收起 */
-        guideAsk(false);
-        if (NET.blipOn && Date.now() >= BC.cd) { BC.cd = Date.now() + 15000; try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} }   /* Unity 開著也叫牠過來 */
-      });
-      try { if (!localStorage.getItem('ti_bcall')) { localStorage.setItem('ti_bcall', '1'); setTimeout(() => toast('不知道去哪？點 Blip', 'ok', 3600), 1200); } } catch (x) {} }
-    b.hidden = !on; b.classList.toggle('cd', false); b.classList.toggle('guiding', !!GDE.on); b.classList.toggle('here', !!(NET.blipVis && NET.blipVis === NET.pid));
+    const old = $('#bcall'); if (old) old.remove();
+    const on = U.m === 1 && S.started && !S.ended && NET.joined && !S.talkOn;
+    if (on) { try { if (!localStorage.getItem('ti_bcall2')) { localStorage.setItem('ti_bcall2', '1'); setTimeout(() => toast('迷路了？點一下小鎮裡的 Blip', 'ok', 3600), 1200); } } catch (x) {} }
     hudPlace();
   }
   setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);
@@ -2123,7 +2124,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function bchatKeep() { clearTimeout(BCH.to); BCH.to = setTimeout(bchatClose, 16000); }
   function bchatAsk(kind) { return new Promise(res => { const rid = ++BCH.rid; BCH.pend[rid] = res; try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'blipAsk', kind, rid }, '*'); } catch (x) {} setTimeout(() => { if (BCH.pend[rid]) { delete BCH.pend[rid]; res(null); } }, 1500); }); }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'blipAns') return; const f = BCH.pend[d.rid]; if (f) { delete BCH.pend[d.rid]; f(d); } });
-  async function bchatSend(kind, say, sid) { try { return await netPost('/blipchat', { pid: NET.pid, kind, say: (say || '').slice(0, 28), sid: sid || '' }); } catch (x) { return null; } }
+  async function bchatSend(kind, say, sid) { try { return await netPost('/blipchat', { pid: NET.pid, kind, say: (say || '').slice(0, 60), sid: sid || '' }); } catch (x) { return null; } }
   async function bchatPick(kind) {
     bchatKeep(); try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(15); } catch (x) {}
     if (kind === 'story') {

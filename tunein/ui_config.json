@@ -5,7 +5,7 @@
     "_說明": "小鎮手感與鏡頭（公尺／秒、度／秒、公尺）",
     "walkSpeed": 5.5, "backSpeed": 2.6, "turnDeg": 120,
     "camBack": 6.5, "camHeight": 3.5, "camLookAhead": 3.5,
-    "talkRange": 5, "blipR": 0.45, "nameTagY": 2.55, "blipBubbleY": 4.1, "bubbleChars": 10, "bubbleLines": 4
+    "talkRange": 5, "blipR": 0.45, "nameTagY": 2.55, "blipBubbleY": 4.1, "bubbleChars": 12, "bubbleLines": 4
   },
   "css": {
     "_說明": "網頁配色、字體、字級。key 就是 CSS 變數名稱，例如 --rose 粉、--ink 文字色",

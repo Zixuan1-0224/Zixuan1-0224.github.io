@@ -1,4 +1,4 @@
-@font-face{font-family:"jf-openhuninn";src:url("../fonts/jf-sub2.woff2?v=1") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"jf-openhuninn";src:url("../fonts/jf-sub3.woff2?v=1") format("woff2");font-weight:100 900;font-display:swap}
 body,#dlg,#load{font-family:"jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
 html,body{margin:0;height:100%;overflow:hidden;background:#BFE3FF;touch-action:none;-webkit-user-select:none;user-select:none}
 canvas{display:block;width:100%;height:100%}
