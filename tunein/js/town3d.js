@@ -1046,15 +1046,16 @@ function plantAnnounce(g, sz, p, col) {
     requestAnimationFrame(tick);
   })();
 }
-function nameTag(text, bg, big) {   // 和 Unity WorldTags 一致：淡色圓角底＋深紫字＋柔影；bg＝底色（Color 或 hex）
-  const lines = String(text).split('\n'), W = 360, lh = 54, H = lines.length * lh + 44, c = document.createElement('canvas'); c.width = W; c.height = H + 12; const g = c.getContext('2d');
+function nameTag(text, bg, big) {   // [S79] 名字牌：2 倍解析度、字更大更深、白色描邊，手機上不再糊
+  const lines = String(text).split('\n'), W = 480, lh = 80, H = lines.length * lh + 36, c = document.createElement('canvas'); c.width = W; c.height = H + 14; const g = c.getContext('2d');
   const col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString();
-  g.font = '700 34px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif'; const tw = Math.min(W - 24, Math.max(...lines.map(l => g.measureText(l).width)) + 60), x0 = (W - tw) / 2, r = Math.min(30, H / 2);
-  g.fillStyle = 'rgba(62,42,90,.28)'; g.beginPath(); g.roundRect(x0 + 3, 9, tw, H, r); g.fill();             // 柔影
-  g.fillStyle = css; g.globalAlpha = .97; g.beginPath(); g.roundRect(x0, 4, tw, H, r); g.fill(); g.globalAlpha = 1;   // 底
-  g.fillStyle = '#3E2A5A'; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => g.fillText(l, W / 2, 4 + 22 + lh / 2 + i * lh));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = (big ? 1.9 : 1.6) / W * (W); s.scale.set(k * (W / 360), k * (c.height / 360), 1); s.renderOrder = 10; return s;
+  g.font = '700 56px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif'; const tw = Math.min(W - 16, Math.max(...lines.map(l => g.measureText(l).width)) + 84), x0 = (W - tw) / 2, r = Math.min(40, H / 2);
+  g.fillStyle = 'rgba(42,26,68,.22)'; g.beginPath(); g.roundRect(x0, 10, tw, H, r); g.fill();             // 柔影
+  g.fillStyle = css; g.beginPath(); g.roundRect(x0, 4, tw, H, r); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(42,26,68,.55)'; g.stroke();   // 底＋細框
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,.9)'; g.fillStyle = '#2A1A44';
+  lines.forEach((l, i) => { const y = 4 + 18 + lh / 2 + i * lh; g.strokeText(l, W / 2, y); g.fillText(l, W / 2, y); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = big ? 2.3 : 1.95; s.scale.set(k, k * c.height / W, 1); s.renderOrder = 10; return s;
 }
 function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */

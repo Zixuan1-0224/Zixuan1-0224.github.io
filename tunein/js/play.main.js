@@ -101,6 +101,11 @@
   }
   /* [S77z20] 輸入法跳出來時畫面變矮，不要誤判成橫拿 */
   try { const kb = on => document.documentElement.classList.toggle('kb', on); addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) kb(true); }); addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; kb(!!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }, 120)); } catch (e) {}
+  function nbDlg(s) {   /* [S79] 對話只在逗號／句號後才換行：每個子句綁成一塊，數字加單位不拆開 */
+    s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const cl = s.match(/[^，、；：,;。！？!?…]+[，、；：,;。！？!?…]*/g) || [s];
+    return cl.map(x => '<span class="cl">' + e(x).replace(/(\d+)\s?(公尺|秒|個|次|步|聲|朵)/g, '<span class="nw">$1$2</span>') + '</span>').join('');
+  }
   function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
     const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
     const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
@@ -1420,7 +1425,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function placeHud() {
     const f = $('#uFrame'); { const rb0 = document.getElementById('runBtn'); if (rb0 && (!f || f.hidden || !document.body.classList.contains('ufull') || S.screen !== 'explore')) { rb0.hidden = true; if (CTL.run) { CTL.run = false; rb0.classList.remove('on'); rb0.setAttribute('aria-pressed', 'false'); } } }
     if (!f || f.hidden || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return;
-    const dots = document.getElementById('cdots'); if (dots) { dots.style.left = (r.left + r.width / 2) + 'px'; dots.style.top = (r.top + 24) + 'px'; dots.style.right = 'auto'; }
+    const dots = document.getElementById('cdots'); if (dots && !dots.hidden) { const dw = dots.offsetWidth || 120, dh = dots.offsetHeight || 20, chE = document.getElementById('chip'), chH = chE && chE.offsetHeight ? chE.offsetHeight : 34; dots.style.transform = 'none'; dots.style.left = Math.round(r.left + (r.width - dw) / 2) + 'px'; dots.style.top = Math.round(r.top + 8 + (chH - dh) / 2) + 'px'; dots.style.right = 'auto'; }
     { const IN = 12, T0 = r.top + 8, mn = document.getElementById('myName'), ch = document.getElementById('chip');   /* [P131] 畫面上緣同一列：名字（左）／進度點（中）／倒數（右），左右邊距統一 12px */
       if (mn && !mn.hidden) { mn.style.position = 'fixed'; mn.style.left = (r.left + IN) + 'px'; mn.style.top = T0 + 'px'; mn.style.right = 'auto'; mn.style.margin = '0'; mn.style.zIndex = 6; }
       if (ch) { ch.style.top = T0 + 'px'; ch.style.right = (innerWidth - r.right + IN) + 'px'; ch.style.left = 'auto'; } }
@@ -1431,7 +1436,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const rs = document.documentElement.style; rs.setProperty('--tkR', Math.round(innerWidth - r.right + 12) + 'px'); rs.setProperty('--tkT', Math.round(r.top + 8 + 32 + 8) + 'px'); } }   /* [S24] 位置存成 CSS 變數：任務列重畫時圖鑑鈕不會先跳回預設位置再跳回來 */   /* [S22] 圖鑑／好友鈕：右緣與倒數膠囊對齊（12px 內縮），在其正下方 8px */
     { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; { const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null; uq.style.top = ((dq && dq.top > r.top + 100 ? dq.top : r.bottom) - 44) + 'px'; } uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
-  setInterval(() => { try { cdRender(); placeHud(); } catch (e) {} }, 500);
+  /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
+  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['#toast', 90], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
+  function uiGuard() {
+    const items = []; UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { el.classList.remove('ovh'); if (el.hidden) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
+    items.sort((a, b) => b.p - a.p); const kept = [];
+    items.forEach(it => { const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) it.el.classList.add('ovh'); else kept.push(it); });
+  }
+  setInterval(() => { try { cdRender(); placeHud(); uiGuard(); } catch (e) {} }, 500);
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
   function resSync(rs) { S.rs = rs; let ch = false; rs.forEach(r => { if (r.done && MAIN.includes(r.id) && !S.woke[r.id]) { S.woke[r.id] = '聽到了'; ch = true; } }); if (ch) { try { renderGuide(); renderMap(); } catch (e) {} } }
   const NET = { on: false, api: '', pid: '', lastPoll: 0, lastPost: 0, px: -99, py: -99, joined: false, others: {} };
@@ -1517,7 +1529,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=240&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=241&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1739,7 +1751,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (TN.on || S.talkOn) return; const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
-    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nb(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
+    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nbDlg(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
     draw(); const k = $('#dlgOk'); if (k) k.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} if (i < pg.length - 1) { i++; draw(); } else closeSheet(); clearTimeout(tmA); });
     try { navigator.vibrate && navigator.vibrate(20); } catch (x) {}
   }
@@ -2182,9 +2194,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const d = e.data; if (!d || d.tunein !== 'dlgLine') return;
     const n = N[d.id] || {}, last = d.i >= d.n - 1, cls = n.cls || 'flower', own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
     S.talkOn = true;
-    const prog = d.n > 1 ? '<span class="dlg-n">' + (d.i + 1) + '／' + d.n + '</span>' : '';   /* [P44] 對話卡：說話的人、頁數文字、一個氣泡、一顆按鈕 */
+    const prog = d.n > 1 ? '<span class="dlg-dots" role="img" aria-label="第 ' + (d.i + 1) + ' 句，共 ' + d.n + ' 句">' + Array.from({ length: d.n }, (_, k) => '<i class="' + (k === d.i ? 'on' : k < d.i ? 'dn' : '') + '"></i>').join('') + '</span>' : '';   /* [P44] 對話卡：說話的人、頁數文字、一個氣泡、一顆按鈕 */
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><span class="ico">' + (n.icon ? icon(n.icon) : '') + '</span><b>' + escH(d.who) + '</b>' + prog + CLOSE + '</div>' +
-      '<div class="dlg-bub">' + nb(d.text) + '</div><button class="dlg-go" type="button" id="dlgNext">' + (last ? (own ? '開始教學' : '好，我去找') : '繼續') + '</button>' + (own && !last ? '<button class="btn-text dlg-skip" type="button" id="dlgSkip">跳過</button>' : '') + '</div>');
+      '<div class="dlg-bub">' + nbDlg(d.text) + '</div><button class="dlg-go" type="button" id="dlgNext">' + (last ? (own ? '開始教學' : '好，我去找') : '繼續') + '</button>' + (own && !last ? '<button class="btn-text dlg-skip" type="button" id="dlgSkip">跳過</button>' : '') + '</div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
     { const sk = $('#dlgSkip'); if (sk) sk.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (x) {} try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkStop' }, '*'); } catch (x) {} S.tutHi = true; S.talkOn = false; try { closeSheet(); } catch (x) {} try { sessSave(); } catch (x) {} try { tutTick(); } catch (x) {} }); }   /* [S48] 跳過世界觀：直接進教學 */
     try { ensureAudio(); typeBub(d.id); } catch (x) {}   /* [S62] 逐字＋配音 */

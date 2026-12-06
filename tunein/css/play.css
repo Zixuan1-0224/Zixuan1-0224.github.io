@@ -2515,3 +2515,31 @@ body.ufull #mapWrap .dpad{background:transparent !important;border:0 !important}
 body.tuning #chip,body.tuning .mychip,body.tuning #myName,body.tuning #runBtn,body.tuning .bcall,body.tuning #dockTip,body.tuning .sdx-co{visibility:hidden}
 :focus-visible{outline:3px solid #111;outline-offset:2px}
 body.ufull #mapWrap .dpad .dk{height:var(--dk-h) !important;min-height:var(--dk-h)}
+
+
+/* ═════ [S79] 對話卡可讀性、名字牌以外的 UI 重疊：頁數改圓點、跳過移到繼續旁、一個出口、柔影；說話鈕去尾巴；被裁判藏起的元件 ═════ */
+.ovh{visibility:hidden !important;pointer-events:none !important}
+.dlg-bub .cl{display:inline-block;text-align:left}
+.dlg-dots{margin-left:auto;display:flex;align-items:center;gap:5px}
+.dlg-dots i{width:7px;height:7px;border-radius:50%;background:rgba(17,17,17,.22);transition:width .2s ease,background-color .2s ease}
+.dlg-dots i.dn{background:rgba(17,17,17,.5)}
+.dlg-dots i.on{width:18px;border-radius:99px;background:#111}
+@media (orientation:portrait) and (max-width:600px){
+  #sheet.dlgmode #sheetBody{border:0;border-radius:28px 28px 24px 24px;box-shadow:0 10px 36px rgba(17,17,17,.22),0 2px 8px rgba(17,17,17,.1) !important;padding:16px 16px 14px}
+  .dlg{grid-template-columns:auto 1fr;gap:12px}
+  .dlg-who,.dlg-bub,.dlg-pg{grid-column:1/-1}
+  .dlg-who{gap:10px}
+  .dlg-who .ico{width:40px;height:40px}.dlg-who .ico svg{width:24px;height:24px}
+  .dlg-who b{font-size:19px;font-weight:700}
+  .dlg-who .icon-btn{position:relative;width:44px;height:44px;margin:-6px -8px -6px 4px;background:transparent;border:0;box-shadow:none}
+  .dlg-bub{background:#FBF8F1;box-shadow:none;border-radius:18px;padding:14px 16px;font-size:20px;line-height:1.7;font-weight:500;color:#111;min-height:calc(3.4em + 28px) !important;align-items:flex-start}
+  .dlg-go{grid-column:1/-1;grid-row:4;min-height:54px;font-weight:700}
+  .dlg-skip{grid-column:1;grid-row:4;margin:0;align-self:center}
+  .dlg:has(.dlg-skip) .dlg-go{grid-column:2}
+  .dlg:has(.dlg-skip) .dlg-who .icon-btn{display:none}
+  #t3talk.t3card{min-height:56px;gap:10px;padding:6px 16px 6px 6px}
+  #t3talk.t3card::after{display:none}
+  #t3talk .tk-tx{gap:4px}
+  #t3talk .tk-tx b{font-size:17px;line-height:1.2}
+  #t3talk .tk-tx small{font-size:14px;line-height:1.2;opacity:1;color:#5A5560}
+}
