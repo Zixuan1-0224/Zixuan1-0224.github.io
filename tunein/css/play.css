@@ -2634,3 +2634,13 @@ body{background-image:radial-gradient(90% 38% at 0% 0%,rgba(240,181,181,.30),tra
 .lischip b,.sdx-gp b{font-weight:700}
 .sdx-tn .tn-sub{font-size:14px !important;line-height:1.4 !important;color:#5A5560 !important}
 .sdx-tn .sdx-tn-t{font-size:17px;line-height:1.35;font-weight:700}
+
+/* ═════ [S89b] 收聲音畫面整併：消除「探測器卡片」疊到底部按鈕（跑版）、去掉重複資訊 ═════
+   重複：lSub（走到花旁邊…）和 Blip 台詞 tsay 講同一件事 → 只留 lSub；除錯字 mtdbg 不給玩家看；
+   卡片高度跟螢幕走（小螢幕自動縮），開始／暫停搜尋縮成一顆小膠囊，不再和底部主按鈕重疊 */
+#s-listen .tstage .tsay,#s-listen #mtdbg{display:none !important}
+#s-listen #lRes{flex:0 1 auto;min-height:0}
+#s-listen .tstage{padding:8px 0 6px;margin:0 auto 6px;width:min(260px,100%)}
+#s-listen .tstage .tblip2,#s-listen #tuner .tstage .tblip2{height:clamp(52px,9.5dvh,92px)}
+#s-listen #mtPause{min-height:40px !important;margin-top:6px !important;padding:0 22px;font-size:15px !important;border-radius:20px}
+#s-listen .lcenter{padding-bottom:6px !important}

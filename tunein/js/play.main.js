@@ -2745,7 +2745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   $('#pEnd').addEventListener('click', openSettle);
   $('#pPpl').addEventListener('click', function () { S.players = S.players > 1 ? 1 : 3; this.textContent = '模擬人數：' + (S.players > 1 ? '有人一起' : '一個人'); toast(S.players > 1 ? '奶奶要等小葵 Ping 一起疊。' : '一個人也能叫醒奶奶。'); });
   $('#pEm').addEventListener('click', () => { EM.forEach(e => { e.until = 0; }); emTick(); toast('發聲點換了一輪。'); });
-  $('#btnMain').addEventListener('click', () => { ensureAudio(); if (S.screen === 'cards') { if (!S.cards.length) { show('explore'); return; } openSheet('<div class="sh-h"><span></span><div><h2>帶回家聽</h2></div>' + CLOSE + '</div><p>結束後會給你連結，可帶回家聽</p>'); return; } if (S.cards.length >= POCKET) { toast('口袋滿了（' + POCKET + ' 顆）。先去種下一顆，再回來聽。', 'warn', 4000); return; } openCollect(); });
+  $('#btnMain').addEventListener('click', () => { ensureAudio(); if (S.screen === 'cards') { if (!S.cards.length) { show('explore'); return; } openSheet('<div class="sh-h"><span></span><div><h2>帶回家聽</h2></div>' + CLOSE + '</div><p>結束後會給你連結，可帶回家聽</p>'); return; } if (S.cards.length >= POCKET) { toast('口袋滿了（' + POCKET + ' 顆）。先去種下一顆，再回來聽。', 'warn', 4000); return; } openListen(); });   /* [S89] 舊 listen.html 已刪，改走站內收聲音 */
   $('#btnCards').addEventListener('click', () => show('cards'));
   $('#btnBack').addEventListener('click', () => show('explore'));
   $('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) closeSheet(); });
