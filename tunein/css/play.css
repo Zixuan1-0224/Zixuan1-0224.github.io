@@ -2602,3 +2602,8 @@ body{background-image:radial-gradient(90% 38% at 0% 0%,rgba(240,181,181,.30),tra
 .dlg,.sdx-dlg{max-width:min(24em,calc(100vw - 32px))}
 .sdx-res .rs-s,.rs-st .rs-s{stroke:#EDE6F2;fill:#EDE6F2;stroke-width:3.4;stroke-linejoin:round;stroke-linecap:round;paint-order:stroke}
 .sdx-res .rs-s.on,.rs-st .rs-s.on{fill:#FDDB88;stroke:#FDDB88}
+
+/* [S87] 種子盤預告＋種下後的小鎮反應 */
+#seedTray .sdx-env{margin:0;padding:6px 12px;border-radius:12px;font-size:14px;font-weight:700;line-height:1.35;color:#1F1F1F;background:#fff;text-align:center;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
+#seedTray .sdx-env.ok{background:#DDF6E8}#seedTray .sdx-env.no{background:#FFE9C7}
+.sdx-pf .pf-r{margin:6px 0 0;padding:6px 10px;border-radius:10px;font-size:14px;font-weight:700;line-height:1.35;background:#fff;word-break:keep-all;overflow-wrap:anywhere}.sdx-pf .pf-r.ok{background:#DDF6E8}.sdx-pf .pf-r.no{background:#FFE9C7}

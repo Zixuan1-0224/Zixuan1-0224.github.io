@@ -2006,16 +2006,91 @@ function evFxFrame(now) {
 /* [S77] 測試：town3d.html?fx=1 → 上方一排按鈕，點一下就在前方 5 公尺放該種特效 */
 window.__evfx = k => { try { const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); evFx(k, me.x + f.x * 5, me.z - f.z * 5); } catch (e) { console.warn(e); } };
 try { if (/[?&]fx=1/.test(location.search)) { const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgba(252,252,252,.9)'; [['ring', '鐘／風鈴'], ['bubble', '水滴／青蛙'], ['heart', '小雞'], ['morse', '蘑菇電報'], ['leaf', '風'], ['fly', '貓頭鷹／蟋蟀'], ['ember', '土裡悄悄話'], ['ripple', '鯨歌'], ['appear', '聲音點出現']].forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'font:700 15px sans-serif;padding:10px 12px;border:2px solid #1F1F1F;border-radius:999px;background:#FDDB88;color:#1F1F1F'; b.onclick = () => window.__evfx(k); bar.appendChild(b); }); addEventListener('DOMContentLoaded', () => document.body.appendChild(bar)); if (document.body) document.body.appendChild(bar); } } catch (e) {}
+
+/* ═════════ [S87] 種下聲音花 → 小鎮立刻看得到反應：聲音粒子從花飛向目標（山／河／小雞／蘑菇），目標做出反應；附近沒有目標就明講原因與方向 ═════════
+   和 Unity TownReactions.EnvEvents 同規則（魚 12 m、山邊 25 m、小雞 60 m、蘑菇 40 m）。種之前也能預告：選了種子後，這裡種會不會有反應（envhint 傳給手機的種子盤） */
+const RX = { sel: '', key: '', tk: 0 };
+function rxCat(tr) {
+  tr = String(tr || '');
+  if (/蘑菇小電報|爬樓梯|時鐘/.test(tr)) return 'mush';
+  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) return 'fish';
+  if (/鳥|雨/.test(tr)) return null;
+  if (/小雞|降頻啾聲|啾/.test(tr)) return 'chick';
+  if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音/.test(tr)) return 'mtn';
+  return null;
+}
+const RX_RANGE = { mtn: 25, fish: 12, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '河邊', chick: '小雞', mush: '蘑菇' };
+function rxFind(cat, x, z) {   /* x,z＝Unity 座標；回傳依距離排序的目標 */
+  const items = [];
+  if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r) }); });
+  else if (cat === 'fish') { if (WATER.on && WATER.river && WATER.river.length > 1) { const R = WATER.river; let bd = 1e9, bx = 0, bz = 0; for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; bx = cx; bz = cz; } } items.push({ x: bx, z: bz, d: bd }); } }
+  else if (cat === 'chick') { ACT.map.forEach(o => { if (o.k === 'chick' || o.k === 'rooster') { const px = o.g.position.x, pz = -o.g.position.z; items.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z) }); } }); if (!items.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') items.push({ x: t[1], z: t[3], d: Math.hypot(t[1] - x, t[3] - z) }); }); }
+  else if (cat === 'mush') MUSH.items.forEach(a => { if (a.hide) return; const st = MUSH.act.get(a), px = st ? st.x : a.t[1], pz = st ? st.z : a.t[3]; items.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z), a }); });
+  items.sort((p, q) => p.d - q.d); const R0 = RX_RANGE[cat] || 0;
+  return { cat, items, inr: items.filter(o => o.d <= R0), near: items[0] || null };
+}
+function rxArrow(dx, dzU) {   /* 目標相對「鏡頭朝向」的箭頭 */
+  const f = new THREE.Vector3(); cam.getWorldDirection(f); const tx = dx, tz = -dzU, a = Math.atan2(f.x * tz - f.z * tx, f.x * tx + f.z * tz), i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+  return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][i];
+}
+function rxTag(lines, ok) {   /* 小提示牌：字會自動縮到放得下 */
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 640, lh = 64; let fs = 46; const font = n => '700 ' + n + 'px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+  g.font = font(fs); let mw = Math.max(...lines.map(l => g.measureText(l).width)); if (mw > W - 90) { fs = Math.max(26, Math.floor(fs * (W - 90) / mw)); g.font = font(fs); mw = Math.max(...lines.map(l => g.measureText(l).width)); }
+  const tw = Math.min(W - 16, mw + 80), H = lines.length * lh + 30; c.width = W; c.height = H + 14; g.font = font(fs);
+  const x0 = (W - tw) / 2, bg = ok ? '#E3F9EC' : '#FFF1D6';
+  g.fillStyle = 'rgba(42,26,68,.22)'; g.beginPath(); g.roundRect(x0, 10, tw, H, 34); g.fill(); g.fillStyle = bg; g.beginPath(); g.roundRect(x0, 4, tw, H, 34); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(42,26,68,.55)'; g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2A1A44'; lines.forEach((l, i) => g.fillText(l, W / 2, 4 + 15 + lh / 2 + i * lh));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = 3.4; sp.scale.set(k, k * c.height / W, 1); sp.renderOrder = 10; return sp;
+}
+function rxSay(lines, wx, wz, ok) {
+  const sp = rxTag(lines, ok); sp.position.set(wx, 3.2, -wz); scene.add(sp); const t0 = performance.now();
+  (function tick() { const a = (performance.now() - t0) / 1000; if (a >= 4.6) { scene.remove(sp); try { sp.material.map.dispose(); sp.material.dispose(); } catch (e) {} return; } sp.position.y = 3.2 + Math.min(a, 1.2) * .45; sp.material.opacity = a < .2 ? a / .2 : a > 4 ? (4.6 - a) / .6 : 1; requestAnimationFrame(tick); })();
+}
+function rxBeam(wx, wz, tx, tz, d0, cat) {   /* 聲音粒子從花飛向目標，到了目標那邊再放該事件的特效 */
+  const col = { mtn: 1, fish: 1, chick: 0, mush: 2 }[cat] || 0, ps = [], N = 8;
+  for (let i = 0; i < N; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + ((i + col) % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 9; sp.visible = false; scene.add(sp); ps.push(sp); }
+  const t0 = performance.now() / 1000 + (d0 || 0), A = new THREE.Vector3(wx, 1.5, -wz), B = new THREE.Vector3(tx, 1.4, -tz), dist = A.distanceTo(B), arc = Math.min(6, 1.2 + dist * .14), dur = Math.max(.9, Math.min(1.9, dist / 13)); let hit = false;
+  (function tick() {
+    const t = performance.now() / 1000 - t0;
+    ps.forEach((sp, i) => { const k = (t - i * .07) / dur; if (k >= 1 || k <= 0) { sp.visible = false; return; } sp.visible = true; const e = k * k * (3 - 2 * k); sp.position.set(A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e + Math.sin(e * Math.PI) * arc, A.z + (B.z - A.z) * e); const s = .75 * (1 - .35 * k); sp.scale.set(s, s, 1); sp.material.opacity = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1; sp.material.rotation = k * 5; });
+    if (!hit && t > dur * .85) { hit = true; try { evFx({ mtn: 'ring', fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz); } catch (e) {} }
+    if (t < dur + N * .07 + .1) requestAnimationFrame(tick); else ps.forEach(sp => { scene.remove(sp); sp.material.dispose(); });
+  })();
+}
+function mushLure(items, wx, wz) {   /* 蘑菇跳著圍到花旁邊，約 4 秒後走回原位（Unity 有在跑時以 Unity 為準） */
+  const now = performance.now();
+  items.forEach((a, i) => { let st = MUSH.act.get(a); if (!st) { st = { x: a.t[1], y: a.t[2], z: a.t[3], ry: a.t[4], seen: now }; MUSH.act.set(a, st); } const an = i / Math.max(1, items.length) * 6.283 + .6; st.lure = { until: now + 4200, tx: wx + Math.cos(an) * 2.3, tz: wz + Math.sin(an) * 2.3, i }; });
+}
+const RX_OKTXT = { mtn: '山在回應你', fish: '魚聽到了！', chick: '小雞聽到了！', mush: '蘑菇收到電報了！' }, RX_NOTXT = { mtn: '山太遠了…', fish: '這裡沒有水…', chick: '這附近沒有小雞…', mush: '蘑菇太遠了…' }, RX_NAME = { mtn: '最近的山', fish: '最近的河', chick: '最近的小雞', mush: '最近的蘑菇' };
+function townReact(cat, wx, wz, mine) {
+  const R = rxFind(cat, wx, wz), near = me && Math.hypot(wx - me.x, wz - me.z) < 45; if (!mine && !near) return;
+  const ok = R.inr.length > 0; let lines;
+  if (ok) {
+    const T = R.inr.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3); lines = [RX_OKTXT[cat]];
+    if (cat === 'fish') cueFireAt(wx, wz, 12); else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
+    T.forEach((o, i) => rxBeam(wx, wz, o.x, o.z, i * .15, cat));
+  } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
+  if (mine || ok) rxSay(lines, wx, wz, ok);
+  if (mine) post({ tunein: 'react', cat, ok, text: lines.join('，') });
+}
+function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會怎樣 */
+  const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
+  if (sk === 'bird') return { ok: 1, text: '小鳥會飛來停一下' }; if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
+  if (!cat) return { ok: 1, text: '種哪裡都行，會冒出這個聲音的小特效、加進合奏' };
+  if (!me) return null; const R = rxFind(cat, me.x, me.z);
+  if (R.inr.length) return { ok: 1, text: '這裡種會有反應：' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
+  const n = R.near; return { ok: 0, text: '這裡種沒有反應（' + ({ mtn: '離山太遠', fish: '離河太遠', chick: '附近沒有小雞', mush: '離蘑菇太遠' }[cat]) + '）' + (n ? '，' + RX_NAME[cat] + '在 ' + rxArrow(n.x - me.x, n.z - me.z) + ' ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺' : '') };
+}
+setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text }); } } catch (e) {} }, 600);
 function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
   lastN = list.length;
   list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger();
     /* [S61] 水聲（水滴／冒泡泡／青蛙／水草…）種在河邊 12 公尺內 → 魚跳；種在別處沒反應（Unity 同規則） */
-    if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); cueFireAt(wx, wz, 12); } catch (e) {} }
     /* [S77] 風／鐘／雲朵／鯨歌 種在山邊 → 山唱歌（小雞、蘑菇電報由 Unity 帶著跑，網頁靠 /actors 同步看到） */
     try { const ek = evKind(tr); if (ek) { const [wx, wz] = mapToWorld(p.x, p.y); evFx(ek, wx, wz); } } catch (e) {}   /* [S77] 每種事件自己的特效 */
-    if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音/.test(tr)) { try { const [wx, wz] = mapToWorld(p.x, p.y); mountainSing(wx, wz); } catch (e) {} } });
+    try { const rc = rxCat(tr); if (rc) { const [wx, wz] = mapToWorld(p.x, p.y); townReact(rc, wx, wz, p.pid === PID); } } catch (e) { console.warn(e); } });   /* [S87] 魚／山／小雞／蘑菇的反應都走這裡：有飛向目標的粒子＋提示牌；沒目標就說明原因 */
 }
 
 /* ═════════ [T14] 我的 Ping、其他玩家 ═════════ */
@@ -2189,6 +2264,7 @@ function mushRow(r, now) {
 function mushFrame(dt, now) {
   if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 10), d = MUSH.tmpD, mm = MUSH.tmpM;
   MUSH.act.forEach((st, a) => {
+    if (st.lure) { const L = st.lure; if (now < L.until) { st.tx = L.tx; st.tz = L.tz; st.ty = a.t[2] + .28 * Math.abs(Math.sin(now / 170 + L.i * 1.3)); st.tr = Math.atan2(L.tx - st.x, L.tz - st.z) * 180 / Math.PI; st.seen = now; } else st.lure = null; }   /* [S87] 種蘑菇電報：圍到花旁邊跳 */
     const lost = now - st.seen > 1500, tx = lost ? a.t[1] : st.tx, ty = lost ? a.t[2] : st.ty, tz = lost ? a.t[3] : st.tz;
     let dr = (lost ? a.t[4] : st.tr) - st.ry; dr = ((dr + 540) % 360) - 180;
     st.x += (tx - st.x) * k; st.y += (ty - st.y) * k; st.z += (tz - st.z) * k; st.ry += dr * k;
@@ -2387,7 +2463,7 @@ const OWNER_INTRO = [
 ];
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0 };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0 }; });
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0 }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
 function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
   const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
   const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
@@ -2569,6 +2645,17 @@ function frame(now) {
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 
+
+/* [S87] 種花卡一下的原因：第一次出某種特效時，才現場逐像素畫貼圖＋上傳顯卡（手機上一次要幾百毫秒）。改成進小鎮後在空檔一張一張先畫好，再把種花用的材質先編譯 */
+function evWarm() {
+  const names = ['bx0', 'glow', 'wave', 'bs0', 'bs1', 'bs2', 'sp0', 'sp1', 'sp2', 'dt0', 'dt1', 'dt2', 'gw0', 'gw1', 'gw2', 'rs', 'note0', 'note1', 'note2', 'heart', 'bubble', 'pi0', 'pi1', 'pi2', 'f5P', 'f5Y', 'clY', 'clL', 'cmY', 'cmP', 'cmM', 'ptY', 'ptP', 'ptL', 'bx2'];
+  let i = 0; const gap = EMBED ? 140 : 70;
+  const step = () => {
+    if (i < names.length) { try { const t = evTex(names[i]); try { renderer.initTexture(t); } catch (e) {} } catch (e) {} i++; setTimeout(step, gap); return; }
+    try { const fp = flowerShared(1.6), mm = mat(new THREE.Color('#FFB5C1'), { vertexColors: true, side: THREE.DoubleSide }), dm = new THREE.Mesh(fp.bell, mm); dm.position.y = -300; scene.add(dm); renderer.compile(scene, cam); scene.remove(dm); mm.dispose(); } catch (e) {}
+  };
+  setTimeout(step, 2500);
+}
 async function boot() {
   const lt = document.getElementById('lt');
   const T0 = performance.now(), prof = new URLSearchParams(location.search).get('prof') === '1', mark = s => { if (prof) console.log('PROF ' + s + ' ' + Math.round(performance.now() - T0)); };
@@ -2588,7 +2675,7 @@ async function boot() {
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
-  READY_AT = 8; requestAnimationFrame(frame); mark('ready'); loadLate();
-  if (DEBUG) { window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
+  READY_AT = 8; requestAnimationFrame(frame); mark('ready'); loadLate(); try { evWarm(); } catch (e) {}
+  if (DEBUG) { window.__rx = { townReact, rxFind, rxEnvHint, rxCat, RX, mushLure }; window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
 }
 boot();

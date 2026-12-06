@@ -1378,6 +1378,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   var STOK = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風', bell: '鐘聲', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', down4: '慢慢鯨歌', down5: '放慢雨滴', odd1: '咕嚕嚕', odd2: '沙沙掃過', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
   var SNAME = { bird: '樹梢的鳥', chime: '花瓣共鳴', clock: '蘑菇小電報', chick: '小雞敲門', rain: '雨', drop: '波波聲', frog: '水草呼吸', cricket: '草叢蟲鳴', fire: '土裡悄悄話', owl: '大樹伸懶腰', sea: '海浪', wind: '樹葉的風', bell: '雲朵的重量', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', odd1: '咕嚕嚕', odd2: '沙沙掃過', down4: '慢慢鯨歌', down5: '放慢雨滴', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
   const TR = { sel: -1, h: '', open: false };
+  const ENVH = { k: '', ok: 1, text: '', t: 0 }, RXN = { text: '', ok: 1, t: 0 };   /* [S87] 小鎮回報：選了種子的預告、種下後的反應 */
   function seedsGet() { try { return JSON.parse(localStorage.getItem('tunein.seeds') || '[]'); } catch (e) { return []; } }
   function seedsSet(a) { try { localStorage.setItem('tunein.seeds', JSON.stringify(a)); } catch (e) {} }
   function seedDot(k) { return '<i class="sdx-dot" style="background:hsl(' + (SKEY.indexOf(k) * 47 % 360) + ' 75% 78%)"></i>'; }
@@ -1391,7 +1392,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     el.classList.toggle('open', !!TR.open);
     if (!TR.open) { const h0 = '<button type="button" class="sdx-go big' + (sd.length ? '' : ' empty') + '" data-open="1" aria-label="種花，口袋裡有 ' + sd.length + ' 個聲音"><span class="dl-t"><svg class="dl-i" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5.8" r="3"/><circle cx="18" cy="10.3" r="3"/><circle cx="15.7" cy="17.3" r="3"/><circle cx="8.3" cy="17.3" r="3"/><circle cx="6" cy="10.3" r="3"/></g><circle cx="12" cy="12" r="2.4" fill="#FFF9F3"/></svg>種花</span>' + (sd.length ? '<b class="dl-n" aria-hidden="true">' + sd.length + '</b>' : '') + '</button>'; if (TR.h !== h0) { TR.h = h0; el.innerHTML = h0; } el.hidden = false; return; }
     const k0 = TR.sel >= 0 && sd[TR.sel] ? sd[TR.sel].k : '', rb = (S.rs || []).filter(r => k0 && r.met && !r.done && (r.want || []).includes(k0) && !(r.got || []).includes(k0)).map(r => '<button type="button" class="sdx-go res" data-at="resident" data-res="' + r.id + '">給' + r.name + '</button>').join('');
-    const h = '<div class="sdx-hd"><b>種在小鎮</b><span>' + (TR.sel >= 0 ? '選好了，種下去' : '選一顆聲音') + '</span></div><div class="sdx-seeds">' + sd.map((s, i) => '<button type="button" class="sdx-seed" data-i="' + i + '" aria-pressed="' + (TR.sel === i) + '">' + seedDot(s.k) + SNAME[s.k] + '</button>').join('') + '</div><div class="sdx-acts"><button type="button" class="sdx-go main" data-at="ground"' + (TR.sel >= 0 ? '' : ' disabled') + '>種在這裡</button>' + rb + '<button type="button" class="sdx-go ghost" data-open="1">收起</button></div>';
+    const eh = (TR.sel >= 0 && ENVH.k === k0 && Date.now() - ENVH.t < 6000) ? '<p class="sdx-env ' + (ENVH.ok ? 'ok' : 'no') + '" role="status">' + ENVH.text + '</p>' : '', h = '<div class="sdx-hd"><b>種在小鎮</b><span>' + (TR.sel >= 0 ? '選好了，種下去' : '選一顆聲音') + '</span></div>' + eh + '<div class="sdx-seeds">' + sd.map((s, i) => '<button type="button" class="sdx-seed" data-i="' + i + '" aria-pressed="' + (TR.sel === i) + '">' + seedDot(s.k) + SNAME[s.k] + '</button>').join('') + '</div><div class="sdx-acts"><button type="button" class="sdx-go main" data-at="ground"' + (TR.sel >= 0 ? '' : ' disabled') + '>種在這裡</button>' + rb + '<button type="button" class="sdx-go ghost" data-open="1">收起</button></div>';
     if (TR.h !== h) { TR.h = h; el.innerHTML = h; }
     el.hidden = false;
   }
@@ -1403,12 +1404,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!PLF.el) { PLF.el = document.createElement('div'); PLF.el.className = 'sdx-pf'; PLF.el.setAttribute('role', 'status'); document.body.appendChild(PLF.el); }
     let dots = ''; for (let i = 0; i < 12; i++) dots += '<i class="' + (i < PLF.before ? 'on' : i < now ? 'on new' : '') + '"></i>';
     const sp0 = PLF.sp, nl = sp0 && (sp0.bub || sp0.egg) ? '<p class="pf-n"><b>' + (sp0.npc || 'Blip') + '</b>：「' + (() => { let t = String(sp0.bub || sp0.egg).split(/[。！？]/)[0]; if (t.length > 16) t = t.split(/[，、：]/)[0]; return t.slice(0, 18); })() + '」</p>' : '';   /* [S77z19] 種下後，對應的 NPC／Blip 隔空回你一句（不用跑去找他們） */
-    PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>多了一個聲部' : '小鎮已經有這種聲音了<br>換一種，合奏更豐富') + '</p>' + nl;
+    PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>多了一個聲部' : '小鎮已經有這種聲音了<br>換一種，合奏更豐富') + '</p>' + ((RXN.text && Date.now() - RXN.t < 9000) ? '<p class="pf-r ' + (RXN.ok ? 'ok' : 'no') + '">小鎮反應：' + RXN.text + '</p>' : '') + nl;
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.bottom = 'auto'; PLF.el.style.top = (r.top + 96) + 'px'; }   /* [S64] 放在 3D 畫面「下面」：小鳥／星星等事件在畫面裡演，不被種下卡遮住 */
     PLF.el.classList.remove('in'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
     setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2800) PLF.el.hidden = true; }, 3200);
   }
+  window.addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'envhint') { ENVH.k = d.k; ENVH.ok = d.ok; ENVH.text = String(d.text || ''); ENVH.t = Date.now(); try { trayRender(); } catch (x) {} } else if (d.tunein === 'react') { RXN.text = String(d.text || ''); RXN.ok = d.ok; RXN.t = Date.now(); } });
   async function trayClick(e) {
     const sb = e.target.closest('.sdx-seed'), gb = e.target.closest('.sdx-go'); const sd = seedsGet();
     if (gb && gb.hasAttribute('data-open')) { if (!sd.length) { toast('口袋空的，先去找聲音'); return; } TR.open = !TR.open; TR.sel = TR.open ? 0 : -1; trayRender(); return; }
@@ -1423,7 +1425,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   setInterval(() => { try { trayRender(); } catch (e) {} }, 1500);
   let CTXK = '';
-  function ctxSend() { try { const o = { tunein: 'ctx', seeds: seedsGet().length, pl: (S.planted || []).length, tut: S.tutDone ? 0 : 1, ow: (!S.tutDone && !S.tutHi) ? 1 : 0 }, k = JSON.stringify(o); if (k !== CTXK) { CTXK = k; toTown(o); } } catch (e) {} }
+  function ctxSend() { try { const o = { tunein: 'ctx', seeds: seedsGet().length, pl: (S.planted || []).length, tut: S.tutDone ? 0 : 1, ow: (!S.tutDone && !S.tutHi) ? 1 : 0, sel: (TR.open && TR.sel >= 0 && seedsGet()[TR.sel]) ? seedsGet()[TR.sel].k : '' }, k = JSON.stringify(o); if (k !== CTXK) { CTXK = k; toTown(o); } } catch (e) {} }
   setInterval(ctxSend, 1200);   /* [S15] 把「口袋有幾顆種子、種過幾朵」告訴小鎮，居民才知道要提示什麼 */
   /* [P93] 個人收集進度小圓點：4～5 顆（大螢幕仍是 8 種合奏）。已收集＝不同聲音種類數；固定位置不推擠版面；小鳥事件／非探索畫面隱藏；新回合 reset() 清空 S.cards 自然歸零 */
   /* [S1] 個人目標 4 顆（決定 3A）。已收集種類改成累計（種下去口袋變少也不退），換輪／reset 清空 */
@@ -1558,7 +1560,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=251&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=252&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
