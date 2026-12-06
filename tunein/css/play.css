@@ -51,11 +51,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
    One main button per screen, fixed at the bottom, 56px high. No borders, soft shadows. */
 @font-face { font-family: "gs-round"; src: url("../fonts/gs-R.woff2?v=1") format("woff2"); font-weight: 100 500; font-display: swap; }
 @font-face { font-family: "gs-round"; src: url("../fonts/gs-M.woff2?v=1") format("woff2"); font-weight:500 900; font-display: swap; }   /* [P130] 源泉圓體 TW（OFL）：繁體完整、有中／粗兩種字重，取代單一字重的粉圓當內文 */
+@font-face { font-family: "jf-full"; src: url("../fonts/jf-openhuninn.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }   /* [S89] 完整版粉圓（1.2 萬字，含「璇」）：瘦身版沒有的字才會用到，所以只在需要時才下載 */
 @font-face { font-family: "jf-openhuninn"; src: url("../fonts/jf-sub3.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }   /* 粉圓體 jf open 粉圓（OFL 開源授權） */
 :root {
-  --font-num: "gs-round", "jf-openhuninn", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  --font-display: "gs-round", "Zen Maru Gothic", "jf-openhuninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-body: "gs-round", "Zen Maru Gothic", "jf-openhuninn", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-num: "gs-round", "jf-openhuninn", "jf-full", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-display: "gs-round", "Zen Maru Gothic", "jf-openhuninn", "jf-full", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-body: "gs-round", "Zen Maru Gothic", "jf-openhuninn", "jf-full", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --ink: #111111;   /* 深紫：文字用，和 Soft Lilac 同色相，對比約 12:1 */
   --rose: #F0B5B5; --lilac: #C0C7FB; --blue: #C0C7FB; --lemon: #FFDBDB;   /* 配色：Raspberry Rose / Soft Lilac / Blueberry Milk / Lemon Cream */
   --paper: #F7F5F2;

@@ -45,7 +45,7 @@ const CFG = {
   bubbleLines: 4         // Blip 泡泡最多幾行
 };
 try { const x = new XMLHttpRequest(); x.open('GET', './ui_config.json?' + (Date.now() / 6e4 | 0), false); x.send(); if (x.status === 200) { const J = JSON.parse(x.responseText).town || {}; Object.keys(J).forEach(k => { if (k[0] !== '_' && k in CFG) CFG[k] = J[k]; }); } } catch (e) {}   // ui_config.json 覆蓋 CFG
-try { document.fonts.load('700 34px "jf-openhuninn"'); } catch (e) {}
+try { document.fonts.load('600 44px "jf-full"', '姿璇哎噗通名字'); } catch (e) {}   /* [S89] 完整版圓體（1.2 萬字，含「璇」）；以前網頁小鎮裡根本沒載入圓體，名牌其實是系統字 */
 const QP = new URLSearchParams(location.search), DEBUG = QP.get('debug') === '1';
 let PID = QP.get('pid') || '';
 const AREA = 360, HALF = AREA / 2;                       // [P91] 手機地圖 0–320 × 0–290 對應到 ±180 公尺＝Unity PlayAreaBounds 400 × PingSpawner.insideRatio .9（原本 270 是場地還是 300 時的數字，場地放大後兩邊位置越走越差）
@@ -1027,8 +1027,8 @@ function updateGrass(px, pz, force) {   // px, pz：Unity 座標
 /* [P95] 種花回饋（和 Unity SoundGarden.Announce 同樣：同色漣漪＋3 秒單行署名浮字「名字 種下了 聲音名」） */
 function plantAnnounce(g, sz, p, col) {
   const who = p.nm || '有人', snd = p.sn || p.tr || '', text = who + ' 種下了 ' + (snd || '花');
-  const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '800 36px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
-  const tw = Math.ceil(x.measureText(text).width) + 70, H = 76; c.width = tw + 16; c.height = H + 16; x.font = '800 36px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+  const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '800 36px "jf-full","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+  const tw = Math.ceil(x.measureText(text).width) + 70, H = 76; c.width = tw + 16; c.height = H + 16; x.font = '800 36px "jf-full","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
   x.fillStyle = '#3E2A5A'; x.beginPath(); x.roundRect(8, 14, tw, H, 38); x.fill();
   x.fillStyle = '#FFFCEB'; x.beginPath(); x.roundRect(8, 8, tw, H, 38); x.fill();
   x.fillStyle = '#' + col.getHexString(); x.beginPath(); x.arc(40, 8 + H / 2, 9, 0, 7); x.fill();
@@ -1046,7 +1046,7 @@ function plantAnnounce(g, sz, p, col) {
     requestAnimationFrame(tick);
   })();
 }
-try { document.fonts.load('600 44px "jf-openhuninn"', '哎噗通名字'); } catch (e) {}
+
 /* [S90] 氣泡斷句：整句為單位換行（優先在 。！？ 後，其次 ，、 後），不在詞中間硬切；超過行數時只留完整的前幾句 */
 function bubLines(t, per, maxL) {
   t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t) return [];
@@ -1055,19 +1055,22 @@ function bubLines(t, per, maxL) {
   for (const se of sents) { const ls = wrap(se.trim()); if (out.length + ls.length > maxL) { if (!out.length) out.push(...ls.slice(0, maxL)); break; } out.push(...ls); }
   return out;
 }
-function nameTag(text, bg, big) {   // [S90] 名字牌改版：白色半透明圓角卡＋柔影＋左側玩家色小圓點＋小尖角，字細一點、不描邊（原本粗字＋白描邊＋深框太重）
-  const lines = String(text).split('\n'), W = 480, fs = big ? 42 : 44, lh = Math.round(fs * 1.5), pad = 24, H = lines.length * lh + pad * 2, tail = 16, top = 10, c = document.createElement('canvas'); c.width = W; c.height = H + tail + top + 22; const g = c.getContext('2d');
-  const col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString(), dot = !big;
-  g.font = '600 ' + fs + 'px "jf-openhuninn","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif';
-  const tw = Math.min(W - 28, Math.max(...lines.map(l => g.measureText(l).width)) + (dot ? 96 : 76)), x0 = (W - tw) / 2, r = Math.min(34, H / 2);
-  g.save(); g.shadowColor = 'rgba(58,44,74,.22)'; g.shadowBlur = 16; g.shadowOffsetY = 6; g.fillStyle = 'rgba(255,255,255,.93)';
-  g.beginPath(); g.roundRect(x0, top, tw, H, r); g.fill();
-  g.beginPath(); g.moveTo(W / 2 - 13, top + H - 1); g.lineTo(W / 2 + 13, top + H - 1); g.lineTo(W / 2, top + H + tail); g.closePath(); g.fill(); g.restore();
-  g.textBaseline = 'middle'; g.fillStyle = '#3A2C4A';
-  if (dot) { g.fillStyle = css; g.strokeStyle = 'rgba(58,44,74,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(x0 + 38, top + H / 2, 12, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = '#3A2C4A'; g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, x0 + 62, top + pad + lh / 2 + i * lh)); }
-  else { g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, top + pad + lh / 2 + i * lh)); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = big ? 2.2 : 1.7; s.center.set(.5, .08); s.scale.set(k, k * c.height / W, 1); s.renderOrder = 10; return s;
+const NT_FONT = '"jf-full","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif';
+function nameTag(text, bg, big) {   // [S89] 名牌重做：小一點的白色藥丸＋左側玩家色圓點，不再有大尖角／大陰影；2 倍解析度所以不糊；字型載入後自動重畫（缺字不再換字體）
+  const lines = String(text).split('\n'), W = 640, fs = big ? 50 : 48, lh = Math.round(fs * 1.38), padX = big ? 42 : 36, padY = 18, H = lines.length * lh + padY * 2, M = 14, c = document.createElement('canvas'); c.width = W; c.height = H + M * 2;
+  const g = c.getContext('2d'), col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString(), dot = !big, tex = new THREE.CanvasTexture(c);
+  const draw = () => {
+    g.clearRect(0, 0, W, c.height); g.font = '600 ' + fs + 'px ' + NT_FONT;
+    const dw = dot ? 44 : 0, tw = Math.min(W - 24, Math.max(...lines.map(l => g.measureText(l).width)) + padX * 2 + dw), x0 = (W - tw) / 2;
+    g.save(); g.shadowColor = 'rgba(58,44,74,.20)'; g.shadowBlur = 10; g.shadowOffsetY = 4; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect(x0, M, tw, H, H / 2 > 46 ? 40 : H / 2); g.fill(); g.restore();
+    g.textBaseline = 'middle'; g.fillStyle = '#3A2C4A';
+    if (dot) { g.fillStyle = css; g.beginPath(); g.arc(x0 + padX - 2, M + H / 2, 12, 0, 6.283); g.fill(); g.fillStyle = '#3A2C4A'; g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, x0 + padX + 22, M + padY + lh / 2 + i * lh)); }
+    else { g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, M + padY + lh / 2 + i * lh)); }
+    tex.needsUpdate = true;
+  };
+  draw(); try { document.fonts.load('600 ' + fs + 'px "jf-full"', String(text)).then(draw); } catch (e) {}
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); const k = big ? 1.9 : 1.35; s.center.set(.5, .12); s.scale.set(k, k * c.height / W, 1); s.renderOrder = 10; return s;
 }
 function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */
@@ -1946,7 +1949,7 @@ function evKind(tr) {
 }
 function evFx(kind, wx, wz) {
   if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
-  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); ps.push(p); return p; };
+  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : .72); ps.push(p); return p; };   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
     const PL = ['Y', 'P', 'M', 'L'], CI = cis || [0, 1, 2];
@@ -2046,7 +2049,7 @@ function rxArrow(dx, dzU) {   /* 目標相對「鏡頭朝向」的箭頭 */
   return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][i];
 }
 function rxTag(lines, ok) {   /* 小提示牌：字會自動縮到放得下 */
-  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 640, lh = 64; let fs = 46; const font = n => '700 ' + n + 'px "jf-openhuninn","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 640, lh = 64; let fs = 46; const font = n => '700 ' + n + 'px "jf-full","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
   g.font = font(fs); let mw = Math.max(...lines.map(l => g.measureText(l).width)); if (mw > W - 90) { fs = Math.max(26, Math.floor(fs * (W - 90) / mw)); g.font = font(fs); mw = Math.max(...lines.map(l => g.measureText(l).width)); }
   const tw = Math.min(W - 16, mw + 80), H = lines.length * lh + 30; c.width = W; c.height = H + 14; g.font = font(fs);
   const x0 = (W - tw) / 2, bg = ok ? '#E3F9EC' : '#FFF1D6';
@@ -2083,6 +2086,7 @@ function townReact(cat, wx, wz, mine) {
     T.forEach((o, i) => rxBeam(wx, wz, o.x, o.z, i * .15, cat));
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
+  if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
   if (mine) post({ tunein: 'react', cat, ok, text: lines.join('，') });
 }
 function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會怎樣 */
@@ -2096,7 +2100,7 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text }); } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
    手上有種子＝帶你去「種了會有反應」的地方（山邊／河邊／小雞／蘑菇旁），沒種子＝帶你去最近還沒收的聲音點。Unity 的 Blip 在場時不另外生一隻，只畫光點與光柱 ═════════ */
-const GD = { on: false, t0: 0, sel: '', tx: 0, tz: 0, ok: 0, d: 0, txt: '', tk: 0, dots: [], col: null, gb: null, gsay: '', auto: false, hold: 0 };
+const GD = { fixed: false, on: false, t0: 0, sel: '', tx: 0, tz: 0, ok: 0, d: 0, txt: '', tk: 0, dots: [], col: null, gb: null, gsay: '', auto: false, hold: 0 };
 function guideCompute(sel) {
   if (!me) return null;
   if (sel) {
@@ -2113,12 +2117,15 @@ function guideCompute(sel) {
   if (!nb) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '聲音都收完了，去種花吧', none: 1 };
   const o = nb.o; return { ok: 0, tx: o.x, tz: o.z, d: nb.d, txt: '往 ' + rxArrow(o.x - me.x, o.z - me.z) + ' 走 ' + Math.max(5, Math.round(nb.d / 5) * 5) + ' 公尺，那邊有聲音', spot: 1 };
 }
+function guideCheer(txt) {   /* Blip 跑來回應一下（種花有反應時）：不畫光點、不改提示膠囊，4 秒後離開 */
+  if (!me || GD.on) return; guideStart('', false, true); if (!GD.on) return; GD.fixed = true; GD.ok = 1; GD.none = 1; GD.spot = 0; GD.txt = txt; GD.dots.forEach(sp => sp.visible = false); if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
+}
 function guideStop() {
-  GD.on = false; GD.dots.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); GD.dots = [];
+  GD.on = false; GD.fixed = false; GD.dots.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); GD.dots = [];
   if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
   if (GD.gb) { scene.remove(GD.gb.obj); GD.gb = null; } post({ tunein: 'guideinfo', on: 0 });
 }
-function guideStart(sel, auto) {
+function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
   const g = guideCompute(sel); if (!g) return; GD.on = true; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none }); GD.tk = 0;
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + (i % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); }
@@ -2128,7 +2135,7 @@ function guideStart(sel, auto) {
     const f = new THREE.Vector3(); cam.getWorldDirection(f); GD.gb = { obj: b, x: me.x + f.x * -2 + -f.z * 2.2, z: me.z + f.z * 2 + f.x * 2.2, yaw: 0, mv: false, say: '', tag: null, appear: 0 }; b.position.copy(U(GD.gb.x, 0, GD.gb.z)); scene.add(b);
   }
   if (g.ok && !g.spot) { try { evFx('ring', me.x, me.z); } catch (e) {} }
-  guidePost(true);
+  if (!quiet) guidePost(true);
 }
 function guidePost(force) {
   const dx = GD.tx - me.x, dz = GD.tz - me.z, f = new THREE.Vector3(); cam.getWorldDirection(f); const a = Math.atan2(f.x * -dz - f.z * dx, f.x * dx + f.z * -dz);
@@ -2140,10 +2147,11 @@ function guideSay(t) {
 }
 function guideFrame(dt) {
   if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
-  if (now - GD.tk > 400) {   /* 目標隨你走動重算（種子換了也跟著變） */
+  if (now - GD.tk > 400 && !GD.fixed) {   /* 目標隨你走動重算（種子換了也跟著變） */
     GD.tk = now; const g = guideCompute(GD.sel); if (g) { const was = GD.txt; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none }); guidePost(was !== g.txt); }
     if (GD.ok && !GD.none && GD.d < 1) GD.hold += .4; if ((GD.ok && GD.hold > 3.2) || age > 22 || (GD.none && age > 4)) { guideStop(); return; }
   }
+  if (GD.fixed && age > 4.2) { guideStop(); return; }
   const dx = GD.tx - me.x, dz = GD.tz - me.z, dd = Math.hypot(dx, dz) || 1, ux = dx / dd, uz = dz / dd, show = !GD.ok || GD.spot;
   GD.dots.forEach((sp, i) => { sp.visible = show && dd > 4; if (!sp.visible) return; const L = Math.min(dd - 1.5, 16), k = ((age * .55 + i / GD.dots.length) % 1), r = 2.2 + k * L; sp.position.set(me.x + ux * r, .45 + Math.sin(k * 9) * .12, -(me.z + uz * r)); const sc = .55 * (1 - k * .45); sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 6) * (1 - k * k) * .95; });
   if (GD.col) { GD.col.position.set(GD.tx, 11, -GD.tz); GD.col.material.opacity = .2 + .08 * Math.sin(age * 3); GD.col.visible = dd > 3; }
@@ -2384,7 +2392,7 @@ function actSpawn(r) {
 async function actPoll() {
   if (ACT.busy || document.hidden || PAUSED || !due('ac', 400)) return; ACT.busy = true;
   try {
-    const j = await api('/actors'), now = performance.now();
+    let j = null; try { j = await api('/actors'); } catch (e) {} const now = performance.now();   /* [S89] 伺服器連不上時也要放備援的實驗一號 */
     const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now;
     const rows = rowsU.slice(); if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
@@ -2396,15 +2404,33 @@ async function actPoll() {
 }
 /* [S90] 網頁自己的實驗一號（備援）：4 隻各自繞著「家」走走停停，欄位格式同 Unity /actors：[款式, id, x, y, z, 朝向度, 身高, 走路中] */
 const EXPL = { list: null, t: 0 };
+/* [S89] 實驗一號固定出生點（x, z；Unity 座標）：小鎮中心附近的空地，和 Unity Exp1Wander.WebHomes 同一組（本體＋5 隻＝6 隻）。原本放在離出生點 70～85 公尺外，被「太遠就隱藏」剔除，所以網頁永遠看不到 */
+const EXP_HOMES = [[22, 0], [-11, 19.1], [-21.8, -2.9], [-5.7, -21.2], [18.3, -23.8], [46, 0]];
+/* [S89b] 實驗一號依小鎮熱鬧度「行為」跟著變（不只換動畫）：
+   0 靜悄悄＝膽小：慢慢走、小範圍、玩家走近就躲開
+   1 慢慢熱鬧＝好奇：正常速度、停下來轉頭看玩家
+   2 熱鬧起來＝開心：走快、範圍變大、走路時一蹦一蹦
+   3 好熱鬧＝派對：全部往小鎮中心集合、圍著轉、一直蹦跳（歡呼動作由 expMood 負責）
+   Unity Exp1Wander 同規則（速度／躲避／集合點） */
+function expTier() { const g = ACT.gd, loud = g ? +g.loud || 0 : 0, lv = g ? +g.lv || 0 : 0; return lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0; }
+const EXP_SPD = [1.0, 1.5, 2.1, 2.6], EXP_PARTY = [22, 0];
 function expLocal(rows, now) {
   if (!M.exp1 || !M.exp1.scene) return;
-  if (!EXPL.list) EXPL.list = [[-22.6, -69.5], [-31, -61], [-14, -77], [-27, -84]].map((h, i) => ({ id: 'w' + i, hx: h[0], hz: h[1], x: h[0], z: h[1], tx: h[0], tz: h[1], ry: Math.random() * 360, wait: i * 1.3, mv: 0 }));
+  if (!EXPL.list) EXPL.list = EXP_HOMES.map((h, i) => ({ id: 'w' + i, hx: h[0], hz: h[1], x: h[0], z: h[1], tx: h[0], tz: h[1], ry: Math.random() * 360, wait: i * 1.3, mv: 0 }));
   const dt = EXPL.t ? Math.min(1, (now - EXPL.t) / 1000) : .4; EXPL.t = now;
+  const tier = expTier(); EXPL.tier = tier;
+  let px = 1e9, pz = 1e9; if (me && me.obj) { px = me.obj.position.x; pz = -me.obj.position.z; }   /* Three→Unity z 取負 */
   EXPL.list.forEach(e => {
-    if (e.wait > 0) { e.wait -= dt; e.mv = 0; }
+    const dp = Math.hypot(px - e.x, pz - e.z);
+    if (e.tier !== tier) { e.tier = tier; if (tier === 3) { const a0 = Math.random() * 6.283, r0 = 2 + Math.random() * 4; e.tx = EXP_PARTY[0] + Math.cos(a0) * r0; e.tz = EXP_PARTY[1] + Math.sin(a0) * r0; e.wait = Math.random() * 2.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
+    if (tier === 0 && dp < 5) { const dx = e.x - px, dz = e.z - pz, d = Math.max(.1, Math.hypot(dx, dz)); e.tx = e.x + dx / d * 6; e.tz = e.z + dz / d * 6; e.wait = 0; }   /* 膽小：躲開玩家 */
+    if (e.wait > 0) { e.wait -= dt; e.mv = 0; if (tier === 1 && dp < 7) e.ry = Math.atan2(px - e.x, pz - e.z) * 180 / Math.PI; }   /* 好奇：停下來看玩家 */
     else { const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
-      if (d < .4) { e.wait = 2 + Math.random() * 5; e.mv = 0; const a = Math.random() * 6.283, r = 2 + Math.random() * 7; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; }
-      else { const st = Math.min(d, 1.5 * dt); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
+      if (d < .4) { e.wait = (tier === 3 ? .5 : 2) + Math.random() * (tier >= 2 ? 3 : 5); e.mv = 0;
+        const a = Math.random() * 6.283;
+        if (tier === 3) { const r = 2 + Math.random() * 4; e.tx = EXP_PARTY[0] + Math.cos(a) * r; e.tz = EXP_PARTY[1] + Math.sin(a) * r; }   /* 派對：往中心集合 */
+        else { const r = (tier === 0 ? 1.5 : 2) + Math.random() * (tier === 2 ? 11 : tier === 1 ? 8 : 4); e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; } }
+      else { const st = Math.min(d, EXP_SPD[tier] * .75 * dt * 1.5); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
     rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]);
   });
 }
@@ -2428,7 +2454,7 @@ function actFrame(dt) {
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.3, Math.min(1.3, o.fp * g.scale.x * .8)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }
-    if (o.exp) expMood(o, dt);   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
+    if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
     if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
       if (g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt); } });
@@ -2769,6 +2795,6 @@ async function boot() {
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
   READY_AT = 8; requestAnimationFrame(frame); mark('ready'); loadLate(); try { evWarm(); } catch (e) {}
-  if (DEBUG) { window.__rx = { guideStart, guideStop, guideCompute, townReact, rxFind, rxEnvHint, rxCat, RX, mushLure }; window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
+  if (DEBUG) { window.__rx = { guideCheer, guideStart, guideStop, guideCompute, townReact, rxFind, rxEnvHint, rxCat, RX, mushLure }; window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
 }
 boot();

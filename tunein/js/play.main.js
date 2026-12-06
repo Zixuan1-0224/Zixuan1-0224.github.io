@@ -133,19 +133,11 @@
     const cl = s.match(/[^，、；：,;。！？!?…]+[，、；：,;。！？!?…]*/g) || [s];
     return cl.map(x => '<span class="cl">' + phHtml(x) + '</span>').join('');
   }
-  function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
-    const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
-    const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
-    sen.forEach(x => {
-      if (x.length <= MAXP) { parts.push(x); return; }
-      const n = Math.ceil(x.length / 20), idx = []; for (let i = 0; i < x.length - 1; i++) if (/[，、,；;：:]/.test(x[i])) idx.push(i + 1);
-      let last = 0; for (let k = 1; k < n; k++) { const want = x.length * k / n; let best = -1, bd = 1e9; idx.forEach(p => { if (p > last + 4 && p < x.length - 3 && Math.abs(p - want) < bd) { bd = Math.abs(p - want); best = p; } }); if (best < 0) best = Math.round(want); if (best > last) { parts.push(x.slice(last, best)); last = best; } }
-      parts.push(x.slice(last));
-    });
-    const out = []; let cur = '';
-    parts.forEach(x => { if (cur && (cur + x).length > GOAL && cur.length >= 8) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
-    const m = []; out.forEach(x => { if (m.length && x.length < 7 && (m[m.length - 1] + x).length <= 30) m[m.length - 1] += x; else m.push(x); });
-    return m.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
+  function cutTxt(text, mx) {   /* [S89] 斷句：只在「。！？」整句結束處換頁，絕不在句子中間（逗號）硬切；一頁 1～2 句，兩句合起來太長就各一頁。長句交給 CSS 平均換行 */
+    const GOAL = 30, s = String(text || '').trim(); if (!s) return [''];
+    const sen = s.split(/(?<=[。！？!?…～])\s*/).map(x => x.trim()).filter(Boolean), out = []; let cur = '';
+    sen.forEach(x => { if (cur && (cur + x).length > GOAL) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
+    return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
   }
   function toast(t, k, ms) {
     if (typeof CINE !== 'undefined' && CINE.on) { setTimeout(() => toast(t, k, ms), 600); return; }
@@ -796,7 +788,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         body = r.done ? '<div class="bub small l-' + n.cls + '">「聽到了，謝謝你！」</div>' : '<div class="bub small l-' + n.cls + '">「我想聽這兩個聲音。」</div><div class="wrow">' + ws + '</div><p class="cap">找到聲音，按「種花」送我</p><button class="btn btn-ink btn-block" type="button" id="resGo">好，我去找</button>';
       } else body = '<div class="bub small l-' + n.cls + '">「我想聽的聲音還在想……等一下再來找我。」</div>';
       openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + rname(id) + '</h2><p class="cap">' + (r && r.done ? '聽到了' : '想聽的聲音') + '</p></div>' + CLOSE + '</div>' + body);
-      const gb = $('#resGo'); if (gb) gb.addEventListener('click', () => { closeSheet(); if (!CONFIG.hideMicListen) openCollect(); });
+      const gb = $('#resGo'); if (gb) gb.addEventListener('click', () => { closeSheet(); });   /* [S89] 舊 listen.html 收聲音流程已刪除 */
       try { renderGuide(); } catch (e) {}
       return;
     }
@@ -1370,8 +1362,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   let uMode = 0;   // 0 關閉　1 Unity 全螢幕（Unity 管我的 Ping）　2 小窗
   window.__netApi = () => NET.api;   // 串流頁（iframe）用：問伺服器這位玩家的 Ping 生出來了沒
   /* 融合：收聲音流程 = listen.html（內嵌），共用同一個玩家與伺服器居民資料 */
-  function openCollect() { const o = $('#lsOv'), f = $('#lsFr'); if (!o || !f) return; f.src = 'listen.html?embed=' + (NET.pid ? '1&pid=' + encodeURIComponent(NET.pid) : '0') + (S.roundEnd ? '&end=' + S.roundEnd : '') + '&t=' + Date.now(); o.hidden = false; }
-  function closeCollect() { const o = $('#lsOv'), f = $('#lsFr'); if (o) o.hidden = true; if (f) f.src = 'about:blank'; try { trayRender(); } catch (e) {} }
+  function closeCollect() { try { trayRender(); } catch (e) {} }   /* [S89] 舊的 listen.html 全螢幕收聲音（居民想聽的聲音）已刪除：和站內收聲音／調清晰重複，而且還是被移除的居民任務流程 */
   /* ---- 種子選擇列：在 Unity 畫面上選種子 → 種在 Ping 站的地方（或給想聽的居民） ---- */
   var SKEY = ['bird', 'chime', 'clock', 'chick', 'rain', 'drop', 'frog', 'cricket', 'fire', 'owl', 'sea', 'wind', 'bell', 'down1', 'down2', 'down3', 'odd1', 'odd2', 'down4', 'down5', 'odd3', 'odd4', 'odd5'];
   /* [S49] 種下去的花要播「種的那個聲音」：tr 送網頁／Unity 都認得的關鍵字（以前送顯示名稱，7 種對不上關鍵字＝種下去沒聲音），顯示名稱改放 sn */
@@ -1560,7 +1551,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=254&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=255&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2079,12 +2070,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
   /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
-  { let stuck = 0, idle0 = 0; setInterval(() => { try {
+  { let stuck = 0, idle0 = 0, idle1 = 0; setInterval(() => { try {
     if (!(U.m === 1 && S.started && !S.ended && NET.joined) || S.talkOn || !S.tutDone || GDE.on || document.hidden) { stuck = 0; return; }
     const now = Date.now(); if (now - GDE.lastAuto < 50000) return; const sd = seedsGet();
     if (TR.open && TR.sel >= 0 && sd[TR.sel] && ENVH.k === sd[TR.sel].k && !ENVH.ok && now - ENVH.t < 3000) { stuck++; } else stuck = 0;
     if (stuck >= 6) { stuck = 0; guideAsk(false, true); return; }
     if (!(S.planted || []).length && sd.length) { idle0 = idle0 || now; if (now - idle0 > 45000) { idle0 = now; guideAsk(false, true); } } else idle0 = 0;
+    { let g0 = 0; try { g0 = Object.keys(S.got || {}).length; } catch (e) {} if (!sd.length && !g0) { idle1 = idle1 || now; if (now - idle1 > 40000) { idle1 = now; guideAsk(false, true); } } else idle1 = 0; }   /* 40 秒還沒收到任何聲音 → Blip 帶你去最近的聲音點 */
   } catch (e) {} }, 1000); }
 
   /* [S76] Blip 按鈕／對話卡的位置：以前寫死 top:104／152，會和右上其他東西（視角、籃子、進度點、教學按鈕）疊在一起。
@@ -2108,9 +2100,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'blipTap') { try { blipTap(); } catch (x) {} } });
   function bcallUpdate() {
+    { const ob = $('#bcall'); if (ob) ob.remove(); return; }   /* [S89] Blip 按鈕拿掉：改成 Blip 依情況主動來（見下方 [S88] 自動帶路）、種花有反應時也會來回應 */
     const old = $('#bcall'); if (old) old.remove();
     const on = U.m === 1 && S.started && !S.ended && NET.joined && !S.talkOn;
-    if (on) { try { if (!localStorage.getItem('ti_bcall2')) { localStorage.setItem('ti_bcall2', '1'); setTimeout(() => toast('迷路了？點一下小鎮裡的 Blip', 'ok', 3600), 1200); } } catch (x) {} }
     hudPlace();
   }
   setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);
