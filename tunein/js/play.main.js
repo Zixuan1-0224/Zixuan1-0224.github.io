@@ -101,10 +101,37 @@
   }
   /* [S77z20] 輸入法跳出來時畫面變矮，不要誤判成橫拿 */
   try { const kb = on => document.documentElement.classList.toggle('kb', on); addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) kb(true); }); addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; kb(!!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }, 120)); } catch (e) {}
+  /* [S81] 中文詞級斷句：用 Intl.Segmenter 切詞，每個詞包成 inline-block，換行只會發生在詞與詞之間；標點黏在前一個詞後面 */
+  const PHSEG = (() => { try { return new Intl.Segmenter('zh-Hant', { granularity: 'word' }); } catch (e) { return null; } })();
+  const PHE = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function phTokens(s) {
+    if (!PHSEG || !/[\u3400-\u9fff]/.test(s)) return null; const out = []; let pend = '';
+    for (const g of PHSEG.segment(s)) {
+      const t = g.segment;
+      if (/^[，。！？、；：」』）)…~～,.!?;:]+$/.test(t) && out.length) { out[out.length - 1] += t; continue; }
+      if (/^[「『（(]+$/.test(t)) { pend += t; continue; }
+      if (/^[公秒個次步聲朵]/.test(t) && out.length && /\d$/.test(out[out.length - 1])) { out[out.length - 1] += t; continue; }
+      out.push(pend + t); pend = '';
+    }
+    if (pend) out.push(pend); return out;
+  }
+  function phHtml(s) { const tk = phTokens(s); if (!tk) return PHE(s); return tk.map(t => /^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>').join(''); }
+  const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.sdx-res,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small';
+  function phApply(el) {
+    if (!el || el.dataset.ph === el.textContent) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []; let n;
+    while ((n = w.nextNode())) { if (!n.parentElement.closest('.ph') && /[\u3400-\u9fff]/.test(n.nodeValue) && n.nodeValue.length > 3) nodes.push(n); }
+    nodes.forEach(n => { const tk = phTokens(n.nodeValue); if (!tk) return; const sp = document.createElement('span'); sp.className = 'phw'; sp.innerHTML = tk.map(t => /^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>').join(''); n.replaceWith(sp); });
+    el.dataset.ph = el.textContent;
+  }
+  try {
+    if (PHSEG) { let pq = false; const mo = new MutationObserver(() => { if (pq) return; pq = true; requestAnimationFrame(() => { pq = false; try { mo.disconnect(); document.querySelectorAll(PH_SEL).forEach(phApply); } catch (e) {} mo.observe(document.body, { childList: true, subtree: true, characterData: true }); }); }); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));   /* [S81] 遊戲中不要被捏合放大 */
+    document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  } catch (e) {}
   function nbDlg(s) {   /* [S79] 對話只在逗號／句號後才換行：每個子句綁成一塊，數字加單位不拆開 */
     s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const cl = s.match(/[^，、；：,;。！？!?…]+[，、；：,;。！？!?…]*/g) || [s];
-    return cl.map(x => '<span class="cl">' + e(x).replace(/(\d+)\s?(公尺|秒|個|次|步|聲|朵)/g, '<span class="nw">$1$2</span>') + '</span>').join('');
+    return cl.map(x => '<span class="cl">' + phHtml(x) + '</span>').join('');
   }
   function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
     const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
@@ -1437,7 +1464,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; { const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null; uq.style.top = ((dq && dq.top > r.top + 100 ? dq.top : r.bottom) - 44) + 'px'; } uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
-  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['#toast', 90], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
+  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['#toast', 90], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
   function uiGuard() {
     const items = []; UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { el.classList.remove('ovh'); if (el.hidden) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
     items.sort((a, b) => b.p - a.p); const kept = [];
@@ -1529,7 +1556,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=241&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=242&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1607,6 +1634,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       + '<button class="tn-tap" type="button">點一下</button>';
     tnCv = tnEl.querySelector('canvas'); document.body.appendChild(tnEl);
     tnEl.querySelector('.tn-tap').addEventListener('pointerdown', e => { e.preventDefault(); tnTap(); });
+    tnEl.querySelector('input').addEventListener('input', () => { if (TN.on && TN.probe && TN.mode === 'tap') tnWrong(); });   /* [S82] 摸索收法：用錯的操作會被記下來 */
     tnEl.querySelector('.tn-x').addEventListener('click', () => { const id = TN.id; tnClose(); if (id) TNC.cool[id] = Date.now() + 12000; detHint(); });
     return tnEl;
   }
@@ -1655,16 +1683,34 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   /* [S77z21] 三種玩法：dial＝轉頻（看不到目標，起點一定離很遠）、tap＝點節奏（跟著小精靈的心跳點）、follow＝追螢火蟲（目標會飄，要追著它） */
   const TN_MODE = { clock: 'tap', fire: 'tap', chick: 'tap', bell: 'tap', owl: 'follow', frog: 'follow', down4: 'follow', odd4: 'follow' }, TN_IV = { clock: .6, fire: .9, chick: .5, bell: 1 };
+  const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 6 次', follow: '讓滑桿跟上螢火蟲' };
+  const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在怦怦跳…', follow: '它飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
+  const TN_HINT2 = { dial: '慢慢轉滑桿，找到清楚的位置', tap: '提示：跟著心跳的節拍點「點一下」', follow: '提示：滑桿要一直跟著它移動' };
+  function tnKnown(k) { try { return !!JSON.parse(localStorage.getItem('tunein.known') || '{}')[k]; } catch (e) { return false; } }
+  function tnLearn(k) { try { const m = JSON.parse(localStorage.getItem('tunein.known') || '{}'); m[k] = 1; localStorage.setItem('tunein.known', JSON.stringify(m)); } catch (e) {} }
+  function tnReveal() {   /* 玩家摸到對的收法：揭曉、記住、給一聲回饋 */
+    if (!TN.on || !TN.probe) return; TN.probe = false; tnEl.removeAttribute('data-probe'); tnEl.classList.remove('hintc'); tnLearn(TN.sp.k);
+    const s = tnEl.querySelector('.tn-sub'); s.textContent = '就是這樣！' + TN_HOW[TN.mode]; try { popEl(s, 'bump'); } catch (e) {} dtTone(660, 990, .1, .18); try { navigator.vibrate && navigator.vibrate(18); } catch (e) {}
+  }
+  function tnWrong() {   /* 用錯的操作：它沒反應；累積幾次就升級提示，避免卡住 */
+    const t = performance.now(); if (!TN.probe || t - (TN.wrAt || 0) < 350) return; TN.wrAt = t; TN.wr = (TN.wr | 0) + 1; dtTone(300, 240, .05, .1); try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+    if (TN.wr === 4) { tnEl.querySelector('.tn-sub').textContent = TN_HINT2[TN.mode]; tnEl.classList.add('hintc'); }
+  }
   function tnSetup(el) {
     const sp = TN.sp, inp = el.querySelector('input'), b = TN.base; TN.mode = tutActive() ? 'dial' : (TN_MODE[sp.k] || 'dial'); el.dataset.mode = TN.mode;
     if (TN.mode === 'follow') { TN.T = Object.assign({}, TN.T, { amp: .2, spd: .7, hop: 0, decoy: 0 }); TN.hopAt = 0; }
     inp.value = Math.round((b < .5 ? b + .32 + Math.random() * .12 : b - .32 - Math.random() * .12) * 1000);   /* 起點一定離目標 ≥ .32，不會一打開就在甜蜜點 */
     TN.hits = 0; TN.need = 6; TN.iv = (TN_IV[sp.k] || .75) * 1000; TN.nb = TN.t0 + 900; TN.pulse = 0; TN.cs = 0;
-    el.querySelector('.tn-ico').innerHTML = sp.k && BKI[sp.k] ? bkSvg(sp.k, 1, 30) : ''; el.querySelector('.tn-sub').textContent = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 6 次', follow: '讓滑桿跟上螢火蟲' }[TN.mode];
+    el.querySelector('.tn-ico').innerHTML = sp.k && BKI[sp.k] ? bkSvg(sp.k, 1, 30) : '';
+    /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
+    TN.probe = !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
+    if (TN.probe) el.dataset.probe = '1'; else el.removeAttribute('data-probe');
+    el.querySelector('.tn-sub').textContent = TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];
   }
   function tnTap() {
+    if (TN.on && TN.mode !== 'tap') { tnWrong(); return; }   /* [S82] 不是點節奏的聲音：點了沒反應 */
     if (!TN.on || TN.mode !== 'tap') return; const t = performance.now(), last = TN.nb - TN.iv, d = Math.min(Math.abs(t - last), Math.abs(TN.nb - t)), win = Math.min(190, TN.iv * .3);
-    if (d <= win) { TN.hits++; TN.pulse = t; dtTone(880 + TN.hits * 110, 880 + TN.hits * 110, .08, .12); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
+    if (d <= win) { TN.hits++; TN.pulse = t; tnReveal(); dtTone(880 + TN.hits * 110, 880 + TN.hits * 110, .08, .12); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
     else { TN.hits = Math.max(0, TN.hits - 1); TN.shake = t; dtTone(300, 240, .05, .12); }
   }
   function tnLoop(now) {
@@ -1685,6 +1731,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const hd = (TNC.n | 0) < 3 || ((TNC.fail && TNC.fail[TN.id]) | 0) > 0;
       hint = mode === 'follow' ? (ok ? '' : '追著小螢火蟲！') : (TN.c > .5 ? '接近了，慢慢轉' : hd ? (v < target ? '往右轉一點 →' : '← 往左轉一點') : '轉動滑桿，找訊號');
     }
+    if (TN.probe) { if (mode !== 'tap' && TN.c > .5) tnReveal(); else hint = mode === 'tap' ? '好像有規律的心跳聲…' : mode === 'follow' ? '好像在動，抓不住…' : '轉動滑桿，找訊號'; }   /* [S82] 摸索中的提示：只描述感覺，不講操作 */
     { const ic = tnEl.querySelector('.tn-ico svg'); tnEl.style.setProperty('--p', Math.round(Math.min(1, TN.hold / T.hold) * 360) + 'deg'); if (ic) { ic.style.filter = 'blur(' + ((1 - TN.c) * (1 - TN.c) * 6).toFixed(1) + 'px)'; ic.style.opacity = (.35 + .65 * TN.c).toFixed(2); } }   /* 進度＝圖示外圈；圖示越清楚越不模糊 */
     const left = T.time ? T.time - es : 99;
     tnEl.querySelector('.sdx-tn-t').textContent = (mode !== 'tap' && ok) ? '穩住…' : left < 8 ? '聲音快溜走了！' : hint;
@@ -1757,7 +1804,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tnDone() {
     if (!TN.on) return; const sp = TN.sp, es0 = (performance.now() - TN.t0) / 1000, fl0 = (TNC.fail && TNC.fail[sp.id]) | 0, tut0 = tutActive(); const sd = seedsGet(); sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); toTown({ tunein: 'spotTake', id: sp.id }); tnClose();
-    TNC.cool[sp.id] = Date.now() + 180000; if (TNC.near === sp.id) TNC.near = null; TNC.n = (TNC.n | 0) + 1; cuePlay(sp.k); if (!tut0) setTimeout(() => tnResult(sp, es0, fl0), 350); try { bookAdd(sp.id); } catch (x) {} seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
+    TNC.cool[sp.id] = Date.now() + 180000; if (TNC.near === sp.id) TNC.near = null; TNC.n = (TNC.n | 0) + 1; cuePlay(sp.k);
+    try { const cb = ((TNC.lastAt && Date.now() - TNC.lastAt < 150000) ? (TNC.combo | 0) : 0) + 1; if (cb >= 2) [0, 4, 7, 12].slice(0, Math.min(cb, 4)).forEach((st, i) => dtTone(523 * Math.pow(2, st / 12), 523 * Math.pow(2, st / 12), .09, .45, .1 + i * .07)); } catch (x) {}   /* [S82] 連續收集：音符疊成和弦（連 4 個＝完整的音） */ if (!tut0) setTimeout(() => tnResult(sp, es0, fl0), 350); try { bookAdd(sp.id); } catch (x) {} seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
     if (sp.egg) setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), tut0 ? 2300 : 3800); else toast('收下了：' + sp.name, 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
     try { trayRender(); } catch (e) {}
   }

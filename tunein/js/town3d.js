@@ -1390,6 +1390,16 @@ function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; o.lost =
 /* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
 const SPOT_ICO_REV = 7;   /* 換圖時＋1，避免手機吃到舊快取 */
 const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
+const SPOT_BALL = {};
+function spotBall(type) {   /* [S81] 聲音點：黃色發光圓球（半透明、有高光、沒有臉也沒有圖案）；類型只用外圍光暈的淡淡色差分 */
+  if (SPOT_BALL[type]) return SPOT_BALL[type];
+  const glow = { env: '255,229,154', down: '183,225,209', odd: '255,181,193' }[type] || '255,229,154', c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const r = g.createRadialGradient(128, 128, 20, 128, 128, 128); r.addColorStop(0, 'rgba(' + glow + ',.6)'); r.addColorStop(.5, 'rgba(' + glow + ',.2)'); r.addColorStop(1, 'rgba(' + glow + ',0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  const b = g.createRadialGradient(108, 104, 6, 128, 128, 58); b.addColorStop(0, '#FFFDF2'); b.addColorStop(.35, '#FFEFA8'); b.addColorStop(.75, '#FFD66B'); b.addColorStop(1, '#FFC24D');
+  g.globalAlpha = .95; g.fillStyle = b; g.beginPath(); g.arc(128, 128, 56, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(110, 106, 16, 11, -.5, 0, Math.PI * 2); g.fill();
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return (SPOT_BALL[type] = tx);
+}
 function spotIcon(k) {
   const n = SPOT_ICO_MAP[k] || k; if (SPOT_ICO[n]) return SPOT_ICO[n];
   const t = new THREE.TextureLoader().load('./spotico/' + n + '.png?r=' + SPOT_ICO_REV, tx => { tx.needsUpdate = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (SPOT_ICO[n] = t);
@@ -1413,7 +1423,7 @@ function buildSpots(L) {
     /* [T21b] 聲音小精靈：圓圓軟軟的小團子（淡色身體，沒有臉），會浮動；出現時彈出來，靠近會跳 */
     const pc = new THREE.Color(col).lerp(new THREE.Color(0xFFFFFF), .45), spr = new THREE.Group(); spr.position.y = 1.2; g.add(spr);
     /* [S77u] 聲音點造型：圓形徽章＋各聲音的圖案（與 Unity SoundIcons 同一批圖）；orb 仍是 .material.color 可調色的物件，收下時照舊染成金黃 */
-    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotIcon(sp.k), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.15, 1.15, 1); orb.renderOrder = 8; spr.add(orb);
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotBall(sp.type), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.9, 1.9, 1); orb.renderOrder = 8; spr.add(orb);
     const trail = [0, 1].map(() => { const t = new THREE.Sprite(orb.material.clone()); t.renderOrder = 7; t.visible = false; g.add(t); return t; });   /* [S77w] 融球移動的拖尾小水球 */
     const dk = new THREE.MeshBasicMaterial({ color: 0x5A3E6B }), pk = new THREE.MeshBasicMaterial({ color: 0xFF9DB5, transparent: true, opacity: .75 });
     const eyes = new THREE.Group(); spr.add(eyes);   // 不畫臉（眼睛組留空，避免其他程式出錯）
