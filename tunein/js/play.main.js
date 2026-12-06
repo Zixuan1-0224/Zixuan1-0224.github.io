@@ -1396,10 +1396,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let dots = ''; for (let i = 0; i < 12; i++) dots += '<i class="' + (i < PLF.before ? 'on' : i < now ? 'on new' : '') + '"></i>';
     const sp0 = PLF.sp, nl = sp0 && (sp0.bub || sp0.egg) ? '<p class="pf-n"><b>' + (sp0.npc || 'Blip') + '</b>：「' + (() => { let t = String(sp0.bub || sp0.egg).split(/[。！？]/)[0]; if (t.length > 16) t = t.split(/[，、：]/)[0]; return t.slice(0, 18); })() + '」</p>' : '';   /* [S77z19] 種下後，對應的 NPC／Blip 隔空回你一句（不用跑去找他們） */
     PLF.el.innerHTML = '<div class="pf-h"><i>' + (BKI[PLF.k] ? bkSvg(PLF.k, 1, 26) : IC_PLANT) + '</i><b>種下「' + PLF.name + '」</b></div><div class="pf-d">' + dots + '</div><p>' + (up ? '<em>合奏 +1</em>多了一個聲部' : '小鎮已經有這種聲音了<br>換一種，合奏更豐富') + '</p>' + ((RXN.text && Date.now() - RXN.t < 9000) ? '<p class="pf-r ' + (RXN.ok ? 'ok' : 'no') + '">小鎮反應：' + RXN.text + '</p>' : '') + nl;
-    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.bottom = 'auto'; PLF.el.style.top = (r.top + 96) + 'px'; }   /* [S64] 放在 3D 畫面「下面」：小鳥／星星等事件在畫面裡演，不被種下卡遮住 */
-    PLF.el.classList.remove('in'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { PLF.el.style.left = (r.left + r.width / 2) + 'px'; PLF.el.style.bottom = 'auto'; { const dp = $('#dpad'), dq = dp && dp.getBoundingClientRect(), dk = $('#dockbar'), dkT = dk && dk.getBoundingClientRect().height ? dk.getBoundingClientRect().top : innerHeight, y0 = dq && dq.height > 20 ? dq.bottom + 6 : r.bottom + 8; PLF.el.style.top = Math.min(y0, dkT - 112) + 'px'; } }   /* [S89c] 放在方向鍵下面的提示文字區，不蓋 3D 畫面 */   /* [S64] 放在 3D 畫面「下面」：小鳥／星星等事件在畫面裡演，不被種下卡遮住 */
+    PLF.el.classList.remove('in', 'out'); void PLF.el.offsetWidth; PLF.el.classList.add('in'); PLF.el.hidden = false;
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
-    setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2800) PLF.el.hidden = true; }, 3200);
+    setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2800) { PLF.el.classList.add('out'); setTimeout(() => { if (PLF.el && PLF.el.classList.contains('out')) PLF.el.hidden = true; }, 260); } }, 3000);   /* [S89c] 先淡出再收 */
   }
   window.addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'envhint') { ENVH.k = d.k; ENVH.ok = d.ok; ENVH.text = String(d.text || ''); ENVH.t = Date.now(); try { trayRender(); } catch (x) {} } else if (d.tunein === 'react') { RXN.text = String(d.text || ''); RXN.ok = d.ok; RXN.t = Date.now(); } });
   async function trayClick(e) {
@@ -1458,7 +1458,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; { const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null; uq.style.top = ((dq && dq.top > r.top + 100 ? dq.top : r.bottom) - 44) + 'px'; } uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
-  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['#toast', 90], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
+  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['.sdx-pf', 92], ['#toast', 90], ['.gdchip', 58], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
   function uiGuard() {
     const items = []; UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { el.classList.remove('ovh'); if (el.hidden) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
     items.sort((a, b) => b.p - a.p); const kept = [];
@@ -1551,7 +1551,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=255&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=256&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1603,7 +1603,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function spotOf(id) { return CODEX.cfg && CODEX.cfg.spots.find(x => x.id === id); }
   function placeOv(el) {   // 浮在 3D 畫面底部（畫面外框會因版面不同而改變，所以用實際位置算）
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
-    if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 10) + 'px'; el.style.width = Math.min(r.width - 24, 320) + 'px'; }
+    if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 10) + 'px'; el.style.top = 'auto'; el.style.width = Math.min(r.width - 24, 320) + 'px';
+      /* [S89c] 3D 畫面下面還有空位（方向鍵在調音時會藏起來）→ 卡片貼到畫面「下方」，調頻時整個小鎮都看得到 */
+      const dk = $('#dockbar'), dkT = dk && !dk.hidden && dk.getBoundingClientRect().height ? dk.getBoundingClientRect().top : innerHeight, room = dkT - r.bottom - 12;
+      if (el.classList.contains('sdx-tn') && room >= 120) { el.style.top = (r.bottom + 8) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = room + 'px'; el.classList.add('below'); } else el.classList.remove('below'); }
     else { el.style.left = '50%'; el.style.bottom = '150px'; el.style.width = 'min(88vw,320px)'; }
   }
   /* [S64] 畫面上方「不重疊」：提示條／教學卡一律放在進度條（#guide）下面，而且左右各讓出 68px 給右側的記事本／Blip 鈕 */

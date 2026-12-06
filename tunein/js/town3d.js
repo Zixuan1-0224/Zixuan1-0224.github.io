@@ -2381,7 +2381,7 @@ function actSpawn(r) {
   o.fp = Math.max(mb.s.x, mb.s.z) * .5; o.col = { x: 0, z: 0, r: 0 }; colliders.push(o.col);
   const clips = (M[k].animations || []).filter(a => a.duration > .05);
   if (k === 'exp1' && clips.length) {   /* [S77z16] 實驗一號：照動畫名稱分好（走／開心走／待機／開心待機／笑／歡呼），依熱鬧度切換，和 Unity Exp1Wander 同規則 */
-    o.mixer = new THREE.AnimationMixer(root); o.exp = true; o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
+    o.mixer = new THREE.AnimationMixer(root); o.exp = true; try { o.g.userData.__exp = true; } catch (e) {} o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
     const nm = { Walk: 'walk', Walk_Happy: 'walkH', Idle: 'idle', Idle_Happy: 'idleH', Giggle: 'giggle', Happy: 'cheer' };
     clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (n === 'giggle' || n === 'cheer') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
     if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle';
@@ -2445,7 +2445,8 @@ function expMood(o, dt) {
   if (tier !== o.tier) { if (tier === 3 && o.tier >= 0) o.cheerT = now + 300 + Math.random() * 2200; o.tier = tier; }
   if (tier === 3) { if (o.cheerT && now > o.cheerT && now > o.once) { if (play('cheer')) { o.once = now + 2200; } o.cheerT = now + 25000 + Math.random() * 25000; } else if (!o.cheerT) o.cheerT = now + 8000 + Math.random() * 17000; } else o.cheerT = 0;
   if (now > o.once) { const want = (o.mv ? (o.happy ? 'walkH' : 'walk') : (o.happy ? 'idleH' : 'idle')), w2 = A[want] ? want : (o.mv && A.walk ? 'walk' : 'idle'); if (w2 !== o.cur) play(w2); }
-  if (o.g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt);
+  { const d2 = o.g.position.distanceToSquared(cam.position);   /* [S89c] 遠處降頻：<20m 每幀、20～45m 每 3 幀一次、更遠不更新（6 隻同時出現手機會掉幀） */
+    if (d2 < 400) { o.mixer.update(dt); o.acc = 0; } else if (d2 < 2025) { o.acc = (o.acc || 0) + dt; if ((o.lf = (o.lf || 0) + 1) % 3 === 0) { o.mixer.update(o.acc); o.acc = 0; } } }
 }
 function actFrame(dt) {
   const t = 1 - Math.exp(-dt * 9);
@@ -2706,7 +2707,7 @@ function charCull() {
   for (const ch of scene.children) {
     let sk = ch.userData.__sk; if (sk === undefined) { sk = false; ch.traverse(o => { if (o.isSkinnedMesh) sk = true; }); ch.userData.__sk = sk; }
     if (!sk || ch === me.obj || (BLIP && ch === BLIP.obj)) continue;   /* [S11] Blip 自己有顯示／隱藏邏輯（applyBlip），不在這裡剔除，否則每 0.25 秒被叫出來又被藏起來＝閃爍 */
-    const R = (ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z);
+    const R = (ch.userData.__exp ? 48 : ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z);   /* [S89c] 實驗一號 48m 外不畫 */
     if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__cul = true; } }
     else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
   }

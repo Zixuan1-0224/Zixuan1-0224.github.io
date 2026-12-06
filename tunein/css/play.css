@@ -2644,3 +2644,22 @@ body{background-image:radial-gradient(90% 38% at 0% 0%,rgba(240,181,181,.30),tra
 #s-listen .tstage .tblip2,#s-listen #tuner .tstage .tblip2{height:clamp(52px,9.5dvh,92px)}
 #s-listen #mtPause{min-height:40px !important;margin-top:6px !important;padding:0 22px;font-size:15px !important;border-radius:20px}
 #s-listen .lcenter{padding-bottom:6px !important}
+
+/* ═════ [S89c] UI 出現／消失編排：版面預算＋進出動畫 ═════
+   原則：①大卡片（調頻、種下）不蓋 3D 畫面，放進畫面「下方」的空位；②暫時性提示有固定停留時間，之後淡出；
+   ③所有浮層用同一套進出動作（淡入＋輕輕上浮 .3s／淡出 .22s），用 translate／scale 獨立屬性，不和原本的 transform 打架 */
+@keyframes uiIn{from{opacity:0;translate:0 10px;scale:.96}to{opacity:1;translate:0 0;scale:1}}
+.sdx-tn:not([hidden]),.gdchip:not([hidden]),.sdx-gp:not([hidden]),.sdx-co:not([hidden]),.sdx-bd:not([hidden]),.sdx-sh.show{animation:uiIn .3s cubic-bezier(.22,1,.36,1) both}
+.sdx-pf.in{animation:uiIn .34s cubic-bezier(.22,1,.36,1) both}
+.sdx-pf.out{opacity:0 !important;translate:0 6px;transition:opacity .22s ease,translate .22s ease;animation:none}
+/* 重疊裁判藏起來的元件：淡出而不是瞬間消失 */
+.ovh{opacity:0 !important;transition:opacity .22s ease,visibility 0s .22s}
+/* 調頻卡貼在畫面下方：緊湊（波形變矮、不超過可用高度） */
+.sdx-tn.below{overflow:hidden;padding:10px 14px 12px !important;gap:6px !important}
+.sdx-tn.below .sdx-tn-w{height:34px}
+.sdx-tn.below .tn-ring{width:46px;height:46px}.sdx-tn.below .tn-ico{width:38px;height:38px}
+body.tuning .gdchip{visibility:hidden}
+/* 導引膠囊：文字不再被擠成三行 */
+.gdchip{width:max-content;max-width:calc(100% - 24px) !important}
+.gdchip .gd-t{white-space:normal;min-width:0}
+@media (prefers-reduced-motion:reduce){.sdx-tn,.gdchip,.sdx-gp,.sdx-co,.sdx-bd,.sdx-sh,.sdx-pf{animation:none !important}.ovh,.sdx-pf.out{transition:none}}
