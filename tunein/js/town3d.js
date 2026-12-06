@@ -1393,11 +1393,11 @@ const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
 const SPOT_BALL = {};
 function spotBall(type) {   /* [S83] 聲音點：黃色實心小圓球（不透明、軟軟的、有高光與腮紅感的暖色漸層；沒有臉、沒有圖案）；類型只用底部一圈極淡的色差分 */
   if (SPOT_BALL[type]) return SPOT_BALL[type];
-  const rim = { env: '#FFD66B', down: '#9ED8C4', odd: '#FFB5C1' }[type] || '#FFD66B', c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const rim = { env: '#FBE6A6', down: '#CDEBDD', odd: '#FFD6DD' }[type] || '#FBE6A6', c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   g.fillStyle = 'rgba(120,80,40,.16)'; g.beginPath(); g.ellipse(128, 214, 52, 11, 0, 0, Math.PI * 2); g.fill();   // 腳下的小影子
-  const b = g.createRadialGradient(104, 98, 8, 128, 124, 78); b.addColorStop(0, '#FFF6C2'); b.addColorStop(.45, '#FFE27A'); b.addColorStop(.85, '#FFCB4F'); b.addColorStop(1, rim);
+  const b = g.createRadialGradient(104, 98, 8, 128, 124, 78); b.addColorStop(0, '#FFFEF3'); b.addColorStop(.45, '#FFF4C6'); b.addColorStop(.85, '#FFEBA8'); b.addColorStop(1, rim);
   g.fillStyle = b; g.beginPath(); g.ellipse(128, 124, 76, 70, 0, 0, Math.PI * 2); g.fill();   // 微微壓扁的 Q 彈圓
-  const r = g.createRadialGradient(128, 196, 4, 128, 190, 56); r.addColorStop(0, 'rgba(255,170,120,.35)'); r.addColorStop(1, 'rgba(255,170,120,0)'); g.fillStyle = r; g.beginPath(); g.ellipse(128, 124, 76, 70, 0, 0, Math.PI * 2); g.fill();   // 底部暖色反光
+  const r = g.createRadialGradient(128, 196, 4, 128, 190, 56); r.addColorStop(0, 'rgba(255,205,160,.22)'); r.addColorStop(1, 'rgba(255,205,160,0)'); g.fillStyle = r; g.beginPath(); g.ellipse(128, 124, 76, 70, 0, 0, Math.PI * 2); g.fill();   // 底部暖色反光
   g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(98, 90, 20, 13, -.55, 0, Math.PI * 2); g.fill();
   g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(130, 74, 5, 0, Math.PI * 2); g.fill();   // 大小兩個高光
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return (SPOT_BALL[type] = tx);
@@ -1432,11 +1432,12 @@ function buildSpots(L) {
     /* [S33] 小呆毛移除（她不要） */
     const halo = new THREE.Mesh(new THREE.SphereGeometry(.85, 18, 14), bm(0, .22)); halo.position.y = 1.2; halo.visible = false; g.add(halo);   /* [S77z] 球後面那個大光暈盤很怪 → 不畫（保留物件避免其他程式出錯） */
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .1, 6, 1, true), bm(0, 0)); beam.visible = false; g.add(beam);   // 光柱取消（太生硬）；保留欄位避免其他程式出錯
-    const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .75, 40), bm(0, .8)); ring.rotation.x = -Math.PI / 2; ring.position.y = .07; g.add(ring);
-    const ring2 = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 40), bm(0, .6)); ring2.rotation.x = -Math.PI / 2; ring2.position.y = .08; g.add(ring2);
+    const ringMk = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: evTex('wave'), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; return m; };   /* [S86] 貼地的柔和波圈（淡黃白、有外暈），取代以前生硬的細環 */
+    const ring = ringMk(); ring.position.y = .07; g.add(ring); const ring2 = ringMk(); ring2.position.y = .08; g.add(ring2);
+    let glow = null; try { glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('glow'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })); glow.scale.set(2.3, 2.3, 1); glow.renderOrder = 7; spr.add(glow); } catch (e) { glow = null; }   /* [S86] 球後面一層柔光暈（參考圖 1 的光暈感） */
     g.userData.spr = spr; g.userData.eyes = eyes;
     g.position.copy(U(x, 0, z)); g.visible = false; scene.add(g);
-    SPOT.list.push({ sp, x, z, g, orb, trail, halo, beam, ring, ring2, still: 0, got: !!SPOT.got[sp.id], born: performance.now(), life: spotLife(), clue: sp.clue || '' });
+    SPOT.list.push({ sp, x, z, g, orb, trail, halo, beam, ring, ring2, glow, still: 0, got: !!SPOT.got[sp.id], born: performance.now(), life: spotLife(), clue: sp.clue || '' });
   });
   SPOT.list.forEach(o => spotPost(o, true));
 }
@@ -1491,11 +1492,11 @@ function spotFrame(now) {
     o.g.visible = true;
     if (tk) {   /* [T21c] 收下的瞬間：小精靈縮成一顆金黃色種子，往上飄、消失（種子進口袋） */
       o.orb.material.opacity = 1; const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
-      o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; return; }
+      o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; if (o.glow) o.glow.material.opacity = .4 * (1 - t); return; }
     const headOn = DET.on && me.moving && SM.f > .2 && d > .01 && ((o.x - me.x) * Math.sin(me.yaw) + (o.z - me.z) * Math.cos(me.yaw)) / d > .82;   /* [S77z9] 「正面衝過來」＝朝著它走、且它在正前方約 35° 內。（以前用「跑」判斷，但探測器開著時不能跑，所以永遠不會逃） */
     if (show && !o.hop && !o.got && headOn && d < 6.5 && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
-    if (!o.shown) { o.shown = true; o.t0 = now; } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
+    if (!o.shown) { o.shown = true; o.t0 = now; if (now - (o.fxAt || 0) > 4000) { o.fxAt = now; try { evFx('appear', o.x, o.z); } catch (e) {} } } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
@@ -1518,9 +1519,10 @@ function spotFrame(now) {
         });
       }
     }
+    if (o.glow) o.glow.material.opacity = (.42 + .12 * Math.sin(now / 420 + o.x)) * (o.vis * o.vis * (3 - 2 * o.vis));
     { const vv = o.vis, ee = vv * vv * (3 - 2 * vv); o.orb.material.opacity = ee; if (vv < 1) { const k2 = .2 + .8 * ee; spr.scale.x *= k2 * (1 + (1 - ee) * .45); spr.scale.y *= k2 * (.35 + .65 * ee); spr.position.y -= (1 - ee) * .95; } }
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
-    o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .3; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .2;
+    o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .75; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .5;
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
     if (show && d < R && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };
   });
@@ -1866,20 +1868,31 @@ let seenPlants = null, lastN = 0;
 /* ═════════ [S77] 種下聲音的事件特效：鳥是星星，其他事件各有自己的形狀與動作（同 Unity EventFX.cs） ═════════
    鐘／風鈴＝黃色音波圈　水滴／泡泡／青蛙＝青色泡泡　小雞＝粉紅愛心　蘑菇電報／時鐘＝點與線　風＝薰衣草葉子　貓頭鷹／蟋蟀＝螢火蟲　土裡悄悄話＝火星　鯨歌／海＝貼地水波 */
 const EVT = { tex: {}, list: [] };
-function evTex(name) {
+function evTex(name) {   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
   if (EVT.tex[name]) return EVT.tex[name];
-  const n = 96, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
-  const Y = '#FDDB88', T = '#66CCCC', L = '#C0C7FB', PK = '#F0B5B5', SL = '#8DB2C6';
-  const fs = (fill, rim, w) => { g.fillStyle = fill; g.fill(); if (rim) { g.lineWidth = w; g.strokeStyle = rim; g.lineJoin = 'round'; g.stroke(); } };
-  if (name === 'ring') { g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.lineWidth = u * .18; g.strokeStyle = Y; g.stroke(); }
-  else if (name === 'ripple') { g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.lineWidth = u * .14; g.strokeStyle = SL; g.stroke(); }
-  else if (name === 'bubble') { g.beginPath(); g.arc(0, 0, u * .84, 0, 7); fs('rgba(214,247,247,.9)', T, u * .16); g.beginPath(); g.arc(-u * .3, -u * .3, u * .14, 0, 7); g.fillStyle = '#fff'; g.fill(); }
-  else if (name === 'heart') { g.beginPath(); g.moveTo(0, u * .72); g.bezierCurveTo(-u * 1.05, u * .05, -u * .62, -u * .78, 0, -u * .28); g.bezierCurveTo(u * .62, -u * .78, u * 1.05, u * .05, 0, u * .72); g.closePath(); fs(PK, '#E08AA2', u * .1); }
-  else if (name === 'dot') { g.beginPath(); g.arc(0, 0, u * .4, 0, 7); fs(T, '#2F9E9E', u * .13); }
-  else if (name === 'dash') { g.beginPath(); g.roundRect ? g.roundRect(-u * .8, -u * .27, u * 1.6, u * .54, u * .27) : g.rect(-u * .8, -u * .27, u * 1.6, u * .54); fs(T, '#2F9E9E', u * .11); }
-  else if (name === 'leaf') { g.beginPath(); g.moveTo(-u * .95, 0); g.quadraticCurveTo(0, -u * .85, u * .95, 0); g.quadraticCurveTo(0, u * .85, -u * .95, 0); g.closePath(); fs(L, '#8E98E0', u * .1); g.beginPath(); g.moveTo(-u * .7, 0); g.lineTo(u * .7, 0); g.lineWidth = u * .06; g.strokeStyle = '#8E98E0'; g.stroke(); }
-  else if (name === 'ember') { g.beginPath(); g.moveTo(0, -u * .9); g.lineTo(u * .6, 0); g.lineTo(0, u * .9); g.lineTo(-u * .6, 0); g.closePath(); fs(Y, PK, u * .2); }
-  else { const gr = g.createRadialGradient(0, 0, 0, 0, 0, u); gr.addColorStop(0, 'rgba(255,252,240,1)'); gr.addColorStop(.18, 'rgba(253,219,136,.9)'); gr.addColorStop(.5, 'rgba(253,219,136,.25)'); gr.addColorStop(1, 'rgba(253,219,136,0)'); g.fillStyle = gr; g.fillRect(-u, -u, n, n); }
+  const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
+  const lin = (c0, c1) => { const l = g.createLinearGradient(-u * .6, -u * .8, u * .6, u * .8); l.addColorStop(0, c0); l.addColorStop(1, c1); return l; };
+  const shine = (x, y, rx, ry, a) => { g.save(); g.fillStyle = 'rgba(255,255,255,' + (a || .8) + ')'; g.beginPath(); g.ellipse(x, y, rx, ry, -.6, 0, 7); g.fill(); g.restore(); };
+  const star4 = (r, k, fill) => { g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); const b = a + Math.PI / 4; g.lineTo(Math.cos(b) * r * k, Math.sin(b) * r * k); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = u * .16; g.strokeStyle = fill; g.stroke(); g.fillStyle = fill; g.fill(); };
+  const STAR = { sY: ['#FFF8D2', '#FFD866'], sP: ['#FFE6EC', '#FF9DB5'], sM: ['#E2F9F1', '#7FD6C2'], sL: ['#F0EEFF', '#B3AAF0'] }, BALL = { cY: ['#FFFCE6', '#FFE08A'], cP: ['#FFEEF2', '#FFA9BE'], cM: ['#EAFBF5', '#8EDCC9'], cL: ['#F5F3FF', '#BDB5F2'] };
+  const sp4 = (r, q) => { g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 - Math.PI / 2, b = a + Math.PI / 4, na = a + Math.PI / 2; if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.quadraticCurveTo(Math.cos(b) * r * q, Math.sin(b) * r * q, Math.cos(na) * r, Math.sin(na) * r); } g.closePath(); };
+  const NOTE = { note0: ['#FFD3DC', '#F59AB0'], note1: ['#C9F0EC', '#6FD0CB'], note2: ['#FFF0B8', '#F6C95A'] };
+  if (name === 'ring') { g.beginPath(); g.arc(0, 0, u * .84, 0, 7); g.lineWidth = u * .12; g.strokeStyle = 'rgba(253,219,136,.9)'; g.stroke(); }
+  else if (name === 'ripple') { g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.fillStyle = 'rgba(190,225,240,.16)'; g.fill(); g.lineWidth = u * .1; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke(); g.beginPath(); g.arc(0, 0, u * .66, 0, 7); g.lineWidth = u * .05; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke(); }
+  else if (name === 'bubble') { const r = g.createRadialGradient(0, 0, u * .15, 0, 0, u * .86); r.addColorStop(0, 'rgba(255,255,255,.1)'); r.addColorStop(.75, 'rgba(190,232,240,.42)'); r.addColorStop(1, 'rgba(160,220,235,.7)'); g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.fillStyle = r; g.fill(); g.lineWidth = u * .06; g.strokeStyle = 'rgba(255,255,255,.85)'; g.stroke(); shine(-u * .34, -u * .36, u * .2, u * .12, .95); shine(u * .3, u * .32, u * .07, u * .07, .8); }
+  else if (name === 'heart') { g.beginPath(); g.moveTo(0, u * .74); g.bezierCurveTo(-u * 1.05, u * .08, -u * .66, -u * .8, 0, -u * .3); g.bezierCurveTo(u * .66, -u * .8, u * 1.05, u * .08, 0, u * .74); g.closePath(); g.fillStyle = lin('#FFD0DA', '#F58CA6'); g.fill(); g.lineJoin = 'round'; g.lineWidth = u * .08; g.strokeStyle = '#FFB9C8'; g.stroke(); shine(-u * .4, -u * .26, u * .17, u * .1, .85); }
+  else if (name === 'dot') { g.beginPath(); g.arc(0, 0, u * .46, 0, 7); g.fillStyle = lin('#D2F3EF', '#6FD0CB'); g.fill(); shine(-u * .17, -u * .2, u * .12, u * .07, .85); }
+  else if (name === 'dash') { g.beginPath(); g.roundRect ? g.roundRect(-u * .86, -u * .3, u * 1.72, u * .6, u * .3) : g.rect(-u * .86, -u * .3, u * 1.72, u * .6); g.fillStyle = lin('#D2F3EF', '#6FD0CB'); g.fill(); shine(-u * .35, -u * .13, u * .3, u * .07, .8); }
+  else if (name === 'leaf') { g.beginPath(); g.moveTo(-u * .95, 0); g.quadraticCurveTo(-u * .1, -u * .95, u * .95, -u * .05); g.quadraticCurveTo(u * .1, u * .9, -u * .95, 0); g.closePath(); g.fillStyle = lin('#E3E6FF', '#A9B2F2'); g.fill(); g.beginPath(); g.moveTo(-u * .7, 0); g.quadraticCurveTo(0, -u * .06, u * .66, -u * .04); g.lineWidth = u * .07; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.stroke(); }
+  else if (name === 'ember') { const gl = g.createRadialGradient(0, 0, 0, 0, 0, u); gl.addColorStop(0, 'rgba(255,244,190,.85)'); gl.addColorStop(1, 'rgba(255,244,190,0)'); g.fillStyle = gl; g.fillRect(-u, -u, n, n); star4(u * .78, .3, '#FFE08A'); g.beginPath(); g.arc(0, 0, u * .16, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+  else if (name === 'spark') { const gl = g.createRadialGradient(0, 0, 0, 0, 0, u); gl.addColorStop(0, 'rgba(255,255,255,.9)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gl; g.fillRect(-u, -u, n, n); star4(u * .86, .26, '#FFF4C2'); g.beginPath(); g.arc(0, 0, u * .14, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+  else if (name === 'glow') { const gl = g.createRadialGradient(0, 0, 0, 0, 0, u); gl.addColorStop(0, 'rgba(255,252,235,.95)'); gl.addColorStop(.3, 'rgba(255,240,170,.55)'); gl.addColorStop(.65, 'rgba(255,232,150,.16)'); gl.addColorStop(1, 'rgba(255,232,150,0)'); g.fillStyle = gl; g.fillRect(-u, -u, n, n); }
+  else if (name === 'wave') { const gl = g.createRadialGradient(0, 0, u * .5, 0, 0, u); gl.addColorStop(0, 'rgba(255,244,200,0)'); gl.addColorStop(.62, 'rgba(255,244,200,.14)'); gl.addColorStop(1, 'rgba(255,244,200,0)'); g.fillStyle = gl; g.fillRect(-u, -u, n, n); g.beginPath(); g.arc(0, 0, u * .8, 0, 7); g.lineWidth = u * .2; g.strokeStyle = 'rgba(255,236,160,.3)'; g.stroke(); g.beginPath(); g.arc(0, 0, u * .8, 0, 7); g.lineWidth = u * .07; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke(); }
+  else if (STAR[name]) { const gl = g.createRadialGradient(0, 0, 0, 0, 0, u); gl.addColorStop(0, 'rgba(255,255,255,.6)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gl; g.fillRect(-u, -u, n, n); sp4(u * .84, .2); g.fillStyle = lin(STAR[name][0], STAR[name][1]); g.fill(); g.lineJoin = 'round'; g.lineWidth = u * .07; g.strokeStyle = STAR[name][1]; g.stroke(); g.beginPath(); g.arc(0, 0, u * .13, 0, 7); g.fillStyle = 'rgba(255,255,255,.95)'; g.fill(); }
+  else if (BALL[name]) { const r = g.createRadialGradient(-u * .16, -u * .16, u * .04, 0, 0, u * .5); r.addColorStop(0, BALL[name][0]); r.addColorStop(1, BALL[name][1]); g.beginPath(); g.arc(0, 0, u * .5, 0, 7); g.fillStyle = r; g.fill(); shine(-u * .17, -u * .2, u * .13, u * .07, .85); }
+  else if (name === 'cr') { g.beginPath(); g.arc(0, 0, u * .5, 0, 7); g.fillStyle = 'rgba(255,255,255,.14)'; g.fill(); g.lineWidth = u * .13; g.strokeStyle = 'rgba(255,255,255,.96)'; g.stroke(); shine(-u * .24, -u * .26, u * .1, u * .05, .9); }
+  else if (NOTE[name]) { const cl = lin(NOTE[name][0], NOTE[name][1]); g.fillStyle = cl; g.strokeStyle = NOTE[name][1]; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.ellipse(-u * .26, u * .5, u * .34, u * .26, -.35, 0, 7); g.fill(); g.lineWidth = u * .13; g.beginPath(); g.moveTo(u * .02, u * .42); g.lineTo(u * .02, -u * .62); g.quadraticCurveTo(u * .1, -u * .3, u * .56, -u * .14); g.stroke(); shine(-u * .34, u * .42, u * .12, u * .07, .8); }
+  else { const gr = g.createRadialGradient(0, 0, 0, 0, 0, u); gr.addColorStop(0, 'rgba(255,252,240,1)'); gr.addColorStop(.18, 'rgba(253,219,136,.9)'); gr.addColorStop(.5, 'rgba(253,219,136,.25)'); gr.addColorStop(1, 'rgba(253,219,136,0)'); g.fillStyle = gr; g.fillRect(-u, -u, n, n); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineCap = 'round'; g.lineWidth = u * .05; g.beginPath(); g.moveTo(-u * .5, 0); g.lineTo(u * .5, 0); g.moveTo(0, -u * .5); g.lineTo(0, u * .5); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (EVT.tex[name] = t);
 }
 function evKind(tr) {
@@ -1898,9 +1911,9 @@ function evKind(tr) {
 }
 function evFx(kind, wx, wz) {
   if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
-  const mk = (tex, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false }, o); ps.push(p); return p; };
+  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); ps.push(p); return p; };
   let life = 2;
-  if (kind === 'ring') { life = 2; for (let i = 0; i < 3; i++) mk('ring', { d: i * .3 }); }
+  if (kind === 'ring') { life = 2.3; for (let i = 0; i < 5; i++) mk('note' + (i % 3), { d: i * .11, a: (i - 2) * .55 + (rr() - .5) * .2, s: .36 + rr() * .1, i }); for (let i = 0; i < 4; i++) mk('spark', { d: .05 + i * .2, a: rr() * 6.28, r: .3 + rr() * .9, s: .3 + rr() * .2, i }); }   /* [S85] 鐘／風鈴：音符蹦出來＋閃光 */
   else if (kind === 'ripple') { life = 2.6; for (let i = 0; i < 3; i++) { const p = mk('ripple', { d: i * .45, flat: true }); p.sp.renderOrder = 3; } }
   else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk('bubble', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
   else if (kind === 'heart') { life = 2.2; for (let i = 0; i < 6; i++) mk('heart', { d: i * .12, a: rr() * 6.28, r: rr() * .6, s: .3 + rr() * .18 }); }
@@ -1908,6 +1921,15 @@ function evFx(kind, wx, wz) {
   else if (kind === 'leaf') { life = 2.6; for (let i = 0; i < 8; i++) mk('leaf', { d: i * .1, a: i / 8 * 6.28, s: .3 + rr() * .15 }); }
   else if (kind === 'fly') { life = 3.2; for (let i = 0; i < 9; i++) mk('fly', { d: rr() * .8, a: rr() * 6.28, r: .4 + rr() * 1.4, s: .3 + rr() * .2, i }); }
   else if (kind === 'ember') { life = 1.8; for (let i = 0; i < 10; i++) mk('ember', { d: rr() * .5, a: rr() * 6.28, r: rr() * .5, s: .14 + rr() * .12, i }); }
+  else if (kind === 'appear') {   /* [S86] 聲音點出現：柔光暈＋三圈貼地波紋＋粉彩 2D 星星／圓點／空心圈往外炸開（淡色、圓潤、白色高光） */
+    life = 1.7; const SC = ['sY', 'sP', 'sM', 'sL'], BC = ['cY', 'cP', 'cM', 'cL'];
+    mk('glow', { add: true, ro: 6, role: 'glow', L: 1.2, s: 5.2 });
+    for (let i = 0; i < 3; i++) mk('wave', { flat: true, ro: 4, role: 'wave', d: i * .2, L: 1.45, s: 6 - i * .5 });
+    for (let i = 0; i < 20; i++) {
+      const an = rr() * 6.283, el = -.1 + rr() * 1.1, tx = i < 8 ? SC[i % 4] : i < 14 ? BC[i % 4] : i < 17 ? 'cr' : 'spark', big = i < 8;
+      mk(tx, { role: 'bit', i, d: rr() * .1, L: .95 + rr() * .7, dx: Math.cos(an) * Math.cos(el), dz: Math.sin(an) * Math.cos(el), dy: Math.sin(el), v: (big ? 1.5 : 1.1) + rr() * 1.5, s: big ? .5 + rr() * .35 : tx === 'spark' ? .3 : .2 + rr() * .18, tw: (rr() - .5) * 5 });
+    }
+  }
   else return; EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
 }
 function evFxFrame(now) {
@@ -1915,10 +1937,14 @@ function evFxFrame(now) {
   for (let q = EVT.list.length - 1; q >= 0; q--) {
     const e = EVT.list[q], t = nowS - e.t0; let any = false;
     for (const p of e.ps) {
-      const k = (t - p.d) / e.life; if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true;
+      const k = (t - p.d) / (p.L || e.life); if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true;
       let x = e.g.x, y = e.g.y, z = e.g.z, sc = 1, al = 1, rot = 0; const wob = Math.sin(k * 9 + p.a) * .25;
       switch (e.kind) {
-        case 'ring': y += 1.6; sc = (.5 + 2.9 * (1 - Math.pow(1 - k, 2))) * 2; al = Math.pow(1 - k, 1.3); break;
+        case 'ring': if (p.tex === 'spark') { x += Math.cos(p.a) * p.r; z += Math.sin(p.a) * p.r; y += 1.3 + k * .7; sc = p.s * 2 * Math.sin(k * Math.PI) * (.85 + .15 * Math.sin(nowS * 16 + p.i)); al = 1; rot = k * 2; }
+          else { const ax = p.a * (.5 + k * 1.6); x += right.x * ax; z += right.z * ax; y += 1.2 + Math.sin(Math.min(1, k * 1.25) * Math.PI) * 1.3 + k * .5; sc = p.s * 2; al = k < .78 ? 1 : 1 - (k - .78) / .22; rot = Math.sin(k * 9 + p.i) * .3; } break;
+        case 'appear': { if (p.role === 'glow') { const ez = 1 - Math.pow(1 - k, 2); y += 1.2; sc = p.s * (.35 + .65 * ez); al = (1 - k) * (k < .12 ? k / .12 : 1) * .85; }
+          else if (p.role === 'wave') { y += .09; const ez = 1 - Math.pow(1 - k, 2.4); sc = p.s * (.12 + .88 * ez); al = Math.pow(1 - k, 1.3) * .9; }
+          else { const ez = 1 - Math.pow(1 - k, 3), st = p.tex.charAt(0) === 's' && p.tex !== 'spark'; x += p.dx * p.v * ez; z += p.dz * p.v * ez; y += 1.2 + p.dy * p.v * ez - k * k * .9; let pp = 1; if (k < .18) { const w = k / .18 - 1; pp = Math.max(.05, 1 + 2.7 * w * w * w + 1.7 * w * w); } sc = p.s * pp * (st ? .82 + .18 * Math.sin(nowS * 18 + p.i * 2) : 1) * (k > .65 ? 1 - (k - .65) / .35 * .6 : 1); al = k > .6 ? 1 - (k - .6) / .4 : 1; rot = st ? k * p.tw : 0; } break; }
         case 'ripple': y += .12; sc = (.8 + 6.2 * (1 - Math.pow(1 - k, 2))) * 2; al = Math.pow(1 - k, 1.2) * .9; break;
         case 'bubble': x += Math.cos(p.a) * p.r + right.x * wob; z += Math.sin(p.a) * p.r + right.z * wob; y += .3 + k * 3.2; sc = p.s * 2 * (k > .85 ? 1 + (k - .85) * 6 : .6 + k * .6); al = k > .85 ? 1 - (k - .85) / .15 : .95; break;
         case 'heart': x += Math.cos(p.a) * p.r + right.x * Math.sin(k * 6 + p.a) * .3; z += Math.sin(p.a) * p.r + right.z * Math.sin(k * 6 + p.a) * .3; y += 1 + k * 2.4; sc = p.s * 2 * (k < .15 ? .2 + 1.05 * k / .15 : 1.25 - .25 * Math.min(1, (k - .15) / .1)); al = k < .7 ? 1 : 1 - (k - .7) / .3; rot = Math.sin(k * 7 + p.a) * .2; break;
@@ -1927,14 +1953,15 @@ function evFxFrame(now) {
         case 'fly': x += Math.cos(p.a + k * 1.2) * p.r; z += Math.sin(p.a + k * 1.2) * p.r; y += .8 + p.i * .18 + Math.sin(k * 3 + p.a) * .3; sc = p.s * 2 * 2.2; al = Math.sin(k * Math.PI) * (.55 + .45 * Math.sin(nowS * 9 + p.i * 1.7)); break;
         case 'ember': x += Math.cos(p.a) * p.r + Math.sin(k * 8 + p.i) * .2; z += Math.sin(p.a) * p.r; y += .4 + k * 3.2; sc = p.s * 2 * (1 - k * .7); al = k < .8 ? 1 : 1 - (k - .8) / .2; rot = k * 3.5; break;
       }
+      if (e.kind !== 'ripple' && e.kind !== 'fly' && e.kind !== 'appear' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
       p.sp.position.set(x, y, z); p.sp.scale.set(sc, sc, 1); p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
     }
-    if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); }); EVT.list.splice(q, 1); }
+    if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); if (p.sp.geometry) p.sp.geometry.dispose(); }); EVT.list.splice(q, 1); }
   }
 }
 /* [S77] 測試：town3d.html?fx=1 → 上方一排按鈕，點一下就在前方 5 公尺放該種特效 */
 window.__evfx = k => { try { const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); evFx(k, me.x + f.x * 5, me.z - f.z * 5); } catch (e) { console.warn(e); } };
-try { if (/[?&]fx=1/.test(location.search)) { const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgba(252,252,252,.9)'; [['ring', '鐘／風鈴'], ['bubble', '水滴／青蛙'], ['heart', '小雞'], ['morse', '蘑菇電報'], ['leaf', '風'], ['fly', '貓頭鷹／蟋蟀'], ['ember', '土裡悄悄話'], ['ripple', '鯨歌']].forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'font:700 15px sans-serif;padding:10px 12px;border:2px solid #1F1F1F;border-radius:999px;background:#FDDB88;color:#1F1F1F'; b.onclick = () => window.__evfx(k); bar.appendChild(b); }); addEventListener('DOMContentLoaded', () => document.body.appendChild(bar)); if (document.body) document.body.appendChild(bar); } } catch (e) {}
+try { if (/[?&]fx=1/.test(location.search)) { const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgba(252,252,252,.9)'; [['ring', '鐘／風鈴'], ['bubble', '水滴／青蛙'], ['heart', '小雞'], ['morse', '蘑菇電報'], ['leaf', '風'], ['fly', '貓頭鷹／蟋蟀'], ['ember', '土裡悄悄話'], ['ripple', '鯨歌'], ['appear', '聲音點出現']].forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'font:700 15px sans-serif;padding:10px 12px;border:2px solid #1F1F1F;border-radius:999px;background:#FDDB88;color:#1F1F1F'; b.onclick = () => window.__evfx(k); bar.appendChild(b); }); addEventListener('DOMContentLoaded', () => document.body.appendChild(bar)); if (document.body) document.body.appendChild(bar); } } catch (e) {}
 function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
