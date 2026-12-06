@@ -995,12 +995,14 @@ function grassBuildChunk(ch) {
 }
 function grassChunkFrame(px, pz) {
   if (!grassChunks) return; const todo = [];
+  /* [S89e] 跑步時草地區塊「提前」往前方建（看前方 14 公尺）；原本只看腳下，跑快了新區塊一次要建好幾塊，手機一幀卡好幾十毫秒＝頓頓的 */
+  const aX = px + Math.sin(me.yaw) * 14, aZ = pz + Math.cos(me.yaw) * 14;
   for (const ch of grassChunks) {
-    const dd = Math.hypot(ch.cx - px, ch.cz - pz), vis = dd < GSHOW + GCHUNK;
-    if (vis && !ch.im) { todo.push([dd, ch]); continue; }
+    const dd = Math.hypot(ch.cx - px, ch.cz - pz), da = Math.hypot(ch.cx - aX, ch.cz - aZ), vis = dd < GSHOW + GCHUNK, want = vis || da < GSHOW + GCHUNK - 8;
+    if (want && !ch.im) { todo.push([Math.min(dd, da), ch]); continue; }
     if (!ch.im) continue; ch.im.visible = vis;
     if (vis) { const f = dd < 26 ? 1 : dd < 40 ? .55 : .3; if (f !== ch.f) { ch.f = f; ch.im.count = Math.max(1, Math.ceil(ch.c * f)); } }
-  }  if (todo.length) { todo.sort((p, q) => p[0] - q[0]); for (let i = 0; i < Math.min(4, todo.length); i++) grassBuildChunk(todo[i][1]); }   // 由近到遠，每幀最多建 4 塊，不卡
+  }  if (todo.length) { todo.sort((p, q) => p[0] - q[0]); const t0g = performance.now(), cap = fr < 120 ? 4 : 1; for (let i = 0; i < Math.min(cap, todo.length); i++) { grassBuildChunk(todo[i][1]); if (performance.now() - t0g > 3) break; } }   // 由近到遠；開場前 120 幀每幀最多 4 塊，之後每幀 1 塊（超過 3ms 就停），不卡
 }
 function buildGrass() {
   const n = Math.ceil(Math.PI * GRASS_R * GRASS_R / (GRASS_CELL * GRASS_CELL)) + 64, m = unityMat(P_GRASS, { vertexColors: true, side: THREE.DoubleSide });
@@ -2231,8 +2233,8 @@ function stuckGuard(dt) {
 const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬間起停（較不頓），約 0.08 秒內加速／減速 */
 function step(dt) {
   if (typeof TK !== 'undefined' && TK.on) { me.moving = false; SM.f = SM.t = 0; return; }
-  const [kf, kt] = keyCtl(), f0 = ctl.fwd || kf, t0 = ctl.turn || kt, ks = 1 - Math.exp(-Math.min(dt, .1) * 16);
-  SM.f += (f0 - SM.f) * ks; SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
+  const [kf, kt] = keyCtl(), f0 = ctl.fwd || kf, t0 = ctl.turn || kt, ks = 1 - Math.exp(-Math.min(dt, .1) * 16), ksR = 1 - Math.exp(-Math.min(dt, .1) * 6);   /* [S89e] ksR：走→跑的加速放慢（約 0.35 秒），瞬間加到 1.7 倍會讓鏡頭追不上、動畫跟不上＝頓 */
+  SM.f += (f0 - SM.f) * (f0 > 1.05 && f0 > SM.f ? ksR : ks); SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
   const f = SM.f, t = SM.t;
   me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt;
   const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0;

@@ -2663,3 +2663,23 @@ body.tuning .gdchip{visibility:hidden}
 .gdchip{width:max-content;max-width:calc(100% - 24px) !important}
 .gdchip .gd-t{white-space:normal;min-width:0}
 @media (prefers-reduced-motion:reduce){.sdx-tn,.gdchip,.sdx-gp,.sdx-co,.sdx-bd,.sdx-sh,.sdx-pf{animation:none !important}.ovh,.sdx-pf.out{transition:none}}
+
+/* ═════ [S89e] 資訊減量：羅盤式指引＋一行種下條＋下方只留一行提示 ═════
+   指引聲音：箭頭＋距離（一顆小膠囊），不再有「向左轉／約 N 公尺」「往↑走 N 公尺，那邊有聲音」句子
+   種下回饋：一行細條放畫面最上方；下方任務卡：只留一行可做的事 */
+.sdx-sh .sdx-tx i{display:none !important}
+.sdx-sh{padding:6px 14px 6px 8px !important;gap:8px !important;min-height:0 !important;width:auto !important}
+.sdx-sh .sdx-ar{width:34px !important;height:34px !important}.sdx-sh .sdx-ar svg{width:22px !important;height:22px !important}
+.sdx-sh .sdx-tx b{font-size:17px !important;line-height:1.2 !important}
+.gdchip{min-height:0 !important;padding:5px 8px 5px 10px !important;gap:6px !important}
+.gdchip .gd-t{font-size:16px !important;font-weight:700;white-space:nowrap !important}
+.gdchip .gd-x{width:30px !important;height:30px !important}
+.sdx-pf{width:auto !important;max-width:calc(100vw - 32px) !important;padding:6px 14px !important;border-radius:999px !important;text-align:left !important;box-shadow:0 3px 12px rgba(17,17,17,.2) !important}
+.sdx-pf .pf-h{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sdx-pf .pf-h i{display:grid;place-items:center;flex:none}
+.sdx-pf .pf-h b{font-size:16px;font-weight:700}
+.sdx-pf .pf-h em{font-style:normal;font-size:14px;font-weight:700;color:#C2456B}
+.sdx-pf .pf-h span{font-size:13px;color:#6B6670}
+.sdx-pf .pf-d,.sdx-pf>p{display:none !important}
+body.ufull:not(.tut) .tk-main .tk-h{display:none}
+body.ufull:not(.tut) .tk-main .tk-p{font-size:16px;font-weight:700;color:var(--ink,#1F1F1F);-webkit-line-clamp:1}
