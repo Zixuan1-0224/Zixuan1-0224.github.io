@@ -2082,6 +2082,67 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   const n = R.near; return { ok: 0, text: '這裡種沒有反應（' + ({ mtn: '離山太遠', fish: '離河太遠', chick: '附近沒有小雞', mush: '離蘑菇太遠' }[cat]) + '）' + (n ? '，' + RX_NAME[cat] + '在 ' + rxArrow(n.x - me.x, n.z - me.z) + ' ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺' : '') };
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text }); } } catch (e) {} }, 600);
+/* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
+   手上有種子＝帶你去「種了會有反應」的地方（山邊／河邊／小雞／蘑菇旁），沒種子＝帶你去最近還沒收的聲音點。Unity 的 Blip 在場時不另外生一隻，只畫光點與光柱 ═════════ */
+const GD = { on: false, t0: 0, sel: '', tx: 0, tz: 0, ok: 0, d: 0, txt: '', tk: 0, dots: [], col: null, gb: null, gsay: '', auto: false, hold: 0 };
+function guideCompute(sel) {
+  if (!me) return null;
+  if (sel) {
+    const ent = TRK.find(x => x[1] === sel), tr = ent ? ent[0] : (sel === 'bird' ? '鳥' : sel === 'rain' ? '雨' : ''), cat = rxCat(tr);
+    if (cat) {
+      const R = rxFind(cat, me.x, me.z); if (R.inr.length) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '就是這裡！現在種就有反應' };
+      const n = R.near; if (!n) return { ok: 0, tx: me.x, tz: me.z, d: 0, txt: '小鎮裡暫時找不到' + RX_WHO[cat] + '，先種別的聲音吧', none: 1 };
+      const rg = (RX_RANGE[cat] || 10) * .55, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
+      return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種' };
+    }
+    return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音種哪裡都行，種在人多的地方更熱鬧' };
+  }
+  let nb = null; SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dd = Math.hypot(o.x - me.x, o.z - me.z); if (!nb || dd < nb.d) nb = { d: dd, o }; });
+  if (!nb) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '聲音都收完了，去種花吧', none: 1 };
+  const o = nb.o; return { ok: 0, tx: o.x, tz: o.z, d: nb.d, txt: '往 ' + rxArrow(o.x - me.x, o.z - me.z) + ' 走 ' + Math.max(5, Math.round(nb.d / 5) * 5) + ' 公尺，那邊有聲音', spot: 1 };
+}
+function guideStop() {
+  GD.on = false; GD.dots.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); GD.dots = [];
+  if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
+  if (GD.gb) { scene.remove(GD.gb.obj); GD.gb = null; } post({ tunein: 'guideinfo', on: 0 });
+}
+function guideStart(sel, auto) {
+  if (!me) return; if (GD.on) guideStop();
+  const g = guideCompute(sel); if (!g) return; GD.on = true; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none }); GD.tk = 0;
+  for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + (i % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); }
+  if (!g.ok || g.spot) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 22, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 7; scene.add(m); GD.col = m; }
+  if (!(BLIP && BLIP.obj.visible) && M.blip) {   /* Unity 的 Blip 不在 → 網頁自己放一隻帶路的 Blip */
+    const b = actor('blip'); b.traverse(m => { if (m.isMesh && /^Body00[45]$/.test(m.name) && m.material) m.material = new THREE.MeshBasicMaterial({ color: '#FBF4F4' }); }); b.add(shadowDisc(.8));
+    const f = new THREE.Vector3(); cam.getWorldDirection(f); GD.gb = { obj: b, x: me.x + f.x * -2 + -f.z * 2.2, z: me.z + f.z * 2 + f.x * 2.2, yaw: 0, mv: false, say: '', tag: null, appear: 0 }; b.position.copy(U(GD.gb.x, 0, GD.gb.z)); scene.add(b);
+  }
+  if (g.ok && !g.spot) { try { evFx('ring', me.x, me.z); } catch (e) {} }
+  guidePost(true);
+}
+function guidePost(force) {
+  const dx = GD.tx - me.x, dz = GD.tz - me.z, f = new THREE.Vector3(); cam.getWorldDirection(f); const a = Math.atan2(f.x * -dz - f.z * dx, f.x * dx + f.z * -dz);
+  post({ tunein: 'guideinfo', on: 1, ok: GD.ok ? 1 : 0, d: Math.round(GD.d), a, text: GD.txt, auto: GD.auto ? 1 : 0, force: force ? 1 : 0, none: GD.none ? 1 : 0 });
+}
+function guideSay(t) {
+  const b = GD.gb; if (!b || b.say === t) return; b.say = t; if (b.tag) { b.obj.remove(b.tag); b.tag.material.map.dispose(); b.tag.material.dispose(); b.tag = null; }
+  if (t) { const ls = []; for (let i = 0; i < t.length && ls.length < 3; i += 9) ls.push(t.slice(i, i + 9)); const tg = nameTag(ls.join('\n'), '#FFF6BE', false); tg.position.set(0, CFG.blipBubbleY, 0); b.obj.add(tg); b.tag = tg; }
+}
+function guideFrame(dt) {
+  if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
+  if (now - GD.tk > 400) {   /* 目標隨你走動重算（種子換了也跟著變） */
+    GD.tk = now; const g = guideCompute(GD.sel); if (g) { const was = GD.txt; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none }); guidePost(was !== g.txt); }
+    if (GD.ok && !GD.none && GD.d < 1) GD.hold += .4; if ((GD.ok && GD.hold > 3.2) || age > 22 || (GD.none && age > 4)) { guideStop(); return; }
+  }
+  const dx = GD.tx - me.x, dz = GD.tz - me.z, dd = Math.hypot(dx, dz) || 1, ux = dx / dd, uz = dz / dd, show = !GD.ok || GD.spot;
+  GD.dots.forEach((sp, i) => { sp.visible = show && dd > 4; if (!sp.visible) return; const L = Math.min(dd - 1.5, 16), k = ((age * .55 + i / GD.dots.length) % 1), r = 2.2 + k * L; sp.position.set(me.x + ux * r, .45 + Math.sin(k * 9) * .12, -(me.z + uz * r)); const sc = .55 * (1 - k * .45); sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 6) * (1 - k * k) * .95; });
+  if (GD.col) { GD.col.position.set(GD.tx, 11, -GD.tz); GD.col.material.opacity = .2 + .08 * Math.sin(age * 3); GD.col.visible = dd > 3; }
+  const b = GD.gb; if (b) {
+    b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), px = me.x + ux * (show ? lead : 1.6) + -uz * 3, pz = me.z + uz * (show ? lead : 1.6) + ux * 3, ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
+    if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
+    b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); const u = b.obj.userData; if (u.mixer) { setAnim(b.obj, b.mv ? 'walk' : 'idle'); u.mixer.update(dt); }
+    guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
+  }
+}
+addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'guide') return; try { if (d.off) guideStop(); else guideStart(String(d.sel || ''), !!d.auto); } catch (x) { console.warn(x); } });
 function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
@@ -2621,7 +2682,7 @@ function frame(now) {
     if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); }
   }
   stepSfx(now);
-  blipFrame(dt);
+  blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
@@ -2676,6 +2737,6 @@ async function boot() {
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
   READY_AT = 8; requestAnimationFrame(frame); mark('ready'); loadLate(); try { evWarm(); } catch (e) {}
-  if (DEBUG) { window.__rx = { townReact, rxFind, rxEnvHint, rxCat, RX, mushLure }; window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
+  if (DEBUG) { window.__rx = { guideStart, guideStop, guideCompute, townReact, rxFind, rxEnvHint, rxCat, RX, mushLure }; window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
 }
 boot();

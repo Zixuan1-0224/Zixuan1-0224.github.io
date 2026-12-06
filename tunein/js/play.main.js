@@ -1560,7 +1560,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=252&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=253&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2062,6 +2062,31 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const T3N = { id: '', t: 0 };   /* [S60] 小鎮畫面（我的角色）此刻靠近的居民；說話鈕要「真的在他旁邊、看得到他」才出現 */
   /* [S63] 叫 Blip：玩家主動找 Blip（以前只有 Blip 找玩家）。按一下 → 伺服器 → Unity 的 Blip 走到我旁邊；15 秒冷卻 */
   const BC = { cd: 0 };
+  /* ═════════ [S88] Blip 帶路（手機端）：問小鎮「現在該去哪」→ 小鎮放 Blip／光點／光柱，這裡顯示一顆會轉向的箭頭小膠囊（一次只一個提示） ═════════ */
+  const GDE = { on: 0, auto: 0, lastAuto: 0, tx: '' };
+  function guideAsk(off, auto) {
+    try { const fr = $('#uFrame'); if (!fr || !fr.contentWindow) return; const sd = seedsGet(); const sel = (TR.sel >= 0 && sd[TR.sel]) ? sd[TR.sel].k : (sd[0] ? sd[0].k : '');
+      fr.contentWindow.postMessage(off ? { tunein: 'guide', off: 1 } : { tunein: 'guide', sel, auto: auto ? 1 : 0 }, '*'); if (auto) GDE.lastAuto = Date.now(); } catch (x) {}
+  }
+  function guideChip(d) {
+    const w = $('#mapWrap'); if (!w) return; let c = $('#gdChip');
+    if (!d || !d.on) { GDE.on = 0; if (c) c.hidden = true; return; }
+    GDE.on = 1; GDE.auto = d.auto ? 1 : 0;
+    if (!c) { c = document.createElement('div'); c.id = 'gdChip'; c.className = 'gdchip'; c.setAttribute('role', 'status'); c.innerHTML = '<svg class="gd-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 14-7-4-7 4z" fill="currentColor"/></svg><span class="gd-t"></span><button type="button" class="gd-x" aria-label="收起">×</button>'; w.appendChild(c);
+      c.querySelector('.gd-x').addEventListener('click', () => guideAsk(true)); }
+    c.hidden = false; c.classList.toggle('ok', !!d.ok); const ar = c.querySelector('.gd-ar'); ar.style.transform = d.ok ? 'rotate(0deg) scale(.0)' : 'rotate(' + (+d.a || 0) + 'rad)'; ar.style.display = d.ok ? 'none' : '';
+    const t = c.querySelector('.gd-t'), txt = String(d.text || ''); if (t.textContent !== txt) t.textContent = txt;
+  }
+  window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
+  /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
+  { let stuck = 0, idle0 = 0; setInterval(() => { try {
+    if (!(U.m === 1 && S.started && !S.ended && NET.joined) || S.talkOn || !S.tutDone || GDE.on || document.hidden) { stuck = 0; return; }
+    const now = Date.now(); if (now - GDE.lastAuto < 50000) return; const sd = seedsGet();
+    if (TR.open && TR.sel >= 0 && sd[TR.sel] && ENVH.k === sd[TR.sel].k && !ENVH.ok && now - ENVH.t < 3000) { stuck++; } else stuck = 0;
+    if (stuck >= 6) { stuck = 0; guideAsk(false, true); return; }
+    if (!(S.planted || []).length && sd.length) { idle0 = idle0 || now; if (now - idle0 > 45000) { idle0 = now; guideAsk(false, true); } } else idle0 = 0;
+  } catch (e) {} }, 1000); }
+
   /* [S76] Blip 按鈕／對話卡的位置：以前寫死 top:104／152，會和右上其他東西（視角、籃子、進度點、教學按鈕）疊在一起。
      改成執行時量測「右欄、上半部」已顯示元件的實際底邊，排在它們下面；對話卡再避開左上的狀態列。 */
   function hudPlace() {
@@ -2073,13 +2098,18 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (c && !c.hidden) { let t = low; const hr = vis($('#t3hud')); if (hr) t = Math.max(t, hr.bottom - wr.top + 8); c.style.top = Math.round(t) + 'px'; c.style.maxHeight = Math.max(120, Math.round(wr.height - t - 96)) + 'px'; c.style.overflowY = 'auto'; }
   }
   function bcallUpdate() {
-    const w = $('#mapWrap'); if (!w) return; let b = $('#bcall'); const on = U.m === 1 && S.started && !S.ended && NET.joined && NET.blipOn && !S.talkOn;
+    const w = $('#mapWrap'); if (!w) return; let b = $('#bcall'); const on = U.m === 1 && S.started && !S.ended && NET.joined && !S.talkOn;   /* [S88] 不再要求 Unity 的 Blip 在場：沒有 Unity 也能按，網頁自己放一隻 Blip 帶路 */
     if (!b) { if (!on) return; b = document.createElement('button'); b.id = 'bcall'; b.type = 'button'; b.className = 'bcall'; b.setAttribute('aria-label', '叫 Blip 過來');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><ellipse cx="15.5" cy="7" rx="2.3" ry="5" fill="currentColor"/><circle cx="12" cy="16" r="5.6" fill="currentColor"/><circle cx="10" cy="15.4" r=".9" fill="#FCFCFC"/><circle cx="14" cy="15.4" r=".9" fill="#FCFCFC"/></svg><span>Blip</span>'; w.appendChild(b);
-      b.addEventListener('click', async () => { if (NET.blipVis && NET.blipVis === NET.pid) { try { ensureAudio(); sfx.pop(); } catch (x) {} bchatOpen(); return; } if (Date.now() < BC.cd) return; BC.cd = Date.now() + 15000; b.classList.add('cd'); try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {} toast('叫 Blip 過來了', 'ok', 2200);
-        try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} setTimeout(() => { b.classList.remove('cd'); }, Math.max(0, BC.cd - Date.now())); });
-      try { if (!localStorage.getItem('ti_bcall')) { localStorage.setItem('ti_bcall', '1'); setTimeout(() => toast('點右邊的 Blip 叫牠來', 'ok', 3600), 1200); } } catch (x) {} }
-    b.hidden = !on; b.classList.toggle('cd', Date.now() < BC.cd && !(NET.blipVis && NET.blipVis === NET.pid)); b.classList.toggle('here', !!(NET.blipVis && NET.blipVis === NET.pid));
+      b.addEventListener('click', async () => {
+        try { ensureAudio(); sfx.pop(); navigator.vibrate && navigator.vibrate(20); } catch (x) {}
+        if (NET.blipVis && NET.blipVis === NET.pid) { bchatOpen(); return; }   /* Unity 的 Blip 已經在身邊 → 跟牠說話 */
+        if (GDE.on) { guideAsk(true); return; }   /* 正在帶路再按一次＝收起 */
+        guideAsk(false);
+        if (NET.blipOn && Date.now() >= BC.cd) { BC.cd = Date.now() + 15000; try { const j = await netPost('/blipcall', { pid: NET.pid }); if (j && j.cd) BC.cd = Date.now() + j.cd * 1000; } catch (x) {} }   /* Unity 開著也叫牠過來 */
+      });
+      try { if (!localStorage.getItem('ti_bcall')) { localStorage.setItem('ti_bcall', '1'); setTimeout(() => toast('不知道去哪？點 Blip', 'ok', 3600), 1200); } } catch (x) {} }
+    b.hidden = !on; b.classList.toggle('cd', false); b.classList.toggle('guiding', !!GDE.on); b.classList.toggle('here', !!(NET.blipVis && NET.blipVis === NET.pid));
     hudPlace();
   }
   setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);

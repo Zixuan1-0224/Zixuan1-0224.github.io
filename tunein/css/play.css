@@ -2607,3 +2607,13 @@ body{background-image:radial-gradient(90% 38% at 0% 0%,rgba(240,181,181,.30),tra
 #seedTray .sdx-env{margin:0;padding:6px 12px;border-radius:12px;font-size:14px;font-weight:700;line-height:1.35;color:#1F1F1F;background:#fff;text-align:center;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
 #seedTray .sdx-env.ok{background:#DDF6E8}#seedTray .sdx-env.no{background:#FFE9C7}
 .sdx-pf .pf-r{margin:6px 0 0;padding:6px 10px;border-radius:10px;font-size:14px;font-weight:700;line-height:1.35;background:#fff;word-break:keep-all;overflow-wrap:anywhere}.sdx-pf .pf-r.ok{background:#DDF6E8}.sdx-pf .pf-r.no{background:#FFE9C7}
+
+/* [S88] Blip 帶路：箭頭小膠囊（位置在上方提示區下面、置中，一次只出現一個）；Blip 鈕帶路中變實心 */
+.gdchip{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 118px);transform:translateX(-50%);z-index:8;max-width:calc(100% - 96px);min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:999px;background:#FFF2E9;color:#3E2A5A;box-shadow:0 3px 10px rgba(62,42,90,.2);font-size:15px;font-weight:700;line-height:1.3}
+.gdchip[hidden]{display:none}
+.gdchip.ok{background:#DDF6E8}
+.gdchip .gd-ar{flex:none;width:26px;height:26px;color:#EE8A97;transition:transform .25s ease}
+.gdchip .gd-t{min-width:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+.gdchip .gd-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:rgba(62,42,90,.08);color:#3E2A5A;font-size:22px;line-height:1}
+.bcall.guiding{background:#F3AAB1;color:#3E2A5A}
+@media (prefers-reduced-motion:reduce){.gdchip .gd-ar{transition:none}}
