@@ -1938,14 +1938,15 @@ function evFx(kind, wx, wz) {
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
     const PL = ['Y', 'P', 'M', 'L'], CI = cis || [0, 1, 2];
-    mk('bx0', { ro: 12, role: 'flash', L: .5, s: 3.2 });
-    mk('glow', { add: true, ro: 6, role: 'glow', L: 1.2, s: 5.2 });
-    for (let i = 0; i < 2; i++) mk('wave', { flat: true, ro: 3, role: 'wave', d: .12 + i * .22, L: 1.4, s: 6 - i * .5 });
+    const lite = !full;   /* [S86i] 事件（非小鳥出現）只用小小的星星點綴＋地面色圈，讓各事件自己的圖案當主角，才看得出發生什麼 */
+    mk('bx0', { ro: 12, role: 'flash', L: lite ? .35 : .5, s: lite ? 1.7 : 3.2 });
+    mk('glow', { add: true, ro: 6, role: 'glow', L: 1.2, s: lite ? 3.2 : 5.2 });
+    if (lite) mk('gw' + CI[0], { flat: true, ro: 3, role: 'wave', d: .05, L: 1.3, s: 3.4 }); else for (let i = 0; i < 2; i++) mk('wave', { flat: true, ro: 3, role: 'wave', d: .12 + i * .22, L: 1.4, s: 6 - i * .5 });
     const dir = (a0, a1) => { const an = rr() * 6.283, el = a0 + rr() * (a1 - a0); return { dx: Math.cos(an) * Math.cos(el), dz: Math.sin(an) * Math.cos(el), dy: Math.sin(el) }; };
     const bit = (tx, o) => mk(tx, Object.assign({ role: 'bit', d: rr() * .1, tw: (rr() - .5) * 4 }, o));
-    const nb = full ? 7 : 4, nsm = full ? 8 : 4;
-    for (let i = 0; i < nb + nsm; i++) { const big = i < nb, ci = big ? CI[i % CI.length] : CI[(rr() * CI.length) | 0]; bit('bs' + ci, { mode: 'bb', d: big ? 0 : .12, L: 2.4 * (.85 + rr() * .15) * .85, a: rr() * 6.283, r: Math.sqrt(rr()) * .9, v: 3.83 * (.3 + rr() * .9), s: big ? .76 + rr() * .33 : .29 + rr() * .21, w: (rr() - .5) * 1.6, rot0: (rr() - .5) * .7, i }); }
-    const np = full ? 6 : 3, nc = full ? 8 : 5;
+    const nb = full ? 7 : 3, nsm = full ? 8 : 0;
+    for (let i = 0; i < nb + nsm; i++) { const big = i < nb, ci = big ? CI[i % CI.length] : CI[(rr() * CI.length) | 0]; bit('bs' + ci, { mode: 'bb', d: big ? 0 : .12, L: 2.4 * (.85 + rr() * .15) * .85, a: rr() * 6.283, r: Math.sqrt(rr()) * .9, v: 3.83 * (.3 + rr() * .9), s: (big ? .76 + rr() * .33 : .29 + rr() * .21) * (full ? 1 : .7), w: (rr() - .5) * 1.6, rot0: (rr() - .5) * .7, i }); }
+    const np = full ? 6 : 2, nc = full ? 8 : 3;
     for (let i = 0; i < np; i++) bit('sp' + (i % 3), Object.assign(dir(0, 1), { mode: 'star', L: .9 + rr() * .5, v: 1 + rr() * 1.4, s: .34 + rr() * .14, i }));
     for (let i = 0; i < nc; i++) bit('dt' + (i % 3), Object.assign(dir(0, 1), { mode: 'dot', L: 1.5 + rr() * .5, v: .6 + rr(), s: .12 + rr() * .1, i }));
     const ex = (tx, n, o) => { for (let i = 0; i < n; i++) bit(tx, Object.assign(dir(.2, 1), { mode: 'star', i }, typeof o === 'function' ? o(i) : o)); };
@@ -1995,7 +1996,7 @@ function evFxFrame(now) {
         case 'fly': x += Math.cos(p.a + k * 1.2) * p.r; z += Math.sin(p.a + k * 1.2) * p.r; y += .8 + p.i * .18 + Math.sin(k * 3 + p.a) * .3; sc = p.s * 2 * 2.2; al = Math.sin(k * Math.PI) * (.55 + .45 * Math.sin(nowS * 9 + p.i * 1.7)); break;
         case 'ember': x += Math.cos(p.a) * p.r + Math.sin(k * 8 + p.i) * .2; z += Math.sin(p.a) * p.r; y += .4 + k * 3.2; sc = p.s * 2 * (1 - k * .7); al = k < .8 ? 1 : 1 - (k - .8) / .2; rot = k * 3.5; break;
       }
-      if (!p.role && e.kind !== 'ripple') sc *= 1.5;   /* [S86b] 事件本體圖案放大，遠看也看得到 */
+      if (!p.role && e.kind !== 'ripple') sc *= 1.9;   /* [S86b] 事件本體圖案放大，遠看也看得到 */
       if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
       p.sp.position.set(x, y, z); p.sp.scale.set(sc * (p.ax || 1), sc * (p.ay || 1), 1); p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
     }
