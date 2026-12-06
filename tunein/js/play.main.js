@@ -24,7 +24,7 @@
    ║  【CONFIG 常改的數字】時間、口袋格數等，只改這一區                    ║
    ╚══════════════════════════════════════════════════════════════╝ */
   const CONFIG = {
-    roundSec: 540,        // 一輪幾秒（預設 8 分鐘）。實際以伺服器 roundMs 為準 → 要改請同時改 tunein-server.js 最上面的 ROUND_SEC
+    roundSec: 1200,        // 一輪幾秒（預設 8 分鐘）。實際以伺服器 roundMs 為準 → 要改請同時改 tunein-server.js 最上面的 ROUND_SEC
     settleSec: 16,        // 「時間到」結算頁停幾秒（伺服器重置時間＝結算＋離場卡，兩邊要一致）
     leaveAutoSec: 30,     // 離場卡幾秒後自動「再玩一次」
     pocket: 2,            // 種子口袋格數
@@ -876,7 +876,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     b.textContent = '收聲音'; tip.textContent = (typeof U !== 'undefined' && U.m === 1 && CONFIG.hideMicListen) ? '' : (typeof U !== 'undefined' && U.m === 1) ? '去花旁邊「收聲音」，再「種花」'   : '走到會唱歌的花旁邊，按「收聲音」';
   }
   function tickRound() {
-    if (!S.started || S.ended) return; const left = S.roundEnd - Date.now(); $('#chipText').textContent = left <= 90000 ? '剩 ' + fmt(left) : ''; $('#chip').classList.toggle('idle', left > 90000);   /* [S80] 前面不顯示沒有資訊的「探索中」，只在最後 90 秒出現倒數 */   /* [S77z6] 前面不倒數數字（壓迫感），最後 90 秒才顯示 */ $('#chip').classList.toggle('low', left <= 30000 && left > 0);
+    if (!S.started || S.ended) return; const left = S.roundEnd - Date.now(); const spm = (S.spGoal | 0) > 0;   /* [S84] 找齊制：晶片顯示「聲音 n／N」；只有保底快到（剩 90 秒）才顯示倒數 */
+    $('#chipText').textContent = left <= 90000 ? '剩 ' + fmt(left) : spm ? '聲音 ' + (S.spFound | 0) + '／' + S.spGoal : ''; $('#chip').classList.toggle('idle', !spm && left > 90000);   /* [S80] 前面不顯示沒有資訊的「探索中」，只在最後 90 秒出現倒數 */   /* [S77z6] 前面不倒數數字（壓迫感），最後 90 秒才顯示 */ $('#chip').classList.toggle('low', left <= 30000 && left > 0);
     const e = (ROUND_MS - left) / 1000; S.quiet = false; const q = $('#quiet'); if (q) q.hidden = !(S.quiet && S.screen === 'explore' && S.view === 'map');
     if (left <= 0 && $('#sheet').hidden && S.screen !== 'listen') endBeat();
   }
@@ -884,8 +885,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function endBeat() {
     if (S.ended || S.ending) return; S.ending = true; try { sndClearAll('end'); } catch (x) {}
     try { if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setTargetAtTime(0.0001, AC.currentTime, .5); } } catch (x) {}
-    let o = $('#endBeat');
-    if (!o) { document.body.insertAdjacentHTML('beforeend', '<div id="endBeat" class="endbeat" role="status" aria-live="polite"><div class="eb-rings" aria-hidden="true"><i></i><i></i><i></i></div><div class="eb-card"><b class="eb-t" aria-label="時間到"><i style="--d:0s">時</i><i style="--d:.18s">間</i><i style="--d:.36s">到</i></b><span class="eb-sub">小鎮慢慢安靜下來</span><div class="eb-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>'); o = $('#endBeat'); }
+    let o = $('#endBeat'); const all = (S.spGoal | 0) > 0 && (S.spFound | 0) >= S.spGoal;
+    if (!o) { document.body.insertAdjacentHTML('beforeend', '<div id="endBeat" class="endbeat" role="status" aria-live="polite"><div class="eb-rings" aria-hidden="true"><i></i><i></i><i></i></div><div class="eb-card"><b class="eb-t" aria-label="' + (all ? '找齊了' : '時間到') + '">' + (all ? '找齊了' : '時間到').split('').map((c, i) => '<i style="--d:' + (i * .18) + 's">' + c + '</i>').join('') + '</b><span class="eb-sub">' + (all ? '小鎮的聲音都找到了' : '小鎮慢慢安靜下來') + '</span><div class="eb-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>'); o = $('#endBeat'); }
     o.classList.remove('out'); requestAnimationFrame(() => o.classList.add('on'));
     clearTimeout(S.endTm); S.endTm = setTimeout(() => { S.ending = false; try { openSettle(); } catch (x) {} setTimeout(() => { const e = $('#endBeat'); if (e) { e.classList.add('out'); e.classList.remove('on'); setTimeout(() => e.remove(), 600); } }, 250); }, 2400);
   }
@@ -1540,7 +1541,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       try { const cm = s2.players && s2.players.find(q => q.pid === NET.pid); if (cm && cm.cue) { if (NET.cueId == null) NET.cueId = cm.cue.id; else if (cm.cue.id !== NET.cueId) { NET.cueId = cm.cue.id; const cf = { lock: 'note', got: 'got', oops: 'oops' }[cm.cue.kind]; if (cf && sfx[cf]) { ensureAudio(); sfx[cf](); } } } } catch (e) {}   /* Unity 鎖定／確認結果：手機播提示音 */
       if (s2.players) { const mm = s2.players.find(q => q.pid === NET.pid); if (mm) { NET.mx = mm.x; NET.my = mm.y; NET.assign = mm.assign || NET.assign; NET.me = mm; NET.list = s2.players.filter(q => q.pid !== NET.pid); if (mm.quest && !S.quest && !S.woke[mm.quest]) { S.quest = mm.quest; S.acc = Date.now(); accOK(); renderGuide(); setTimeout(renderGuide, 4200); } } { const qs = NET.list.map(q => q.pid + ':' + (q.quest || '')).join('|'); if (qs !== NET.qs) { NET.qs = qs; renderGuide(); } } uqUpdate(); netOthers(s2.players); NET.count = s2.players.length; const c = $('.lvp'); if (c) c.textContent = (NET.count + 2) + ' 位訪客在線'; }
       NET.fail = 0;
-      if (s2.roundMs && s2.roundMs !== ROUND_MS) ROUND_MS = s2.roundMs;   // 一輪長度以伺服器為準
+      if (s2.roundMs && s2.roundMs !== ROUND_MS) ROUND_MS = s2.roundMs;
+      { const g0 = s2.spotGoal | 0, f0 = s2.spotFound | 0; if (g0 !== (S.spGoal | 0) || f0 !== (S.spFound | 0)) { const up = f0 > (S.spFound | 0) && g0 > 0; S.spGoal = g0; S.spFound = f0; try { tickRound(); if (up) { const c = $('#chip'); c && popEl(c, 'bump'); } } catch (e) {} } }   /* [S84] 伺服器回報「已找到幾個聲音點」（所有人共用） */   // 一輪長度以伺服器為準
       if (s2.epoch != null) {   // 伺服器一回合結束、清掉舊資料重來：這支手機也回到最前面（在看離場卡的人，等他按再玩一次）
         if (NET.epoch == null) NET.epoch = s2.epoch;
         else if (s2.epoch !== NET.epoch && !S.started) NET.epoch = s2.epoch;   // 還在選角、沒開始玩：只對時，不重整
@@ -1683,6 +1685,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   /* [S77z21] 三種玩法：dial＝轉頻（看不到目標，起點一定離很遠）、tap＝點節奏（跟著小精靈的心跳點）、follow＝追螢火蟲（目標會飄，要追著它） */
   const TN_MODE = { clock: 'tap', fire: 'tap', chick: 'tap', bell: 'tap', owl: 'follow', frog: 'follow', down4: 'follow', odd4: 'follow' }, TN_IV = { clock: .6, fire: .9, chick: .5, bell: 1 };
+  const TN_PROBE = false;   /* [S84] 摸索收法先關閉（兩個操作並排讓人更不知道在幹嘛）；收集手法討論定案後再決定要不要用 */
   const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 6 次', follow: '讓滑桿跟上螢火蟲' };
   const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在怦怦跳…', follow: '它飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
   const TN_HINT2 = { dial: '慢慢轉滑桿，找到清楚的位置', tap: '提示：跟著心跳的節拍點「點一下」', follow: '提示：滑桿要一直跟著它移動' };
@@ -1703,7 +1706,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     TN.hits = 0; TN.need = 6; TN.iv = (TN_IV[sp.k] || .75) * 1000; TN.nb = TN.t0 + 900; TN.pulse = 0; TN.cs = 0;
     el.querySelector('.tn-ico').innerHTML = sp.k && BKI[sp.k] ? bkSvg(sp.k, 1, 30) : '';
     /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
-    TN.probe = !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
+    TN.probe = TN_PROBE && !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
     if (TN.probe) el.dataset.probe = '1'; else el.removeAttribute('data-probe');
     el.querySelector('.tn-sub').textContent = TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];
   }
