@@ -803,14 +803,31 @@ function rippleFrame(dt, now) {
   }
   for (const q of FISH.rip) { if (q.t < 0) continue; q.t += dt / 1.3; const k = Math.min(1, q.t); q.m.scale.setScalar(1 + k * 3.2); q.m.material.opacity = .6 * (1 - k); if (k >= 1) { q.t = -1; q.m.visible = false; } }
 }
-const PONDF = { list: [], on: false };   /* [S77] 青蛙池塘的魚：3 隻在池塘裡繞圈慢游，收到水聲才偶爾跳 */
+const PONDF = { list: [], on: false };   /* [S77] 青蛙池塘的魚：3 隻在池塘裡隨機慢游（[S92] 同 Unity FishSwim），收到水聲才偶爾跳 */
+function pondIn(p, x, z, m) {   /* [S92] 點是否在池塘內、離岸至少 m（照 Unity RiverPath.DistanceToEdge < -edgeMargin） */
+  const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); let a = Math.atan2(dz, dx); if (a < 0) a += Math.PI * 2;
+  const t = a / (Math.PI * 2) * 64, i0 = Math.floor(t) % 64, i1 = (i0 + 1) % 64, r = p.r[i0] + (p.r[i1] - p.r[i0]) * (t - Math.floor(t)); return d < r - m;
+}
 function pondFishInit() {
   if (PONDF.on || !FISH.list.length || !WATER.ponds.length) return; const pd = WATER.ponds.reduce((a, b) => Math.hypot(a.x + 83.67, a.z - 25.14) < Math.hypot(b.x + 83.67, b.z - 25.14) ? a : b); if (Math.hypot(pd.x + 83.67, pd.z - 25.14) > 40) return; PONDF.on = true;
-  const src = FISH.list.filter(f => !f.cue); for (let k = 0; k < 3; k++) { const b = src[k % src.length]; if (!b) break; const g = b.g.clone(true); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); PONDF.list.push({ g, pd, a: k * 2.1, rr: .45 + k * .12, dir: k % 2 ? -1 : 1, ph: k * 1.7, wy: b.wy }); }
+  const src = FISH.list.filter(f => !f.cue), r0 = Math.max(...pd.r) * .45;
+  for (let k = 0; k < 3; k++) { const b = src[k % src.length]; if (!b) break; const g = b.g.clone(true); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); const a = k * 2.1;
+    PONDF.list.push({ g, pd, x: pd.x + Math.cos(a) * r0, z: pd.z + Math.sin(a) * r0, h: a + Math.PI / 2, tg: null, ph: k * 1.7, wy: b.wy }); }
 }
+/* [S92] 池塘魚照 Unity FishSwim（swimSpeed 1.0、travel 3～6 m、turnSpeed 80°/s、離岸 1.5 m）：隨機挑水裡的目標→慢慢轉彎游過去，轉得越大游得越慢，不再繞圈 */
 function pondFishFrame(dt, now) {
   if (!PONDF.on) { pondFishInit(); return; }
-  for (const f of PONDF.list) { const p = f.pd, R = Math.min(...p.r) * f.rr; f.a += f.dir * dt * .55 * 1.6 / Math.max(3, R); const x = p.x + Math.cos(f.a) * R, z = p.z + Math.sin(f.a) * R; f.g.position.set(x, f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012, -z); f.g.rotation.set(0, Math.atan2(-f.dir * Math.sin(f.a), -f.dir * Math.cos(f.a)), 0, 'YXZ'); f.g.visible = !!WATER.on; }
+  const MG = 1.5, ok = (f, x, z) => pondIn(f.pd, x, z, MG), clear = (f, dx, dz, d) => { for (let s = 1; s <= d; s += 1) if (!ok(f, f.x + dx * s, f.z + dz * s)) return false; return ok(f, f.x + dx * d, f.z + dz * d); };
+  for (const f of PONDF.list) {
+    const arrive = f.tg && Math.hypot(f.tg[0] - f.x, f.tg[1] - f.z) < .6;
+    if (!f.tg || arrive) { f.tg = null;
+      for (let k = 0; k < 16 && !f.tg; k++) { const a = f.h + (Math.random() * 200 - 100) * Math.PI / 180, dx = Math.sin(a), dz = Math.cos(a), d = 3 + Math.random() * 3; if (clear(f, dx, dz, d)) f.tg = [f.x + dx * d, f.z + dz * d]; }
+      if (!f.tg) f.tg = [f.pd.x, f.pd.z]; }
+    const want = Math.atan2(f.tg[0] - f.x, f.tg[1] - f.z); let df = Math.atan2(Math.sin(want - f.h), Math.cos(want - f.h)); const ad = Math.abs(df), tr = 80 * Math.PI / 180 * dt;
+    f.h += Math.max(-tr, Math.min(tr, df)); const sp = 1.0 * (1 - .7 * Math.min(1, ad / (Math.PI / 2))), dx = Math.sin(f.h), dz = Math.cos(f.h), nx = f.x + dx * sp * dt, nz = f.z + dz * sp * dt;
+    if (ok(f, nx + dx * .8, nz + dz * .8)) { f.x = nx; f.z = nz; } else f.tg = null;
+    f.g.position.set(f.x, f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012, -f.z); f.g.rotation.set(0, Math.atan2(dx, -dz), 0, 'YXZ'); f.g.visible = !!WATER.on;
+  }
 }
 function fishFrame(dt, now) {
   if (!FISH.on) return; try { pondFishFrame(dt, now); } catch (e) {} const R = WATER.river, n = R.length;
