@@ -265,10 +265,10 @@ const BODY_SOFT = `vec3 outgoingLight;
 { vec3 N = normal; vec3 Nw = inverseTransformDirection(N, viewMatrix); vec3 alb = diffuseColor.rgb;
 #ifdef TONE
   { vec3 texCol = texture2D(map, vMapUv).rgb; float tm = texture2D(uTintMask, vMapUv).r;
-    float tone = clamp(.80 + (texture2D(uToneMap, vMapUv).r - .68)*1.0, 0., 1.);   /* [S106] 明暗貼圖對比 2.2→1.0，毛料紋路不再斑駁 */
-    vec3 cc = clamp(pow(diffuse, vec3(1./2.2)), 0., 1.); vec3 lightC = mix(vec3(1.), cc, .4), deepC = mix(cc*cc*.85, cc, .35);
+    float tone = clamp(.82 + (texture2D(uToneMap, vMapUv).r - .68)*1.25, 0., 1.);   /* [S107] 對比 2.2→1.25（S106 壓到 1.0 鞋底／鞋帶細節不見）；毛料斑駁改由遮罩平滑處理 */
+    vec3 cc = clamp(pow(diffuse, vec3(1./2.2)), 0., 1.); vec3 lightC = mix(vec3(1.), cc, .4), deepC = mix(cc*cc*.85, cc, .3);
     vec3 toned = mix(deepC, lightC, tone); float tl = dot(toned, vec3(.299,.587,.114)); toned = clamp(mix(vec3(tl), toned, ${TINT_SAT.toFixed(2)}), 0., 1.);
-    alb = mix(texCol, pow(toned, vec3(2.2)), tm); }
+    alb = mix(texCol, pow(toned, vec3(2.2)), mix(tm, 1., .85)); }   /* [S107] 遮罩的毛流黑白條紋是斑駁的主因 → 往全染色靠 85% */
 #endif
   float ndl = dot(N, Ld)*.5 + .5;
   float lit = smoothstep(THR - SOFT, THR + SOFT, ndl); lit *= mix(1., shAtt, STR);
@@ -1852,14 +1852,14 @@ async function loadLamps() {
   { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,244,215,.9)'); gr.addColorStop(.35, 'rgba(255,232,180,.3)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
     const hm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }); LAMP.haloMat = hm; LAMP.halo = new THREE.Group();
-    list.forEach(a => { const sp = new THREE.Sprite(hm), c = gc.clone().multiplyScalar(a.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.ry); sp.position.copy(a.p).add(c); sp.scale.setScalar(6.5); sp.renderOrder = 9; LAMP.halo.add(sp); }); scene.add(LAMP.halo); }
+    list.forEach(a => { const sp = new THREE.Sprite(hm), c = gc.clone().multiplyScalar(a.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.ry); sp.position.copy(a.p).add(c); sp.scale.setScalar(8.5); sp.renderOrder = 9; LAMP.halo.add(sp); }); scene.add(LAMP.halo); }
   rows.forEach(t => colliders.push({ x: t[1], z: t[3], r: .55 })); LAMP.n = rows.length;
 }
 function lampFrame(now) {
   if (!LAMP.n) return;
   const g = 1 - smooth01(.25, .75, TOD.day) * (1 - .12), n = LAMP.mat.color;   /* Unity LampGlow：白天只剩 12% 亮度 */
-  n.setRGB(.84 + .16 * g, .83 + .15 * g, .78 + .1 * g).multiplyScalar(.86 + .3 * g);
-  LAMP.haloMat.opacity = .62 * Math.max(0, (g - .12) / .88); LAMP.halo.visible = LAMP.haloMat.opacity > .01;
+  n.setRGB(.84 + .16 * g, .83 + .15 * g, .78 + .1 * g).multiplyScalar(.86 + .75 * g);   /* [S107] 燈泡夜晚 1.16→1.61 倍 */
+  LAMP.haloMat.opacity = .95 * Math.max(0, (g - .12) / .88);   /* [S107] 光暈 .62→.95 */ LAMP.halo.visible = LAMP.haloMat.opacity > .01;
   const col = new THREE.Color(); LAMP.ims.forEach(im => { for (let i = 0; i < LAMP.n; i++) { const k = 1 + .06 * Math.sin(now * .0016 + LAMP.phase[i]); im.setColorAt(i, col.setRGB(k, k, k)); } im.instanceColor.needsUpdate = true; });
 }
 function weatherSet(k, lv) { if (!WX_PROF[k]) return; WEA.kind = k; WEA.lv = lv || 1; WEA.tgt = wxTarget(k, WEA.lv); }
@@ -2227,7 +2227,8 @@ function guideStop() {
 }
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
-  const g = guideCompute(sel); if (!g) return; GD.on = true; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); GD.tk = 0;
+  const g = guideCompute(sel); if (!g) return; if (g.spot && !DET.on) return;   /* [S107] 探測器沒開：不立光柱、不畫光點 */
+  GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); GD.tk = 0;
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + (i % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); }
   if (!g.ok || g.spot) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 22, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 7; scene.add(m); GD.col = m; }
   if (!(BLIP && BLIP.obj.visible) && M.blip) {   /* Unity 的 Blip 不在 → 網頁自己放一隻帶路的 Blip */
@@ -2246,6 +2247,7 @@ function guideSay(t) {
   if (t) { const ls = bubLines(t, 10, 3); const tg = nameTag(ls.join('\n'), '#FFF6BE', false); tg.position.set(0, CFG.blipBubbleY, 0); b.obj.add(tg); b.tag = tg; }
 }
 function guideFrame(dt) {
+  if (GD.on && GD.spot && !DET.on) { guideStop(); return; }   /* [S107] 引路中途關掉探測器也收起來 */
   if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
   if (now - GD.tk > 400 && !GD.fixed) {   /* 目標隨你走動重算（種子換了也跟著變） */
     GD.tk = now; const g = guideCompute(GD.sel); if (g) { const was = GD.txt; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); guidePost(was !== g.txt); }
