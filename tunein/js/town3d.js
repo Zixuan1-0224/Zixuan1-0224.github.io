@@ -91,7 +91,8 @@ vec3 uGrade(vec3 c){
   g = uSoftLight(g, mix(vec3(.5), vec3(1.,.925,.80), t));   /* [P124] 暖色回到中間值（不藍也不黃） */   /* [P121] 暖色疊光減半，去黃霧 */
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
   g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.04,.985,1.0) + vec3(.045,.03,.022), gw); { float lg2 = dot(g, vec3(.2126,.7152,.0722)); g += (1. - smoothstep(.35, .65, lg2)) * gw * vec3(.185,.04,.03); } { float rr = max(g.r, .01), sat2 = (g.r - g.b)/rr; float pw = smoothstep(.15,.19,sat2) * (1. - smoothstep(.30,.36,sat2)) * step(g.b + .03, g.g) * smoothstep(.55,.70,g.g) * (1. - gw); g = mix(g, g*vec3(1.07,1.04,.96), pw); } { float ym = smoothstep(.12,.22, min(g.r,g.g) - g.b) * smoothstep(.80,.88,g.g) * (1. - gw); g *= mix(vec3(1.), vec3(.985,.92,1.), ym); float kw = smoothstep(.06,.12, g.r - g.g) * smoothstep(0.,.05, g.b - g.g); g *= mix(vec3(1.), vec3(1.08,1.09,1.03), kw); } }   /* [S93] 照 Unity 實際畫面量色校正（12 點、同畫面大小）：①亮處草地紅綠藍係數 1.08/1.0/1.06→1.04/.985/1.0 ②深綠（陰影、樹葉）墊高紅 +.185 綠 +.04 藍 +.03（網頁 (41,134,81)→Unity (79,144,88)）③淡黃褐（道路）×(1.07,1.04,.96) ④亮奶油色去綠偏 ⑤粉紅×(1.08,1.09,1.03) */   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
-  g = (g - .58)*1.28 + .56;
+  g = (g - .58)*mix(1.28, 1.12, uNight) + mix(.56, .60, uNight);
+  g = mix(g, g*vec3(.90,.95,1.10) + vec3(.004,.014,.05), uNight*.8);   /* [S103] 夜晚：暗部偏乾淨的藍紫（原本橄欖灰），整體略提亮 */
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
   return pow(clamp(g, 0., 1.), vec3(2.2));
@@ -293,7 +294,7 @@ const BODY_GROUND = `vec3 outgoingLight;
   vec3 grass = mix(GA, GB, pm);
   float m = texture2D(uPath, vec2((xz.x/GRR + 1.)*.5, (xz.y/GRR + 1.)*.5)).r;
   float path = smoothstep(.5 - .05, .5 + .05, m);
-  vec3 alb = mix(grass, DIRT * mix(vec3(1.), vec3(.74, .70, .66), uNight), path);   // [S55] 夜晚土路變暗變暖，不要發白（同 Unity ToonGround）
+  vec3 alb = mix(grass, DIRT * mix(vec3(1.), vec3(.90, .88, .94), uNight), path);   // [S55] 夜晚土路變暗變暖，不要發白（同 Unity ToonGround）
   float ndl = dot(N, Ld)*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= mix(1., shAtt, STR);
   outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
@@ -1804,7 +1805,7 @@ window.__setHour = h => { TOD.ov = (h === null || h === undefined || !isFinite(+
 const TODK = {
   H: [0, 5.5, 6.5, 9, 15, 17.5, 18.5, 20, 24], S: [.30, .32, .70, 1, 1, .92, .55, .30, .30], A: [.60, .62, .90, 1, 1, .97, .82, .60, .60], M: [.85, .85, .55, 0, 0, .40, .65, .85, .85],
   D: [.20, .18, .04, 0, 0, .01, .08, .20, .20], Sa: [.92, .92, .94, 1, 1, .96, .90, .92, .92], Y: [0, 0, .40, 1, 1, .55, .20, 0, 0],
-  C: [[.66, .74, 1], [.70, .77, 1], [1, .9, .8], [1, 1, 1], [1, 1, 1], [1, .94, .84], [1, .84, .76], [.66, .74, 1], [.66, .74, 1]],
+  C: [[.82, .86, 1], [.84, .88, 1], [1, .9, .8], [1, 1, 1], [1, 1, 1], [1, .94, .84], [1, .84, .76], [.82, .86, 1], [.82, .86, 1]],
   Tn: [[.84, .88, 1], [.86, .90, 1], [1, .97, .94], [1, 1, 1], [1, 1, 1], [1, .98, .95], [1, .96, .95], [.84, .88, 1], [.84, .88, 1]],
   Top: [[.22, .25, .34], [.25, .28, .37], [.58, .64, .84], [1, 1, 1], [1, 1, 1], [.55, .7, .9], [.36, .4, .58], [.22, .25, .34], [.22, .25, .34]],
   Mid: [[.32, .35, .44], [.35, .38, .47], [.9, .78, .76], [1, 1, 1], [1, 1, 1], [.95, .84, .74], [.62, .54, .62], [.32, .35, .44], [.32, .35, .44]],
@@ -1817,7 +1818,7 @@ function todUpdate() {
   let f = Math.min(1, Math.max(0, (h - TODK.H[i]) / (TODK.H[i + 1] - TODK.H[i]))); f = f * f * (3 - 2 * f);
   const L = a => a[i] + (a[i + 1] - a[i]) * f, LC = (a, o) => o.setRGB(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f);
   TOD.sun = L(TODK.S); TOD.amb = L(TODK.A); TOD.mix = L(TODK.M); TOD.dim = L(TODK.D); TOD.sat = L(TODK.Sa); TOD.day = L(TODK.Y);
-  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .85; TOD.amb = 1 - (1 - TOD.amb) * .75; TOD.dim *= .8;   /* [S97] 係數跟 Unity WeatherFx 完全一致（太陽 .85／環境光 .75／變暗 .8），網頁夜晚不再比 Unity 亮 */   /* [S66] 夜晚太暗難辨識 → 夜感減弱：夜晚太陽≈.58、環境光≈.80、額外變暗 .09 */  TOD.sat = TOD.sat - .08 * nk; }   /* [S54] 夜感再加強：夜晚太陽≈.41、環境光≈.70（原 .57／.80），月光偏藍；仍不太暗、飽和度維持（同 Unity WeatherFx） */   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
+  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .72; TOD.amb = 1 - (1 - TOD.amb) * .60; TOD.dim *= .25;   /* [S103] 夜晚髒暗：太陽 .41→.50、環境光 .70→.76、額外變暗 .16→.05 */   /* [S97] 係數跟 Unity WeatherFx 完全一致（太陽 .85／環境光 .75／變暗 .8），網頁夜晚不再比 Unity 亮 */   /* [S66] 夜晚太暗難辨識 → 夜感減弱：夜晚太陽≈.58、環境光≈.80、額外變暗 .09 */  TOD.sat = TOD.sat + .07 * nk;   /* [S103] 夜晚飽和度不再被壓低（壓低＝灰灰髒髒） */ }   /* [S54] 夜感再加強：夜晚太陽≈.41、環境光≈.70（原 .57／.80），月光偏藍；仍不太暗、飽和度維持（同 Unity WeatherFx） */   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
   LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
   const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
   const pitch = (30 + (24 + (54 - 24) * e - 30) * dayK) * Math.PI / 180, yaw = (60 + (Math.min(18, Math.max(6, h)) - 12) * 7.5) * Math.PI / 180;
@@ -2824,7 +2825,7 @@ function frame(now) {
   if (LOCK.on && now - LOCK.at < 29) { requestAnimationFrame(frame); return; } LOCK.at = now;
   /* [S77v] 手機實測約 30 FPS 且幀間隔忽長忽短（隔 1～3 幀才更新一次）→ 走路卡卡抖抖。移動／鏡頭／動畫一律用「平滑後的幀間隔」，位置每幀前進量一致，不再忽快忽慢 */
   const dtRaw = Math.min(.1, (now - last) / 1000); last = now; fr++;
-  DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, DTS.v));
+  DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, dtRaw > DTS.v * 2.2 ? DTS.v * 1.6 : dtRaw));   /* [S103] 位移／鏡頭／動畫用真實幀間隔：幀間隔忽長忽短時，固定步長會讓畫面上的移動忽快忽慢＝抖動；只把單次卡頓尖峰壓成 1.6 倍平均，避免突然暴衝 */
   if (GATE && now - (CTLDBG.t || 0) > 700) { CTLDBG.t = now; const sg = [CTLDBG.n, +!!appearGo, +!!spawned, +!!meAppeared, me && me.lockUntil > now ? 1 : 0, ctl.fwd, ctl.turn, TK.on ? 1 : 0, Math.round(me ? me.x : 0), Math.round(me ? me.z : 0)].join(','); if (sg !== CTLDBG.last) { CTLDBG.last = sg; post({ tunein: 'dbg', s: 'n=' + CTLDBG.n + ' go=' + +!!appearGo + ' pid=' + +!!PID + ' sp=' + +!!spawned + ' ap=' + +!!meAppeared + ' lock=' + (me && me.lockUntil > now ? 1 : 0) + ' f=' + ctl.fwd + ' t=' + ctl.turn + ' talk=' + (TK.on ? 1 : 0) + ' x=' + (me ? me.x.toFixed(1) : '-') + ' z=' + (me ? me.z.toFixed(1) : '-') }); } }
   if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
   if (me && (me.lockUntil > now || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }

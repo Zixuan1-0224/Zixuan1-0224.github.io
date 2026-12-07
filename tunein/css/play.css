@@ -2758,3 +2758,7 @@ body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#C0C7FB !importa
 /* [S97] 收集中（調頻）面板統一外框：不超出畫面、內容不橫向溢出，避免各面板跑版 */
 .sdx-tn{box-sizing:border-box;max-width:min(340px,calc(100vw - 24px)) !important;max-height:calc(100dvh - 160px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .sdx-tn *{max-width:100%;box-sizing:border-box}
+
+/* [S103] 置中浮層（left:50%＋translateX）會被縮成半個螢幕寬而逐字折行 → 寬度跟內容走，上限仍受 max-width 限制 */
+.sdx-sh,.lischip{width:max-content !important;min-width:0}
+.sdx-sh .sdx-cl{max-width:12em;text-wrap:balance}
