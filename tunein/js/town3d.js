@@ -62,7 +62,7 @@ const HOR = C(.894, .945, .937), SKY_TOP = C(.361, .678, .922), SKY_MID = C(.725
 const TINT_SAT = 1.6;   /* Ping 染色飽和度：要和 Unity Player_Toon 的 _TintSat、選色頁預覽（play.main.js SOFT.sat）一致 */
 const UN = {   // 環境光：Unity 用天空做 SH；這裡用天空三色近似（天頂／中段／地面）
   uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uFogK: { value: .2 }, uNight: { value: 0 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) },
-  uAmbU: { value: C(.50, .75, .93).multiplyScalar(.9) }, uAmbM: { value: C(.76, .88, .93).multiplyScalar(.9) }, uAmbD: { value: C(.66, .81, .72).multiplyScalar(.8) }
+  uAmbU: { value: C(.60, .78, .90).multiplyScalar(.9) }, uAmbM: { value: C(.80, .89, .90).multiplyScalar(.9) }, uAmbD: { value: C(.66, .81, .72).multiplyScalar(.8) }
 };
 
 /* 後製（PostFX_Atmosphere）：Neutral 色調映射、曝光 +0.05、對比 +18、飽和 +14、暗部偏青／亮部偏暖、色溫 +8；暈影在 CSS */
@@ -90,7 +90,7 @@ vec3 uGrade(vec3 c){
   g = uSoftLight(g, mix(vec3(.5), vec3(.47,.55,.55), 1.-t));   /* [P124] 暗部冷色減弱，不偏藍 */
   g = uSoftLight(g, mix(vec3(.5), vec3(1.,.925,.80), t));   /* [P124] 暖色回到中間值（不藍也不黃） */   /* [P121] 暖色疊光減半，去黃霧 */
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
-  g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.08,1.0,1.06) + vec3(.045,.03,.022), gw); }   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
+  g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.04,.985,1.0) + vec3(.045,.03,.022), gw); { float lg2 = dot(g, vec3(.2126,.7152,.0722)); g += (1. - smoothstep(.35, .65, lg2)) * gw * vec3(.185,.04,.03); } { float rr = max(g.r, .01), sat2 = (g.r - g.b)/rr; float pw = smoothstep(.15,.19,sat2) * (1. - smoothstep(.30,.36,sat2)) * step(g.b + .03, g.g) * smoothstep(.55,.70,g.g) * (1. - gw); g = mix(g, g*vec3(1.07,1.04,.96), pw); } { float ym = smoothstep(.12,.22, min(g.r,g.g) - g.b) * smoothstep(.80,.88,g.g) * (1. - gw); g *= mix(vec3(1.), vec3(.985,.92,1.), ym); float kw = smoothstep(.06,.12, g.r - g.g) * smoothstep(0.,.05, g.b - g.g); g *= mix(vec3(1.), vec3(1.08,1.09,1.03), kw); } }   /* [S93] 照 Unity 實際畫面量色校正（12 點、同畫面大小）：①亮處草地紅綠藍係數 1.08/1.0/1.06→1.04/.985/1.0 ②深綠（陰影、樹葉）墊高紅 +.185 綠 +.04 藍 +.03（網頁 (41,134,81)→Unity (79,144,88)）③淡黃褐（道路）×(1.07,1.04,.96) ④亮奶油色去綠偏 ⑤粉紅×(1.08,1.09,1.03) */   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
   g = (g - .58)*1.28 + .56;
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
