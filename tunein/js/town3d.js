@@ -925,7 +925,7 @@ function buildWater(W) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }
   mk(0, WY, wmat, 1);
   const wood = new THREE.MeshLambertMaterial({ color: '#C99B6D' }), bg = new THREE.BoxGeometry(1, 1, 1);
-  const bModel = !!(W.bridgeModel && M.bridge);   /* [S96] 新橋模型（models/bridge.glb）；載不到就退回方塊橋 */
+  const bModel = !!(W.bridgeModel && W.bridgeModel.length > 3 && M.bridge);   /* [S96] 新橋模型（models/bridge.glb）；載不到就退回方塊橋 */
   if (bModel) { const r = W.bridgeModel; try { placeStatic('bridge', r[1], r[2], r[3], -r[4] * Math.PI / 180); } catch (e) { console.warn('bridge', e); } }
   [].concat(bModel ? [] : (W.bridge || []), W.fishing || []).forEach(r => { const m = new THREE.Mesh(bg, wood); m.position.set(r[1], r[2], -r[3]); m.rotation.y = -r[4] * Math.PI / 180; m.scale.set(r[5], r[6], r[7]); m.castShadow = true; m.receiveShadow = true; scene.add(m); });
   (W.bridge || []).forEach(r => { if (/^Rail/.test(r[0])) { const ry = r[4] * Math.PI / 180, hx = r[5] / 2, hz = r[7] / 2, wx = Math.abs(hx * Math.cos(ry)) + Math.abs(hz * Math.sin(ry)), wz = Math.abs(hx * Math.sin(ry)) + Math.abs(hz * Math.cos(ry)); boxes.push({ x0: r[1] - wx, x1: r[1] + wx, z0: r[3] - wz, z1: r[3] + wz }); } });   /* 橋欄杆擋住（不能穿過去、也不能跳出橋） */
