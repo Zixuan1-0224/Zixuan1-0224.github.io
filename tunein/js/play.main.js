@@ -1920,7 +1920,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const d = e.data; if (!d || d.tunein !== 'snd') return; if (S.ended || S.ending || !S.started) { if (d.list) sndClearAll('late'); return; }   /* [S72] 結算中／沒在玩：晚到的名單不再生出聲音 */
     let ok = false; try { ok = !!(A.init() && AC); } catch (x) {} if (!ok) return;
     try { if (AC.state === 'suspended') AC.resume(); SYN.bind(AC); } catch (x) {}
-    if (!TSND.out) { TSND.out = AC.createGain(); TSND.out.gain.value = 1.15; try { const cp = AC.createDynamicsCompressor(); cp.threshold.value = -10; cp.knee.value = 10; cp.ratio.value = 5; cp.attack.value = .004; cp.release.value = .2; TSND.out.connect(cp); cp.connect(AC.destination); } catch (e) { TSND.out.connect(AC.destination); } try { WXA.tap(TSND.out, true); } catch (e) {} }   /* [P110] 收集用的聲音再大聲一點，加壓縮器防破音 */
+    if (!TSND.out) { TSND.out = AC.createGain(); TSND.out.gain.value = 1.5; try { const cp = AC.createDynamicsCompressor(); cp.threshold.value = -10; cp.knee.value = 10; cp.ratio.value = 5; cp.attack.value = .004; cp.release.value = .2; TSND.out.connect(cp); cp.connect(AC.destination); } catch (e) { TSND.out.connect(AC.destination); } try { WXA.tap(TSND.out, true); } catch (e) {} }   /* [P110] 收集用的聲音再大聲一點，加壓縮器防破音 */
     if (d.list) {
       TSND.t = Date.now(); const seen = {};
       d.list.forEach(it => { seen[it.id] = 1; let s = TSND.sl[it.id]; if (!s) { const g = AC.createGain(); g.gain.value = 0; g.connect(TSND.out); let dst = g, f = null, pn = null; if (it.pan !== undefined && AC.createStereoPanner) { pn = AC.createStereoPanner(); pn.connect(g); dst = pn; } if (it.lp) { f = AC.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .7; f.frequency.value = it.lp; f.connect(dst); dst = f; } s = TSND.sl[it.id] = { g, f, pn, slot: {} }; try { SYN.loop(it.k, dst, s.slot); } catch (x) {} } const tune = TN.on && it.id === 'sp_' + TN.id; if (s.pn && it.pan !== undefined) s.pn.pan.setTargetAtTime(it.pan, AC.currentTime, .1); if (s.f && it.lp) s.f.frequency.setTargetAtTime(tune ? tnLp(TN.c) : it.lp, AC.currentTime, .25); s.tg = tune ? tnGain(TN.c) : it.g; s.sp = it.id.indexOf('sp_') === 0; focusTick(); });
@@ -1929,14 +1929,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (d.ev === 'appear') {   /* Ping 出現：三顆上行的亮晶晶小音 */
       const t0 = AC.currentTime + .02;[784, 1047, 1568].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; const t = t0 + i * .09; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .55); o.connect(g); g.connect(TSND.out); o.start(t); o.stop(t + .6); });
     }
-    if (d.ev === 'bird') { const g = AC.createGain(); g.gain.value = 1.2; g.connect(TSND.out); const s = {}; try { SYN.loop('bird', g, s); setTimeout(() => SYN.halt(s), 60); setTimeout(() => { s.on = false; SYN.loop('bird', g, s); setTimeout(() => SYN.halt(s), 60); }, 700); } catch (x) {} }
+    if (d.ev === 'bird' || d.ev === 'splash') EVD.until = performance.now() + 1800;   /* [S111] 事件音出現時背景音樂短暫退下 */
+    if (d.ev === 'bird') { const g = AC.createGain(); g.gain.value = 1.7; g.connect(TSND.out); const s = {}; try { SYN.loop('bird', g, s); setTimeout(() => SYN.halt(s), 60); setTimeout(() => { s.on = false; SYN.loop('bird', g, s); setTimeout(() => SYN.halt(s), 60); }, 700); } catch (x) {} }
     if (d.ev === 'splash') {   /* [S14] 魚跳出水／落水：一小撮水聲＋一顆五聲音階的「噗」 */
       const t0 = AC.currentTime + .01, gv = Math.max(.05, Math.min(1, d.g == null ? .5 : d.g)), fq = [523.25, 587.33, 659.25, 783.99, 880][(d.n | 0) % 5];
       try { const n = Math.floor(AC.sampleRate * .22), nb = AC.createBuffer(1, n, AC.sampleRate), ch = nb.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n); const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = nb; f.type = 'bandpass'; f.frequency.value = 1600; f.Q.value = .8; g.gain.setValueAtTime(.22 * gv, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .22); src.connect(f); f.connect(g); g.connect(TSND.out); src.start(t0); } catch (x) {}
       try { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(fq * 1.5, t0); o.frequency.exponentialRampToValueAtTime(fq, t0 + .1); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.2 * gv, t0 + .012); g.gain.exponentialRampToValueAtTime(.001, t0 + .42); o.connect(g); g.connect(TSND.out); o.start(t0); o.stop(t0 + .45); } catch (x) {}
     }
     if (d.ev === 'rain') {
-      if (d.on && !TSND.rain) { const g = AC.createGain(); g.gain.value = .0; g.connect(TSND.out); const s = {}; try { const n = AC.sampleRate * 2, nb = AC.createBuffer(1, n, AC.sampleRate), ch = nb.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), v = AC.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.frequency.value = 5200; f.Q.value = .4; v.gain.value = .12; src.connect(f); f.connect(v); v.connect(g); src.start(); s.stop = () => { try { src.stop(); } catch (y) {} }; } catch (x) {} g.gain.setTargetAtTime(.8, AC.currentTime, .8); TSND.rain = { g, s }; }
+      if (d.on && !TSND.rain) { const g = AC.createGain(); g.gain.value = .0; g.connect(TSND.out); const s = {}; try { const n = AC.sampleRate * 2, nb = AC.createBuffer(1, n, AC.sampleRate), ch = nb.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), v = AC.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.frequency.value = 5200; f.Q.value = .4; v.gain.value = .17; src.connect(f); f.connect(v); v.connect(g); src.start(); s.stop = () => { try { src.stop(); } catch (y) {} }; } catch (x) {} g.gain.setTargetAtTime(.8, AC.currentTime, .8); TSND.rain = { g, s }; }
       if (!d.on && TSND.rain) { const r = TSND.rain; TSND.rain = null; r.g.gain.setTargetAtTime(0, AC.currentTime, .6); setTimeout(() => { try { r.s.stop(); r.g.disconnect(); } catch (x) {} }, 2500); }
     }
   });
@@ -1986,7 +1987,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       try { if (this.pn && this.pn.pan) this.pn.pan.setTargetAtTime(Math.sin((e.wdr != null ? e.wdr : .25) * 2 * Math.PI) * .7, t, 1.2); } catch (x) {}   /* [P127] 風向：東風偏右耳、西風偏左耳 */
       if (this.rg) this.rg.gain.setTargetAtTime(Math.min(.12, (e.rn || 0) * .2) * (1 - .95 * pf) * gk, t, .6);   /* [P127] 降水量→雨打葉子的細沙沙聲 */
       this.wet.gain.setTargetAtTime((Math.max(.12, (rh - .35) * 1.1) + nt * .15) * (1 - .4 * pf), t, .6);   /* [P126] 夜裡回音多一點 */
-      const wv = Math.max(0, (wd - .15) * .14) * (1 - .95 * pf) * gk; this.wg.gain.setTargetAtTime(wv, t, .5); this.lg.gain.setTargetAtTime(wv * .7, t, .5); this.bp.frequency.setTargetAtTime(380 + 600 * wd, t, .5);
+      const wv = Math.max(0, (wd - .15) * .2) * (1 - .95 * pf) * gk; this.wg.gain.setTargetAtTime(wv, t, .5); this.lg.gain.setTargetAtTime(wv * .7, t, .5); this.bp.frequency.setTargetAtTime(380 + 600 * wd, t, .5);
     },
     say() { const e = this.env(); if ((e.qk || 0) > .02) return '地底有一聲咚'; if ((e.nt || 0) > .7) return (e.mn || 0) > .7 ? '夜深了，月亮很亮' : '夜深了，聲音變柔'; if ((e.rn || 0) > .08) return (e.rn || 0) > .5 ? '雨下得大，嘩嘩的' : '細雨沙沙，落在葉子上'; if ((e.wd || 0) > .3) { const d = (e.wdr || 0) * 360; return d > 20 && d < 70 ? '東北風，涼涼的' : d >= 70 && d < 160 ? '東風吹來' : d >= 160 && d < 250 ? '南風，暖暖的' : d >= 250 && d < 340 ? '西風，吹過屋頂' : '北風，涼涼的'; } if ((e.wv || 0) > .5) return '海邊浪大，遠遠有浪聲'; if ((e.pm || 0) > .6) return '空氣悶，聲音也悶'; if ((e.wd || 0) > .5) return '風大，多了風聲'; if ((e.rh || 0) > .8) return '空氣潮，回音多'; if ((e.at || .55) < .3) return '天冷，聲音偏低'; if ((e.at || .55) > .8) return '天熱，聲音偏高'; if ((e.pm || 0) < .15) return '空氣乾淨，聲音亮'; return ''; }
   };
@@ -2461,7 +2462,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function bgmRelease() { try { const o = JSON.parse(localStorage.getItem(BGM_KEY) || 'null'); if (o && o.id === BGM_ID) localStorage.removeItem(BGM_KEY); } catch (e) {} }
   window.addEventListener('pagehide', bgmRelease);
   const bgmHint = document.createElement('div'); bgmHint.id = 'bgmHint'; bgmHint.textContent = '點一下畫面，開啟音樂'; bgmHint.hidden = true; document.body.appendChild(bgmHint);
-  const BGM = { a: null, ok: false, vol: .26, v: 0, g: null, ctx: null };
+  const BGM = { a: null, ok: false, vol: .16, v: 0, g: null, ctx: null };
   function bgmEl() {
     if (!BGM.a) {
       const a = new Audio('audio/welcome.mp3?v=2'); a.loop = true; a.preload = 'none'; BGM.a = a;   /* P62：背景音樂 4.2MB 不要一開頁就下載（會和小鎮模型搶頻寬、讓載入變慢），要播的時候才載 */
@@ -2491,10 +2492,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tmSet(vq, vl) { try { if (TM.gq) { TM.gq.gain.value = vq; TM.gl.gain.value = vl; } else { TM.q.volume = Math.max(0, Math.min(1, vq)); TM.l.volume = Math.max(0, Math.min(1, vl)); } } catch (e) {} }
   /* [P110] 聲音優先：探測器開著而且聽得到聲音點、或正在調清楚時，背景音樂／合奏／別人的花都壓低，讓要收集的聲音站在最前面 */
-  const PFX = { v: 0, t: 0 };
+  const PFX = { v: 0, t: 0 }, EVD = { until: 0 };
   function focusTick() {
     try {
       let want = 0; if (TN.on) want = 1; else if (DETS.on) { for (const k in TSND.sl) { const s = TSND.sl[k]; if (s.sp && (s.tg || 0) > .04) { want = Math.max(want, Math.min(1, .7 + (s.tg || 0) * .6)); } } }
+      if (performance.now() < EVD.until) want = Math.max(want, .55);   /* [S111] 事件音（鳥、魚跳…）響的 1.8 秒內，背景音樂／合奏退到約 45% */
       if (S.talkOn) want = 1;   /* [S68] 居民說話時：背景音樂、合奏、天氣、聲音點全部退下，讓說話聲站在最前面 */
       PFX.t = want; PFX.v += (want - PFX.v) * (want > PFX.v ? .5 : .08);   /* [P130] 聲音出現時背景快速退下、慢慢回來 */
       if (Math.abs(PFX.v - want) < .01) PFX.v = want;
@@ -2513,8 +2515,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (on) { [TM.q].forEach(x => { if (x.paused) { const pr = x.play(); if (pr && pr.catch) pr.catch(() => {}); } }); }
       const loud = (typeof GP !== 'undefined' && GP && GP.loud) || 0, x0 = Math.max(0, Math.min(1, (loud / 100 - .25) / .45)), kt = x0 * x0 * (3 - 2 * x0);
       TM.k += (kt - TM.k) * .08;
-      const duck = (DETS.on ? .6 : 1) * Math.max(0, 1 - ((ENS && ENS.tier) || 0) * .34) * (1 - .97 * PFX.v);   /* [P105] 合奏一層層加入時，背景音樂跟著退場（3 層以上全退），不再和合奏打架 */
-      tmSet(.55 * TM.a * duck * (1 - TM.k), 0);   /* 歡樂版不播 */
+      const duck = (DETS.on ? .45 : 1) * Math.max(0, 1 - ((ENS && ENS.tier) || 0) * .34) * (1 - .97 * PFX.v);   /* [P105] 合奏一層層加入時，背景音樂跟著退場（3 層以上全退），不再和合奏打架 */
+      tmSet(.34 * TM.a * duck * (1 - TM.k), 0);   /* 歡樂版不播 */
       if (!on && TM.a <= 0) [TM.q, TM.l].forEach(x => { if (!x.paused) x.pause(); });
     } catch (e) {}
   }
@@ -2534,10 +2536,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try {
       if (!BGM.ok || document.hidden || !S.started || S.ended || !fsInit()) return;
       const c = FS.ctx, t = c.currentTime; if (c.state === 'suspended') c.resume(); if (t - FS.last < .12) return; FS.last = t;
-      const vol = Math.max(0, Math.min(1, v)) * .5, pit = .85 + Math.random() * .3;
+      const vol = Math.max(0, Math.min(1, v)) * .6, pit = .85 + Math.random() * .3;
       if (FS.pop) {   /* [S109] 泡泡聲當腳步：每步音高隨機、只播前 0.38 秒並淡出，連續走路才不會疊成一團 */
         const bs = c.createBufferSource(), bg = c.createGain(); bs.buffer = FS.pop; bs.playbackRate.value = .9 + Math.random() * .3;
-        bg.gain.setValueAtTime(Math.min(1, vol * 1.6), t); bg.gain.setValueAtTime(Math.min(1, vol * 1.6), t + .22); bg.gain.linearRampToValueAtTime(0, t + .38);
+        bg.gain.setValueAtTime(Math.min(1, vol * 2.4), t); bg.gain.setValueAtTime(Math.min(1, vol * 2.4), t + .22); bg.gain.linearRampToValueAtTime(0, t + .38);
         bs.connect(bg); bg.connect(FS.g); bs.start(t, 0, .4); return;
       }
       const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150 * pit, t); o.frequency.exponentialRampToValueAtTime(55 * pit, t + .09);
