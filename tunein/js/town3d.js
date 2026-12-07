@@ -92,7 +92,7 @@ vec3 uGrade(vec3 c){
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
   g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.04,.985,1.0) + vec3(.045,.03,.022), gw); { float lg2 = dot(g, vec3(.2126,.7152,.0722)); g += (1. - smoothstep(.35, .65, lg2)) * gw * vec3(.185,.04,.03); } { float rr = max(g.r, .01), sat2 = (g.r - g.b)/rr; float pw = smoothstep(.15,.19,sat2) * (1. - smoothstep(.30,.36,sat2)) * step(g.b + .03, g.g) * smoothstep(.55,.70,g.g) * (1. - gw); g = mix(g, g*vec3(1.07,1.04,.96), pw); } { float ym = smoothstep(.12,.22, min(g.r,g.g) - g.b) * smoothstep(.80,.88,g.g) * (1. - gw); g *= mix(vec3(1.), vec3(.985,.92,1.), ym); float kw = smoothstep(.06,.12, g.r - g.g) * smoothstep(0.,.05, g.b - g.g); g *= mix(vec3(1.), vec3(1.08,1.09,1.03), kw); } }   /* [S93] 照 Unity 實際畫面量色校正（12 點、同畫面大小）：①亮處草地紅綠藍係數 1.08/1.0/1.06→1.04/.985/1.0 ②深綠（陰影、樹葉）墊高紅 +.185 綠 +.04 藍 +.03（網頁 (41,134,81)→Unity (79,144,88)）③淡黃褐（道路）×(1.07,1.04,.96) ④亮奶油色去綠偏 ⑤粉紅×(1.08,1.09,1.03) */   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
   g = (g - .58)*mix(1.28, 1.2, uNight) + mix(.56, .58, uNight);
-  g = mix(g, g*vec3(.80,.90,1.08) + vec3(.004,.008,.04), uNight);   /* [S104] 夜晚：整體偏青綠（照 Unity 截圖），不再橄欖灰 */
+  g = mix(g, g*vec3(.77,.89,1.22) + vec3(.004,.008,.03), uNight);   /* [S106] 手機實測草地 (55,104,91) 比 Unity (40,80,80) 綠 → 少綠多藍 */   /* [S104] 夜晚：整體偏青綠（照 Unity 截圖），不再橄欖灰 */
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
   return pow(clamp(g, 0., 1.), vec3(2.2));
@@ -265,8 +265,8 @@ const BODY_SOFT = `vec3 outgoingLight;
 { vec3 N = normal; vec3 Nw = inverseTransformDirection(N, viewMatrix); vec3 alb = diffuseColor.rgb;
 #ifdef TONE
   { vec3 texCol = texture2D(map, vMapUv).rgb; float tm = texture2D(uTintMask, vMapUv).r;
-    float tone = clamp(.82 + (texture2D(uToneMap, vMapUv).r - .68)*2.2, 0., 1.);
-    vec3 cc = clamp(pow(diffuse, vec3(1./2.2)), 0., 1.); vec3 lightC = mix(vec3(1.), cc, .4), deepC = cc*cc*.85;
+    float tone = clamp(.80 + (texture2D(uToneMap, vMapUv).r - .68)*1.0, 0., 1.);   /* [S106] 明暗貼圖對比 2.2→1.0，毛料紋路不再斑駁 */
+    vec3 cc = clamp(pow(diffuse, vec3(1./2.2)), 0., 1.); vec3 lightC = mix(vec3(1.), cc, .4), deepC = mix(cc*cc*.85, cc, .35);
     vec3 toned = mix(deepC, lightC, tone); float tl = dot(toned, vec3(.299,.587,.114)); toned = clamp(mix(vec3(tl), toned, ${TINT_SAT.toFixed(2)}), 0., 1.);
     alb = mix(texCol, pow(toned, vec3(2.2)), tm); }
 #endif
@@ -1656,7 +1656,7 @@ function sndSend() {
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
     SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) > 0 ? 2 : 1, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
-    const tPost = performance.now(); if (tPost - (DET.pt || 0) >= 120) { DET.pt = tPost;   /* [S97] 探測資訊每 0.12 秒送一次（以前每幀送，還每幀重算 5 次清單，手機走路會抖） */
+    const tPost = performance.now(); if (tPost - (DET.pt || 0) >= 220) { DET.pt = tPost;   /* [S97] 探測資訊每 0.12 秒送一次（以前每幀送，還每幀重算 5 次清單，手機走路會抖） */
     post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' }); }
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
@@ -2792,8 +2792,9 @@ function qGov(now, dt) {
   if (++QG.warm < 45) return;   // [S9] 前 45 張（載入、編譯 shader）不算（原 90）
   QG.n++; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 1500) return;   // [S9] 每 1.5 秒量一次，用「真實」幀間隔（原本用被截斷的 dt，量不出真正多卡）
   const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps);
-  if (!LOCK.on && fps < 50 && fps >= 24 && !/[?&]lock=0/.test(location.search)) { LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }   /* [S97] 先鎖 30 fps，下一輪再看夠不夠 */
-  if (fps >= (LOCK.on ? 27 : 42) || QG.lv >= 6) return;
+  if (LOCK.on && fps < 27 && !LOCK.fail) { LOCK.on = false; LOCK.fail = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 0 }); return; }   /* [S106] 鎖了還跑不到 27 fps＝鎖幀反而讓節奏忽 33／66 ms → 解除，改用降畫質 */
+  if (!LOCK.on && !LOCK.fail && fps < 50 && fps >= 33 && !/[?&]lock=0/.test(location.search)) { LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }   /* [S97] 先鎖 30 fps，下一輪再看夠不夠 */
+  if (fps >= (LOCK.on ? 27 : 36) || QG.lv >= 6) return;
   QG.lv++;
   if (QG.lv === 1) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   else if (QG.lv === 2) { BLOOM.on = false; if (glowCv) glowCv.style.display = 'none'; }
