@@ -171,9 +171,19 @@
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + dur + .05);
   }
+  const UIS = { buf: null, tried: false, vol: .55 };   /* [S112] UI 點擊音檔；vol 是音量（0~1），太大或太小改這裡 */
   const sfx = {
     tap() { },   /* 按鈕聲音改由全域 pop 統一處理，避免重複 */
-    pop() { const f = [659, 784, 880, 1047, 1175][Math.floor(Math.random() * 5)]; glide(f * .75, f * 1.15, .09, .13); pluck(f * 2, .05, .1, .05); pluck(f * 3, .025, .08, .09); },   /* 噗啾 */
+    pop() {   /* [S112] 按鈕／UI 點擊聲改用 audio/ui_click.mp3（0.6 秒）；還沒載好就先用下面合成的噗啾 */
+      try {
+        if (AC && !A.rec) {
+          if (UIS.buf) { const bs = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; bs.buffer = UIS.buf; bs.playbackRate.value = .97 + Math.random() * .06; g.gain.value = UIS.vol; bs.connect(g); g.connect(AC.destination); bs.start(t); return; }
+          if (!UIS.tried) { UIS.tried = true; fetch('audio/ui_click.mp3').then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => AC.decodeAudioData(ab, ok, no))).then(b => { UIS.buf = b; }).catch(() => {}); }
+        }
+      } catch (e) {}
+      this.pop0();
+    },
+    pop0() { const f = [659, 784, 880, 1047, 1175][Math.floor(Math.random() * 5)]; glide(f * .75, f * 1.15, .09, .13); pluck(f * 2, .05, .1, .05); pluck(f * 3, .025, .08, .09); },   /* 噗啾 */
     walk() { pluck(660, .04, .15); pluck(784, .04, .15, .1); },
     got() { [784, 988, 1175, 1568].forEach((f, i) => pluck(f, .12, .5, i * .09)); glide(1000, 2400, .06, .22, .38); pluck(2349, .05, .4, .5); },   /* 叮叮叮噹～ 收到了 */
     wake() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => pluck(f, .08, .4, i * .08)); glide(500, 1100, .05, .2, .55); pluck(2093, .04, .5, .62); },
