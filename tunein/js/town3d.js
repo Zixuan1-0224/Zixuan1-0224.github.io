@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
    ║ 【目錄｜3D 小鎮 town3d.js】想改什麼 → 搜尋「」裡的字                         ║
    ╠══════════════════════════════════════════════════════════════════════╣
    ║ 走路速度／鏡頭距離／說話距離   → 「CFG」（或改 ui_config.json 的 town）        ║
-   ║ 整體亮度（過曝／太暗）         → 「uGrade」裡的 exp2(-.78)（越小越亮）          ║
+   ║ 整體亮度（過曝／太暗）         → 「uGrade」裡的 exp2(-.58)（越小越亮）          ║
    ║ 天氣顏色／亮度／雨霧           → 「WX_PROF」                                  ║
    ║ 河水顏色                       → 「ToonRiver」（水面 Shader）、「uWK」         ║
    ║ 魚（數量、深度、跳的高度、間隔）→ 「FSH」「fishInit」「fishFrame」              ║
@@ -82,7 +82,7 @@ vec3 uNeutral(vec3 c){
 }
 vec3 uGrade(vec3 c){
   { float l0 = uLum(c); c = mix(vec3(l0), c, 1. + uWxSat); c *= 1. + uWxTint; c = mix(c, vec3(.8,.84,.85), uWxLift) * (1. - uWxDim*.5); }   // [W03] 天氣：飽和／色偏／霧白／變暗（預設 0＝不變）
-  c = max(c, vec3(0.)) * exp2(-.78) * vec3(1.0, 1., 1.0);   /* [S7] 曝光 -.5→-.78EV：手機畫面過曝（天空近白、草地發白） */
+  c = max(c, vec3(0.)) * exp2(-.58) * vec3(1.0, 1., 1.0);   /* [S7] 曝光 -.5→-.78EV：手機畫面過曝（天空近白、草地發白） */
   c = .18 * pow(max(c, vec3(1e-4))/.18, vec3(1.36));
   float l = uLum(c); c = max(vec3(l) + (c - vec3(l))*1.16, vec3(0.));
   c = clamp(uNeutral(c), 0., 1.);
@@ -90,7 +90,7 @@ vec3 uGrade(vec3 c){
   g = uSoftLight(g, mix(vec3(.5), vec3(.47,.55,.55), 1.-t));   /* [P124] 暗部冷色減弱，不偏藍 */
   g = uSoftLight(g, mix(vec3(.5), vec3(1.,.925,.80), t));   /* [P124] 暖色回到中間值（不藍也不黃） */   /* [P121] 暖色疊光減半，去黃霧 */
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
-  g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.08,1.0,.96) + vec3(.045,.03,.0), gw); }   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
+  g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.08,1.0,1.06) + vec3(.045,.03,.022), gw); }   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
   g = (g - .58)*1.28 + .56;
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
@@ -1077,6 +1077,48 @@ function nameTag(text, bg, big) {   // [S89g] 名牌再重做：依文字寬度�
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   s.center.set(.5, .12); s.renderOrder = 10; return s;
 }
+/* ═════════ [S91] 玩家名字牌（只有「別人」有，自己不顯示）═════════
+   原本名牌貼圖 640 px 寬、畫面上只有約 120 px → 縮小 4～5 倍，細字被壓糊。改成：貼圖直接用「實際螢幕像素」畫（字級 TAG_PX css px × 像素比），
+   牌子大小固定（sizeAttenuation 關閉，不隨距離縮放），貼圖與螢幕 1:1 就清楚；太遠淡出、兩張重疊只留近的（tagsFrame）。 */
+const TAG_PX = 15, TAG_NEAR = 14, TAG_FAR = 24;   // 字級（CSS px）／14 m 內全亮／24 m 外不顯示
+function playerTag(text, bg) {
+  const dpr = Math.max(1, Math.min(2.5, renderer.getPixelRatio())), fs = Math.round(TAG_PX * dpr), lines = String(text).split('\n'), lh = Math.round(fs * 1.35), padX = Math.round(fs * .75), padY = Math.round(fs * .42), dotR = Math.round(fs * .3), gap = Math.round(fs * .35), M = Math.round(5 * dpr);
+  const col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString(), c = document.createElement('canvas'), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false }));
+  tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 1;
+  let first = true;
+  const draw = () => {
+    g.font = '700 ' + fs + 'px ' + NT_FONT; const tw = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))), W = tw + padX * 2 + dotR * 2 + gap, H = lines.length * lh + padY * 2;
+    c.width = W + M * 2; c.height = H + M * 2; g.font = '700 ' + fs + 'px ' + NT_FONT;   // 改尺寸會清掉 context，字型要重設
+    g.save(); g.shadowColor = 'rgba(58,44,74,.22)'; g.shadowBlur = M; g.shadowOffsetY = Math.round(dpr * 1.5); g.fillStyle = 'rgba(255,255,255,.97)'; g.beginPath(); g.roundRect(M, M, W, H, H / 2); g.fill(); g.restore();
+    g.lineWidth = Math.max(1, Math.round(dpr)); g.strokeStyle = 'rgba(120,104,160,.22)'; g.beginPath(); g.roundRect(M, M, W, H, H / 2); g.stroke();
+    const cy = M + H / 2; g.fillStyle = css; g.beginPath(); g.arc(M + padX * .8 + dotR, cy, dotR, 0, 6.283); g.fill(); g.lineWidth = Math.max(1, Math.round(dpr)); g.strokeStyle = 'rgba(58,44,74,.25)'; g.stroke();
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#2E2440'; lines.forEach((l, i) => g.fillText(l, M + padX * .8 + dotR * 2 + gap, M + padY + lh / 2 + i * lh));
+    s.userData.tg = { w: c.width / dpr, h: c.height / dpr };   // 牌子在螢幕上的 CSS px 大小
+    if (!first) tex.dispose(); first = false; tex.needsUpdate = true;
+  };
+  draw(); try { document.fonts.load('700 ' + fs + 'px "jf-full"', String(text)).then(draw); } catch (e) {}
+  s.center.set(.5, 0); s.renderOrder = 10; s.scale.set(.001, .001, 1); return s;
+}
+const _tgV = new THREE.Vector3();
+function tagsFrame() {   // 每幀：固定螢幕大小、遠的淡出、重疊只留近的
+  if (!me) return; const VW = innerWidth, VH = Math.max(1, innerHeight), k = 2 * Math.tan(cam.fov * Math.PI / 360) / VH, list = []; cam.updateMatrixWorld();
+  for (const id in others) {
+    const o = others[id], t = o.obj && o.obj.userData && o.obj.userData.tag; if (!t || !t.userData.tg) continue;
+    const d = Math.hypot(o.obj.position.x - me.x, o.obj.position.z - me.z);
+    if (o.obj.visible === false || d > TAG_FAR) { t.visible = false; continue; }
+    _tgV.set(o.obj.position.x, o.obj.position.y + CFG.nameTagY - .1, o.obj.position.z).project(cam);
+    if (_tgV.z > 1 || _tgV.z < -1) { t.visible = false; continue; }
+    const sx = (_tgV.x * .5 + .5) * VW, sy = (-_tgV.y * .5 + .5) * VH, w = t.userData.tg.w, h = t.userData.tg.h;
+    list.push({ t, d, x0: sx - w / 2 - 4, x1: sx + w / 2 + 4, y0: sy - h - 4, y1: sy + 4, w, h });
+  }
+  list.sort((a, b) => a.d - b.d); const ok = [];
+  for (const q of list) {
+    const hit = ok.some(r => q.x0 < r.x1 && q.x1 > r.x0 && q.y0 < r.y1 && q.y1 > r.y0);
+    q.t.visible = !hit; if (hit) continue; ok.push(q);
+    q.t.material.opacity = q.d <= TAG_NEAR ? 1 : Math.max(0, 1 - (q.d - TAG_NEAR) / (TAG_FAR - TAG_NEAR)); q.t.scale.set(q.w * k, q.h * k, 1);
+  }
+}
 function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */
 const FACE = { ping: 0, blip: 0, rowan: 0, mouse: 0, frog: 0, bird1: 0, bird2: 0 };
@@ -1127,10 +1169,10 @@ function makePingFallback(hex) {
 }
 const PAL = ['#FFB5C1', '#E7BEF8', '#FFE59A', '#A9D3FF', '#B7E1D1', '#FFC9A3'];
 const hueIdx = s => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-function setTag(g, name, col, flash) {   // 名字牌：底色＝玩家顏色混奶油黃（Unity：Lerp(玩家色, 奶油黃, .7)）；剛接任務多一行「接受任務成功」
+function setTag(g, name, col, flash, noTag) {   /* [S91] noTag＝只記名字給 HUD 用、頭上不放牌（自己） */   // 名字牌：底色＝玩家顏色混奶油黃（Unity：Lerp(玩家色, 奶油黃, .7)）；剛接任務多一行「接受任務成功」
   name = name || ''; g.userData.nm = name; g.userData.nmc = col ? '#' + col.getHexString() : ''; const key = name + '|' + (col ? col.getHexString() : '') + '|' + (flash ? 1 : 0); if (g.userData.tagName === key) return; g.userData.tagName = key;
   if (g.userData.tag) { const o = g.userData.tag; g.remove(o); o.material.map.dispose(); o.material.dispose(); g.userData.tag = null; }
-  if (name) { const bg = new THREE.Color('#FFF6BE');   /* [S13] 手機畫面也要看得到對方名字（自己的 name 是空的，不會有牌） */ if (col) bg.lerp(col, .3); const t = nameTag(flash ? '接受任務成功\n' + name : name, bg); t.position.set(0, CFG.nameTagY + (flash ? .2 : 0), 0); g.add(t); g.userData.tag = t; }
+  if (name && !noTag) { const bg = new THREE.Color('#FFF6BE');   /* [S13] 手機畫面也要看得到對方名字（自己的 name 是空的，不會有牌） */ if (col) bg.lerp(col, .3); const t = playerTag(flash ? '接受任務成功\n' + name : name, bg); t.position.set(0, CFG.nameTagY - .1, 0); g.add(t); g.userData.tag = t; }
 }
 function makePing(col, name, hex) {
   const idx = hueIdx(col), pc = pingColor(hex, col), g = M.ping ? actor('ping', pc) : makePingFallback('#' + pc.getHexString());
@@ -2523,7 +2565,7 @@ function applyState(j) {
   if (j.residents) RES = j.residents;
   try { if (!BLIP_FAST) applyBlip(j.blip); } catch (e) { console.warn('blip', e); }   /* [S11] 快速通道 /blip 能用就只聽它，兩條線交錯送舊位置會讓 Blip 來回跳 */
   (j.players || []).forEach(p => {
-    if (p.pid === PID) { if (meAppeared && !p.at && Date.now() - (window.__reAskT || 0) > 3000) { window.__reAskT = Date.now(); api('/appear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: PID }) }); }   /* [P92] 伺服器重置後我重新加入（出現時間歸零）→ 再要一次出現時間，Unity 的 Ping 才會顯示（原本只要一次，之後 Unity 永遠把我藏著） */ if (M.ping) { const k = (p.hex || '') + '|' + (p.col || ''); if (me.ck !== k) { me.ck = k; tintPing(me.obj, pingColor(p.hex, p.col)); } } setTag(me.obj, p.name); if (!spawned) { const [wx, wz] = mapToWorld(p.x, p.y); me.x = wx; me.z = wz; pushOutSpawn(); spawned = true; camPos.set(0, 0, 0); holdView(false); try { updateGrass(me.x, me.z, true); } catch (e) {} if (readySent || !PID) {} if (PID && !meAppeared) me.obj.scale.setScalar(.001); ownTryAppear(); } return; }
+    if (p.pid === PID) { if (meAppeared && !p.at && Date.now() - (window.__reAskT || 0) > 3000) { window.__reAskT = Date.now(); api('/appear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: PID }) }); }   /* [P92] 伺服器重置後我重新加入（出現時間歸零）→ 再要一次出現時間，Unity 的 Ping 才會顯示（原本只要一次，之後 Unity 永遠把我藏著） */ if (M.ping) { const k = (p.hex || '') + '|' + (p.col || ''); if (me.ck !== k) { me.ck = k; tintPing(me.obj, pingColor(p.hex, p.col)); } } setTag(me.obj, p.name, undefined, false, true); if (!spawned) { const [wx, wz] = mapToWorld(p.x, p.y); me.x = wx; me.z = wz; pushOutSpawn(); spawned = true; camPos.set(0, 0, 0); holdView(false); try { updateGrass(me.x, me.z, true); } catch (e) {} if (readySent || !PID) {} if (PID && !meAppeared) me.obj.scale.setScalar(.001); ownTryAppear(); } return; }
     const [wx, wz] = mapToWorld(p.x, p.y); let o = others[p.pid];
     if (!o) {
       o = others[p.pid] = { obj: makePing(p.col, p.name || '', p.hex), x: wx, z: wz }; scene.add(o.obj);
@@ -2766,7 +2808,7 @@ function frame(now) {
   if (fr % 8 === 0) { try { charCull(); } catch (e) {} }
   /* [S72] 陰影圖是最吃手機的一步（2048 的圖每幀重畫所有樹、花、角色）：幀率夠高（≥52）每幀畫；不夠高就隔一幀畫一次，角色陰影慢半拍但不明顯，整體約省 1/4 的繪製時間。?sh=1 回到每幀畫 */
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (fr & 1) === 0;
-  renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
+  try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 

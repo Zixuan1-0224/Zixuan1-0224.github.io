@@ -1008,7 +1008,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     /* Blip 只在卡住時才說話：很久沒聽到聲音、或轉了很久還是模糊 */
     if (LV.sensed && !LV.lock) { if (k >= .5 || !LV.lowSince) LV.lowSince = now; } else LV.lowSince = 0;
     const lowFor = LV.lowSince ? now - LV.lowSince : 0, dirHint = LV.tgt > LV.v ? '高' : '低';
-    const hint = MT.active() ? (LV.lock ? '' : (MT.msg || '靠近響的花，聲音會變清楚')) : LV.lock ? '' : !LV.sensed ? (now - Math.max(LV.openAt, LV.lastHeard) > 15000 ? '好像還沒搜尋到，再靠近花一點' : '') : lowFor > 24000 ? '往「' + dirHint + '」那邊轉轉看。' : lowFor > 12000 ? '慢慢轉，聽聽哪裡的聲音變亮了。' : '';
+    /* [S91] 找不到聲音的三種情況：①麥克風完全沒收到（靜音／被擋）②有聲音但不夠清楚（MT.msg／下面的字已有原因）③很久沒感應到＝這附近可能沒有聲音，請換地方、Blip 會帶路 */
+    if (A.mode === 'mic' && MT.active() && !MT.paused && MT.pk != null && MT.pk < .0015) { LV.deadSince = LV.deadSince || now; } else LV.deadSince = 0;
+    const deadFor = LV.deadSince ? now - LV.deadSince : 0, idleFor = now - Math.max(LV.openAt || now, LV.lastHeard || 0);
+    const stuckHint = (A.mode === 'mic' && !LV.lock && !MT.paused) ? (deadFor > 6000 ? '麥克風沒收到聲音，確認沒有靜音' : (!LV.sensed && !MT.msg && idleFor > 20000 ? '這附近沒有聲音，換個地方，Blip 會帶路' : '')) : '';
+    const hint = stuckHint || (MT.active() ? (LV.lock ? '' : (MT.msg || '靠近響的花，聲音會變清楚')) : LV.lock ? '' : !LV.sensed ? (now - Math.max(LV.openAt, LV.lastHeard) > 15000 ? '好像還沒搜尋到，再靠近花一點' : '') : lowFor > 24000 ? '往「' + dirHint + '」那邊轉轉看。' : lowFor > 12000 ? '慢慢轉，聽聽哪裡的聲音變亮了。' : '');
     if (MT.paused) { setL('暫停搜尋', '走到花旁邊，按「開始搜尋」'); const bdp = $('#btnDone'); bdp.disabled = true; bdp.classList.remove('ready'); bdp.textContent = '聽清楚才收得到'; drawWave(-1); const gfp = $('#gfill'); if (gfp) gfp.style.width = '0%'; return; }
     else if (LV.lock) { const h = LV.hint; setL('聽清楚了', h && h.rhythm ? '它是「' + h.rhythm + '・' + h.pitch + '・' + h.weight + '」。按「收下這個聲音」。' : '清楚了！按「收下這個聲音」'); }
     else if (!LV.sensed) setL('搜尋中…', hint || (curWay() ? WAYS[curWay().way] : (A.mode === 'demo' ? '示範：點一個當花的聲音' : '走到正在響的花旁邊')));
@@ -1551,7 +1555,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=258&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=259&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
