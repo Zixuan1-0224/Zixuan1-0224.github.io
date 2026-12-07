@@ -2172,7 +2172,7 @@ function rxBeam(wx, wz, tx, tz, d0, cat) {   /* 聲音粒子從花飛向目標�
   })();
 }
 function mushLure(items, wx, wz) {   /* 蘑菇跳著圍到花旁邊，約 4 秒後走回原位（Unity 有在跑時以 Unity 為準） */
-  const now = performance.now();
+  const now = performance.now(); if (ACT.uAny && now - ACT.uAny < 3500) return;   /* [S108] 原本註解寫「以 Unity 為準」但程式沒擋：網頁自己選一組蘑菇、自己決定圍的位置，會蓋掉 Unity 回報的位置＝兩邊不同步。Unity 在跑時只吃 /actors */
   items.forEach((a, i) => { let st = MUSH.act.get(a); if (!st) { st = { x: a.t[1], y: a.t[2], z: a.t[3], ry: a.t[4], seen: now }; MUSH.act.set(a, st); } const an = i / Math.max(1, items.length) * 6.283 + .6; st.lure = { until: now + 4200, tx: wx + Math.cos(an) * 2.3, tz: wz + Math.sin(an) * 2.3, i }; });
 }
 const RX_OKTXT = { mtn: '山在回應你', fish: '魚聽到了！', chick: '小雞聽到了！', mush: '蘑菇收到電報了！' }, RX_NOTXT = { mtn: '山太遠了…', fish: '這裡沒有水…', chick: '這附近沒有小雞…', mush: '蘑菇太遠了…' }, RX_NAME = { mtn: '最近的山', fish: '最近的河', chick: '最近的小雞', mush: '最近的蘑菇' };
@@ -2495,7 +2495,7 @@ async function actPoll() {
   if (ACT.busy || document.hidden || PAUSED || !due('ac', 400)) return; ACT.busy = true;
   try {
     let j = null; try { j = await api('/actors'); } catch (e) {} const now = performance.now();   /* [S89] 伺服器連不上時也要放備援的實驗一號 */
-    const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now;
+    const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now; if (rowsU.length) ACT.uAny = now;   /* [S108] Unity 有在回報＝Unity 在跑 */
     const rows = rowsU.slice(); const nU = rowsU.filter(r => r[0] === 'exp1').length;
     if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);
     else if (nU < 4) { const tmp = []; expLocal(tmp, now); tmp.filter(t => !rowsU.some(r => r[0] === 'exp1' && Math.hypot(r[2] - t[2], r[4] - t[4]) < 8)).slice(0, 6 - nU).forEach(t => rows.push(t)); }   /* [S97] Unity 只回報 1～3 隻時，網頁補到 6 隻（補的避開 Unity 那幾隻 8 公尺內），兩邊都看得到好幾隻 */   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
