@@ -1633,7 +1633,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     tnEl.innerHTML = '<div class="tn-top"><div class="tn-ring"><span class="tn-ico" aria-hidden="true"></span></div><div class="tn-tx"><b class="sdx-tn-t"></b><span class="tn-sub"></span></div><button class="tn-x" type="button" aria-label="先不收這個聲音"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
       + '<canvas class="sdx-tn-w" width="360" height="64" aria-hidden="true"></canvas>'
       + '<div class="tn-sl"><input type="range" min="0" max="1000" value="500" aria-label="調整頻率"><i class="tn-fly" aria-hidden="true"></i></div>'
-      + '<button class="tn-tap" type="button">點一下</button>';
+      + '<button class="tn-tap" type="button">點一下</button><div class="tn-dots" aria-hidden="true"></div>';
     tnCv = tnEl.querySelector('canvas'); document.body.appendChild(tnEl);
     tnEl.querySelector('.tn-tap').addEventListener('pointerdown', e => { e.preventDefault(); tnTap(); });
     tnEl.querySelector('input').addEventListener('input', () => { if (TN.on && TN.probe && TN.mode === 'tap') tnWrong(); });   /* [S82] 摸索收法：用錯的操作會被記下來 */
@@ -1703,7 +1703,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const sp = TN.sp, inp = el.querySelector('input'), b = TN.base; TN.mode = tutActive() ? 'dial' : (TN_MODE[sp.k] || 'dial'); el.dataset.mode = TN.mode;
     if (TN.mode === 'follow') { TN.T = Object.assign({}, TN.T, { amp: .2, spd: .7, hop: 0, decoy: 0 }); TN.hopAt = 0; }
     inp.value = Math.round((b < .5 ? b + .32 + Math.random() * .12 : b - .32 - Math.random() * .12) * 1000);   /* 起點一定離目標 ≥ .32，不會一打開就在甜蜜點 */
-    TN.hits = 0; TN.need = TN.mode === 'tap' ? 4 : 6;   /* [S89g] 點節奏只要 4 下 */ TN.iv = (TN_IV[sp.k] || .75) * 1000; TN.nb = TN.t0 + 900; TN.pulse = 0; TN.cs = 0;
+    TN.hits = 0; TN.need = TN.mode === 'tap' ? 4 : 6;   /* [S89g] 點節奏只要 4 下 */ { const dd = el.querySelector('.tn-dots'); if (dd) dd.innerHTML = TN.mode === 'tap' ? '<i></i>'.repeat(TN.need) : ''; }   /* [S95] 點節奏：4 顆圓點＝進度 */ TN.iv = (TN_IV[sp.k] || .75) * 1000; TN.nb = TN.t0 + 900; TN.pulse = 0; TN.cs = 0;
     el.querySelector('.tn-ico').innerHTML = sp.k && BKI[sp.k] ? bkSvg(sp.k, 1, 30) : '';
     /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
     TN.probe = TN_PROBE && !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
@@ -1722,7 +1722,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       while (now >= TN.nb) { TN.pulse = TN.nb; dtTone(520, 520, .035, .07); TN.nb += TN.iv; }
       TN.cs += (TN.hits / TN.need * .95 - TN.cs) * Math.min(1, dt * 5); TN.c = TN.cs; TN.hold = TN.hits; T.hold = TN.need; ok = TN.hits >= TN.need;
       hint = TN.hits >= 2 ? '好棒，繼續！' + TN.hits + '／' + TN.need : TN.hits > 0 ? '跟上了 ' + TN.hits + '／' + TN.need : '跟著心跳點';
-      const bt = tnEl.querySelector('.tn-tap'); bt.classList.toggle('on', now - TN.pulse < 140); tnEl.style.setProperty('--bp', Math.max(0, Math.min(1, 1 - (TN.nb - now) / TN.iv)).toFixed(3));   /* [S89g] 按鈕裡的光條從左掃到右＝下一拍，掃到最右邊就點 */
+      const bt = tnEl.querySelector('.tn-tap'); bt.classList.toggle('on', now - TN.pulse < 140); tnEl.querySelectorAll('.tn-dots i').forEach((d, i) => d.classList.toggle('on', i < TN.hits)); tnEl.style.setProperty('--bp', Math.max(0, Math.min(1, 1 - (TN.nb - now) / TN.iv)).toFixed(3));   /* [S89g] 按鈕裡的光條從左掃到右＝下一拍，掃到最右邊就點 */
     } else {
       if (TN.hopAt && now >= TN.hopAt) { TN.base = Math.max(.15, Math.min(.85, TN.base + (Math.random() < .5 ? -1 : 1) * (.18 + Math.random() * .12))); TN.hopAt = now + T.hop * 1000 * (.8 + Math.random() * .4); dtTone(900, 700, .05, .2); }   // 頻率突然跳一下，要重新追
       const target = Math.max(.1, Math.min(.9, TN.base + T.amp * Math.sin(now / 1000 * T.spd + TN.ph))), v = inp.value / 1000, diff = Math.abs(v - target);
@@ -1826,7 +1826,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let txt, ang = null, ok = false;   // [P37/P39] 方向＋距離分兩行（大／小）；這個聽法沒有聲音時，直接說換聽法
     if (!I) txt = '<b>正在聽…</b>'; else if (I.left <= 0) txt = '<b>' + (I.locked > 0 ? '去問問居民' : '聲音都收完了') + '</b>'; else if (I.d < 0) txt = '<b>這裡沒有聲音</b>'; else {
       const a = Math.abs(I.ang), side = I.ang >= 0 ? '右' : '左'; ang = I.ang; ok = a < .35;
-      txt = I.d <= 6 ? (I.shy === 2 ? '<b>它躲開了</b>' : I.shy === 1 ? '<b>它很怕生</b>' : '<b>快去收！</b>') : '<b>' + (ok ? '前面 ' : '') + I.d + ' 公尺</b>';   /* [S89e] 羅盤式：箭頭＋距離，不再寫「向左轉／約 N 公尺」兩行句子（怎麼做統一寫在下方提示） */
+      txt = I.d <= 6 ? (I.shy === 2 ? '<b>它躲開了</b>' : I.shy === 1 ? '<b>它很怕生</b>' : '<b>快去收！</b>') : '<b>' + (ok ? '前面 ' : '') + I.d + ' 公尺</b>' + (I.clue ? '<small class="sdx-cl">' + String(I.clue).replace(/[<>&]/g, '') + '</small>' : '');   /* [S95] 遠的時候帶一句線索，不只有方向和距離 */   /* [S89e] 羅盤式：箭頭＋距離，不再寫「向左轉／約 N 公尺」兩行句子（怎麼做統一寫在下方提示） */
     }
     el.classList.toggle('sdx-ok', ok);
     el.innerHTML = '<span class="sdx-ar" style="' + (ang === null ? 'display:none' : 'transform:rotate(' + ang + 'rad)') + '"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span class="sdx-tx">' + txt + '</span>';

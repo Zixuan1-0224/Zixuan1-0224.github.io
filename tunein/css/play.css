@@ -2716,3 +2716,31 @@ body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#C0C7FB !importa
 /* 調頻「點節奏」：按鈕加高，裡面有光條從左掃到右＝下一拍，掃到最右就點 */
 .sdx-tn[data-mode=tap] .tn-tap{height:60px;position:relative;overflow:hidden;isolation:isolate}
 .sdx-tn[data-mode=tap] .tn-tap::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,rgba(255,255,255,.7) calc(var(--bp,0)*100%),transparent calc(var(--bp,0)*100%));pointer-events:none}
+
+/* ═════ [S95] 三種收法三種長相（S90 把調頻卡統一成同一底色，玩家分不出「現在要幹嘛」）：轉頻＝薰衣草＋波形＋滑桿／心跳＝奶黃＋大圓鈕＋縮圈＋4 顆點／追螢火蟲＝淺藍＋粗滑桿＋大螢火蟲 ═════ */
+.sdx-tn[data-mode=dial]{background:#E9EBFE !important}
+.sdx-tn[data-mode=tap]{background:#FFF1C2 !important}
+.sdx-tn[data-mode=follow]{background:#DFF0F2 !important}
+.sdx-tn[data-mode=tap] .tn-ring{background:conic-gradient(#F0B54A var(--p,0deg),rgba(255,255,255,.7) 0)}
+.sdx-tn[data-mode=follow] .tn-ring{background:conic-gradient(#4DB8B8 var(--p,0deg),rgba(255,255,255,.7) 0)}
+/* 心跳：隱藏波形，改成大圓鈕＋往內縮的拍點圈＋4 顆進度點 */
+.sdx-tn[data-mode=tap] .sdx-tn-w{display:none}
+.sdx-tn[data-mode=tap] .tn-tap{width:88px;height:88px;margin:16px auto 14px;border-radius:50%;overflow:visible;position:relative;isolation:auto;font-size:17px;background:#fff;color:#1F1F1F;box-shadow:0 5px 0 rgba(17,17,17,.14)}
+.sdx-tn[data-mode=tap] .tn-tap::before{content:"";position:absolute;inset:-6px;z-index:auto;border-radius:50%;background:none;border:4px solid #F0B54A;opacity:calc(.25 + var(--bp,0)*.75);transform:scale(calc(1.55 - var(--bp,0)*.55));pointer-events:none}
+.sdx-tn[data-mode=tap] .tn-tap.on{background:#F3AAB1;transform:scale(.94)}
+.sdx-tn .tn-dots{display:none}
+.sdx-tn[data-mode=tap] .tn-dots{display:flex;justify-content:center;gap:10px;min-height:14px}
+.tn-dots i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 2px rgba(17,17,17,.18);transition:background .15s,transform .15s}
+.tn-dots i.on{background:#F0B54A;transform:scale(1.15)}
+/* 追螢火蟲：波形收小、滑桿加粗、螢火蟲變大發光 */
+.sdx-tn[data-mode=follow] .sdx-tn-w{height:30px}
+.sdx-tn[data-mode=follow] input::-webkit-slider-runnable-track{height:16px;background:rgba(255,255,255,.9)}
+.sdx-tn[data-mode=follow] input::-moz-range-track{height:16px;background:rgba(255,255,255,.9)}
+.sdx-tn[data-mode=follow] input::-webkit-slider-thumb{margin-top:-10px;background:#4DB8B8}
+.sdx-tn[data-mode=follow] input::-moz-range-thumb{background:#4DB8B8}
+.sdx-tn[data-mode=follow] .tn-fly{width:26px;height:26px;margin-left:-13px;top:-8px}
+@media (prefers-reduced-motion:reduce){.sdx-tn[data-mode=tap] .tn-tap::before{transform:none}}
+
+/* [S95] 探測器提示：遠處線索（最多兩行） */
+.sdx-sh .sdx-tx{min-width:0}
+.sdx-sh .sdx-cl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px;font-size:13px;line-height:1.35;font-weight:500;opacity:.8}
