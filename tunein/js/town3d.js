@@ -394,16 +394,16 @@ const TREE_R = 1.7;   /* 大樹幹碰撞半徑（模型單位，調大＝擋更�
 const MODELS = {
   ping: { s: .8 }, blip: { s: .11 }, rowan: { s: .13 }, mouse: { s: .32 }, shop: { s: 1.5 }, cheese: { s: .5 }, frog: { s: .8 },
   tree: { s: 2.5 }, conifer: { s: 1 }, bench: { s: 1 }, stone: { s: .5 }, flower: { s: .08 }, bush: { s: 1 }, bird1: { s: .3 }, bird2: { s: .4 },
-  home1: { s: 1 }, home2: { s: 1 }, mush1: { s: 1 }, mush2: { s: 1 },   // 房子、蘑菇：大小依 town_layout.json 的 props 外框高度決定
+  bridge: { s: 1 }, home1: { s: 1 }, home2: { s: 1 }, mush1: { s: 1 }, mush2: { s: 1 },   // 房子、蘑菇：大小依 town_layout.json 的 props 外框高度決定
   mountain0: { s: 1 }, mountain1: { s: 1 }, mountain2: { s: 1 }   // 山：大小由 town_layout.json 的外框高度決定（見 placeMountains）
 };
-const TEXS = { ping: ['ping_base'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], frog: ['frog', 'frogrod'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
+const TEXS = { bridge: ['bridge'], ping: ['ping_base'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], frog: ['frog', 'frogrod'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
 /* [S42] 村子房子的顏色變體貼圖（Unity BuildVillage 的 Variants）：tex_home1_butter.webp… 款式 home1／home2 各 5 色，紅色＝原貼圖 */
 const HCOLS = ['butter', 'coral', 'mint', 'rose', 'sky'];
 ['home1', 'home2'].forEach(k => HCOLS.forEach(c => { TEXS[k].push(k + '_' + c); }));
 const FALLBACK = { conifer: '#4FAE6C', flower: '#FFB5C1', mouse: '#F2DCC4', ping: '#FFB5C1' };
 const P_MOUNT = SOFT({ sh: C(.62, .68, .82), thr: .5, soft: .25, str: .7, amb: .4, rim: C(1, 1, 1), rimS: .12 });   // 山（Moutain_Toon.mat 近似）
-const PBY = { mountain0: P_MOUNT, mountain1: P_MOUNT, mountain2: P_MOUNT, blip: P_BLIP, bird1: P_MOUSE, bird2: P_MOUSE, ping: P_PING, rowan: P_ROWAN, mouse: P_MOUSE, frog: P_MOUSE, shop: P_HOUSE, cheese: P_HOUSE, home1: P_HOUSE, home2: P_HOUSE, mush1: P_HOUSE, mush2: P_HOUSE, bench: P_HARD, stone: P_HARD, flower: P_BLOSSOM, conifer: P_CONIFER, bush: P_BUSH2 };
+const PBY = { bridge: P_HOUSE, mountain0: P_MOUNT, mountain1: P_MOUNT, mountain2: P_MOUNT, blip: P_BLIP, bird1: P_MOUSE, bird2: P_MOUSE, ping: P_PING, rowan: P_ROWAN, mouse: P_MOUSE, frog: P_MOUSE, shop: P_HOUSE, cheese: P_HOUSE, home1: P_HOUSE, home2: P_HOUSE, mush1: P_HOUSE, mush2: P_HOUSE, bench: P_HARD, stone: P_HARD, flower: P_BLOSSOM, conifer: P_CONIFER, bush: P_BUSH2 };
 ['home1', 'home2'].forEach(k => HCOLS.forEach(c => { PBY[k + '_' + c] = P_HOUSE; }));
 const M = {}, T = {};
 const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
@@ -700,7 +700,7 @@ function onBridge(x, z) {
 }
 function groundY(x, z) {   /* 橋板／坡／碼頭上的腳底高度（其他地方 0） */
   let y = 0; if (!WATER.hz) return 0;
-  for (const b of WATER.hz) { const dx = x - b.x, dz = z - b.z, sn = Math.sin(b.ry), c = Math.cos(b.ry), lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.top > y) y = b.top; }
+  for (const b of WATER.hz) { const dx = x - b.x, dz = z - b.z, sn = Math.sin(b.ry), c = Math.cos(b.ry), lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) { const h = b.slope ? b.top * (1 - (-b.slope * lz + b.hz) / (2 * b.hz)) : b.top; if (h > y) y = h; } }
   return y;
 }
 /* [P130] 河裡的魚：3 隻橘色小魚沿著河游，偶爾跳出水面（Unity 的 FishSwim 在網頁版的對應） */
@@ -925,10 +925,16 @@ function buildWater(W) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }
   mk(0, WY, wmat, 1);
   const wood = new THREE.MeshLambertMaterial({ color: '#C99B6D' }), bg = new THREE.BoxGeometry(1, 1, 1);
-  [].concat(W.bridge || [], W.fishing || []).forEach(r => { const m = new THREE.Mesh(bg, wood); m.position.set(r[1], r[2], -r[3]); m.rotation.y = -r[4] * Math.PI / 180; m.scale.set(r[5], r[6], r[7]); m.castShadow = true; m.receiveShadow = true; scene.add(m); });
+  const bModel = !!(W.bridgeModel && M.bridge);   /* [S96] 新橋模型（models/bridge.glb）；載不到就退回方塊橋 */
+  if (bModel) { const r = W.bridgeModel; try { placeStatic('bridge', r[1], r[2], r[3], -r[4] * Math.PI / 180); } catch (e) { console.warn('bridge', e); } }
+  [].concat(bModel ? [] : (W.bridge || []), W.fishing || []).forEach(r => { const m = new THREE.Mesh(bg, wood); m.position.set(r[1], r[2], -r[3]); m.rotation.y = -r[4] * Math.PI / 180; m.scale.set(r[5], r[6], r[7]); m.castShadow = true; m.receiveShadow = true; scene.add(m); });
   (W.bridge || []).forEach(r => { if (/^Rail/.test(r[0])) { const ry = r[4] * Math.PI / 180, hx = r[5] / 2, hz = r[7] / 2, wx = Math.abs(hx * Math.cos(ry)) + Math.abs(hz * Math.sin(ry)), wz = Math.abs(hx * Math.sin(ry)) + Math.abs(hz * Math.cos(ry)); boxes.push({ x0: r[1] - wx, x1: r[1] + wx, z0: r[3] - wz, z1: r[3] + wz }); } });   /* 橋欄杆擋住（不能穿過去、也不能跳出橋） */
-  WATER.fish = (W.fishing || []).map(r => ({ x: r[1], z: r[3] })); WATER.hz = []; [].concat(W.bridge || [], W.fishing || []).forEach(r => { if (r[0] === 'Deck' || /^Ramp/.test(r[0]) || r[0] === 'Jetty') WATER.hz.push({ x: r[1], z: r[3], ry: r[4] * Math.PI / 180, hx: r[5] / 2, hz: r[7] / 2, top: r[2] + r[6] / 2 }); });   /* 走得上去的面：板、坡、碼頭的頂面高度 */
+  WATER.fish = (W.fishing || []).map(r => ({ x: r[1], z: r[3] })); WATER.hz = []; [].concat(W.bridge || [], W.fishing || []).forEach(r => { if (r[0] === 'Deck' || /^Ramp/.test(r[0]) || r[0] === 'Jetty') WATER.hz.push({ x: r[1], z: r[3], ry: r[4] * Math.PI / 180, hx: r[5] / 2, hz: r[7] / 2, top: r[2] + r[6] / 2 }); });
+  { const dk = (W.bridge || []).find(r => r[0] === 'Deck'); if (dk) (W.bridge || []).forEach(r => { if (!/^Slope/.test(r[0])) return;   /* [S96] 橋頭斜坡：靠橋板那端高（＝橋板頂），另一端貼地，中間線性 */
+    const rise = dk[2] + dk[6] / 2, run = Math.sqrt(Math.max(.01, r[7] * r[7] - rise * rise)), ry = r[4] * Math.PI / 180, sn = Math.sin(ry), c = Math.cos(ry), dx = dk[1] - r[1], dz = dk[3] - r[3];
+    WATER.hz.push({ x: r[1], z: r[3], ry, hx: r[5] / 2, hz: run / 2, top: rise, slope: (dx * sn + dz * c) >= 0 ? 1 : -1 }); }); }   /* 走得上去的面：板、坡、碼頭的頂面高度 */
   (W.bridge || []).forEach(r => { if (r[0] === 'Deck' || /^Ramp/.test(r[0])) WATER.zones.push({ x: r[1], z: r[3], ry: r[4] * Math.PI / 180, hx: r[5] / 2 + .15, hz: r[7] / 2 + .15 }); });
+  WATER.hz.filter(b => b.slope).forEach(b => WATER.zones.push({ x: b.x, z: b.z, ry: b.ry, hx: b.hx + .15, hz: b.hz + .15 }));
   try { fishInit(); } catch (e) {}
 }
 function buildWorld(L) {
