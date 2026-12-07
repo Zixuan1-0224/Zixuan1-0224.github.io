@@ -2787,7 +2787,8 @@ function checkNear() {
 let READY_AT = 0, readySent = false, meAppeared = false; const WD = { t: 0 };
 let last = performance.now(), fr = 0, camOverride = null, shot = null;
 /* [P89] 自動畫質（卡就降、不升回，避免忽高忽低）：每 2 秒看平均幀率，低於 45 fps 依序 ①像素比降到 1.25／1 ②陰影圖 1024 ③關光暈；?q=0 關閉 */
-const SHADOW_EVERY = /[?&]sh=1/.test(location.search);
+const SHADOW_EVERY = /[?&]sh=1(&|$)/.test(location.search);
+const SH = { k: '', n: (location.search.match(/[?&]sh=(\d+)/) || [])[1] | 0 || 4 };   /* [S110] 陰影更新間隔（?sh=數字 可調，預設 4；?sh=1 每幀） */
 const QG = { on: !/[?&]q=0/.test(location.search), t0: 0, n: 0, lv: 0, warm: 0, prev: 0 };
 function qGov(now, dt) {
   if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; }   // 切分頁／暫停回來的那一幀不算
@@ -2869,7 +2870,9 @@ function frame(now) {
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */
   if (fr % 8 === 0) { try { charCull(); } catch (e) {} }
   /* [S72] 陰影圖是最吃手機的一步（2048 的圖每幀重畫所有樹、花、角色）：幀率夠高（≥52）每幀畫；不夠高就隔一幀畫一次，角色陰影慢半拍但不明顯，整體約省 1/4 的繪製時間。?sh=1 回到每幀畫 */
-  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (fr & 1) === 0;
+  renderer.shadowMap.autoUpdate = false;
+  /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
+  { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || mv || !sun.shadow.map || (fr % SH.n) === 0; }
   try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
