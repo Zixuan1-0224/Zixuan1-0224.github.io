@@ -2520,12 +2520,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   setInterval(tmTick, 200);
   /* [P70] Ping 走路腳步聲：town3d 每走約 1.5 公尺送一次 step；這裡合成輕輕的「噗」聲（低頻小撞擊＋濾過的氣音），不用音檔 */
-  const FS = { ctx: null, g: null, nb: null, last: 0 };
+  const FS = { ctx: null, g: null, nb: null, last: 0, pop: null, popTry: false };   /* [S109] pop＝audio/ping_step.mp3 解碼後的 buffer；還沒載好或失敗就用下面原本的合成「噗」 */
   function fsInit() {
     if (FS.ctx) return true;
     try {
       const AX = window.AudioContext || window.webkitAudioContext; FS.ctx = new AX(); FS.g = FS.ctx.createGain(); FS.g.gain.value = 1; FS.g.connect(FS.ctx.destination);
-      const n = Math.floor(FS.ctx.sampleRate * .12), b = FS.ctx.createBuffer(1, n, FS.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; FS.nb = b; return true;
+      const n = Math.floor(FS.ctx.sampleRate * .12), b = FS.ctx.createBuffer(1, n, FS.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; FS.nb = b;
+      if (!FS.popTry) { FS.popTry = true; fetch('audio/ping_step.mp3').then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => FS.ctx.decodeAudioData(ab, ok, no))).then(buf => { FS.pop = buf; }).catch(() => {}); }
+      return true;
     } catch (e) { FS.ctx = null; return false; }
   }
   function fsPlay(v) {
@@ -2533,6 +2535,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (!BGM.ok || document.hidden || !S.started || S.ended || !fsInit()) return;
       const c = FS.ctx, t = c.currentTime; if (c.state === 'suspended') c.resume(); if (t - FS.last < .12) return; FS.last = t;
       const vol = Math.max(0, Math.min(1, v)) * .5, pit = .85 + Math.random() * .3;
+      if (FS.pop) {   /* [S109] 泡泡聲當腳步：每步音高隨機、只播前 0.38 秒並淡出，連續走路才不會疊成一團 */
+        const bs = c.createBufferSource(), bg = c.createGain(); bs.buffer = FS.pop; bs.playbackRate.value = .9 + Math.random() * .3;
+        bg.gain.setValueAtTime(Math.min(1, vol * 1.6), t); bg.gain.setValueAtTime(Math.min(1, vol * 1.6), t + .22); bg.gain.linearRampToValueAtTime(0, t + .38);
+        bs.connect(bg); bg.connect(FS.g); bs.start(t, 0, .4); return;
+      }
       const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150 * pit, t); o.frequency.exponentialRampToValueAtTime(55 * pit, t + .09);
       og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(vol * .9, t + .008); og.gain.exponentialRampToValueAtTime(.0008, t + .11); o.connect(og); og.connect(FS.g); o.start(t); o.stop(t + .13);
       const s = c.createBufferSource(), f = c.createBiquadFilter(), sg = c.createGain(); s.buffer = FS.nb; f.type = 'bandpass'; f.frequency.value = 900 * pit; f.Q.value = .8;
