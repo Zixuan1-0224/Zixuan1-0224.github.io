@@ -1058,21 +1058,24 @@ function bubLines(t, per, maxL) {
   return out;
 }
 const NT_FONT = '"jf-full","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif';
-function nameTag(text, bg, big) {   // [S89] 名牌重做：小一點的白色藥丸＋左側玩家色圓點，不再有大尖角／大陰影；2 倍解析度所以不糊；字型載入後自動重畫（缺字不再換字體）
-  const lines = String(text).split('\n'), W = 640, fs = big ? 50 : 48, lh = Math.round(fs * 1.38), padX = big ? 42 : 36, padY = 18, H = lines.length * lh + padY * 2, M = 14, c = document.createElement('canvas'); c.width = W; c.height = H + M * 2;
+function nameTag(text, bg, big) {   // [S89g] 名牌再重做：依文字寬度裁切貼圖（原本短名字只佔貼圖 1/3，整張被縮得很小）、字更大更粗、加細邊線；對齊 Unity 白色藥丸名牌
+  const lines = String(text).split('\n'), W = 640, fs = big ? 50 : 54, lh = Math.round(fs * 1.38), padX = big ? 42 : 40, padY = big ? 18 : 16, H = lines.length * lh + padY * 2, M = 16, c = document.createElement('canvas'); c.width = W; c.height = H + M * 2;
   const g = c.getContext('2d'), col = new THREE.Color(bg || '#FFF6BE'), css = '#' + col.getHexString(), dot = !big, tex = new THREE.CanvasTexture(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })), U = big ? .00297 : .0036;
   const draw = () => {
-    g.clearRect(0, 0, W, c.height); g.font = '600 ' + fs + 'px ' + NT_FONT;
-    const dw = dot ? 44 : 0, tw = Math.min(W - 24, Math.max(...lines.map(l => g.measureText(l).width)) + padX * 2 + dw), x0 = (W - tw) / 2;
-    g.save(); g.shadowColor = 'rgba(58,44,74,.20)'; g.shadowBlur = 10; g.shadowOffsetY = 4; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect(x0, M, tw, H, H / 2 > 46 ? 40 : H / 2); g.fill(); g.restore();
-    g.textBaseline = 'middle'; g.fillStyle = '#3A2C4A';
-    if (dot) { g.fillStyle = css; g.beginPath(); g.arc(x0 + padX - 2, M + H / 2, 12, 0, 6.283); g.fill(); g.fillStyle = '#3A2C4A'; g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, x0 + padX + 22, M + padY + lh / 2 + i * lh)); }
+    g.clearRect(0, 0, W, c.height); g.font = '700 ' + fs + 'px ' + NT_FONT;
+    const dw = dot ? 50 : 0, tw = Math.min(W - 24, Math.max(...lines.map(l => g.measureText(l).width)) + padX * 2 + dw), x0 = (W - tw) / 2, rr = H / 2 > 46 ? 40 : H / 2;
+    g.save(); g.shadowColor = 'rgba(58,44,74,.22)'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = 'rgba(255,255,255,.97)'; g.beginPath(); g.roundRect(x0, M, tw, H, rr); g.fill(); g.restore();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(120,104,160,.28)'; g.beginPath(); g.roundRect(x0, M, tw, H, rr); g.stroke();
+    g.textBaseline = 'middle'; g.fillStyle = '#2E2440';
+    if (dot) { g.fillStyle = css; g.beginPath(); g.arc(x0 + padX + 2, M + H / 2, 15, 0, 6.283); g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(58,44,74,.25)'; g.stroke(); g.fillStyle = '#2E2440'; g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, x0 + padX + 30, M + padY + lh / 2 + i * lh)); }
     else { g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, M + padY + lh / 2 + i * lh)); }
+    const cw = Math.min(W, tw + 48); tex.repeat.set(cw / W, 1); tex.offset.set((W - cw) / 2 / W, 0); s.scale.set(U * cw, U * c.height, 1);
     tex.needsUpdate = true;
   };
-  draw(); try { document.fonts.load('600 ' + fs + 'px "jf-full"', String(text)).then(draw); } catch (e) {}
+  draw(); try { document.fonts.load('700 ' + fs + 'px "jf-full"', String(text)).then(draw); } catch (e) {}
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); const k = big ? 1.9 : 1.35; s.center.set(.5, .12); s.scale.set(k, k * c.height / W, 1); s.renderOrder = 10; return s;
+  s.center.set(.5, .12); s.renderOrder = 10; return s;
 }
 function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */
@@ -2111,13 +2114,13 @@ function guideCompute(sel) {
       const R = rxFind(cat, me.x, me.z); if (R.inr.length) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '就是這裡！現在種就有反應' };
       const n = R.near; if (!n) return { ok: 0, tx: me.x, tz: me.z, d: 0, txt: '小鎮裡暫時找不到' + RX_WHO[cat] + '，先種別的聲音吧', none: 1 };
       const rg = (RX_RANGE[cat] || 10) * .55, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
-      return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種' };
+      return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種', lab: cat === 'fish' ? '河邊' : RX_WHO[cat] + '旁' };
     }
     return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音種哪裡都行，種在人多的地方更熱鬧' };
   }
   let nb = null; SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dd = Math.hypot(o.x - me.x, o.z - me.z); if (!nb || dd < nb.d) nb = { d: dd, o }; });
   if (!nb) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '聲音都收完了，去種花吧', none: 1 };
-  const o = nb.o; return { ok: 0, tx: o.x, tz: o.z, d: nb.d, txt: '往 ' + rxArrow(o.x - me.x, o.z - me.z) + ' 走 ' + Math.max(5, Math.round(nb.d / 5) * 5) + ' 公尺，那邊有聲音', spot: 1 };
+  const o = nb.o; return { ok: 0, tx: o.x, tz: o.z, d: nb.d, txt: '往 ' + rxArrow(o.x - me.x, o.z - me.z) + ' 走 ' + Math.max(5, Math.round(nb.d / 5) * 5) + ' 公尺，那邊有聲音', spot: 1, lab: '聲音' };
 }
 function guideCheer(txt) {   /* Blip 跑來回應一下（種花有反應時）：不畫光點、不改提示膠囊，4 秒後離開 */
   if (!me || GD.on) return; guideStart('', false, true); if (!GD.on) return; GD.fixed = true; GD.ok = 1; GD.none = 1; GD.spot = 0; GD.txt = txt; GD.dots.forEach(sp => sp.visible = false); if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
@@ -2129,7 +2132,7 @@ function guideStop() {
 }
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
-  const g = guideCompute(sel); if (!g) return; GD.on = true; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none }); GD.tk = 0;
+  const g = guideCompute(sel); if (!g) return; GD.on = true; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); GD.tk = 0;
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + (i % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); }
   if (!g.ok || g.spot) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 22, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 7; scene.add(m); GD.col = m; }
   if (!(BLIP && BLIP.obj.visible) && M.blip) {   /* Unity 的 Blip 不在 → 網頁自己放一隻帶路的 Blip */
@@ -2141,7 +2144,7 @@ function guideStart(sel, auto, quiet) {
 }
 function guidePost(force) {
   const dx = GD.tx - me.x, dz = GD.tz - me.z, f = new THREE.Vector3(); cam.getWorldDirection(f); const a = Math.atan2(f.x * -dz - f.z * dx, f.x * dx + f.z * -dz);
-  post({ tunein: 'guideinfo', on: 1, ok: GD.ok ? 1 : 0, d: Math.round(GD.d), a, text: GD.txt, auto: GD.auto ? 1 : 0, force: force ? 1 : 0, none: GD.none ? 1 : 0 });
+  post({ tunein: 'guideinfo', on: 1, ok: GD.ok ? 1 : 0, d: Math.round(GD.d), a, text: GD.txt, lab: GD.lab || '', auto: GD.auto ? 1 : 0, force: force ? 1 : 0, none: GD.none ? 1 : 0 });
 }
 function guideSay(t) {
   const b = GD.gb; if (!b || b.say === t) return; b.say = t; if (b.tag) { b.obj.remove(b.tag); b.tag.material.map.dispose(); b.tag.material.dispose(); b.tag = null; }
@@ -2150,7 +2153,7 @@ function guideSay(t) {
 function guideFrame(dt) {
   if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
   if (now - GD.tk > 400 && !GD.fixed) {   /* 目標隨你走動重算（種子換了也跟著變） */
-    GD.tk = now; const g = guideCompute(GD.sel); if (g) { const was = GD.txt; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none }); guidePost(was !== g.txt); }
+    GD.tk = now; const g = guideCompute(GD.sel); if (g) { const was = GD.txt; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); guidePost(was !== g.txt); }
     if (GD.ok && !GD.none && GD.d < 1) GD.hold += .4; if ((GD.ok && GD.hold > 3.2) || age > 22 || (GD.none && age > 4)) { guideStop(); return; }
   }
   if (GD.fixed && age > 4.2) { guideStop(); return; }

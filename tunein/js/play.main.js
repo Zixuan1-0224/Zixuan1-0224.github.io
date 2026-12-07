@@ -291,7 +291,7 @@
   const sigSum = v => { let t = 0; SIGB.forEach(b => { t += v[b]; }); return t; };
   const clamp01 = v => Math.max(0, Math.min(1, v));
   MT.nf = null; MT.nfAt = 0; MT.phSince = 0; MT.phase = ''; MT.snr = 0;
-  const FREE = /[?&]free=1/.test(location.search), DBG = /[?&]dbg=1/.test(location.search);
+  const FREE = /[?&]free=1/.test(location.search), DBG = /[?&]dbg=1/.test(location.search); if (DBG) { try { const v = document.getElementById('verTag'); if (v) v.style.setProperty('display', 'block', 'important'); } catch (e) {} }   /* [S89f] 版本標籤只在除錯模式顯示 */
   MT.tick = () => {
     if (MT.paused) { MT.k = 0; MT.g = 0; MT.gh = []; return; }
     if (!MT.active() || !MT.ring || MT.filled < AC.sampleRate * 2) return;
@@ -598,7 +598,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (n > 0) { t.h = '種花'; t.p = '按「種花」'; return t; }
       const I = DETS.info;
       if (DETS.on && I && I.left <= 0 && I.locked > 0) { t.h = '找居民聊聊'; t.p = '他們知道更多聲音'; return t; }
-      const pn = S.planted.length, pg = pn ? '已種 ' + pn + '／5　' : '';
+      const pn = S.planted.length, pg = '';
       if (DETS.on) {   /* [S77z9] 探測器開著：依「距離／有沒有嚇跑」說這一步該做什麼（原本一律只說跟著箭頭） */
         if (!I) { t.h = '正在聽…'; t.p = pg + '站著不動，等它找方向'; return t; }
         if (I.d < 0) { t.h = '這裡沒有聲音'; t.p = pg + '換一種聽法，或往別處走走'; return t; }
@@ -1551,7 +1551,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=257&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=258&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1682,7 +1682,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S77z21] 三種玩法：dial＝轉頻（看不到目標，起點一定離很遠）、tap＝點節奏（跟著小精靈的心跳點）、follow＝追螢火蟲（目標會飄，要追著它） */
   const TN_MODE = { clock: 'tap', fire: 'tap', chick: 'tap', bell: 'tap', owl: 'follow', frog: 'follow', down4: 'follow', odd4: 'follow' }, TN_IV = { clock: .6, fire: .9, chick: .5, bell: 1 };
   const TN_PROBE = false;   /* [S84] 摸索收法先關閉（兩個操作並排讓人更不知道在幹嘛）；收集手法討論定案後再決定要不要用 */
-  const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 6 次', follow: '讓滑桿跟上螢火蟲' };
+  const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 4 次', follow: '讓滑桿跟上螢火蟲' };
   const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在噗通跳…', follow: '它飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
   const TN_HINT2 = { dial: '慢慢轉滑桿，找到清楚的位置', tap: '提示：跟著心跳的節拍點「點一下」', follow: '提示：滑桿要一直跟著它移動' };
   function tnKnown(k) { try { return !!JSON.parse(localStorage.getItem('tunein.known') || '{}')[k]; } catch (e) { return false; } }
@@ -1699,7 +1699,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const sp = TN.sp, inp = el.querySelector('input'), b = TN.base; TN.mode = tutActive() ? 'dial' : (TN_MODE[sp.k] || 'dial'); el.dataset.mode = TN.mode;
     if (TN.mode === 'follow') { TN.T = Object.assign({}, TN.T, { amp: .2, spd: .7, hop: 0, decoy: 0 }); TN.hopAt = 0; }
     inp.value = Math.round((b < .5 ? b + .32 + Math.random() * .12 : b - .32 - Math.random() * .12) * 1000);   /* 起點一定離目標 ≥ .32，不會一打開就在甜蜜點 */
-    TN.hits = 0; TN.need = 6; TN.iv = (TN_IV[sp.k] || .75) * 1000; TN.nb = TN.t0 + 900; TN.pulse = 0; TN.cs = 0;
+    TN.hits = 0; TN.need = TN.mode === 'tap' ? 4 : 6;   /* [S89g] 點節奏只要 4 下 */ TN.iv = (TN_IV[sp.k] || .75) * 1000; TN.nb = TN.t0 + 900; TN.pulse = 0; TN.cs = 0;
     el.querySelector('.tn-ico').innerHTML = sp.k && BKI[sp.k] ? bkSvg(sp.k, 1, 30) : '';
     /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
     TN.probe = TN_PROBE && !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
@@ -1708,17 +1708,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tnTap() {
     if (TN.on && TN.mode !== 'tap') { tnWrong(); return; }   /* [S82] 不是點節奏的聲音：點了沒反應 */
-    if (!TN.on || TN.mode !== 'tap') return; const t = performance.now(), last = TN.nb - TN.iv, d = Math.min(Math.abs(t - last), Math.abs(TN.nb - t)), win = Math.min(190, TN.iv * .3);
+    if (!TN.on || TN.mode !== 'tap') return; const t = performance.now(), last = TN.nb - TN.iv, d = Math.min(Math.abs(t - last), Math.abs(TN.nb - t)), win = Math.min(280, TN.iv * .45);   /* [S89g] 容錯加寬（原 ±190ms／30%）：手機點擊有延遲，原本很難點中 */
     if (d <= win) { TN.hits++; TN.pulse = t; tnReveal(); dtTone(880 + TN.hits * 110, 880 + TN.hits * 110, .08, .12); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
-    else { TN.hits = Math.max(0, TN.hits - 1); TN.shake = t; dtTone(300, 240, .05, .12); }
+    else { TN.shake = t;   /* [S89g] 點偏了不再扣分 */ dtTone(300, 240, .05, .12); }
   }
   function tnLoop(now) {
     if (!TN.on) return; const dt = Math.min(.1, (now - TN.last) / 1000); TN.last = now; const T = TN.T, mode = TN.mode, inp = tnEl.querySelector('input'), es = (now - TN.t0) / 1000; let ok = false, hint = '';
     if (mode === 'tap') {
       while (now >= TN.nb) { TN.pulse = TN.nb; dtTone(520, 520, .035, .07); TN.nb += TN.iv; }
       TN.cs += (TN.hits / TN.need * .95 - TN.cs) * Math.min(1, dt * 5); TN.c = TN.cs; TN.hold = TN.hits; T.hold = TN.need; ok = TN.hits >= TN.need;
-      hint = TN.hits >= 3 ? '好棒，繼續！' + TN.hits + '／' + TN.need : TN.hits > 0 ? '跟著心跳點！' + TN.hits + '／' + TN.need : '跟著小精靈的心跳點一下';
-      const bt = tnEl.querySelector('.tn-tap'); bt.classList.toggle('on', now - TN.pulse < 140);
+      hint = TN.hits >= 2 ? '好棒，繼續！' + TN.hits + '／' + TN.need : TN.hits > 0 ? '跟上了 ' + TN.hits + '／' + TN.need : '跟著心跳點';
+      const bt = tnEl.querySelector('.tn-tap'); bt.classList.toggle('on', now - TN.pulse < 140); tnEl.style.setProperty('--bp', Math.max(0, Math.min(1, 1 - (TN.nb - now) / TN.iv)).toFixed(3));   /* [S89g] 按鈕裡的光條從左掃到右＝下一拍，掃到最右邊就點 */
     } else {
       if (TN.hopAt && now >= TN.hopAt) { TN.base = Math.max(.15, Math.min(.85, TN.base + (Math.random() < .5 ? -1 : 1) * (.18 + Math.random() * .12))); TN.hopAt = now + T.hop * 1000 * (.8 + Math.random() * .4); dtTone(900, 700, .05, .2); }   // 頻率突然跳一下，要重新追
       const target = Math.max(.1, Math.min(.9, TN.base + T.amp * Math.sin(now / 1000 * T.spd + TN.ph))), v = inp.value / 1000, diff = Math.abs(v - target);
@@ -2069,7 +2069,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!c) { c = document.createElement('div'); c.id = 'gdChip'; c.className = 'gdchip'; c.setAttribute('role', 'status'); c.innerHTML = '<svg class="gd-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 14-7-4-7 4z" fill="currentColor"/></svg><span class="gd-t"></span><button type="button" class="gd-x" aria-label="收起">×</button>'; w.appendChild(c);
       c.querySelector('.gd-x').addEventListener('click', () => guideAsk(true)); }
     c.hidden = false; c.classList.toggle('ok', !!d.ok); const ar = c.querySelector('.gd-ar'); ar.style.transform = d.ok ? 'rotate(0deg) scale(.0)' : 'rotate(' + (+d.a || 0) + 'rad)'; ar.style.display = d.ok ? 'none' : '';
-    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡' : (+d.d > 0 ? d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; c.style.display = (spotHintEl && spotHintEl.classList.contains('show')) ? 'none' : '';   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
+    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡' : (+d.d > 0 ? (d.lab ? d.lab + ' ' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; c.style.display = (spotHintEl && spotHintEl.classList.contains('show')) ? 'none' : '';   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
   /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
