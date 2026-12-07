@@ -2744,3 +2744,17 @@ body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#C0C7FB !importa
 /* [S95] 探測器提示：遠處線索（最多兩行） */
 .sdx-sh .sdx-tx{min-width:0}
 .sdx-sh .sdx-cl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px;font-size:13px;line-height:1.35;font-weight:500;opacity:.8}
+
+/* [S97] 線索不再截斷成「…」：整句顯示，只在子句之間換行，最多三行；提示條可長高 */
+.sdx-sh .sdx-cl{display:block !important;-webkit-line-clamp:unset !important;overflow:visible !important;font-size:14px;line-height:1.45;opacity:.9;text-wrap:balance;max-width:19em}
+.sdx-sh .sdx-cl .cl{display:inline-block}
+.gdchip .gd-t,.sdx-sh .sdx-tx b{text-wrap:balance}
+
+/* [S97] 還沒到種植地點：按鈕變成「去○○種」，用輔助色而非主色，提醒要先移動 */
+.sdx-go.main.far{background:var(--lilac,#C9B8F0);color:#1F1F1F}
+
+/* [S97] 小鎮畫面上緣整併：個人收集圓點（0/5）與「聲音 n/N」是兩套進度，只留「聲音 n/N」；圓點資料照常回報給大螢幕，只是不在手機畫面上顯示 */
+#cdots{display:none !important}
+/* [S97] 收集中（調頻）面板統一外框：不超出畫面、內容不橫向溢出，避免各面板跑版 */
+.sdx-tn{box-sizing:border-box;max-width:min(340px,calc(100vw - 24px)) !important;max-height:calc(100dvh - 160px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.sdx-tn *{max-width:100%;box-sizing:border-box}

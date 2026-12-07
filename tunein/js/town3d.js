@@ -1362,8 +1362,32 @@ function voicePool(kind) {
   }
   return npcPool('釣魚的青蛙');
 }
+/* [S97] Blip 依情境主動開口（不加按鈕）：每種情境各有一組句子輪流說、不重複；兩句之間至少隔 14 秒；點 Blip 本體立刻回一句最符合現在的話 */
+const BCX = { last: 0, i: {}, gotN: -1, mvT: 0, mx: 0, mz: 0, nightSaid: 0, bridgeSaid: 0 };
+const BCX_POOL = {
+  got: ['哇，你收到了！它聽起來好像在笑。', '又一個！你的耳朵越來越靈了。', '把它種下去，小鎮會回你一句喔。'],
+  night: ['晚上的聲音會比較小聲，要靠近一點聽。', '你看，路燈亮起來了。'],
+  bridge: ['橋下面有水聲，你聽到了嗎？', '慢慢走，橋會輕輕響。'],
+  detOn: ['探測器開了，我也豎起耳朵。', '箭頭轉到哪，聲音就在哪一邊。'],
+  idle: ['站著不動也可以聽，閉上眼睛試試。', '要不要開探測器？我陪你。', '小鎮今天好安靜，我們去逛逛吧。'],
+  tap: ['在這！我在聽。', '嘿，戳我幹嘛～要不要一起去找聲音？', '我的耳朵動了一下，附近好像有東西。']
+};
+function blipPick(key) { const L = BCX_POOL[key]; if (!L) return ''; BCX.i[key] = (BCX.i[key] || 0) + 1; return L[(BCX.i[key] - 1) % L.length]; }
+function blipCtx(now, force) {
+  if (!BLIP || !BLIP.obj.visible || BLIP.srv || !me) return '';
+  if (!force && now - BCX.last < 14000) return '';
+  const moved = Math.hypot(me.x - BCX.mx, me.z - BCX.mz); if (moved > .5) { BCX.mx = me.x; BCX.mz = me.z; BCX.mvT = now; }
+  const gotN = SPOT.list ? SPOT.list.filter(o => o.got).length : 0; let key = '';
+  if (BCX.gotN >= 0 && gotN > BCX.gotN) key = 'got';
+  else if (force) key = DET.on ? 'detOn' : 'tap';
+  else if (TOD.day < .3 && !BCX.nightSaid) { BCX.nightSaid = 1; key = 'night'; }
+  else if (typeof WATER !== 'undefined' && WATER.on && me.gy > .6 && now - BCX.bridgeSaid > 60000) { BCX.bridgeSaid = now; key = 'bridge'; }
+  else if (now - BCX.mvT > 20000) { BCX.mvT = now; key = 'idle'; }
+  BCX.gotN = gotN; if (!key) return ''; BCX.last = now; return blipPick(key);
+}
 function voiceTick() {
   if (!me) return; const now = performance.now();
+  try { const q = blipCtx(now, false); if (q) { BLIP.loc = q; BLIP.locT = now; VOICE.tB = now + 1500; blipBub(); } } catch (e) {}
   if (BLIP && BLIP.obj.visible) {   // Blip：離 6 公尺內，每 7 秒換一句，說 5 秒
     const d = Math.hypot(BLIP.x - me.x, BLIP.z - me.z);
     if (BLIP.srv) BLIP.loc = '';
@@ -1628,7 +1652,8 @@ function sndSend() {
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
     SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) > 0 ? 2 : 1, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
-    post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' });
+    const tPost = performance.now(); if (tPost - (DET.pt || 0) >= 120) { DET.pt = tPost;   /* [S97] 探測資訊每 0.12 秒送一次（以前每幀送，還每幀重算 5 次清單，手機走路會抖） */
+    post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' }); }
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
@@ -1789,7 +1814,7 @@ function todUpdate() {
   let f = Math.min(1, Math.max(0, (h - TODK.H[i]) / (TODK.H[i + 1] - TODK.H[i]))); f = f * f * (3 - 2 * f);
   const L = a => a[i] + (a[i + 1] - a[i]) * f, LC = (a, o) => o.setRGB(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f);
   TOD.sun = L(TODK.S); TOD.amb = L(TODK.A); TOD.mix = L(TODK.M); TOD.dim = L(TODK.D); TOD.sat = L(TODK.Sa); TOD.day = L(TODK.Y);
-  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .6; TOD.amb = 1 - (1 - TOD.amb) * .5; TOD.dim *= .45;   /* [S66] 夜晚太暗難辨識 → 夜感減弱：夜晚太陽≈.58、環境光≈.80、額外變暗 .09 */  TOD.sat = TOD.sat - .08 * nk; }   /* [S54] 夜感再加強：夜晚太陽≈.41、環境光≈.70（原 .57／.80），月光偏藍；仍不太暗、飽和度維持（同 Unity WeatherFx） */   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
+  { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .85; TOD.amb = 1 - (1 - TOD.amb) * .75; TOD.dim *= .8;   /* [S97] 係數跟 Unity WeatherFx 完全一致（太陽 .85／環境光 .75／變暗 .8），網頁夜晚不再比 Unity 亮 */   /* [S66] 夜晚太暗難辨識 → 夜感減弱：夜晚太陽≈.58、環境光≈.80、額外變暗 .09 */  TOD.sat = TOD.sat - .08 * nk; }   /* [S54] 夜感再加強：夜晚太陽≈.41、環境光≈.70（原 .57／.80），月光偏藍；仍不太暗、飽和度維持（同 Unity WeatherFx） */   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
   LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
   const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
   const pitch = (30 + (24 + (54 - 24) * e - 30) * dayK) * Math.PI / 180, yaw = (60 + (Math.min(18, Math.max(6, h)) - 12) * 7.5) * Math.PI / 180;
@@ -2083,7 +2108,7 @@ function evFxFrame(now) {
       }
       if (!p.role && e.kind !== 'ripple') sc *= 1.05;   /* [S90] 特效圖案縮小（原 1.9 太大）*/ //   /* [S86b] 事件本體圖案放大，遠看也看得到 */
       if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
-      p.sp.position.set(x, y, z); p.sp.scale.set(sc * (p.ax || 1), sc * (p.ay || 1), 1); p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
+      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .85 : .6; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ p.sp.scale.set(sc * ZK * (p.ax || 1), sc * ZK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
     }
     if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); if (p.sp.geometry) p.sp.geometry.dispose(); }); EVT.list.splice(q, 1); }
   }
@@ -2164,10 +2189,11 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (sk === 'bird') return { ok: 1, text: '小鳥會飛來停一下' }; if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
   if (!cat) return { ok: 1, text: '種哪裡都行，會冒出這個聲音的小特效、加進合奏' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
-  if (R.inr.length) return { ok: 1, text: '這裡種會有反應：' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
-  const n = R.near; return { ok: 0, text: '這裡種沒有反應（' + ({ mtn: '離山太遠', fish: '離河太遠', chick: '附近沒有小雞', mush: '離蘑菇太遠' }[cat]) + '）' + (n ? '，' + RX_NAME[cat] + '在 ' + rxArrow(n.x - me.x, n.z - me.z) + ' ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺' : '') };
+  const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
+  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡種會有反應：' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
+  const n = R.near; return { ok: 0, site: SITE, text: '要種在' + SITE + '（' + ({ mtn: '離山太遠', fish: '離河太遠', chick: '附近沒有小雞', mush: '離蘑菇太遠' }[cat]) + '）' + (n ? '，' + RX_NAME[cat] + '在 ' + rxArrow(n.x - me.x, n.z - me.z) + ' ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺' : '') };
 }
-setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text }); } } catch (e) {} }, 600);
+setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
    手上有種子＝帶你去「種了會有反應」的地方（山邊／河邊／小雞／蘑菇旁），沒種子＝帶你去最近還沒收的聲音點。Unity 的 Blip 在場時不另外生一隻，只畫光點與光柱 ═════════ */
 const GD = { fixed: false, on: false, t0: 0, sel: '', tx: 0, tz: 0, ok: 0, d: 0, txt: '', tk: 0, dots: [], col: null, gb: null, gsay: '', auto: false, hold: 0 };
@@ -2464,7 +2490,9 @@ async function actPoll() {
   try {
     let j = null; try { j = await api('/actors'); } catch (e) {} const now = performance.now();   /* [S89] 伺服器連不上時也要放備援的實驗一號 */
     const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now;
-    const rows = rowsU.slice(); if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
+    const rows = rowsU.slice(); const nU = rowsU.filter(r => r[0] === 'exp1').length;
+    if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);
+    else if (nU < 4) { const tmp = []; expLocal(tmp, now); tmp.filter(t => !rowsU.some(r => r[0] === 'exp1' && Math.hypot(r[2] - t[2], r[4] - t[4]) < 8)).slice(0, 6 - nU).forEach(t => rows.push(t)); }   /* [S97] Unity 只回報 1～3 隻時，網頁補到 6 隻（補的避開 Unity 那幾隻 8 公尺內），兩邊都看得到好幾隻 */   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
@@ -2720,7 +2748,7 @@ function talkEnd(notify) { try { if (TK.on && TK.id === 'flower') window.__rowan
 function talkNext() { if (!TK.on) return; if (++TK.i >= TK.lines.length) talkEnd(true); else talkShow(); }
 /* [S90] 點 Blip 本人＝問路／聊天（取代手機畫面的 Blip 按鈕）：把 Blip 投影到螢幕，手指落在 64px 內就通知外層 */
 renderer.domElement.addEventListener('pointerdown', e => {
-  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) post({ tunein: 'blipTap' }); } catch (x) {}
+  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) { post({ tunein: 'blipTap' }); try { const q = blipCtx(performance.now(), true); if (q) { BLIP.loc = q; BLIP.locT = performance.now(); VOICE.tB = performance.now() + 1500; blipBub(); } } catch (y) {} } } catch (x) {}
 });
 document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventDefault(); talkNext(); });
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */
@@ -2759,7 +2787,9 @@ function qGov(now, dt) {
   if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; }   // 切分頁／暫停回來的那一幀不算
   if (++QG.warm < 45) return;   // [S9] 前 45 張（載入、編譯 shader）不算（原 90）
   QG.n++; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 1500) return;   // [S9] 每 1.5 秒量一次，用「真實」幀間隔（原本用被截斷的 dt，量不出真正多卡）
-  const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps); if (fps >= 42 || QG.lv >= 6) return;
+  const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps);
+  if (!LOCK.on && fps < 50 && fps >= 24 && !/[?&]lock=0/.test(location.search)) { LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }   /* [S97] 先鎖 30 fps，下一輪再看夠不夠 */
+  if (fps >= (LOCK.on ? 27 : 42) || QG.lv >= 6) return;
   QG.lv++;
   if (QG.lv === 1) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   else if (QG.lv === 2) { BLOOM.on = false; if (glowCv) glowCv.style.display = 'none'; }
@@ -2785,8 +2815,10 @@ function charCull() {
 window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 const DTS = { v: 0 };
+const LOCK = { on: false, at: 0 };   /* [S97] 幀率鎖定：實測約 38 fps 且忽快忽慢（隔 1～2 幀才換一張），不如固定每 2 個螢幕幀畫一張（30 fps、間隔一致），看起來順很多 */
 function frame(now) {
   if (PAUSED) { last = now; requestAnimationFrame(frame); return; }
+  if (LOCK.on && now - LOCK.at < 29) { requestAnimationFrame(frame); return; } LOCK.at = now;
   /* [S77v] 手機實測約 30 FPS 且幀間隔忽長忽短（隔 1～3 幀才更新一次）→ 走路卡卡抖抖。移動／鏡頭／動畫一律用「平滑後的幀間隔」，位置每幀前進量一致，不再忽快忽慢 */
   const dtRaw = Math.min(.1, (now - last) / 1000); last = now; fr++;
   DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, DTS.v));
