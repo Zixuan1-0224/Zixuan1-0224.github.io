@@ -92,7 +92,7 @@ vec3 uGrade(vec3 c){
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
   g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.04,.985,1.0) + vec3(.045,.03,.022), gw); { float lg2 = dot(g, vec3(.2126,.7152,.0722)); g += (1. - smoothstep(.35, .65, lg2)) * gw * vec3(.185,.04,.03); } { float rr = max(g.r, .01), sat2 = (g.r - g.b)/rr; float pw = smoothstep(.15,.19,sat2) * (1. - smoothstep(.30,.36,sat2)) * step(g.b + .03, g.g) * smoothstep(.55,.70,g.g) * (1. - gw); g = mix(g, g*vec3(1.07,1.04,.96), pw); } { float ym = smoothstep(.12,.22, min(g.r,g.g) - g.b) * smoothstep(.80,.88,g.g) * (1. - gw); g *= mix(vec3(1.), vec3(.985,.92,1.), ym); float kw = smoothstep(.06,.12, g.r - g.g) * smoothstep(0.,.05, g.b - g.g); g *= mix(vec3(1.), vec3(1.08,1.09,1.03), kw); } }   /* [S93] 照 Unity 實際畫面量色校正（12 點、同畫面大小）：①亮處草地紅綠藍係數 1.08/1.0/1.06→1.04/.985/1.0 ②深綠（陰影、樹葉）墊高紅 +.185 綠 +.04 藍 +.03（網頁 (41,134,81)→Unity (79,144,88)）③淡黃褐（道路）×(1.07,1.04,.96) ④亮奶油色去綠偏 ⑤粉紅×(1.08,1.09,1.03) */   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
   g = (g - .58)*mix(1.28, 1.2, uNight) + mix(.56, .58, uNight);
-  g = mix(g, g*vec3(.62,1.0,1.04) + vec3(0.,.012,.03), uNight);   /* [S104] 夜晚：整體偏青綠（照 Unity 截圖），不再橄欖灰 */
+  g = mix(g, g*vec3(.80,.90,1.08) + vec3(.004,.008,.04), uNight);   /* [S104] 夜晚：整體偏青綠（照 Unity 截圖），不再橄欖灰 */
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
   return pow(clamp(g, 0., 1.), vec3(2.2));
@@ -294,7 +294,7 @@ const BODY_GROUND = `vec3 outgoingLight;
   vec3 grass = mix(GA, GB, pm);
   float m = texture2D(uPath, vec2((xz.x/GRR + 1.)*.5, (xz.y/GRR + 1.)*.5)).r;
   float path = smoothstep(.5 - .05, .5 + .05, m);
-  vec3 alb = mix(grass, DIRT * mix(vec3(1.), vec3(.62, .76, .86), uNight), path);   // [S55] 夜晚土路變暗變暖，不要發白（同 Unity ToonGround）
+  vec3 alb = mix(grass, DIRT * mix(vec3(1.), vec3(.76, .82, .92), uNight), path);   // [S55] 夜晚土路變暗變暖，不要發白（同 Unity ToonGround）
   float ndl = dot(N, Ld)*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= mix(1., shAtt, STR);
   outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
