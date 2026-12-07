@@ -218,7 +218,7 @@ function puffFrame(now, dt) {
 const SOFT = o => Object.assign({ kind: 'soft', sh: C(.66, .73, .85), thr: .5, soft: .2, str: .85, amb: .25, rim: C(1, 1, 1), rimP: 3, rimS: .2, gd: 0, gh: 1.5, holes: 0, leaf: 2.5, tint: null }, o);
 const P_PING = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), tone: true });   // Player_Toon：Tone Amount 1、Tint Sat 1.05
 const P_PINGHAT = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59) });   // Ping_Pink.mat：帽子固定色
-const P_BLIP = SOFT({ sh: C(.659, .725, .847), thr: .55, soft: .2, str: .85, amb: .25, rim: C(1, .92, .95), rimP: 3, rimS: .15 });   // Blip_Toon.mat
+const P_BLIP = SOFT({ sh: C(.84, .80, .92), thr: .55, soft: .2, str: .55, amb: .6,   /* [S102] Blip 在網頁偏灰偏暗：陰影色從冷灰藍改成淡粉紫、陰影強度與環境光提高（夜晚也乾淨） */ rim: C(1, .92, .95), rimP: 3, rimS: .15 });   // Blip_Toon.mat
 const P_ROWAN = SOFT({ sh: C(.85, .88, .94), thr: .535, rim: C(.59, .59, .59) });
 const P_FISH = SOFT({ sh: C(.668, .761, .912), thr: .535, rim: C(.591, .591, .591), rimS: .2, str: .85, soft: .2 });   /* [S4] Unity Fish_Toon（BlipSoftToon）：陰影藍 (.67,.76,.91)、門檻 .535、邊緣光 .2 */
 const P_MOUSE = SOFT({ sh: C(.66, .73, .85), thr: .535, rim: C(.59, .59, .59) });
