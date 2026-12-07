@@ -1517,12 +1517,13 @@ function spotIcon(k) {
 }
 /* [S77u] 收下聲音 → 事件就在這個聲音點發生（k → 事件種類；鳥沒有事件）；與 Unity SoundSpotView→TownReactions.SpotEvent 同規則 */
 const SPOT_EV = { clock: 'morse', drop: 'bubble', frog: 'bubble', chick: 'heart', chime: 'ring', bell: 'ring', odd4: 'ring', wind: 'leaf', down4: 'ripple', owl: 'fly', cricket: 'fly', fire: 'ember' };
-const SPOT_MTN = { wind: 1, bell: 1, chime: 1, down4: 1, owl: 1, down2: 1 }, SPOT_FISH = { drop: 1, frog: 1, odd4: 1, fire: 1 }, SPOT_CHICK = { cricket: 1, chick: 1 };   /* [S98] 全部聲音都歸到三個既有事件：魚跳／山唱歌／小雞公雞開心 */
+const SPOT_MTN = { wind: 1, bell: 1, down4: 1, owl: 1, down2: 1 }, SPOT_FISH = { drop: 1, frog: 1 }, SPOT_CHICK = { cricket: 1, chick: 1, chime: 1 }, SPOT_MUSH = { clock: 1, fire: 1 };   /* [S98] 全部聲音都歸到三個既有事件：魚跳／山唱歌／小雞公雞開心 */
 function spotEvent(o) {
   const k = o.sp.k, ek = SPOT_EV[k]; if (ek) { try { evFx(ek, o.x, o.z); } catch (e) {} }
   if (SPOT_MTN[k]) { try { mountainSing(o.x, o.z); } catch (e) {} }
   else if (SPOT_FISH[k]) { try { townReact('fish', o.x, o.z, false); } catch (e) {} }
   else if (SPOT_CHICK[k]) { try { townReact('chick', o.x, o.z, false); } catch (e) {} }
+  else if (SPOT_MUSH[k]) { try { townReact('mush', o.x, o.z, false); } catch (e) {} }
 }
 function buildSpots(L) {
   SPOT.L = L; const C = SPOT.cfg; if (!C || !C.spots) return; const rnd = spotRng(C.seed || 1), COL = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 };
@@ -2124,8 +2125,8 @@ try { if (/[?&]fx=1/.test(location.search)) { const bar = document.createElement
 const RX = { sel: '', key: '', tk: 0 };
 function rxCat(tr) {
   tr = String(tr || '');
-  if (/蘑菇小電報|爬樓梯|時鐘/.test(tr)) return 'mush';
-  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕|玻璃呼吸|土裡悄悄話/.test(tr)) return 'fish';
+  if (/蘑菇小電報|爬樓梯|時鐘|土裡悄悄話/.test(tr)) return 'mush';
+  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) return 'fish';
   if (/鳥|雨/.test(tr)) return null;
   if (/小雞|降頻啾聲|啾|花瓣共鳴|蟲鳴/.test(tr)) return 'chick';
   if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音|大樹伸懶腰|低低震動/.test(tr)) return 'mtn';
