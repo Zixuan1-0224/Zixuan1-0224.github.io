@@ -2404,17 +2404,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   /* [S113] 新按鍵說明：教學結束後（或以前已完成教學、還沒看過）第一次進探索，跳出一張說明卡，只出現一次。跑步鍵、探測器電量、種花、圖鑑、收合工具列 */
   const KI = { el: null, done: false };
-  function kiSeen() { try { return localStorage.getItem('tunein.keyintro2') === '1'; } catch (e) { return false; } }
+  function kiSeen() { try { return localStorage.getItem('tunein.keyintro3') === '1'; } catch (e) { return false; } }
   function kiTick() {
     try {
       if (KI.done || kiSeen()) { KI.done = true; return; }
       const sh = $('#sheet'); if (!(U.m === 1 && S.started && !S.ended && S.tutDone && S.screen === 'explore' && !S.talkOn && !CINE.on && !(sh && !sh.hidden) && Date.now() - (S.tutDoneAt || 0) > 3500 && NET.joined)) return;
       if (!KI.el) {
-        const rows = [['跑', '跑步鍵', '左邊方向鍵上方的小人，點一下開始跑，再點一下回走路'], ['聽', '探測器', '打開後側耳聆聽，走路會變慢、會耗電，沒電先關掉充一下'], ['種', '種花', '把收到的聲音種進小鎮，小鎮會變熱鬧'], ['圖', '右上角清單', '看找到的聲音和現在的目標'], ['▾', '收合小箭頭', '工具列右上角，點一下收起或展開']];
+        const rows = [['跑', '跑步鍵', '點一下跑，再點走路'], ['聽', '探測器', '側耳聽，會耗電'], ['種', '種花', '把聲音種進小鎮'], ['圖', '清單', '看目標和找到的聲音'], ['▾', '收合', '收起或展開工具列']];   /* [S115] 每項一行、一句完整短句，不換行 */
         const el = document.createElement('div'); el.className = 'sdx-tm sdx-ki'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
         el.innerHTML = '<div class="sdx-tmc"><h3 class="sdx-tmh">新按鍵說明</h3><ul class="sdx-kil">' + rows.map(r => '<li><b class="ki-i" aria-hidden="true">' + r[0] + '</b><span><strong>' + r[1] + '</strong>' + r[2] + '</span></li>').join('') + '</ul><button type="button" class="btn btn-ink btn-block sdx-kib">知道了</button></div>';
         document.body.appendChild(el); KI.el = el;
-        el.querySelector('.sdx-kib').addEventListener('click', () => { try { ensureAudio(); } catch (x) {} try { localStorage.setItem('tunein.keyintro2', '1'); } catch (x) {} KI.done = true; el.hidden = true; });
+        el.querySelector('.sdx-kib').addEventListener('click', () => { try { ensureAudio(); } catch (x) {} try { localStorage.setItem('tunein.keyintro3', '1'); } catch (x) {} KI.done = true; el.hidden = true; });
       }
       const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
       if (r && r.width > 40) { KI.el.style.left = r.left + 'px'; KI.el.style.top = r.top + 'px'; KI.el.style.width = r.width + 'px'; KI.el.style.height = r.height + 'px'; }
