@@ -1664,7 +1664,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     g.stroke();
   }
   // 調頻時聲音的模糊程度：不清楚＝悶一點＋沙沙雜訊，但一定聽得到；越清楚越亮、雜訊越小（lp＝低通頻率 Hz、gain＝音量）
-  const tnLp = c => 1500 + Math.pow(c, 1.3) * 8500, tnGain = c => .22 + .78 * Math.pow(c, 1.2), tnNoise = c => .16 * Math.pow(1 - c, 1.2);
+  /* [S114] 老師：調清楚應該是「很雜 → 乾淨」。拉大反差：一開始聲音悶（低通 700Hz）又小聲、被很大的沙沙雜訊蓋住；越接近越乾淨，雜訊後段掉得更快，c>=.97 雜訊一定是 0、低通全開＝完全乾淨 */
+  const tnLp = c => 700 + Math.pow(c, 1.6) * 14000, tnGain = c => .16 + .84 * Math.pow(c, 1.1), tnNoise = c => c >= .97 ? 0 : .3 * Math.pow(1 - c, 1.5), tnNoiseF = c => 900 + 2300 * c;
   function tnParams(sp) {   // 難度：教學中的第一個聲音很好調；之後依類型（sound_spots.json 的 tune）越來越難
     const T = Object.assign({ h: .07, hold: 2, amp: .06, spd: .5, hop: 0, time: 30 }, (CODEX.cfg.tune || {})[sp.type] || {});
     if (tutActive()) return { h: .11, hold: 1.4, amp: 0, spd: 0, hop: 0, time: 0 };
@@ -1684,7 +1685,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     document.body.classList.add('tuning');
     dtTone(1568, 1568, .08, .25); dtTone(2093, 2093, .08, .3, .12); tnSetup(el); el.hidden = false; placeOv(el); spotHint(false);
     try { if (AC) { 
-      if (A.noise) { TN.ns = AC.createBufferSource(); TN.ns.buffer = A.noise; TN.ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = .6; TN.ng = AC.createGain(); TN.ng.gain.value = tnNoise(0); TN.ns.connect(bp); bp.connect(TN.ng); TN.ng.connect(AC.destination); TN.ns.start(); } } } catch (e) {}
+      if (A.noise) { TN.ns = AC.createBufferSource(); TN.ns.buffer = A.noise; TN.ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = tnNoiseF(0); bp.Q.value = .35; TN.nbp = bp; TN.ng = AC.createGain(); TN.ng.gain.value = tnNoise(0); TN.ns.connect(bp); bp.connect(TN.ng); TN.ng.connect(AC.destination); TN.ns.start(); } } } catch (e) {}
     try { navigator.vibrate && navigator.vibrate(20); } catch (e) {}
     TN.raf = requestAnimationFrame(tnLoop);
   }
@@ -1754,7 +1755,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     tnEl.querySelector('.sdx-tn-t').textContent = (mode !== 'tap' && ok) ? '穩住…' : left < 8 ? '聲音快溜走了！' : hint;
     tnWave(TN.c, now, ok && mode !== 'tap' ? true : (mode === 'tap' && TN.hits >= TN.need));
     try { const sl = TSND.sl['sp_' + TN.id]; if (sl && sl.f) { sl.f.frequency.setTargetAtTime(tnLp(TN.c), AC.currentTime, .05); sl.g.gain.setTargetAtTime(tnGain(TN.c), AC.currentTime, .05); }
-      if (TN.ng) TN.ng.gain.setTargetAtTime(tnNoise(TN.c), AC.currentTime, .05); } catch (e) {}
+      if (TN.ng) { TN.ng.gain.setTargetAtTime(tnNoise(TN.c), AC.currentTime, .05); if (TN.nbp) TN.nbp.frequency.setTargetAtTime(tnNoiseF(TN.c), AC.currentTime, .08); } } catch (e) {}
     if (mode === 'tap' ? TN.hits >= TN.need : TN.hold >= T.hold) { tnDone(); return; }
     if (left <= 0) { tnFlee(); return; }
     TN.raf = requestAnimationFrame(tnLoop);
@@ -1950,7 +1951,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       try { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(fq * 1.5, t0); o.frequency.exponentialRampToValueAtTime(fq, t0 + .1); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.2 * gv, t0 + .012); g.gain.exponentialRampToValueAtTime(.001, t0 + .42); o.connect(g); g.connect(TSND.out); o.start(t0); o.stop(t0 + .45); } catch (x) {}
     }
     if (d.ev === 'rain') {
-      if (d.on && !TSND.rain) { const g = AC.createGain(); g.gain.value = .0; g.connect(TSND.out); const s = {}; try { const n = AC.sampleRate * 2, nb = AC.createBuffer(1, n, AC.sampleRate), ch = nb.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), v = AC.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.frequency.value = 5200; f.Q.value = .4; v.gain.value = .17; src.connect(f); f.connect(v); v.connect(g); src.start(); s.stop = () => { try { src.stop(); } catch (y) {} }; } catch (x) {} g.gain.setTargetAtTime(.8, AC.currentTime, .8); TSND.rain = { g, s }; }
+      if (false && d.on && !TSND.rain) {   /* [S114] 天氣的雨聲底（嘩嘩的雜訊）整個拿掉，只留雨的畫面 */ const g = AC.createGain(); g.gain.value = .0; g.connect(TSND.out); const s = {}; try { const n = AC.sampleRate * 2, nb = AC.createBuffer(1, n, AC.sampleRate), ch = nb.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), v = AC.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.frequency.value = 5200; f.Q.value = .4; v.gain.value = .17; src.connect(f); f.connect(v); v.connect(g); src.start(); s.stop = () => { try { src.stop(); } catch (y) {} }; } catch (x) {} g.gain.setTargetAtTime(.8, AC.currentTime, .8); TSND.rain = { g, s }; }
       if (!d.on && TSND.rain) { const r = TSND.rain; TSND.rain = null; r.g.gain.setTargetAtTime(0, AC.currentTime, .6); setTimeout(() => { try { r.s.stop(); r.g.disconnect(); } catch (x) {} }, 2500); }
     }
   });
