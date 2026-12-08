@@ -2194,8 +2194,8 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (!cat) return { ok: 1, text: '種哪裡都行，會冒出這個聲音的小特效、加進合奏' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
-  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡種會有反應：' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
-  const n = R.near; return { ok: 0, site: SITE, text: '要種在' + SITE + '（' + ({ mtn: '離山太遠', fish: '離河太遠', chick: '附近沒有小雞', mush: '離蘑菇太遠' }[cat]) + '）' + (n ? '，' + RX_NAME[cat] + '在 ' + rxArrow(n.x - me.x, n.z - me.z) + ' ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺' : '') };
+  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
+  const n = R.near; return { ok: 0, site: SITE, text: '這裡不會有反應，去' + SITE + '種' + (n ? '（約 ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺）' : '') };   /* [S116] 拿掉相對鏡頭的箭頭字元（轉個身就變了）；方向交給畫面上的光柱與地點牌 */
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
@@ -2223,6 +2223,8 @@ function guideCheer(txt) {   /* Blip 跑來回應一下（種花有反應時）�
 function guideStop() {
   GD.on = false; GD.fixed = false; GD.dots.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); GD.dots = [];
   if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
+  if (GD.lbl) { scene.remove(GD.lbl); try { GD.lbl.material.map.dispose(); GD.lbl.material.dispose(); } catch (e) {} GD.lbl = null; }
+  if (GD.rng) { scene.remove(GD.rng); try { GD.rng.geometry.dispose(); GD.rng.material.dispose(); } catch (e) {} GD.rng = null; }
   if (GD.gb) { scene.remove(GD.gb.obj); GD.gb = null; } post({ tunein: 'guideinfo', on: 0 });
 }
 function guideStart(sel, auto, quiet) {
@@ -2231,6 +2233,12 @@ function guideStart(sel, auto, quiet) {
   GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); GD.tk = 0;
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + (i % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); }
   if (!g.ok || g.spot) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 22, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 7; scene.add(m); GD.col = m; }
+  if (sel && !g.ok && !g.spot && g.lab) {   /* [S116] 種花地點：地上一圈光環＋頭上一塊「種花地點・山旁」牌子，遠遠就看得到、不只靠一根淡淡的光柱 */
+    try {
+      const tg = rxTag(['種花地點', g.lab], true); tg.userData.r = tg.scale.y / tg.scale.x; tg.material.depthTest = false; tg.renderOrder = 11; scene.add(tg); GD.lbl = tg;
+      const rg = new THREE.RingGeometry(1.7, 2.1, 48); rg.rotateX(-Math.PI / 2); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .75, depthWrite: false, side: THREE.DoubleSide })); rm.renderOrder = 7; scene.add(rm); GD.rng = rm;
+    } catch (e) { console.warn('guide lbl', e); }
+  }
   if (!(BLIP && BLIP.obj.visible) && M.blip) {   /* Unity 的 Blip 不在 → 網頁自己放一隻帶路的 Blip */
     const b = actor('blip'); b.traverse(m => { if (m.isMesh && /^Body00[45]$/.test(m.name) && m.material) m.material = new THREE.MeshBasicMaterial({ color: '#FBF4F4' }); }); b.add(shadowDisc(.8));
     const f = new THREE.Vector3(); cam.getWorldDirection(f); GD.gb = { obj: b, x: me.x + f.x * -2 + -f.z * 2.2, z: me.z + f.z * 2 + f.x * 2.2, yaw: 0, mv: false, say: '', tag: null, appear: 0 }; b.position.copy(U(GD.gb.x, 0, GD.gb.z)); scene.add(b);
@@ -2251,12 +2259,14 @@ function guideFrame(dt) {
   if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
   if (now - GD.tk > 400 && !GD.fixed) {   /* 目標隨你走動重算（種子換了也跟著變） */
     GD.tk = now; const g = guideCompute(GD.sel); if (g) { const was = GD.txt; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); guidePost(was !== g.txt); }
-    if (GD.ok && !GD.none && GD.d < 1) GD.hold += .4; if ((GD.ok && GD.hold > 3.2) || age > 22 || (GD.none && age > 4)) { guideStop(); return; }
+    if (GD.ok && !GD.none && GD.d < 1) GD.hold += .4; if ((GD.ok && GD.hold > 3.2) || age > (GD.sel ? 75 : 22) || (GD.none && age > 4)) { guideStop(); return; }
   }
   if (GD.fixed && age > 4.2) { guideStop(); return; }
   const dx = GD.tx - me.x, dz = GD.tz - me.z, dd = Math.hypot(dx, dz) || 1, ux = dx / dd, uz = dz / dd, show = !GD.ok || GD.spot;
   GD.dots.forEach((sp, i) => { sp.visible = show && dd > 4; if (!sp.visible) return; const L = Math.min(dd - 1.5, 16), k = ((age * .55 + i / GD.dots.length) % 1), r = 2.2 + k * L; sp.position.set(me.x + ux * r, .45 + Math.sin(k * 9) * .12, -(me.z + uz * r)); const sc = .55 * (1 - k * .45); sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 6) * (1 - k * k) * .95; });
-  if (GD.col) { GD.col.position.set(GD.tx, 11, -GD.tz); GD.col.material.opacity = .2 + .08 * Math.sin(age * 3); GD.col.visible = dd > 3; }
+  if (GD.col) { GD.col.position.set(GD.tx, 11, -GD.tz); GD.col.material.opacity = (GD.sel ? .34 : .2) + .08 * Math.sin(age * 3); GD.col.visible = dd > 3; }
+  if (GD.lbl) { const k = Math.max(3, Math.min(9, dd * .17)); GD.lbl.scale.set(k, k * (GD.lbl.userData.r || .5), 1); GD.lbl.position.set(GD.tx, 4.2 + k * .25, -GD.tz); GD.lbl.visible = dd > 3; }
+  if (GD.rng) { const pu = 1 + .08 * Math.sin(age * 3.2); GD.rng.position.set(GD.tx, .14, -GD.tz); GD.rng.scale.set(pu, 1, pu); GD.rng.visible = dd > 2; }
   const b = GD.gb; if (b) {
     b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), px = me.x + ux * (show ? lead : 1.6) + -uz * 3, pz = me.z + uz * (show ? lead : 1.6) + ux * 3, ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
     if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
