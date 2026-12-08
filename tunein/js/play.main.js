@@ -1570,7 +1570,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=280&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=281&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2430,7 +2430,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function mapOpen() {
     if (!MP.el) {
       const el = document.createElement('div'); el.className = 'sdx-tm sdx-ki sdx-mo'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '小鎮地圖');
-      el.innerHTML = '<div class="sdx-tmc"><div class="mo-h"><b>小鎮地圖</b><button type="button" class="mo-x" aria-label="關閉地圖">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div><svg class="mo-m" viewBox="0 0 320 290" role="img" aria-label="小鎮地圖"></svg><p class="mo-t"></p></div>';
+      el.innerHTML = '<div class="sdx-tmc"><div class="mo-h"><b>小鎮地圖</b><button type="button" class="mo-x" aria-label="關閉地圖"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>'
+        + '<div class="mo-w"><svg class="mo-m" viewBox="0 0 360 360" role="img" aria-label="小鎮地圖"><image href="map_bg.svg?v=' + ((document.getElementById('verTag') || {}).textContent || '').replace(/\D/g, '') + '" width="360" height="360"/><g class="mo-g"></g>'
+        + '<g class="mo-n" transform="translate(338 24)"><circle r="15" fill="#FFFDF7" stroke="#111" stroke-width="1.6"/><path d="M0 -10L5 2L0 -1L-5 2z" fill="#111"/><text y="12" text-anchor="middle" font-size="9" font-weight="800" fill="#111">北</text></g></svg></div><p class="mo-t"></p></div>';
       document.body.appendChild(el); MP.el = el;
       el.querySelector('.mo-x').addEventListener('click', mapClose); el.addEventListener('click', e => { if (e.target === el) mapClose(); });
     }
@@ -2438,22 +2440,37 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function mapClose() { MP.on = false; if (MP.el) MP.el.hidden = true; toTown({ tunein: 'mapOn', on: 0 }); }
   function mapRender() {
-    if (!MP.el || !MP.on) return; const d = MP.d, svg = MP.el.querySelector('.mo-m'), tx = MP.el.querySelector('.mo-t');
-    if (!d) { svg.innerHTML = ''; tx.textContent = '地圖載入中…'; return; }
-    const kx = d.kx || .889, ky = d.ky || .806, pl = a => (a || []).map(p => p[0] + ',' + p[1]).join(' '), z = d.zone;
-    let g = '<rect width="320" height="290" fill="#F3F7F7"/>', tgt = null;
-    if (z && z.c) z.c.forEach(q => { g += '<ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="' + (q[2] * kx).toFixed(1) + '" ry="' + (q[2] * ky).toFixed(1) + '" fill="rgba(253,219,136,.4)" stroke="#E0B03A" stroke-width="2" stroke-dasharray="6 5"/>'; const dd = Math.hypot(q[0] - d.me[0], q[1] - d.me[1]); if (!tgt || dd < tgt.d) tgt = { x: q[0], y: q[1], d: dd }; });
-    if (z && z.cat === 'fish' && (d.river || []).length) g += '<polyline points="' + pl(d.river) + '" fill="none" stroke="rgba(253,219,136,.6)" stroke-width="' + Math.round(2 * z.rg * kx) + '" stroke-linecap="round" stroke-linejoin="round"/>';
-    if ((d.river || []).length) g += '<polyline points="' + pl(d.river) + '" fill="none" stroke="#B9DDE8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
-    (d.ponds || []).forEach(q => { g += '<polygon points="' + pl(q) + '" fill="#B9DDE8"/>'; });
-    (d.mts || []).forEach(q => { g += '<ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="' + Math.max(8, q[2] * kx) + '" ry="' + Math.max(8, q[2] * ky) + '" fill="#E3E6FD" stroke="#C0C7FB" stroke-width="2"/><path d="M' + (q[0] - 7) + ' ' + (q[1] + 5) + 'L' + q[0] + ' ' + (q[1] - 7) + 'L' + (q[0] + 7) + ' ' + (q[1] + 5) + 'z" fill="#A9B2F3"/>'; });
-    if (z && z.cat === 'fish' && (d.river || []).length) d.river.forEach(q => { const dd = Math.hypot(q[0] - d.me[0], q[1] - d.me[1]); if (!tgt || dd < tgt.d) tgt = { x: q[0], y: q[1], d: dd }; });
-    if (z && !z.inr && tgt) g += '<line x1="' + d.me[0] + '" y1="' + d.me[1] + '" x2="' + tgt.x + '" y2="' + tgt.y + '" stroke="#111" stroke-opacity=".45" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/><circle cx="' + tgt.x + '" cy="' + tgt.y + '" r="9" fill="#FDDB88" stroke="#111" stroke-width="1.6"/><text x="' + tgt.x + '" y="' + (tgt.y - 14) + '" text-anchor="middle" font-size="13" font-weight="800" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">種這裡</text>';
-    (d.npcs || []).forEach(n => { g += '<rect x="' + (n[0] - 7) + '" y="' + (n[1] - 7) + '" width="14" height="14" rx="4" fill="#FFDBDB" stroke="#111" stroke-width="1.5"/><text x="' + n[0] + '" y="' + (n[1] + 22) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">' + (n[3] === '花店老闆' ? '花店' : n[3]) + '</text>'; });
-    if (d.bird) g += '<circle cx="' + d.bird[0] + '" cy="' + d.bird[1] + '" r="5.5" fill="#FDDB88" stroke="#111" stroke-width="1.5"/><text x="' + (d.bird[0] + 9) + '" y="' + (d.bird[1] + 4) + '" text-anchor="start" font-size="12" font-weight="700" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">小鳥</text>';
-    (d.others || []).forEach(q => { g += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="6.5" fill="' + (/^#[0-9a-fA-F]{3,8}$/.test(q[2]) ? q[2] : '#C0C7FB') + '" stroke="#111" stroke-width="1.5"/><text x="' + q[0] + '" y="' + (q[1] + 19) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">' + escH(String(q[3] || '').slice(0, 4)) + '</text>'; });
-    g += '<g transform="translate(' + d.me[0] + ' ' + d.me[1] + ')"><circle r="11" fill="#F0B5B5" stroke="#111" stroke-width="2"/><path transform="rotate(' + ((d.me[2] || 0) * 180 / Math.PI).toFixed(0) + ')" d="M0 -7L5 3L0 1L-5 3z" fill="#111"/></g><text x="' + d.me[0] + '" y="' + (d.me[1] + 26) + '" text-anchor="middle" font-size="13" font-weight="800" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">你</text>';
-    svg.innerHTML = g;
+    if (!MP.el || !MP.on) return; const d = MP.d, gEl = MP.el.querySelector('.mo-g'), tx = MP.el.querySelector('.mo-t');
+    if (!d) { gEl.innerHTML = ''; tx.textContent = '地圖載入中…'; return; }
+    const S = p => [+(p[0] / 320 * 360).toFixed(1), +(p[1] / 290 * 360).toFixed(1)], pl = a => (a || []).map(p => S(p).join(',')).join(' '), z = d.zone, me = S(d.me), yaw = d.me[2] || 0;
+    const chip = (x, y, t, k) => { const w = Math.max(22, String(t).length * 12 + 12); return '<g class="' + (k || '') + '"><rect x="' + (x - w / 2).toFixed(1) + '" y="' + (y - 9).toFixed(1) + '" width="' + w + '" height="18" rx="9" fill="#FFFDF7" stroke="#111" stroke-width="1.4"/><text x="' + x.toFixed(1) + '" y="' + (y + 4.2).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="800" fill="#111">' + escH(t) + '</text></g>'; };
+    let g = '', tgt = null;
+    /* 種花範圍：透明黃色疊在地形上（multiply 讓山、路、河還看得到） */
+    if (z) {
+      g += '<g opacity=".38">';   /* 整組一起透明：圈圈重疊也不會越疊越深 */
+      if (z.cat === 'fish' && (d.river || []).length) g += '<polyline points="' + pl(d.river) + '" fill="none" stroke="#FDE08A" stroke-width="' + Math.round(2 * z.rg) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+      (z.c || []).forEach(q => { const c = S(q); g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + q[2] + '" fill="#FDE08A"/>'; const dx = me[0] - c[0], dy = me[1] - c[1], dl = Math.hypot(dx, dy) || 1, k = Math.min(dl, q[2] * .6) / dl, px = c[0] + dx * k, py = c[1] + dy * k, dd = Math.hypot(px - me[0], py - me[1]); if (!tgt || dd < tgt.d) tgt = { x: px, y: py, d: dd }; });
+      g += '</g><g fill="none" stroke="#D9A21F" stroke-width="1.6" stroke-dasharray="6 5">';
+      (z.c || []).forEach(q => { const c = S(q); g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + q[2] + '"/>'; });
+      g += '</g>';
+      if (z.cat === 'fish') (d.river || []).forEach(q => { const c = S(q), dd = Math.hypot(c[0] - me[0], c[1] - me[1]); if (!tgt || dd < tgt.d) tgt = { x: c[0], y: c[1], d: dd }; });
+    }
+    /* 地名（只標有名字的地方；不標聲音點） */
+    (d.npcs || []).forEach(n => { const c = S(n); g += chip(c[0], c[1] + (n[3] === '花店老闆' ? 20 : -16), n[3] === '花店老闆' ? '花店' : n[3] === '奶奶' ? '奶奶家' : n[3]); });
+    if ((d.mts || []).length) { const m0 = d.mts.reduce((a, b) => (b[2] > a[2] ? b : a)), c = S(m0); g += chip(c[0], c[1] - 24, '山'); }
+    if ((d.river || []).length) { const c = S(d.river[Math.floor(d.river.length * .6)]); g += chip(c[0] + 24, c[1], '河'); }
+    /* 種花目標：虛線連過去＋一朵花 */
+    if (z && !z.inr && tgt) {
+      const fx = tgt.x, fy = tgt.y, pet = [0, 72, 144, 216, 288].map(a => '<circle cx="' + (fx + Math.sin(a * Math.PI / 180) * 5.2).toFixed(1) + '" cy="' + (fy - Math.cos(a * Math.PI / 180) * 5.2).toFixed(1) + '" r="3.6"/>').join('');
+      g += '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + fx + '" y2="' + fy + '" stroke="#111" stroke-opacity=".5" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"/><g fill="#F0B5B5" stroke="#111" stroke-width="1.2">' + pet + '</g><circle cx="' + fx + '" cy="' + fy + '" r="2.8" fill="#FDDB88" stroke="#111" stroke-width="1.2"/>' + chip(fx, fy - 20, '種這裡');
+    }
+    (d.others || []).forEach(q => { const c = S(q); g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="6.5" fill="' + (/^#[0-9a-fA-F]{3,8}$/.test(q[2]) ? q[2] : '#C0C7FB') + '" stroke="#111" stroke-width="1.8"/>'; if (q[3]) g += chip(c[0], c[1] + 17, String(q[3]).slice(0, 4)); });
+    /* 我：朝向扇形＋呼吸圈＋「你」 */
+    const a0 = -30 * Math.PI / 180, a1 = 30 * Math.PI / 180, R = 26;
+    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(240,181,181,.6)"/></g>'
+      + '<circle r="9" fill="none" stroke="#F0B5B5" stroke-width="2"><animate attributeName="r" values="9;20" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="1.8s" repeatCount="indefinite"/></circle>'
+      + '<circle r="9.5" fill="#F0B5B5" stroke="#111" stroke-width="2"/><text y="4.2" text-anchor="middle" font-size="12" font-weight="800" fill="#111">你</text></g>';
+    gEl.innerHTML = g;
     tx.textContent = !z ? '選好種子再開地圖，會標出種哪裡有反應' : z.any ? '這個聲音種哪裡都行' : z.inr ? '你就在可以種的地方，按「種下」' : '黃色範圍裡種，才會有反應';
   }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapdata') return; try { MP.d = Object.assign({}, MP.base || {}, d); MP.d.zone = d.zone; if (d.full) MP.base = d; mapRender(); } catch (x) {} });

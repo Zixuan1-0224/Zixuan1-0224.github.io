@@ -2774,12 +2774,13 @@ body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#C0C7FB !importa
 .sdx-kil small{display:block;font-size:13px;color:#6a6a6a}
 .ki-i{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(17,17,17,.14);box-shadow:0 2px 0 var(--ink);color:var(--ink)}
 
-/* [S116] 小鎮地圖紙卡 */
-.sdx-mo .sdx-tmc{max-width:360px;gap:10px}
-.mo-h{display:flex;align-items:center;justify-content:space-between}
-.mo-h b{font-size:20px;color:var(--ink)}
+/* [S117] 小鎮地圖紙卡：卡片本身是一張紙，地圖是方形、粗框 */
+.sdx-mo .sdx-tmc{max-width:min(92vw,420px);gap:10px;background:#FFF9F3;padding:14px 14px 16px}
+.mo-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px}
+.mo-h b{display:inline-block;padding:6px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:17px;letter-spacing:.06em}
 .mo-x{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(17,17,17,.14);background:#FCFCFC;color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 0 var(--ink);padding:0;cursor:pointer}
 .mo-x svg{width:20px;height:20px}
-.mo-m{display:block;width:100%;height:auto;border-radius:18px;border:1.5px solid rgba(17,17,17,.14);background:#F3F7F7}
+.mo-w{border:2.5px solid var(--ink);border-radius:20px;overflow:hidden;background:#FBF4E6;box-shadow:0 3px 0 var(--ink)}
+.mo-m{display:block;width:100%;height:auto;aspect-ratio:1/1}
 .mo-t{margin:0;min-height:20px;text-align:center;font-size:14px;line-height:1.4;color:#4a4a4a}
 body.tut .guide .tkb[data-open="m"]{display:none !important}
