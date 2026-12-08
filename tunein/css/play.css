@@ -2762,3 +2762,12 @@ body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#C0C7FB !importa
 /* [S103] 置中浮層（left:50%＋translateX）會被縮成半個螢幕寬而逐字折行 → 寬度跟內容走，上限仍受 max-width 限制 */
 .sdx-sh,.lischip{width:max-content !important;min-width:0}
 .sdx-sh .sdx-cl{max-width:12em;text-wrap:balance}
+
+/* [S113] 新按鍵說明卡 */
+.sdx-ki{inset:0 !important;left:0 !important;top:0 !important;width:100% !important;height:100% !important;border-radius:0 !important;background:rgba(17,17,17,.5);z-index:95}   /* 整個畫面都蓋住：小鎮框只有約 350px 高，放不下 */
+.sdx-ki .sdx-tmc{max-width:340px;max-height:86vh;overflow:auto;text-align:left;justify-items:stretch;gap:8px;padding:18px 18px 20px}
+.sdx-ki .sdx-tmh{text-align:center}
+.sdx-kil{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:10px}
+.sdx-kil li{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;font-size:14px;line-height:1.45;color:#4a4a4a}
+.sdx-kil strong{display:block;color:var(--ink);font-size:15px}
+.ki-i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--lilac);border:1.5px solid rgba(17,17,17,.14);box-shadow:0 2px 0 var(--ink);color:var(--ink);font-size:16px;font-weight:800}

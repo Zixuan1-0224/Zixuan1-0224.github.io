@@ -2824,9 +2824,23 @@ window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl };   /* 
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 const DTS = { v: 0 };
 const LOCK = { on: false, at: 0 };   /* [S97] 幀率鎖定：實測約 38 fps 且忽快忽慢（隔 1～2 幀才換一張），不如固定每 2 個螢幕幀畫一張（30 fps、間隔一致），看起來順很多 */
+/* [S113] 老師手機玩到一半突然走不動：主迴圈沒有任何保護——只要某一幀丟出例外（或 iOS 回收 WebGL），requestAnimationFrame 沒再排下一幀，整個小鎮就永遠停住。改成：①每幀包 try/catch，出錯也一定排下一幀（並補畫一張）；②2.5 秒沒跑任何一幀就自動重排（用 gen 編號避免變成兩條迴圈）；③WebGL 遺失時擋掉預設行為、4 秒沒恢復就重載小鎮 */
+const FRM = { gen: 0, id: 0, t: 0, q: false, err: 0, msg: '', ctxLost: false };
+function sched() { const g = FRM.gen; FRM.q = true; FRM.id = requestAnimationFrame(t => { if (g === FRM.gen) frame(t); }); }
 function frame(now) {
-  if (PAUSED) { last = now; requestAnimationFrame(frame); return; }
-  if (LOCK.on && now - LOCK.at < 29) { requestAnimationFrame(frame); return; } LOCK.at = now;
+  FRM.q = false; FRM.t = performance.now();
+  try { frameBody(now); } catch (e) {
+    FRM.err++; FRM.msg = String(e && e.message || e); if (FRM.err < 6 || FRM.err % 300 === 0) console.warn('[frame]', e);
+    try { post({ tunein: 'ferr', n: FRM.err, m: FRM.msg.slice(0, 80) }); } catch (x) {}
+    try { renderer.render(scene, cam); } catch (x) {}
+  }
+  if (!FRM.q) sched();
+}
+setInterval(() => { try { if (document.hidden || PAUSED || FRM.ctxLost || !FRM.t) return; if (performance.now() - FRM.t > 2500) { FRM.gen++; try { cancelAnimationFrame(FRM.id); } catch (x) {} FRM.t = performance.now(); post({ tunein: 'ferr', n: -1, m: 'loop revived' }); sched(); } } catch (e) {} }, 1000);
+try { const cv0 = renderer.domElement; cv0.addEventListener('webglcontextlost', e => { e.preventDefault(); FRM.ctxLost = true; post({ tunein: 'ferr', n: -2, m: 'webgl lost' }); setTimeout(() => { if (FRM.ctxLost) { try { location.reload(); } catch (x) {} } }, 4000); }); cv0.addEventListener('webglcontextrestored', () => { FRM.ctxLost = false; FRM.t = performance.now(); }); } catch (e) {}
+function frameBody(now) {
+  if (PAUSED) { last = now; FRM.q = true; sched(); return; }
+  if (LOCK.on && now - LOCK.at < 29) { sched(); return; } LOCK.at = now;
   /* [S77v] 手機實測約 30 FPS 且幀間隔忽長忽短（隔 1～3 幀才更新一次）→ 走路卡卡抖抖。移動／鏡頭／動畫一律用「平滑後的幀間隔」，位置每幀前進量一致，不再忽快忽慢 */
   const dtRaw = Math.min(.1, (now - last) / 1000); last = now; fr++;
   DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, dtRaw > DTS.v * 2.2 ? DTS.v * 1.6 : dtRaw));   /* [S103] 位移／鏡頭／動畫用真實幀間隔：幀間隔忽長忽短時，固定步長會讓畫面上的移動忽快忽慢＝抖動；只把單次卡頓尖峰壓成 1.6 倍平均，避免突然暴衝 */
@@ -2873,7 +2887,7 @@ function frame(now) {
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
   { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || mv || !sun.shadow.map || (fr % SH.n) === 0; }
-  try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); requestAnimationFrame(frame);
+  try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 
@@ -2907,7 +2921,7 @@ async function boot() {
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
-  READY_AT = 8; requestAnimationFrame(frame); mark('ready'); loadLate(); try { evWarm(); } catch (e) {}
+  READY_AT = 8; sched(); mark('ready'); loadLate(); try { evWarm(); } catch (e) {}
   if (DEBUG) { window.__rx = { guideCheer, guideStart, guideStop, guideCompute, townReact, rxFind, rxEnvHint, rxCat, RX, mushLure }; window.__ap = pingAppear; window.__AP = APPEAR; window.__me = me; window.__scene = scene; window.__r = renderer; window.__cam = cam; window.__talk = talkStart; window.__B = B; window.__npc = id => NPCS.find(n => n.id === id); window.__bird = () => birdTrigger(true); window.__rain = rainTrigger; window.__setCam = (p, l) => { camOverride = p ? { p: U(p[0], p[1], p[2]), l: U(l[0], l[1], l[2]) } : null; }; }
 }
 boot();
