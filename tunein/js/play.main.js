@@ -2432,7 +2432,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const el = document.createElement('div'); el.className = 'sdx-tm sdx-ki sdx-mo'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '小鎮地圖');
       el.innerHTML = '<div class="sdx-tmc"><div class="mo-h"><b>小鎮地圖</b><button type="button" class="mo-x" aria-label="關閉地圖"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>'
         + '<div class="mo-w"><svg class="mo-m" viewBox="0 0 360 360" role="img" aria-label="小鎮地圖"><image href="map_bg.svg?v=' + ((document.getElementById('verTag') || {}).textContent || '').replace(/\D/g, '') + '" width="360" height="360"/><g class="mo-g"></g>'
-        + '<g class="mo-n" transform="translate(338 24)"><circle r="15" fill="#FFFDF7" stroke="#111" stroke-width="1.6"/><path d="M0 -10L5 2L0 -1L-5 2z" fill="#111"/><text y="12" text-anchor="middle" font-size="9" font-weight="800" fill="#111">北</text></g></svg></div><p class="mo-t"></p></div>';
+        + '</svg></div><p class="mo-t"></p></div>';
       document.body.appendChild(el); MP.el = el;
       el.querySelector('.mo-x').addEventListener('click', mapClose); el.addEventListener('click', e => { if (e.target === el) mapClose(); });
     }
@@ -2455,16 +2455,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       g += '</g>';
       if (z.cat === 'fish') (d.river || []).forEach(q => { const c = S(q), dd = Math.hypot(c[0] - me[0], c[1] - me[1]); if (!tgt || dd < tgt.d) tgt = { x: c[0], y: c[1], d: dd }; });
     }
-    /* 地名（只標有名字的地方；不標聲音點） */
-    (d.npcs || []).forEach(n => { const c = S(n); g += chip(c[0], c[1] + (n[3] === '花店老闆' ? 20 : -16), n[3] === '花店老闆' ? '花店' : n[3] === '奶奶' ? '奶奶家' : n[3]); });
-    if ((d.mts || []).length) { const m0 = d.mts.reduce((a, b) => (b[2] > a[2] ? b : a)), c = S(m0); g += chip(c[0], c[1] - 24, '山'); }
-    if ((d.river || []).length) { const c = S(d.river[Math.floor(d.river.length * .6)]); g += chip(c[0] + 24, c[1], '河'); }
+    /* 只標花店一個地標，其餘留白 */
+    (d.npcs || []).forEach(n => { if (n[3] === '花店老闆') { const c = S(n); g += chip(c[0], c[1] + 20, '花店'); } });
     /* 種花目標：虛線連過去＋一朵花 */
     if (z && !z.inr && tgt) {
       const fx = tgt.x, fy = tgt.y, pet = [0, 72, 144, 216, 288].map(a => '<circle cx="' + (fx + Math.sin(a * Math.PI / 180) * 5.2).toFixed(1) + '" cy="' + (fy - Math.cos(a * Math.PI / 180) * 5.2).toFixed(1) + '" r="3.6"/>').join('');
       g += '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + fx + '" y2="' + fy + '" stroke="#111" stroke-opacity=".5" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"/><g fill="#F0B5B5" stroke="#111" stroke-width="1.2">' + pet + '</g><circle cx="' + fx + '" cy="' + fy + '" r="2.8" fill="#FDDB88" stroke="#111" stroke-width="1.2"/>' + chip(fx, fy - 20, '種這裡');
     }
-    (d.others || []).forEach(q => { const c = S(q); g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="6.5" fill="' + (/^#[0-9a-fA-F]{3,8}$/.test(q[2]) ? q[2] : '#C0C7FB') + '" stroke="#111" stroke-width="1.8"/>'; if (q[3]) g += chip(c[0], c[1] + 17, String(q[3]).slice(0, 4)); });
+    (d.others || []).forEach(q => { const c = S(q); g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="6.5" fill="' + (/^#[0-9a-fA-F]{3,8}$/.test(q[2]) ? q[2] : '#C0C7FB') + '" stroke="#111" stroke-width="1.8"/>';  });
     /* 我：朝向扇形＋呼吸圈＋「你」 */
     const a0 = -30 * Math.PI / 180, a1 = 30 * Math.PI / 180, R = 26;
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(240,181,181,.6)"/></g>'
