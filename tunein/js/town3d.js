@@ -2195,7 +2195,7 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
   if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
-  const n = R.near; return { ok: 0, site: SITE, text: '這裡不會有反應，去' + SITE + '種' + (n ? '（約 ' + Math.round(Math.max(0, n.d - (RX_RANGE[cat] || 0) * .5)) + ' 公尺）' : '') };   /* [S116] 拿掉相對鏡頭的箭頭字元（轉個身就變了）；方向交給畫面上的光柱與地點牌 */
+  return { ok: 0, site: SITE, text: '這裡' + ({ mtn: '離山太遠，山聽不到', fish: '離河太遠，魚聽不到', chick: '離小雞太遠，牠聽不到', mush: '離蘑菇太遠，牠們聽不到' }[cat]) };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
@@ -2235,7 +2235,7 @@ function guideStart(sel, auto, quiet) {
   if (!g.ok || g.spot) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 22, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 7; scene.add(m); GD.col = m; }
   if (sel && !g.ok && !g.spot && g.lab) {   /* [S116] 種花地點：地上一圈光環＋頭上一塊「種花地點・山旁」牌子，遠遠就看得到、不只靠一根淡淡的光柱 */
     try {
-      const tg = rxTag(['種花地點', g.lab], true); tg.userData.r = tg.scale.y / tg.scale.x; tg.material.depthTest = false; tg.renderOrder = 11; scene.add(tg); GD.lbl = tg;
+      const tg = rxTag(['種這裡'], true); tg.userData.r = tg.scale.y / tg.scale.x; tg.material.depthTest = false; tg.renderOrder = 11; scene.add(tg); GD.lbl = tg;
       const rg = new THREE.RingGeometry(1.7, 2.1, 48); rg.rotateX(-Math.PI / 2); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .75, depthWrite: false, side: THREE.DoubleSide })); rm.renderOrder = 7; scene.add(rm); GD.rng = rm;
     } catch (e) { console.warn('guide lbl', e); }
   }
@@ -2275,6 +2275,25 @@ function guideFrame(dt) {
   }
 }
 addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'guide') return; try { if (d.off) guideStop(); else guideStart(String(d.sel || ''), !!d.auto); } catch (x) { console.warn(x); } });
+
+/* ═════════ [S116] 小鎮地圖：手機頁點「地圖」才開；開著時這裡每 0.4 秒回報我和其他玩家的位置（地圖座標 0–320×290），第一次另外送河、池塘、山、居民、小鳥的位置。
+   不送聲音點位置（沒開探測器不提示聲音在哪）。選了種子時再附上「種在哪裡會有反應」的範圍（zone） ═════════ */
+const MAPS = { on: false };
+function mapPosts(full) {
+  if (!me) return; const S2 = (x, z) => worldToMap(x, z).map(v => Math.round(v * 10) / 10), kx = 320 / AREA, ky = 290 / AREA;
+  const o = { tunein: 'mapdata', kx, ky, me: S2(me.x, me.z).concat([+(me.yaw || 0).toFixed(2)]), others: Object.keys(others).map(k => { const q = others[k]; return q && q.x != null && q.obj && q.obj.visible !== false ? S2(q.x, q.z).concat([q.hex || '', q.nm || '']) : null; }).filter(Boolean) };
+  if (full) { o.full = 1; o.river = WATER.on ? WATER.river.map(q => S2(q[0], q[1])) : []; o.ponds = (WATER.ponds || []).map(q => { const a = []; for (let k = 0; k < 64; k += 4) { const t = k / 64 * Math.PI * 2; a.push(S2(q.x + Math.cos(t) * q.r[k], q.z + Math.sin(t) * q.r[k])); } return a; }); o.mts = MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r * 10) / 10])); o.npcs = NPCS.map(n => S2(n.x, n.z).concat([n.id, n.name])); o.bird = S2(BIRD_HOME.x, BIRD_HOME.z); }
+  const sk = RX.sel;
+  if (sk) {
+    const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
+    if (!cat) o.zone = { any: 1 };
+    else { const R = rxFind(cat, me.x, me.z), site = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat], rg = RX_RANGE[cat];
+      o.zone = { cat, site, inr: R.inr.length ? 1 : 0, rg, c: cat === 'mtn' ? MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r + rg)])) : cat === 'fish' ? [] : R.items.slice(0, 6).map(t => S2(t.x, t.z).concat([rg])) }; }
+  }
+  post(o);
+}
+setInterval(() => { try { if (MAPS.on && !document.hidden) mapPosts(false); } catch (e) {} }, 400);
+addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapOn') return; MAPS.on = !!d.on; if (MAPS.on) { try { mapPosts(true); } catch (x) { console.warn(x); } } });
 function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
@@ -2640,7 +2659,7 @@ function applyState(j) {
       else if (!p.at) { o.wait = true; o.obj.visible = false; }               // 這位玩家的手機還沒準備好：先不顯示
       else otherAppear(o, p.at);
     } else if (o.wait && p.at) { o.wait = false; o.obj.visible = true; otherAppear(o, p.at); }
-    setTag(o.obj, p.name); o.tx = wx; o.tz = wz; o.seen = performance.now();
+    setTag(o.obj, p.name); o.hex = p.hex || ''; o.nm = p.name || ''; o.tx = wx; o.tz = wz; o.seen = performance.now();
   });
   const live = new Set((j.players || []).filter(p => p.pid !== PID).map(p => p.pid)); Object.keys(others).forEach(k => { if (!live.has(k)) { scene.remove(others[k].obj); delete others[k]; } });
   // 種下的聲音花

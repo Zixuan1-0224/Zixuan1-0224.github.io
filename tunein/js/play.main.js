@@ -597,6 +597,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
 
   /* ═════════ [P08] 主要任務、進度、筆記 ═════════ */
   function noteCount(id) { return S.notes.filter(n => n.f === id).length; }
+  const MAP_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';   /* [S116] 地圖鍵圖示 */
   const walkTip = () => '用方向鍵走到他旁邊';
   function taskNow() {
     const awake = MAIN.filter(id => S.woke[id]).length, t = { awake, id: null, h: '', p: '' };
@@ -641,7 +642,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $$('.pt,.wk').forEach(p => p.classList.remove('task')); if (!show) return;
     if (S.quest && S.woke[S.quest]) setQuest(null);
     const t = taskNow(), dots = t.free ? '' : t.tut != null ? [1, 2, 3, 4, 5].map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.tut ? 1 : .3) + '"></i>').join('') : MAIN.map(id => '<i style="background:var(--h-' + id + ');opacity:' + (S.woke[id] ? 1 : .3) + '"></i>').join('');
-    const html = '<div class="tk-top"><span class="tk-eye">' + (t.tut != null ? '教學' : t.free ? '探索' : '居民') + '</span><span class="tk-dots">' + dots + '<b class="num">' + (t.free ? '' : t.tut != null ? Math.min(5, Math.max(0, t.tut)) + '/5' : t.awake + '/4') + '</b></span><span class="tk-btns"><button type="button" class="tkb" data-open="q" aria-label="任務單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 6h12v15H6zM9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' + (socialRows().length ? '<button type="button" class="tkb" data-open="s" aria-label="交流"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15.5 14.2c3 0 5.5 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b class="bdg">' + socialRows().length + '</b></button>' : '') + '</span></div>' +
+    const html = '<div class="tk-top"><span class="tk-eye">' + (t.tut != null ? '教學' : t.free ? '探索' : '居民') + '</span><span class="tk-dots">' + dots + '<b class="num">' + (t.free ? '' : t.tut != null ? Math.min(5, Math.max(0, t.tut)) + '/5' : t.awake + '/4') + '</b></span><span class="tk-btns"><button type="button" class="tkb" data-open="q" aria-label="任務單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 6h12v15H6zM9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="tkb" data-open="m" aria-label="地圖">' + MAP_ICO + '</button>' + (socialRows().length ? '<button type="button" class="tkb" data-open="s" aria-label="交流"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15.5 14.2c3 0 5.5 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b class="bdg">' + socialRows().length + '</b></button>' : '') + '</span></div>' +
       '<div class="tk-main' + (S.acc && Date.now() - S.acc < 4000 ? ' ok' : '') + '">' + (t.id ? '<span class="tk-dot" style="background:var(--h-' + N[t.id].cls + ')"></span>' : '') + '<div><p class="tk-h">' + t.h + '</p><p class="tk-p">' + t.p + '</p></div></div>';
     if (g.__h !== html) { g.__h = html; g.innerHTML = html; }   // 內容沒變就不重畫（避免上方介面一直閃、跳動）
     if (t.id) { const pt = document.querySelector('[data-id="' + t.id + '"]'); if (pt && t.awake < 4) pt.classList.add('task'); }
@@ -769,7 +770,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     openSheet('<div class="sh-h"><span></span><div><h2>附近的玩家</h2></div>' + CLOSE + '</div><ul class="qlist">' + li + '</ul>');
     $$('#sheetBody [data-fr]').forEach(b => b.addEventListener('click', () => { const k = +b.getAttribute('data-fr'); if (NET.on && NET.k2p && NET.k2p[k]) { openSoundSwap(NET.k2p[k]); return; } openFriend(k); }));
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.tkb'); if (!b || !b.hasAttribute('data-open')) return; ensureAudio(); sfx.tap(); b.getAttribute('data-open') === 'q' ? openQuests() : openSocial(); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.tkb'); if (!b || !b.hasAttribute('data-open')) return; ensureAudio(); sfx.tap(); const k = b.getAttribute('data-open'); k === 'q' ? openQuests() : k === 'm' ? mapOpen() : openSocial(); });
   function renderProg() {
     $('#prog').innerHTML = '<div class="pcols">' + MAIN.map(id => { const n = N[id], st = S.woke[id] ? 2 : noteCount(id) ? 1 : 0;
       return '<div class="pcol l-' + n.cls + ' st' + st + '"><span class="pdisc">' + icon(n.icon) + '</span><b>' + n.who + '</b><span class="pst">' + (S.woke[id] ? n.fx : st ? '想一想' : 'zzz') + '</span></div>'; }).join('') + '</div>';
@@ -1569,7 +1570,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=279&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=280&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2097,7 +2098,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!c) { c = document.createElement('div'); c.id = 'gdChip'; c.className = 'gdchip'; c.setAttribute('role', 'status'); c.innerHTML = '<svg class="gd-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 14-7-4-7 4z" fill="currentColor"/></svg><span class="gd-t"></span><button type="button" class="gd-x" aria-label="收起">×</button>'; w.appendChild(c);
       c.querySelector('.gd-x').addEventListener('click', () => guideAsk(true)); }
     c.hidden = false; c.classList.toggle('ok', !!d.ok); const ar = c.querySelector('.gd-ar'); ar.style.transform = d.ok ? 'rotate(0deg) scale(.0)' : 'rotate(' + (+d.a || 0) + 'rad)'; ar.style.display = d.ok ? 'none' : '';
-    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡，按「種下」' : (+d.d > 0 ? (d.lab ? '去' + d.lab + '種花・' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; c.style.display = (spotHintEl && spotHintEl.classList.contains('show')) ? 'none' : '';   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
+    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡，按「種下」' : (+d.d > 0 ? (d.lab ? '往' + d.lab + '走 ' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; c.style.display = (spotHintEl && spotHintEl.classList.contains('show')) ? 'none' : '';   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
   /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
@@ -2422,6 +2423,42 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     } catch (e) {}
   }
   setInterval(kiTick, 1000);
+
+  /* ═════════ [S116] 小鎮地圖：工具列「地圖」鍵點開一張紙卡地圖（老師建議）。資料由 town3d 回報（見 town3d.js mapPosts）；
+     只畫河、池塘、山、居民、小鳥、你和朋友；不畫聲音點（沒開探測器不提示聲音在哪）。選了種子時用黃色圈出「種在這裡會有反應」的範圍 ═════════ */
+  const MP = { el: null, on: false, d: null, base: null };
+  function mapOpen() {
+    if (!MP.el) {
+      const el = document.createElement('div'); el.className = 'sdx-tm sdx-ki sdx-mo'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '小鎮地圖');
+      el.innerHTML = '<div class="sdx-tmc"><div class="mo-h"><b>小鎮地圖</b><button type="button" class="mo-x" aria-label="關閉地圖">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div><svg class="mo-m" viewBox="0 0 320 290" role="img" aria-label="小鎮地圖"></svg><p class="mo-t"></p></div>';
+      document.body.appendChild(el); MP.el = el;
+      el.querySelector('.mo-x').addEventListener('click', mapClose); el.addEventListener('click', e => { if (e.target === el) mapClose(); });
+    }
+    MP.on = true; MP.el.hidden = false; toTown({ tunein: 'mapOn', on: 1 }); mapRender();
+  }
+  function mapClose() { MP.on = false; if (MP.el) MP.el.hidden = true; toTown({ tunein: 'mapOn', on: 0 }); }
+  function mapRender() {
+    if (!MP.el || !MP.on) return; const d = MP.d, svg = MP.el.querySelector('.mo-m'), tx = MP.el.querySelector('.mo-t');
+    if (!d) { svg.innerHTML = ''; tx.textContent = '地圖載入中…'; return; }
+    const kx = d.kx || .889, ky = d.ky || .806, pl = a => (a || []).map(p => p[0] + ',' + p[1]).join(' '), z = d.zone;
+    let g = '<rect width="320" height="290" fill="#F3F7F7"/>', tgt = null;
+    if (z && z.c) z.c.forEach(q => { g += '<ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="' + (q[2] * kx).toFixed(1) + '" ry="' + (q[2] * ky).toFixed(1) + '" fill="rgba(253,219,136,.4)" stroke="#E0B03A" stroke-width="2" stroke-dasharray="6 5"/>'; const dd = Math.hypot(q[0] - d.me[0], q[1] - d.me[1]); if (!tgt || dd < tgt.d) tgt = { x: q[0], y: q[1], d: dd }; });
+    if (z && z.cat === 'fish' && (d.river || []).length) g += '<polyline points="' + pl(d.river) + '" fill="none" stroke="rgba(253,219,136,.6)" stroke-width="' + Math.round(2 * z.rg * kx) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+    if ((d.river || []).length) g += '<polyline points="' + pl(d.river) + '" fill="none" stroke="#B9DDE8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
+    (d.ponds || []).forEach(q => { g += '<polygon points="' + pl(q) + '" fill="#B9DDE8"/>'; });
+    (d.mts || []).forEach(q => { g += '<ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="' + Math.max(8, q[2] * kx) + '" ry="' + Math.max(8, q[2] * ky) + '" fill="#E3E6FD" stroke="#C0C7FB" stroke-width="2"/><path d="M' + (q[0] - 7) + ' ' + (q[1] + 5) + 'L' + q[0] + ' ' + (q[1] - 7) + 'L' + (q[0] + 7) + ' ' + (q[1] + 5) + 'z" fill="#A9B2F3"/>'; });
+    if (z && z.cat === 'fish' && (d.river || []).length) d.river.forEach(q => { const dd = Math.hypot(q[0] - d.me[0], q[1] - d.me[1]); if (!tgt || dd < tgt.d) tgt = { x: q[0], y: q[1], d: dd }; });
+    if (z && !z.inr && tgt) g += '<line x1="' + d.me[0] + '" y1="' + d.me[1] + '" x2="' + tgt.x + '" y2="' + tgt.y + '" stroke="#111" stroke-opacity=".45" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/><circle cx="' + tgt.x + '" cy="' + tgt.y + '" r="9" fill="#FDDB88" stroke="#111" stroke-width="1.6"/><text x="' + tgt.x + '" y="' + (tgt.y - 14) + '" text-anchor="middle" font-size="13" font-weight="800" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">種這裡</text>';
+    (d.npcs || []).forEach(n => { g += '<rect x="' + (n[0] - 7) + '" y="' + (n[1] - 7) + '" width="14" height="14" rx="4" fill="#FFDBDB" stroke="#111" stroke-width="1.5"/><text x="' + n[0] + '" y="' + (n[1] + 22) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">' + (n[3] === '花店老闆' ? '花店' : n[3]) + '</text>'; });
+    if (d.bird) g += '<circle cx="' + d.bird[0] + '" cy="' + d.bird[1] + '" r="5.5" fill="#FDDB88" stroke="#111" stroke-width="1.5"/><text x="' + (d.bird[0] + 9) + '" y="' + (d.bird[1] + 4) + '" text-anchor="start" font-size="12" font-weight="700" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">小鳥</text>';
+    (d.others || []).forEach(q => { g += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="6.5" fill="' + (/^#[0-9a-fA-F]{3,8}$/.test(q[2]) ? q[2] : '#C0C7FB') + '" stroke="#111" stroke-width="1.5"/><text x="' + q[0] + '" y="' + (q[1] + 19) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">' + escH(String(q[3] || '').slice(0, 4)) + '</text>'; });
+    g += '<g transform="translate(' + d.me[0] + ' ' + d.me[1] + ')"><circle r="11" fill="#F0B5B5" stroke="#111" stroke-width="2"/><path transform="rotate(' + ((d.me[2] || 0) * 180 / Math.PI).toFixed(0) + ')" d="M0 -7L5 3L0 1L-5 3z" fill="#111"/></g><text x="' + d.me[0] + '" y="' + (d.me[1] + 26) + '" text-anchor="middle" font-size="13" font-weight="800" fill="#111" stroke="#F3F7F7" stroke-width="4" paint-order="stroke">你</text>';
+    svg.innerHTML = g;
+    tx.textContent = !z ? '選好種子再開地圖，會標出種哪裡有反應' : z.any ? '這個聲音種哪裡都行' : z.inr ? '你就在可以種的地方，按「種下」' : '黃色範圍裡種，才會有反應';
+  }
+  window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapdata') return; try { MP.d = Object.assign({}, MP.base || {}, d); MP.d.zone = d.zone; if (d.full) MP.base = d; mapRender(); } catch (x) {} });
+  setInterval(() => { try { if (MP.on && (S.ended || S.screen !== 'explore' || U.m !== 1 || (typeof tutActive === 'function' && tutActive()))) mapClose(); } catch (e) {} }, 1000);
+
   /* [P42] 教學浮動提示：直接疊在小鎮畫面中間偏上（Ping 上方），大字，做完該步自動換；步驟 3 有箭頭提示列，不重複 */
   let coEl = null, coN = null, klEl = null;
   function tutKeys(on) {   /* [P125] 教學步驟 1：標籤直接貼在兩組按鍵上方（左＝轉身，右＝前進／後退），不再用一段字解釋 */
