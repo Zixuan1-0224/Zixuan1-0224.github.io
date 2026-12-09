@@ -25,7 +25,7 @@
 <html><head><meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tune In｜聲音小鎮</title>
 <meta name="claude:viewport-fit-sides" content="cover"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Tune In"><meta name="theme-color" content="#F8F3EC"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="css/play.css?v=305"><link rel="preload" href="fonts/gs-R.woff2?v=1" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/jf-sub3.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/play.css?v=306"><link rel="preload" href="fonts/gs-R.woff2?v=1" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/jf-sub3.woff2?v=1" as="font" type="font/woff2" crossorigin>
 
 
 </head><body>
@@ -77,8 +77,24 @@
           <p class="hero-sub">聲音小鎮</p>
         </div>
         <div class="join-bottom">
-          <div class="dots" aria-hidden="true"><i class="on"></i><i></i></div>
+          <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
           <button class="btn btn-ink btn-block" id="btnNext" type="button">下一頁</button>
+        </div>
+      </div>
+      <div class="jpage" id="jpH" hidden>   <!-- [S80f] 選顏色、取名字之前的提示頁 -->
+        <div class="join-top how-top">
+          <button class="icon-btn jprev" id="btnPrevH" type="button" aria-label="上一頁"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+          <div class="jh-ping" aria-hidden="true"><svg viewBox="0 0 48 40"><use href="#i-ping"/></svg></div>
+          <h2 class="how-h">先做你的 Ping</h2>
+          <p class="jh-sub">牠會代替你在小鎮裡走動，也會被其他玩家看見</p>
+          <ol class="how">
+            <li><span class="hn" style="background:var(--h-flower)">1</span><div><b>選顏色</b><span>點色塊，或拉「顏色」「深淺」</span></div></li>
+            <li><span class="hn" style="background:var(--h-house)">2</span><div><b>輸入名字</b><span>最多 6 個字，頭上會顯示</span></div></li>
+          </ol>
+        </div>
+        <div class="join-bottom">
+          <div class="dots" aria-hidden="true"><i></i><i class="on"></i><i></i></div>
+          <button class="btn btn-ink btn-block" id="btnHint" type="button">開始做</button>
         </div>
       </div>
       <div class="jpage" id="jp2" hidden>
@@ -192,7 +208,7 @@ if(d.body)show();else d.addEventListener('DOMContentLoaded',show)})()</script>
 <script>try{var __o=JSON.parse(localStorage.getItem('tunein.sess')||'null');if(__o&&__o.pid&&__o.roundEnd-Date.now()>3000)document.documentElement.classList.add('resuming')}catch(e){}</script>
 <script src="js/match.js?v=1"></script>
 <script src="config.js"></script>
-<script src="js/play.main.js?v=308"></script>
+<script src="js/play.main.js?v=309"></script>
 
 
 

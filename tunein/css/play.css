@@ -2825,3 +2825,11 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{display:flex;align-items:center;ga
 /* 地圖提示字 */
 .mo-t{font-size:15px !important;font-weight:700;color:#1F1F1F !important}
 .mo-lb text{letter-spacing:.02em}
+
+/* [S80f] 選顏色、取名字提示頁 */
+.jh-ping { width: 112px; height: 94px; margin: 0 auto; animation: jhfl 2.6s ease-in-out infinite; }
+.jh-ping svg { width: 100%; height: 100%; display: block; }
+.jh-sub { text-align: center; color: var(--muted); font-size: var(--s16); margin: -4px 0 4px; }
+@keyframes jhfl { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .jh-ping { animation: none; } }
+@media (max-height:740px) { .jh-ping { width: 84px; height: 70px; } .jh-sub { font-size: 14px; } }

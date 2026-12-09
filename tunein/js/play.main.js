@@ -1339,7 +1339,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openMic(from) { S.micFrom = from; A.init(); show('mic'); renderMic(); }
 
   /* ═════════ [P19] 組裝 ═════════ */
-  function joinPage(n) { $('#jp1').hidden = n !== 1; $('#jp2').hidden = n !== 2; if (n === 2) { try { window.__pvWatch && window.__pvWatch(); } catch (x) {} } }
+  function joinPage(n) { $('#jp1').hidden = n !== 1; $('#jpH').hidden = n !== 3; $('#jp2').hidden = n !== 2; if (n === 2) { try { window.__pvWatch && window.__pvWatch(); } catch (x) {} } }
   /* ═════════ [P25] 新一輪重置 ═════════ 手機端：種子、3D 小鎮（對話、種下的花、其他玩家、事件）一起清掉，和伺服器／Unity 的重置同步 */
   function tutMark() { try { localStorage.setItem('tunein.tutdone', String(Date.now())); } catch (e) {} }
   function tutFirst() { try { return !localStorage.getItem('tunein.tutdone') && !tutSeen(); } catch (e) { return true; } }   /* [S113] 真的第一次進來（沒完成過教學）：不給「跳過」，一定要走完 */
@@ -2870,8 +2870,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   })();
   /* 全域按鈕回饋：按下就有「啵」一聲＋幾顆小泡泡（方向鍵不加，避免連按太吵） */
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button, .btn, .tkb, .dk, [role="button"]'); if (!b || b.disabled || b.closest('#dpad')) return; try { ensureAudio(); sfx.pop(); burst(e.clientX, e.clientY, 6, 46); } catch (err) {} }, { passive: true });
-  $('#btnNext').addEventListener('click', () => { S.introDone = true; joinPage(2); });
-  $('#btnPrev').addEventListener('click', () => joinPage(1));
+  $('#btnNext').addEventListener('click', () => { S.introDone = true; joinPage(3); });   /* [S80f] 先到「選顏色、取名字」提示頁，再進選 Ping 頁 */
+  $('#btnHint').addEventListener('click', () => joinPage(2));
+  $('#btnPrevH').addEventListener('click', () => joinPage(1));
+  $('#btnPrev').addEventListener('click', () => joinPage(3));
   /* [P136] 已拿掉「讓 Ping 聽聽身邊的聲音」勾選，開始鈕直接可按 */
   $('#btnJoin').addEventListener('click', () => { ensureAudio(); sfx.tap(); startRound(); });   // 說明只留一套：進小鎮後的場景教學（P30）
   $('#btnSkip').addEventListener('click', () => { ensureAudio(); S.taught = true; startRound(); });
