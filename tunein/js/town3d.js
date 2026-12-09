@@ -2209,12 +2209,12 @@ const RX_OKTXT = { mtn: '山在回應你', fish: '魚聽到了！', chick: '小�
 let evShotNext = 0;
 function evShot(cat, wx, wz, T) {
   const now = performance.now(); if (now < evShotNext || (shot && now < shot.until) || TK.on || B.phase || PAUSED || !me) return;
-  let cx = wx, cz = wz, dist = 4.5, camH = 1.2, lookH = .5, dur = 6000;
-  if (cat === 'fish') { const t = T[0]; if (t) { cx = (wx + t.x) / 2; cz = (wz + t.z) / 2; } dist = 5; camH = 1.0; lookH = .6; dur = 5000; }
+  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000;
+  if (cat === 'fish') { const t = T[0]; if (t) { cx = (wx + t.x) / 2; cz = (wz + t.z) / 2; } dist = 5.5; camH = 1.1; lookH = .6; dur = 5000; }
   else if (cat === 'mtn') { const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8; dist = Math.max(14, span * 1.2); camH = 2.0; lookH = 4.0; }
-  else if (cat === 'chick') { dist = 3.5; camH = 1.0; lookH = .5; }
+  else if (cat === 'chick') { dist = 4.8; camH = 1.3; lookH = .6; }
   const base = Math.atan2(me.x - cx, me.z - cz);   /* 先試玩家這一側 */
-  for (const k of [1, .8, .65]) for (const off of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
+  for (const k of [1, .9, .8]) for (const off of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
     const x = cx + Math.sin(base + off) * dist * k, z = cz + Math.cos(base + off) * dist * k;
     if (spotFree(x, z) && !rayBlocked(x, z, cx, cz)) {
       shot = { p: U(x, camH, z), l: U(cx, lookH, cz), until: now + dur, r: 4 }; evShotNext = now + dur + 12000; return;
