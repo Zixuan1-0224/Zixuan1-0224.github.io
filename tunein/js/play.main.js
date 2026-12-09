@@ -1570,7 +1570,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=281&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=282&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1836,7 +1836,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   // 探測器提示條（常駐）：箭頭指向最近的聲音，旁邊寫大概距離；靠近到可調頻時交給調頻面板
   function detHint() {
-    if (!DETS.on || TN.on) return; const I = DETS.info, el = spotHintEl || (spotHint(true, ''), spotHintEl);
+    if (!DETS.on || TN.on) return; if (GDE.on) { if (spotHintEl) spotHintEl.classList.remove('show'); return; }   /* [S124] 種花指引開著時，上方只留種花膠囊，不再和「幾公尺有聲音」輪流閃 */
+    const I = DETS.info, el = spotHintEl || (spotHint(true, ''), spotHintEl);
     if (I && I.left <= 0 && document.body.classList.contains('tut')) { el.classList.remove('show'); return; }   /* 教學中聲音收完了就不顯示「聲音都收完了」 */
     if (document.body.classList.contains('tut') && DETS.near) { el.classList.remove('show'); return; }   /* [P92] 教學中走到圈圈旁，只留一個提示（不要和「出現聲音點了」疊在一起） */
     let txt, ang = null, ok = false;   // [P37/P39] 方向＋距離分兩行（大／小）；這個聽法沒有聲音時，直接說換聽法
@@ -2098,7 +2099,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!c) { c = document.createElement('div'); c.id = 'gdChip'; c.className = 'gdchip'; c.setAttribute('role', 'status'); c.style.position = 'fixed'; c.innerHTML = '<svg class="gd-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 14-7-4-7 4z" fill="currentColor"/></svg><span class="gd-t"></span><button type="button" class="gd-x" aria-label="收起">×</button>'; document.body.appendChild(c);
       c.querySelector('.gd-x').addEventListener('click', () => guideAsk(true)); }
     c.hidden = false; c.classList.toggle('ok', !!d.ok); const ar = c.querySelector('.gd-ar'); ar.style.transform = d.ok ? 'rotate(0deg) scale(.0)' : 'rotate(' + (+d.a || 0) + 'rad)'; ar.style.display = d.ok ? 'none' : '';
-    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡，按「種下」' : (+d.d > 0 ? (d.lab ? '往' + d.lab + '走 ' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; c.style.display = (spotHintEl && spotHintEl.classList.contains('show')) ? 'none' : ''; placeTop(c);   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
+    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡，按「種下」' : (+d.d > 0 ? (d.lab ? '往' + d.lab + '走 ' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; if (spotHintEl) spotHintEl.classList.remove('show'); c.style.display = ''; placeTop(c);   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
   /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
@@ -2436,7 +2437,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       document.body.appendChild(el); MP.el = el;
       el.querySelector('.mo-x').addEventListener('click', mapClose); el.addEventListener('click', e => { if (e.target === el) mapClose(); });
     }
-    MP.on = true; MP.el.hidden = false; toTown({ tunein: 'mapOn', on: 1 }); mapRender();
+    MP.on = true; MP.el.hidden = false; let sk = ''; try { const sd = seedsGet(); sk = (TR.sel >= 0 && sd[TR.sel]) ? sd[TR.sel].k : (sd[0] ? sd[0].k : ''); } catch (x) {} toTown({ tunein: 'mapOn', on: 1, sel: sk }); mapRender();
   }
   function mapClose() { MP.on = false; if (MP.el) MP.el.hidden = true; toTown({ tunein: 'mapOn', on: 0 }); }
   function mapRender() {

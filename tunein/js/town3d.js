@@ -2201,6 +2201,18 @@ setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) retur
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
    手上有種子＝帶你去「種了會有反應」的地方（山邊／河邊／小雞／蘑菇旁），沒種子＝帶你去最近還沒收的聲音點。Unity 的 Blip 在場時不另外生一隻，只畫光點與光柱 ═════════ */
 const GD = { fixed: false, on: false, t0: 0, sel: '', tx: 0, tz: 0, ok: 0, d: 0, txt: '', tk: 0, dots: [], col: null, gb: null, gsay: '', auto: false, hold: 0 };
+function rxBadge(cat) {   /* [S124] 種花地點的圓形圖標（和地圖上的同一個：白底珊瑚框＋該聲音的小圖） */
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.translate(64, 64);
+  c.fillStyle = '#fff'; c.strokeStyle = '#EE6F80'; c.lineWidth = 9; c.beginPath(); c.arc(0, 0, 56, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.scale(3.3, 3.3); c.fillStyle = '#EE6F80'; c.beginPath();
+  if (cat === 'fish') { c.ellipse(-1.5, 0, 6.5, 4.2, 0, 0, Math.PI * 2); c.moveTo(4, 0); c.lineTo(9, -4.5); c.lineTo(9, 4.5); }
+  else if (cat === 'chick') { c.arc(0, 1, 6.4, 0, Math.PI * 2); c.moveTo(5, -.5); c.lineTo(10, 1); c.lineTo(5, 2.6); }
+  else if (cat === 'mush') { c.arc(0, 1.2, 8.5, Math.PI, 0); c.closePath(); c.rect(-2.6, 1, 5.2, 6.4); }
+  else { c.moveTo(-9, 6); c.lineTo(-3, -6); c.lineTo(1, 0); c.lineTo(4, -4); c.lineTo(9, 6); }
+  c.closePath(); c.fill();
+  const t = new THREE.CanvasTexture(cv); if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+}
 function guideCompute(sel) {
   if (!me) return null;
   if (sel) {
@@ -2209,7 +2221,7 @@ function guideCompute(sel) {
       const R = rxFind(cat, me.x, me.z); if (R.inr.length) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '就是這裡！現在種就有反應' };
       const n = R.near; if (!n) return { ok: 0, tx: me.x, tz: me.z, d: 0, txt: '小鎮裡暫時找不到' + RX_WHO[cat] + '，先種別的聲音吧', none: 1 };
       const rg = (RX_RANGE[cat] || 10) * .55, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
-      return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種', lab: cat === 'fish' ? '河邊' : RX_WHO[cat] + '旁' };
+      return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種', lab: cat === 'fish' ? '河邊' : RX_WHO[cat] + '旁', cat };
     }
     return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音種哪裡都行，種在人多的地方更熱鬧' };
   }
@@ -2221,7 +2233,7 @@ function guideCheer(txt) {   /* Blip 跑來回應一下（種花有反應時）�
   if (!me || GD.on) return; guideStart('', false, true); if (!GD.on) return; GD.fixed = true; GD.ok = 1; GD.none = 1; GD.spot = 0; GD.txt = txt; GD.dots.forEach(sp => sp.visible = false); if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
 }
 function guideStop() {
-  GD.on = false; GD.fixed = false; GD.dots.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); GD.dots = [];
+  GD.on = false; GD.fixed = false; GD.dots.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); if (GD.dots[0]) { try { GD.dots[0].geometry.dispose(); } catch (e) {} } GD.dots = [];
   if (GD.col) { scene.remove(GD.col); GD.col.geometry.dispose(); GD.col.material.dispose(); GD.col = null; }
   if (GD.lbl) { scene.remove(GD.lbl); try { GD.lbl.material.map.dispose(); GD.lbl.material.dispose(); } catch (e) {} GD.lbl = null; }
   if (GD.rng) { scene.remove(GD.rng); try { GD.rng.geometry.dispose(); GD.rng.material.dispose(); } catch (e) {} GD.rng = null; }
@@ -2230,13 +2242,12 @@ function guideStop() {
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
   const g = guideCompute(sel); if (!g) return; if (g.spot && !DET.on) return;   /* [S107] 探測器沒開：不立光柱、不畫光點 */
-  GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '' }); GD.tk = 0;
-  for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + (i % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); }
-  if (!g.ok || g.spot) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 22, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.renderOrder = 7; scene.add(m); GD.col = m; }
+  GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '', cat: g.cat || '' }); GD.tk = 0;
+  { const dg = new THREE.CircleGeometry(.3, 18); dg.rotateX(-Math.PI / 2); for (let i = 0; i < 10; i++) { const sp = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); } }   /* [S124] 指引＝地上一排白色小圓點（像地圖上的點點路線），不再是飄動的光點 */
   if (sel && !g.ok && !g.spot && g.lab) {   /* [S116] 種花地點：地上一圈光環＋頭上一塊「種花地點・山旁」牌子，遠遠就看得到、不只靠一根淡淡的光柱 */
     try {
-      const tg = rxTag(['種這裡'], true); tg.userData.r = tg.scale.y / tg.scale.x; tg.material.depthTest = false; tg.renderOrder = 11; scene.add(tg); GD.lbl = tg;
-      const rg = new THREE.RingGeometry(1.7, 2.1, 48); rg.rotateX(-Math.PI / 2); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .75, depthWrite: false, side: THREE.DoubleSide })); rm.renderOrder = 7; scene.add(rm); GD.rng = rm;
+      const tg = rxBadge(g.cat); tg.userData.r = 1; tg.material.depthTest = false; tg.renderOrder = 11; scene.add(tg); GD.lbl = tg;
+      const rg = new THREE.RingGeometry(1.7, 2.1, 48); rg.rotateX(-Math.PI / 2); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#EE6F80', transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide })); rm.renderOrder = 7; scene.add(rm); GD.rng = rm;
     } catch (e) { console.warn('guide lbl', e); }
   }
   if (!(BLIP && BLIP.obj.visible) && M.blip) {   /* Unity 的 Blip 不在 → 網頁自己放一隻帶路的 Blip */
@@ -2263,9 +2274,8 @@ function guideFrame(dt) {
   }
   if (GD.fixed && age > 4.2) { guideStop(); return; }
   const dx = GD.tx - me.x, dz = GD.tz - me.z, dd = Math.hypot(dx, dz) || 1, ux = dx / dd, uz = dz / dd, show = !GD.ok || GD.spot;
-  GD.dots.forEach((sp, i) => { sp.visible = show && dd > 4; if (!sp.visible) return; const L = Math.min(dd - 1.5, 16), k = ((age * .55 + i / GD.dots.length) % 1), r = 2.2 + k * L; sp.position.set(me.x + ux * r, .45 + Math.sin(k * 9) * .12, -(me.z + uz * r)); const sc = .55 * (1 - k * .45); sp.scale.set(sc, sc, 1); sp.material.opacity = Math.min(1, k * 6) * (1 - k * k) * .95; });
-  if (GD.col) { GD.col.position.set(GD.tx, 11, -GD.tz); GD.col.material.opacity = (GD.sel ? .34 : .2) + .08 * Math.sin(age * 3); GD.col.visible = dd > 3; }
-  if (GD.lbl) { const k = Math.max(3, Math.min(9, dd * .17)); GD.lbl.scale.set(k, k * (GD.lbl.userData.r || .5), 1); GD.lbl.position.set(GD.tx, 4.2 + k * .25, -GD.tz); GD.lbl.visible = dd > 3; }
+  GD.dots.forEach((sp, i) => { sp.visible = show && dd > 4; if (!sp.visible) return; const n = GD.dots.length, L = Math.min(dd - 1.5, 18), r = 2.4 + (i / (n - 1)) * Math.max(0, L - 2.4), w = .5 + .5 * Math.sin(age * 4 - i * .8); sp.position.set(me.x + ux * r, .12, -(me.z + uz * r)); const sc = .75 + .45 * w; sp.scale.set(sc, 1, sc); sp.material.opacity = (.35 + .55 * w) * Math.min(1, age * 2); });
+  if (GD.lbl) { const k = Math.max(2.6, Math.min(6.5, dd * .13)); GD.lbl.scale.set(k, k * (GD.lbl.userData.r || .5), 1); GD.lbl.position.set(GD.tx, 3.2 + k * .5 + .25 * Math.sin(age * 2.6), -GD.tz); GD.lbl.visible = dd > 3; }
   if (GD.rng) { const pu = 1 + .08 * Math.sin(age * 3.2); GD.rng.position.set(GD.tx, .14, -GD.tz); GD.rng.scale.set(pu, 1, pu); GD.rng.visible = dd > 2; }
   const b = GD.gb; if (b) {
     b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), px = me.x + ux * (show ? lead : 1.6) + -uz * 3, pz = me.z + uz * (show ? lead : 1.6) + ux * 3, ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
@@ -2278,12 +2288,12 @@ addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'gui
 
 /* ═════════ [S116] 小鎮地圖：手機頁點「地圖」才開；開著時這裡每 0.4 秒回報我和其他玩家的位置（地圖座標 0–320×290），第一次另外送河、池塘、山、居民、小鳥的位置。
    不送聲音點位置（沒開探測器不提示聲音在哪）。選了種子時再附上「種在哪裡會有反應」的範圍（zone） ═════════ */
-const MAPS = { on: false };
+const MAPS = { on: false, sel: '' };
 function mapPosts(full) {
   if (!me) return; const S2 = (x, z) => worldToMap(x, z).map(v => Math.round(v * 10) / 10), kx = 320 / AREA, ky = 290 / AREA;
   const o = { tunein: 'mapdata', kx, ky, me: S2(me.x, me.z).concat([+(me.yaw || 0).toFixed(2)]), others: Object.keys(others).map(k => { const q = others[k]; return q && q.x != null && q.obj && q.obj.visible !== false ? S2(q.x, q.z).concat([q.hex || '', q.nm || '']) : null; }).filter(Boolean) };
   if (full) { o.full = 1; o.river = WATER.on ? WATER.river.map(q => S2(q[0], q[1])) : []; o.mts = MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r * 10) / 10])); o.npcs = NPCS.map(n => S2(n.x, n.z).concat([n.id, n.name])); }
-  const sk = RX.sel;
+  const sk = MAPS.sel || RX.sel;
   if (sk) {
     const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
     if (!cat) o.zone = { any: 1 };
@@ -2293,7 +2303,7 @@ function mapPosts(full) {
   post(o);
 }
 setInterval(() => { try { if (MAPS.on && !document.hidden) mapPosts(false); } catch (e) {} }, 400);
-addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapOn') return; MAPS.on = !!d.on; if (MAPS.on) { try { mapPosts(true); } catch (x) { console.warn(x); } } });
+addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapOn') return; MAPS.on = !!d.on; MAPS.sel = d.sel || ''; if (MAPS.on) { try { mapPosts(true); } catch (x) { console.warn(x); } } });
 function plantEvents(list) {
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
   if (list.length < lastN) B.reset();
