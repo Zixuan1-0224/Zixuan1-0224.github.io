@@ -211,6 +211,18 @@
     b.innerHTML = '<span class="bd">' + icon(n.icon) + '</span><span>' + text + '</span>'; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
     clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, big ? 3200 : 2400);
   }
+  /* [S79k] 小鎮事件回報（山唱歌／魚跳／小雞／蘑菇）：玩家手機一定要明確看到「事件發生了」。原本只有世界裡一張小字牌，鏡頭又可能因冷卻／對話沒切 → 看不出來。
+     種對地方（ok）＝頂部彩色圓點橫幅＋震動＋提示音；種不到（!ok）＝黃色提示，內容含「最近的目標在哪個方向、幾公尺」。只有自己種的花才會收到（town3d 的 react 訊息） */
+  const EVB = { mtn: ['lilac', 'bell', '山聽到了，唱起歌了！'], fish: ['river', 'water', '魚聽到了，跳起來了！'], chick: ['flower', 'ping', '小雞聽到了，跑過來了！'], mush: ['market', 'sprite', '蘑菇收到電報，跳過來了！'] };
+  function evBanner(d) {
+    const e = EVB[d.cat]; if (!e) return;
+    if (!d.ok) { if (d.text) toast(String(d.text), 'warn', 3400); return; }
+    if (typeof CINE !== 'undefined' && CINE.on) { setTimeout(() => evBanner(d), 600); return; }
+    const b = $('#banner'); b.className = 'banner l-' + e[0]; b.hidden = false;
+    b.innerHTML = '<span class="bd">' + icon(e[1]) + '</span><span>' + e[2] + '</span>'; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+    try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (x) {} try { sfx.got(); } catch (x) {}
+    clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 3400);
+  }
   function ptRect(id) { const g = document.querySelector('[data-id="' + id + '"]'); const r = g ? g.getBoundingClientRect() : null; return r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 2]; }
   function celebrate(id, big) {
     const p = ptRect(id), n = N[id]; fxEl('flash', n.cls); fxEl('ring', n.cls, p[0], p[1]); fxEl('fl-t', n.cls, p[0], p[1] - 20, n.fx);
@@ -1419,7 +1431,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { up ? sfx.wake() : sfx.tap(); } catch (x) {} try { burst(innerWidth / 2, innerHeight * .35, up ? 30 : 10, 120); } catch (x) {}
     setTimeout(() => { if (PLF.el && Date.now() - PLF.t > 2000) { PLF.el.classList.add('out'); setTimeout(() => { if (PLF.el && PLF.el.classList.contains('out')) PLF.el.hidden = true; }, 260); } }, 2300);   /* [S89c] 先淡出再收（停留約 2.3 秒） */
   }
-  window.addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'envhint') { ENVH.k = d.k; ENVH.ok = d.ok; ENVH.text = String(d.text || ''); ENVH.site = String(d.site || ''); ENVH.t = Date.now(); try { trayRender(); } catch (x) {} } else if (d.tunein === 'react') { RXN.text = String(d.text || ''); RXN.ok = d.ok; RXN.t = Date.now(); } });
+  window.addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'envhint') { ENVH.k = d.k; ENVH.ok = d.ok; ENVH.text = String(d.text || ''); ENVH.site = String(d.site || ''); ENVH.t = Date.now(); try { trayRender(); } catch (x) {} } else if (d.tunein === 'react') { RXN.text = String(d.text || ''); RXN.ok = d.ok; RXN.t = Date.now(); try { evBanner(d); } catch (x) {} } });
   async function trayClick(e) {
     const sb = e.target.closest('.sdx-seed'), gb = e.target.closest('.sdx-go'); const sd = seedsGet();
     if (gb && gb.hasAttribute('data-open')) { if (!sd.length) { toast('口袋空的，先去找聲音'); return; } TR.open = !TR.open; TR.sel = TR.open ? 0 : -1; trayRender(); return; }
