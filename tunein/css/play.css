@@ -2792,3 +2792,7 @@ body.tut .guide .tkb[data-open="m"]{display:none !important}
 
 /* [S121] 地圖：色塊街區風（深色你的圖釘、淡粉目標釘），外框改細 */
 .mo-w{border-width:2px;background:#FFF9F3}
+
+/* [S125] 下方任務提示（「跟著箭頭走」等）加底板：白色圓角板；教學中用粉色板，和對話泡同一色系 */
+body.ufull #dockbar>#guide,body.ufull .dockbar>#guide,body.ufull #dockbar.min>#guide{background:#fff !important;border-radius:18px !important;box-shadow:0 2px 10px rgba(50,64,86,.12) !important;padding:10px 14px !important;min-height:44px !important}
+body.ufull.tut #dockbar>#guide,body.ufull.tut .dockbar>#guide{background:#FFDBDB !important}

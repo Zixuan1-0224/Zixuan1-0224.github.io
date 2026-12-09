@@ -130,8 +130,8 @@
   } catch (e) {}
   function nbDlg(s) {   /* [S79] 對話只在逗號／句號後才換行：每個子句綁成一塊，數字加單位不拆開 */
     s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const cl = s.match(/[^，、；：,;。！？!?…]+[，、；：,;。！？!?…]*/g) || [s];
-    return cl.map(x => '<span class="cl">' + phHtml(x) + '</span>').join('');
+    const sn = s.match(/[^。！？!?…]+[。！？!?…]*/g) || [s];   /* [S125] 先分句、再分子句：整句放得下就整句一行，放不下才在逗號處換行 */
+    return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?…]+[，、；：,;。！？!?…]*/g) || [t]).map(x => '<span class="cl">' + phHtml(x) + '</span>').join('') + '</span>').join('');
   }
   function cutTxt(text, mx) {   /* [S89] 斷句：只在「。！？」整句結束處換頁，絕不在句子中間（逗號）硬切；一頁 1～2 句，兩句合起來太長就各一頁。長句交給 CSS 平均換行 */
     const GOAL = 30, s = String(text || '').trim(); if (!s) return [''];
@@ -1570,7 +1570,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=282&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=283&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2282,9 +2282,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       v.det.forEach(d => { const o = AC.createOscillator(); o.type = v.type; o.detune.value = d; o.frequency.setValueAtTime(fk * (v.dn < 1 ? 1.06 : .94), t); o.frequency.exponentialRampToValueAtTime(fk * v.dn, t + v.dur); if (lfo) lg.connect(o.frequency); o.connect(flt); o.start(t); o.stop(t + v.dur + .04); });
     }
   }
+  function fitDlg(b) {   /* [S125] 對話字級自動縮：每個整句在 16px 以上能放進一行就縮到剛好放得下，不然維持原字級 */
+    b.style.fontSize = ''; const base = parseFloat(getComputedStyle(b).fontSize) || 17, sts = b.querySelectorAll('.st'); if (!sts.length) return;
+    const one = () => Array.prototype.every.call(sts, st => st.getClientRects().length <= 1);
+    if (one()) return; for (let f = base - .5; f >= 16; f -= .5) { b.style.fontSize = f + 'px'; if (one()) return; } b.style.fontSize = '';
+  }
   const TYP = { on: false, tok: 0, fin: () => {} };
   function typeBub(id) {   /* 對話泡逐字出現＋每字一聲；高度先量好鎖住，字出來時版面不跳動 */
-    const bub = document.querySelector('.dlg-bub'); if (!bub) return; const tok = ++TYP.tok;
+    const bub = document.querySelector('.dlg-bub'); if (!bub) return; const tok = ++TYP.tok; try { fitDlg(bub); } catch (e) {}
     const w = document.createTreeWalker(bub, NodeFilter.SHOW_TEXT), nodes = []; let n; while ((n = w.nextNode())) nodes.push({ n, t: n.nodeValue });
     const total = nodes.reduce((a, x) => a + x.t.length, 0); if (!total) return;
     bub.style.minHeight = bub.offsetHeight + 'px'; let shown = 0;

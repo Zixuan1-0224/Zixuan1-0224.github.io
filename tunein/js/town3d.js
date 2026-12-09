@@ -217,8 +217,8 @@ function puffFrame(now, dt) {
 }
 /* ═════════ [T04] 把 Unity 的 Shader（Blip/SoftToon、Fuwa/ToonGround）搬進 Three ═════════ */
 const SOFT = o => Object.assign({ kind: 'soft', sh: C(.66, .73, .85), thr: .5, soft: .2, str: .85, amb: .25, rim: C(1, 1, 1), rimP: 3, rimS: .2, gd: 0, gh: 1.5, holes: 0, leaf: 2.5, tint: null }, o);
-const P_PING = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), tone: true });   // Player_Toon：Tone Amount 1、Tint Sat 1.05
-const P_PINGHAT = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59) });   // Ping_Pink.mat：帽子固定色
+const P_PING = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), tone: true, noSh: true });   /* [S125] noSh：Ping 不取樣陰影圖（陰影圖不是每幀更新，身上的明暗會一格一格閃） */   // Player_Toon：Tone Amount 1、Tint Sat 1.05
+const P_PINGHAT = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), noSh: true });   // Ping_Pink.mat：帽子固定色
 const P_BLIP = SOFT({ sh: C(.84, .80, .92), thr: .55, soft: .2, str: .55, amb: .6,   /* [S102] Blip 在網頁偏灰偏暗：陰影色從冷灰藍改成淡粉紫、陰影強度與環境光提高（夜晚也乾淨） */ rim: C(1, .92, .95), rimP: 3, rimS: .15 });   // Blip_Toon.mat
 const P_ROWAN = SOFT({ sh: C(.85, .88, .94), thr: .535, rim: C(.59, .59, .59) });
 const P_FISH = SOFT({ sh: C(.668, .761, .912), thr: .535, rim: C(.591, .591, .591), rimS: .2, str: .85, soft: .2 });   /* [S4] Unity Fish_Toon（BlipSoftToon）：陰影藍 (.67,.76,.91)、門檻 .535、邊緣光 .2 */
@@ -240,18 +240,19 @@ function unityDefs(P) {
   else if (P.kind === 'grass') s += `#define GBASE ${v3(P.base)}\n#define GTIP ${v3(P.tip)}\n#define SHC ${v3(P.sh)}\n#define LTINT ${v3(P.tint)}\n#define THR ${f1(P.thr)}\n#define SOFT ${f1(P.soft)}\n#define GPOW ${f1(P.gp)}\n#define GRASS\n`;
   else s += `#define GA ${v3(P.ga)}\n#define GB ${v3(P.gb)}\n#define DIRT ${v3(P.dirt)}\n#define SHC ${v3(P.sh)}\n#define LTINT ${v3(P.tint)}\n#define THR ${f1(P.thr)}\n#define SOFT ${f1(P.soft)}\n#define STR ${f1(P.str)}\n#define BLUR ${f1(P.blur)}\n#define GRR 330.\n`;
   if (P.tone) s += '#define TONE\n';
+  if (P.noSh) s += '#define NOSH\n';
   return s + `#define FOGC ${v3(HOR)}\n#define FOGN ${f1(FOG_N)}\n#define FOGF ${f1(FOG_F)}\n`;
 }
 const SHADOW_SAMPLE_1 = `
 float shAtt = 1.0;
-#if NUM_DIR_LIGHTS > 0 && NUM_DIR_LIGHT_SHADOWS > 0 && defined( USE_SHADOWMAP )
+#if NUM_DIR_LIGHTS > 0 && NUM_DIR_LIGHT_SHADOWS > 0 && defined( USE_SHADOWMAP ) && !defined( NOSH )
   DirectionalLightShadow dls = directionalLightShadows[ 0 ];
   shAtt = getShadow( directionalShadowMap[ 0 ], dls.shadowMapSize, dls.shadowIntensity, dls.shadowBias, dls.shadowRadius, vDirectionalShadowCoord[ 0 ] );
 #endif
 vec3 Ld = directionalLights[ 0 ].direction;`;
 const SHADOW_SAMPLE_SOFT = `
 float shAtt = 1.0;
-#if NUM_DIR_LIGHTS > 0 && NUM_DIR_LIGHT_SHADOWS > 0 && defined( USE_SHADOWMAP )
+#if NUM_DIR_LIGHTS > 0 && NUM_DIR_LIGHT_SHADOWS > 0 && defined( USE_SHADOWMAP ) && !defined( NOSH )
   DirectionalLightShadow dls = directionalLightShadows[ 0 ];
   float ign = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
   float acc = 0.;
@@ -641,6 +642,7 @@ function placeStatic0(name, ux, uy, uz, yaw3) {
       boxes.push({ x0: tb.min.x - .1, x1: tb.max.x + .1, z0: -tb.max.z - .1, z1: -tb.min.z + .1 }); n++; });
     if (n) return b;
   }
+  if (name === 'bridge') return b;   /* [S125] 橋：整座外框不當牆（原本把橋面整個擋住、走不上去）；兩側欄杆另有碰撞框，橋面高度由 groundY 負責 */
   boxes.push({ x0: b.min.x, x1: b.max.x, z0: -b.max.z, z1: -b.min.z });   // Three z → Unity z
   return b;
 }
