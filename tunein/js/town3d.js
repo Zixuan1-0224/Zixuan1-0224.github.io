@@ -965,7 +965,7 @@ function buildWater(W) {
   try { fishInit(); } catch (e) {}
 }
 function buildWorld(L) {
-  { const LM = L.landmarks || {}; if (LM.rowan) { NPCS[0].x = LM.rowan[0]; NPCS[0].z = LM.rowan[1]; } if (LM.mouse) { NPCS[1].x = LM.mouse[0]; NPCS[1].z = LM.mouse[1]; } if (LM.bird) { BIRD_HOME.x = LM.bird[0]; BIRD_HOME.z = LM.bird[1]; } }
+  { const LM = L.landmarks || {}; if (LM.rowan) { NPCS[0].x = LM.rowan[0]; NPCS[0].z = LM.rowan[1]; } if (LM.mouse) { NPCS[1].x = LM.mouse[0]; NPCS[1].z = LM.mouse[1]; } if (LM.bird) { BIRD_HOME.x = LM.bird[0]; BIRD_HOME.z = LM.bird[1]; } MAPLM.shop = [NPCS[0].x, NPCS[0].z]; MAPLM.home = [NPCS[1].x, NPCS[1].z]; }   /* [S127] 記下花店／奶奶家的固定位置給地圖（奶奶會走動，家不會） */
   const sc = (t, k, lo) => Math.max(lo || .6, t[5]) * k;
   if (M.tree) {
     const m = MODELS.tree.s, list = L.trees.map(t => ({ p: U(t[1], 0, t[3]), ry: t[4] * Math.PI / 180, s: sc(t, m) }));
@@ -1279,6 +1279,7 @@ function mkFxFrame(now) {
     else { const t = a * u.life / 1000, sz = u.size * (a < .15 ? a / .15 : 1 - (a - .15) / .85); s.scale.set(Math.max(.001, sz), Math.max(.001, sz), 1); s.position.set(u.p0.x + u.vx * t, u.p0.y + u.vy * t * .8 - (u.gr || 0) * t * t, u.p0.z + (u.vz || 0) * t); s.material.opacity = 1 - a * a; }
   }
 }
+const MAPLM = {};   /* [S127] 地圖用的固定地標：花店、奶奶家（LMK 是 Unity 匯出的原始地標，另一回事） */
 const NPCS = [
   { id: 'flower', name: '花店老闆', x: -7.06, z: -9.4, kind: 'rowan', h: 6.3, r: 1.4 },
   { id: 'house', name: '奶奶', x: 59.2, z: 74.3, kind: 'mouse', h: 3.7, r: 1.1 }
@@ -2337,7 +2338,7 @@ const MAPS = { on: false, sel: '' };
 function mapPosts(full) {
   if (!me) return; const S2 = (x, z) => worldToMap(x, z).map(v => Math.round(v * 10) / 10), kx = 320 / AREA, ky = 290 / AREA;
   const o = { tunein: 'mapdata', kx, ky, me: S2(me.x, me.z).concat([+(me.yaw || 0).toFixed(2)]), others: Object.keys(others).map(k => { const q = others[k]; return q && q.x != null && q.obj && q.obj.visible !== false ? S2(q.x, q.z).concat([q.hex || '', q.nm || '']) : null; }).filter(Boolean) };
-  if (full) { o.full = 1; o.river = WATER.on ? WATER.river.map(q => S2(q[0], q[1])) : []; o.mts = MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r * 10) / 10])); o.npcs = NPCS.map(n => S2(n.x, n.z).concat([n.id, n.name])); }
+  if (full) { o.full = 1; o.river = WATER.on ? WATER.river.map(q => S2(q[0], q[1])) : []; o.mts = MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r * 10) / 10])); o.npcs = NPCS.map(n => S2(n.x, n.z).concat([n.id, n.name])); o.lmk = [['shop'].concat(S2.apply(null, MAPLM.shop || [-7.06, -9.4])), ['home'].concat(S2.apply(null, MAPLM.home || [59.2, 74.3]))]; o.ponds = WATER.ponds.map(q => S2(q.x, q.z)); }   /* [S127] 花店、奶奶家、荷塘的圖示位置 */
   const sk = MAPS.sel || RX.sel;
   if (sk) {
     const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
