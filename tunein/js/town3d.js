@@ -614,6 +614,8 @@ const PONDMOT = [];
 function placePondProp(k, rows, gh) {
   const base = M[k].scene, bb = modelBox(k).b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y, leaf = /lotus|leaf/i.test(k);
   lambertize(base, k, T[k]);
+  /* [S78b] 水面材質有 polygonOffset -3（把水往鏡頭拉），荷葉只高出水面 7 公分，斜看時會被水蓋住只剩一圈邊 → 荷葉的深度偏移比水面更強（-8），永遠畫在水面前面 */
+  if (leaf) base.traverse(m => { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => { mt.polygonOffset = true; mt.polygonOffsetFactor = -8; mt.polygonOffsetUnits = -8; mt.needsUpdate = true; }); });
   rows.forEach(t => {
     const root = base.clone(true), g = new THREE.Group();
     root.position.set(-cx, -by, -cz); g.add(root);
