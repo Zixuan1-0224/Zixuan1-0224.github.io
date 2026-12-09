@@ -217,11 +217,7 @@
   function evBanner(d) {
     const e = EVB[d.cat]; if (!e) return;
     if (!d.ok) { if (d.text) toast(String(d.text), 'warn', 3400); return; }
-    if (typeof CINE !== 'undefined' && CINE.on) { setTimeout(() => evBanner(d), 600); return; }
-    const b = $('#banner'); b.className = 'banner l-' + e[0]; b.hidden = false;
-    b.innerHTML = '<span class="bd">' + icon(e[1]) + '</span><span>' + e[2] + '</span>'; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
-    try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (x) {} try { sfx.got(); } catch (x) {}
-    clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 3400);
+    try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (x) {} try { sfx.got(); } catch (x) {}   /* [S79h] 種對地方＝畫面直接切到事件現場（town3d evShot），不再用文字橫幅帶過；這裡只留震動＋提示音 */
   }
   function ptRect(id) { const g = document.querySelector('[data-id="' + id + '"]'); const r = g ? g.getBoundingClientRect() : null; return r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 2]; }
   function celebrate(id, big) {

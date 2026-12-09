@@ -2213,20 +2213,43 @@ const RX_OKTXT = { mtn: '山在回應你', fish: '魚聽到了！', chick: '小�
 /* [S79] 事件鏡頭（手機視角）：只有「自己種的花」觸發的事件才切鏡，所以不會所有玩家同時看到同一個畫面。
    同 Unity：魚 5m 低角度、山＝山寬 1.2 倍略仰、小雞 3.5m、蘑菇 4.5m；切過去 0.3 秒左右、停 5～6 秒、冷卻 12 秒；對話／小鳥演出／別的鏡頭中不切 */
 let evShotNext = 0;
-function evShot(cat, wx, wz, T) {
-  const now = performance.now(); if (now < evShotNext || (shot && now < shot.until) || TK.on || B.phase || PAUSED || !me) return;
-  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000;
-  if (cat === 'fish') { const t = T[0]; if (t) { cx = (wx + t.x) / 2; cz = (wz + t.z) / 2; } dist = 5.5; camH = 1.1; lookH = .6; dur = 5000; }
-  else if (cat === 'mtn') { const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8; dist = Math.max(14, span * 1.2); camH = 2.0; lookH = 4.0; }
-  else if (cat === 'chick') { dist = 4.8; camH = 1.3; lookH = .6; }
-  const base = Math.atan2(me.x - cx, me.z - cz);   /* 先試玩家這一側 */
+/* [S79h] 種花的玩家要「親眼看到事件」：原本有 12 秒冷卻、對話／小鳥演出中就整個放棄、鏡頭固定看花（雞和蘑菇是從遠處跑來，常常根本沒拍到）。
+   現在：① 自己種的花一定切（不吃冷卻，會蓋掉上一個事件鏡頭）；對話／小鳥演出中就排隊，最多等 7 秒；② 小雞／蘑菇：鏡頭放在花的另一側（迎面拍牠們衝過來），視線追著牠們；
+   ③ 魚：視線追著跳起來的那條魚；④ 山：從小鎮中心那一側拍山的正面。和 Unity 事件鏡頭同一套角度 */
+const EVQ = { req: null };
+function evShot(cat, wx, wz, T) { EVQ.req = { cat, wx, wz, T, exp: performance.now() + 7000 }; evShotTry(); }
+function evShotPick(cx, cz, base, dist, camH, lookV) {
+  const mk = (x, z) => ({ p: U(x, camH, z), l: lookV });
+  let first = null;
   for (const k of [1, .9, .8]) for (const off of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
-    const x = cx + Math.sin(base + off) * dist * k, z = cz + Math.cos(base + off) * dist * k;
-    if (spotFree(x, z) && !rayBlocked(x, z, cx, cz)) {
-      shot = { p: U(x, camH, z), l: U(cx, lookH, cz), until: now + dur, r: 4 }; evShotNext = now + dur + 12000; return;
-    }
+    const x = cx + Math.sin(base + off) * dist * k, z = cz + Math.cos(base + off) * dist * k; if (!first) first = mk(x, z);
+    if (spotFree(x, z) && !rayBlocked(x, z, cx, cz)) return mk(x, z);
   }
+  return first;
 }
+function evShotTry() {
+  const r = EVQ.req; if (!r) return; const now = performance.now(); if (now > r.exp) { EVQ.req = null; return; }
+  if (TK.on || B.phase || PAUSED || !me || (shot && shot.cine && now < shot.until)) return;   /* 對話／小鳥演出中：先排隊 */
+  EVQ.req = null; const { cat, wx, wz, T } = r;
+  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000, base = Math.atan2(me.x - wx, me.z - wz), lf = null;
+  const fl3 = () => U(wx, .6, wz);
+  const follow = (px, pz) => { dist = 4.8; camH = 1.0; dur = 8500; const dx = wx - px, dz = wz - pz; if (dx * dx + dz * dz > 4) base = Math.atan2(dx, dz); };   /* 鏡頭放在「牠們跑來方向」的前方＝花的另一側，迎面拍 */
+  if (cat === 'chick') {
+    const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
+    if (best) { follow(best.g.position.x, -best.g.position.z); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
+  } else if (cat === 'mush') {
+    const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); lf = () => { const q = pos(), f = fl3(), dx = q[0] - wx, dz = -q[1] - (-wz), L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
+  } else if (cat === 'fish') {
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 5.5; camH = 1.1; dur = 5500;
+    lf = () => { const f = FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
+  } else if (cat === 'mtn') {
+    const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
+    dist = Math.max(14, span * 1.2); camH = 2.0; lookH = 4.0; dur = 6500; base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮：從小鎮中心那一側拍 */
+  }
+  const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz)); if (!pk) return;
+  shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
+}
+setInterval(() => { try { evShotTry(); } catch (e) {} }, 250);
 function townReact(cat, wx, wz, mine) {
   const R = rxFind(cat, wx, wz), near = me && Math.hypot(wx - me.x, wz - me.z) < 45; if (!mine && !near) return;
   const ok = R.inr.length > 0; let lines;
@@ -2969,7 +2992,7 @@ function frameBody(now) {
   const target = U(me.x - fx * CFG.camBack, CFG.camHeight, me.z - fz * CFG.camBack), look = U(me.x + fx * CFG.camLookAhead, 1.2, me.z + fz * CFG.camLookAhead);
   if (!camPos.lengthSq()) { camPos.copy(target); camLook.copy(look); }
   const k = 1 - Math.exp(-dt * 10); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
-  if (shot && now < shot.until) { const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.l, sk); }
+  if (shot && now < shot.until) { const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.lf ? shot.lf() : shot.l, sk); }
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */
