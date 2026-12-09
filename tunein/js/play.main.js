@@ -2284,7 +2284,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function fitDlg(b) {   /* [S125] 對話字級自動縮：每個整句在 16px 以上能放進一行就縮到剛好放得下，不然維持原字級 */
     b.style.fontSize = ''; const base = parseFloat(getComputedStyle(b).fontSize) || 17, sts = b.querySelectorAll('.st'); if (!sts.length) return;
-    const one = () => Array.prototype.every.call(sts, st => st.getClientRects().length <= 1);
+    const one = () => { const lh = parseFloat(getComputedStyle(b).lineHeight) || (parseFloat(getComputedStyle(b).fontSize) || base) * 1.6; return Array.prototype.every.call(sts, st => st.offsetHeight <= lh * 1.35); };   /* [S126] 每句獨立一行（block）→ 用高度判斷是否單行 */
     if (one()) return; for (let f = base - .5; f >= 16; f -= .5) { b.style.fontSize = f + 'px'; if (one()) return; } b.style.fontSize = '';
   }
   const TYP = { on: false, tok: 0, fin: () => {} };
