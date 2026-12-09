@@ -2784,3 +2784,11 @@ body.ufull .dockbar #seedTray:not(.open) .sdx-go.big{background:#C0C7FB !importa
 .mo-m{display:block;width:100%;height:auto;aspect-ratio:1/1}
 .mo-t{margin:0;min-height:20px;text-align:center;font-size:14px;line-height:1.4;color:#4a4a4a}
 body.tut .guide .tkb[data-open="m"]{display:none !important}
+
+/* [S120] 上方提示不再亂跑：只動透明度與位移、不動 top/left；數字等寬；寬度有下限 */
+.sdx-sh{transition:opacity .2s,transform .2s !important}
+.sdx-sh,.gdchip{font-variant-numeric:tabular-nums;min-width:min(200px,calc(100vw - 136px));justify-content:center;box-sizing:border-box}
+.gdchip{position:fixed !important;transform:translateX(-50%) !important;z-index:60}
+
+/* [S121] 地圖：色塊街區風（深色你的圖釘、淡粉目標釘），外框改細 */
+.mo-w{border-width:2px;background:#FFF9F3}
