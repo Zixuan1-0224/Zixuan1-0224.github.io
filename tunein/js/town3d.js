@@ -951,7 +951,7 @@ function buildWater(W) {
     for (const w of walls) { const b0 = pos.length / 3; for (const q of w) { pos.push(q[0], 0, -q[1], q[0], WY - .1, -q[1]); col.push(top.r, top.g, top.b, bot.r, bot.g, bot.b); }
       for (let i = 0; i < w.length - 1; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }   /* [S80g] 岸壁改受光：下雨／夜晚不再是一條發亮的黃線 */
   mk(0, WY, wmat, 1);
   const wood = new THREE.MeshLambertMaterial({ color: '#C99B6D' }), bg = new THREE.BoxGeometry(1, 1, 1);
   const bModel = !!(W.bridgeModel && W.bridgeModel.length > 3 && M.bridge);   /* [S96] 新橋模型（models/bridge.glb）；載不到就退回方塊橋 */
@@ -2081,7 +2081,7 @@ function evKind(tr) {
 }
 function evFx(kind, wx, wz) {
   if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
-  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : .72); ps.push(p); return p; };   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
+  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
     const PL = ['Y', 'P', 'M', 'L'], CI = cis || [0, 1, 2];
@@ -2264,7 +2264,10 @@ function townReact(cat, wx, wz, mine) {
   if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
   if (mine) post({ tunein: 'react', cat, ok, text: lines.join('，') });
 }
+/* [S80g] 只能種在草地：不在小路、水裡、橋上 */
+function onGrassHere(x, z) { try { if (onPathT(x, z, 24)) return false; if (WATER.on && (waterDist(x, z) < .6 || onBridge(x, z))) return false; } catch (e) {} return true; }
 function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會怎樣 */
+  if (me && !onGrassHere(me.x, me.z)) return { ok: 0, g: 0, text: '這裡不是草地，走到草地上再種' };
   const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
   if (sk === 'bird') return { ok: 1, text: '小鳥會飛來停一下' }; if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
   if (!cat) return { ok: 1, text: '種哪裡都行，會冒出這個聲音的小特效、加進合奏' };
@@ -2273,7 +2276,7 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
   return { ok: 0, site: SITE, text: '這裡' + ({ mtn: '離山太遠，山聽不到', fish: '離河太遠，魚聽不到', chick: '離小雞太遠，牠聽不到', mush: '離蘑菇太遠，牠們聽不到' }[cat]) };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
 }
-setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
+setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, g: h.g === 0 ? 0 : 1, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
    手上有種子＝帶你去「種了會有反應」的地方（山邊／河邊／小雞／蘑菇旁），沒種子＝帶你去最近還沒收的聲音點。Unity 的 Blip 在場時不另外生一隻，只畫光點與光柱 ═════════ */
 const GD = { fixed: false, on: false, t0: 0, sel: '', tx: 0, tz: 0, ok: 0, d: 0, txt: '', tk: 0, dots: [], col: null, gb: null, gsay: '', auto: false, hold: 0 };
@@ -2901,7 +2904,8 @@ function checkNear() {
   let best = null, bd = 1e9;
   NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = d < 16; if (d < bd) { bd = d; best = n; } });
   palList().forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < bd) { bd = d; best = n; } });   /* [S80a] Blip／實驗一號（要先收集過聲音才算） */
-  const id = best && bd < CFG.talkRange ? best.id : '';
+  let id = best && bd < CFG.talkRange ? best.id : '';
+  if (nearId && id !== nearId) { const cur = NPCS.find(n => n.id === nearId) || palList().find(n => n.id === nearId); if (cur) { const cd = Math.hypot(cur.x - me.x, cur.z - me.z); if (cd < CFG.talkRange + 2 && (!id || bd > cd - 1.5)) id = nearId; } }   /* [S80g] 遲滯：已在對話範圍內，要走出 +2 公尺才算離開，換人要近 1.5 公尺以上才換 → 邊界不再一直閃 */
   if (id !== nearId) { nearId = id; try { parent.postMessage({ tunein: id ? 'near' : 'far', id, name: best ? best.name : '' }, '*'); } catch (e) {} }
 }
 

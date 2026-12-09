@@ -2833,3 +2833,6 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{display:flex;align-items:center;ga
 @keyframes jhfl { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .jh-ping { animation: none; } }
 @media (max-height:740px) { .jh-ping { width: 84px; height: 70px; } .jh-sub { font-size: 14px; } }
+
+/* [S80g] 提示頁內容垂直置中（蓋過 .how-top 的 flex-start） */
+#jpH .join-top { justify-content: center; padding-bottom: 4vh; }
