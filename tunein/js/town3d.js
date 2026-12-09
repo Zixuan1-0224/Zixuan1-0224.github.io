@@ -2236,15 +2236,16 @@ function evShotTry() {
   const follow = (px, pz) => { dist = 4.8; camH = 1.0; dur = 8500; const dx = wx - px, dz = wz - pz; if (dx * dx + dz * dz > 4) base = Math.atan2(dx, dz); };   /* 鏡頭放在「牠們跑來方向」的前方＝花的另一側，迎面拍 */
   if (cat === 'chick') {
     const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
-    if (best) { follow(best.g.position.x, -best.g.position.z); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
+    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 7.5; camH = 1.7; dur = 10000; lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1, m = Math.min(L * .4, 3.5); return new THREE.Vector3(f.x + dx / L * m, .6, f.z + dz / L * m); }; }   /* [S80d] 小雞看不到：鏡頭拉到 7.5 m、停 10 秒，視線留在花與雞之間靠花那側，讓花和跑來的雞同框 */
+    else { dist = 7.5; camH = 1.7; dur = 8000; }
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); lf = () => { const q = pos(), f = fl3(), dx = q[0] - wx, dz = -q[1] - (-wz), L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
   } else if (cat === 'fish') {
-    const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 5.5; camH = 1.1; dur = 5500;
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 9; camH = 2.0; dur = 6000;   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
     lf = () => { const f = FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
-    dist = Math.max(14, span * 1.2); camH = 2.0; lookH = 4.0; dur = 6500; base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮：從小鎮中心那一側拍 */
+    dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮：從小鎮中心那一側拍 */
   }
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz)); if (!pk) return;
   shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
