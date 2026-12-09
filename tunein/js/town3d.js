@@ -1794,7 +1794,7 @@ function buildRain() {
     vertexShader: `uniform float uT; uniform vec3 uC; attribute vec2 corner; varying float vA;
       void main(){ vec3 b = position; float y = mod(b.y - uT * 11. * max(corner.y, 1.), 12.); vec2 xz = b.xz + vec2(.25, .1) * (12. - y) * .25; xz = mod(xz - uC.xz + 15., 30.) - 15.;
         vec3 p = vec3(uC.x + xz.x, y, uC.z + xz.y); vec3 dir = normalize(vec3(.22, -1., .08)); vec3 cv = normalize(p - cameraPosition); vec3 r = normalize(cross(dir, cv));
-        float up = corner.y > .5 ? 1. : 0.; p += -dir * up * .2 + r * corner.x * .011; float dc = distance(p, cameraPosition); vA = smoothstep(0., 1.5, y) * smoothstep(3., 7., dc) * (1. - smoothstep(16., 26., dc));
+        float up = corner.y > .5 ? 1. : 0.; p += -dir * up * .1 + r * corner.x * .011; float dc = distance(p, cameraPosition); vA = smoothstep(0., 1.5, y) * smoothstep(3., 7., dc) * (1. - smoothstep(16., 26., dc));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader: `uniform float uA; varying float vA; void main(){ gl_FragColor = vec4(vec3(1.), .85 * vA * uA); }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 9; scene.add(mesh); RAIN.mesh = mesh;
@@ -1849,7 +1849,7 @@ function todUpdate() {
   LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
   const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
   const pitch = (30 + (24 + (54 - 24) * e - 30) * dayK) * Math.PI / 180, yaw = (60 + (Math.min(18, Math.max(6, h)) - 12) * 7.5) * Math.PI / 180;
-  SUN_DIR.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+  SUN_DIR.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize(); TOD.dayK = dayK;
 }
 const LAMP = { ims: [], phase: [], halo: null, haloMat: null, mat: null, n: 0 };
 window.__LAMP = LAMP; window.__tpU = (x, z) => { me.obj.position.x = x; me.obj.position.z = -z; me.x = x; me.z = z; };   /* 除錯：瞬移到 Unity 座標（x, z） */
@@ -1897,7 +1897,7 @@ function weatherFx(dt) {
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
   todUpdate(); UN.uNight.value = Math.min(1, Math.max(0, 1 - TOD.day)); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .5 * Math.min(1, c.fog);   /* [S54] 霧天遠景霧最多 .7（原 1.0）*/   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top).lerp(TOD.top, TOD.mix); SKY_MID.copy(c.mid).lerp(TOD.mid, TOD.mix); HOR.copy(c.hor).lerp(TOD.hor, TOD.mix);
-  SUN_COL.copy(WX_BASE.sun).multiply(TOD.col).multiplyScalar(c.sun * TOD.sun); sun.intensity = Math.max(.15, c.sun * TOD.sun);
+  SUN_COL.copy(WX_BASE.sun).multiply(TOD.col).multiplyScalar(c.sun * TOD.sun); sun.intensity = Math.max(.15, c.sun * TOD.sun);   /* [S78c] 影子強度同 Unity WeatherFx：夜晚／黃昏影子變淡（.4～1）× 太陽強度（.75～1），不要又黑又硬 */ try { const dk = TOD.dayK == null ? 1 : TOD.dayK; sun.shadow.intensity = (.4 + .6 * dk) * (.75 + .25 * Math.min(1, Math.max(0, TOD.sun))); } catch (e) {}
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb * TOD.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb * TOD.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb * TOD.amb);
   wxFogEl.style.opacity = (c.fog * .40).toFixed(3);   /* [S54] 霧罩 .85→.40，霧天看得到遠處 */ WEA.cx += dt * c.cs;
 }
