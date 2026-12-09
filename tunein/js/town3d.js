@@ -285,7 +285,7 @@ const BODY_GRASS = `vec3 outgoingLight;
 { float hh = clamp(diffuseColor.r, 0., 1.); vec3 alb = mix(GBASE, GTIP, pow(hh, GPOW));
   vec3 Lw = inverseTransformDirection(Ld, viewMatrix); float ndl = Lw.y*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= shAtt;
-  outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
+  { vec3 litC = alb*uSun*LTINT; outgoingLight = mix(min(alb*SHC, litC*.9), litC, toon); }   /* [S78d] 陰影色固定、亮處卻乘夜晚的暗太陽 → 晚上影子比亮處還亮（白白的）；陰影色最多是亮處的 90%，白天不受影響 */
   outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)) * uFogK);
   outgoingLight = uGrade(outgoingLight); }`;
 const BODY_GROUND = `vec3 outgoingLight;
@@ -298,7 +298,7 @@ const BODY_GROUND = `vec3 outgoingLight;
   vec3 alb = mix(grass, DIRT * mix(vec3(1.), vec3(.76, .82, .92), uNight), path);   // [S55] 夜晚土路變暗變暖，不要發白（同 Unity ToonGround）
   float ndl = dot(N, Ld)*.5 + .5;
   float toon = smoothstep(THR - SOFT, THR + SOFT, ndl); toon *= mix(1., shAtt, STR);
-  outgoingLight = mix(alb*SHC, alb*uSun*LTINT, toon);
+  { vec3 litC = alb*uSun*LTINT; outgoingLight = mix(min(alb*SHC, litC*.9), litC, toon); }   /* [S78d] 陰影色固定、亮處卻乘夜晚的暗太陽 → 晚上影子比亮處還亮（白白的）；陰影色最多是亮處的 90%，白天不受影響 */
   outgoingLight = mix(outgoingLight, FOGC, smoothstep(FOGN, FOGF, length(vViewPosition)) * uFogK);
   outgoingLight = uGrade(outgoingLight); }`;
 let PATH_TEX = null, PATHD = null, PATHW = 1024;
