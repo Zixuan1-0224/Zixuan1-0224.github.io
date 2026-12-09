@@ -2448,21 +2448,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     /* 種花範圍：透明黃色疊在地形上（multiply 讓山、路、河還看得到） */
     if (z) {
       const cs = (z.c || []).map(q => ({ c: S(q), r: q[2] })), band = z.cat === 'fish' && (d.river || []).length ? '<polyline points="' + pl(d.river) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"' : '', bw = Math.round(2 * z.rg);
-      /* 先畫深色粗圈、再用淺色填滿蓋掉內側線 → 重疊的圈只剩一圈外框 */
-      g += '<g opacity=".85">' + (band ? band + ' stroke="#E0A92B" stroke-width="' + (bw + 6) + '"/>' : '') + cs.map(o => '<circle cx="' + o.c[0] + '" cy="' + o.c[1] + '" r="' + o.r + '" fill="#E0A92B" stroke="#E0A92B" stroke-width="3"/>').join('') + (band ? band + ' stroke="#FDDB88" stroke-width="' + bw + '"/>' : '') + cs.map(o => '<circle cx="' + o.c[0] + '" cy="' + o.c[1] + '" r="' + o.r + '" fill="#FDDB88"/>').join('') + '</g>';
       cs.forEach(o => { const dx = me[0] - o.c[0], dy = me[1] - o.c[1], dl = Math.hypot(dx, dy) || 1, k = Math.min(dl, o.r * .6) / dl, px = o.c[0] + dx * k, py = o.c[1] + dy * k, dd = Math.hypot(px - me[0], py - me[1]); if (!tgt || dd < tgt.d) tgt = { x: px, y: py, d: dd }; });
       if (z.cat === 'fish') (d.river || []).forEach(q => { const c = S(q), dd = Math.hypot(c[0] - me[0], c[1] - me[1]); if (!tgt || dd < tgt.d) tgt = { x: c[0], y: c[1], d: dd }; });
     }
-    /* 圖釘：尖端就是實際位置（參考圖的「YOU」釘子風格，配色用我們自己的色票） */
-    const pin = (x, y, col, txt, fs, tc) => { const r = 18, d = 27, ox = 13.4, oy = 15; return '<g><path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + (x - ox).toFixed(1) + ' ' + (y - oy).toFixed(1) + 'A' + r + ' ' + r + ' 0 1 1 ' + (x + ox).toFixed(1) + ' ' + (y - oy).toFixed(1) + 'Z" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + (y - d + 4.6).toFixed(1) + '" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="' + tc + '">' + escH(txt) + '</text></g>'; };
-    if (z && !z.inr && tgt) g += '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + tgt.x.toFixed(1) + '" y2="' + tgt.y.toFixed(1) + '" stroke="#111" stroke-opacity=".45" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/>' + pin(tgt.x, tgt.y, '#F0B5B5', '種這裡', 11.5, '#111');
-    (d.others || []).forEach(q => { const c = S(q); g += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="6.5" fill="' + (/^#[0-9a-fA-F]{3,8}$/.test(q[2]) ? q[2] : '#C0C7FB') + '" stroke="#fff" stroke-width="2.4"/>'; });
-    /* 我：朝向扇形＋呼吸圈＋黑色「你」釘 */
-    const a0 = -30 * Math.PI / 180, a1 = 30 * Math.PI / 180, R = 28;
-    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(240,181,181,.75)"/></g>'
-      + '<circle r="5" fill="none" stroke="#111" stroke-width="2"><animate attributeName="r" values="5;18" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="1.8s" repeatCount="indefinite"/></circle></g>' + pin(me[0], me[1], '#111', '你', 16, '#fff');
+    /* 只顯示「種哪裡」：一支珊瑚色定位針（尖端＝地點、中間白洞），你＝黑點＋朝向扇形 */
+    const pin = (x, y) => '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="8" ry="3" fill="rgba(17,17,17,.18)"/><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="1.6s" repeatCount="indefinite"/><path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + (x - 13.4).toFixed(1) + ' ' + (y - 15).toFixed(1) + 'A18 18 0 1 1 ' + (x + 13.4).toFixed(1) + ' ' + (y - 15).toFixed(1) + 'Z" fill="#EE6F80" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="' + x.toFixed(1) + '" cy="' + (y - 27).toFixed(1) + '" r="7" fill="#fff"/></g>';
+    if (z && !z.inr && tgt) g += pin(tgt.x, tgt.y);
+    const a0 = -30 * Math.PI / 180, a1 = 30 * Math.PI / 180, R = 30;
+    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.16)"/></g><circle r="7.5" fill="#111" stroke="#fff" stroke-width="2.6"/></g>';
     gEl.innerHTML = g;
-    tx.textContent = !z ? '選好種子再開地圖，會標出種哪裡有反應' : z.any ? '這個聲音種哪裡都行' : z.inr ? '你就在可以種的地方，按「種下」' : '黃色範圍裡種，才會有反應';
+    tx.textContent = !z ? '選好種子再開地圖，會標出可以種的地方' : z.any ? '這個聲音種哪裡都行' : z.inr ? '你就在可以種的地方，按「種下」' : '粉紅針就是可以種的地方';
   }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapdata') return; try { MP.d = Object.assign({}, MP.base || {}, d); MP.d.zone = d.zone; if (d.full) MP.base = d; mapRender(); } catch (x) {} });
   setInterval(() => { try { if (MP.on && (S.ended || S.screen !== 'explore' || U.m !== 1 || (typeof tutActive === 'function' && tutActive()))) mapClose(); } catch (e) {} }, 1000);
