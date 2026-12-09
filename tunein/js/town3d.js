@@ -2796,8 +2796,8 @@ const OWNER_INTRO = [
   '老闆：你的探測器聽得到它們。收下聲音、種成花，小鎮就會熱鬧起來。'
 ];
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
-let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0 };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0 }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
+let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0, gt: [] };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0, gt: Array.isArray(d.gt) ? d.gt : [] }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
 function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
   const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
   const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
@@ -2831,6 +2831,20 @@ function dirLine(id) {
     return w[1] + '：我聽到' + D + '邊大約 ' + (Math.round(bd / 10) * 10) + ' 公尺，有聲音在動。';
   } catch (e) { return ''; }
 }
+/* [S80a] 收集到（調清楚）的聲音，才能在小鎮裡跟 Blip、實驗一號聊：Blip 講小知識、實驗一號用「嗶嗶」反應；一次聊一個已收的聲音，下次換下一個 */
+function palList() {
+  const o = []; if (!CTX.gt || !CTX.gt.length || typeof me === 'undefined' || !me) return o;
+  try { if (BLIP && BLIP.init && BLIP.obj.visible) o.push({ id: 'blip', name: 'Blip', pal: 1, x: BLIP.x, z: BLIP.z, obj: BLIP.obj }); } catch (e) {}
+  try { let b = null, bd = 1e9; ACT.map.forEach(a => { if (!a.exp || !a.g.visible) return; const x = a.g.position.x, z = -a.g.position.z, d = Math.hypot(x - me.x, z - me.z); if (d < bd) { bd = d; b = { id: 'exp1', name: '實驗一號', pal: 1, x, z, obj: a.g }; } }); if (b) o.push(b); } catch (e) {}
+  return o;
+}
+function palOf(id) { return palList().find(x => x.id === id) || null; }
+function palLines(id) {
+  const g = CTX.gt || [], k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, s = g[(k - 1) % g.length]; if (!s) return [(id === 'blip' ? 'Blip' : '實驗一號') + '：先去收一個聲音吧。'];
+  const nm = s[0], bub = s[1], egg = s[2];
+  if (id === 'blip') return ['Blip：你把「' + nm + '」調清楚了！'].concat(egg ? ['Blip：' + egg] : []).concat(k === 1 && g.length < 3 ? ['Blip：多收幾個，小鎮會更熱鬧喔。'] : []);
+  return ['實驗一號：嗶嗶！是「' + nm + '」的味道！'].concat(bub ? ['實驗一號：' + bub] : []).concat(g.length >= 3 && k % 3 === 0 ? ['實驗一號：你收了好多聲音，我的耳朵都在跳舞了～'] : []);
+}
 function visitLines(id) {
   const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];
   const oth = Object.keys(NPC_WHO).filter(x => x !== id), ot = NPC_WHO[oth[k % oth.length]][0];
@@ -2851,10 +2865,10 @@ function talkShow() {
   document.getElementById('dk').textContent = TK.i < TK.lines.length - 1 ? '點一下繼續' : '點一下結束';
 }
 function talkStart(id) {
-  const n = NPCS.find(x => x.id === id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(visitLines(id)); TK.i = 0;
+  const n = NPCS.find(x => x.id === id) || palOf(id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
+   TK.on = true; TK.id = id; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
-  const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog') n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
+  const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog' && !n.pal) n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
   const ux = dx / d, uz = dz / d;
   /* [S60] 鏡頭依居民的實際身高算：青蛙等高個子以前只看到腳邊、頭被切掉。距離＝讓「身高×1.45」剛好放進畫面高度，看的高度在身體中段偏上 */
@@ -2886,13 +2900,14 @@ addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'paus
 /* ═════════ [T19] 靠近居民：通知 play.html 顯示「說話」按鈕 ═════════ */
 let nearId = '';
 function npcPosFrame(now) {   /* [S15] 把居民頭上的畫面位置回報給手機頁，說話鈕就貼在居民旁邊（不再固定在畫面上方） */
-  if (!nearId || now - (npcPosFrame.t || 0) < 90) return; npcPosFrame.t = now; const n = NPCS.find(x => x.id === nearId); if (!n || !n.m) return;
-  const wp = new THREE.Vector3(); n.m.getWorldPosition(wp); wp.y += .4; wp.project(cam); const W = innerWidth, H = innerHeight;
+  if (!nearId || now - (npcPosFrame.t || 0) < 90) return; npcPosFrame.t = now; const n = NPCS.find(x => x.id === nearId) || palOf(nearId); if (!n || (!n.m && !n.pal)) return;
+  const wp = new THREE.Vector3(); (n.pal ? n.obj : n.m).getWorldPosition(wp); wp.y += .4; wp.project(cam); const W = innerWidth, H = innerHeight;
   post({ tunein: 'npcPos', id: nearId, x: (wp.x * .5 + .5) * W, y: (-wp.y * .5 + .5) * H, w: W, h: H, ok: wp.z < 1 ? 1 : 0 });
 }
 function checkNear() {
   let best = null, bd = 1e9;
   NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = d < 16; if (d < bd) { bd = d; best = n; } });
+  palList().forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < bd) { bd = d; best = n; } });   /* [S80a] Blip／實驗一號（要先收集過聲音才算） */
   const id = best && bd < CFG.talkRange ? best.id : '';
   if (id !== nearId) { nearId = id; try { parent.postMessage({ tunein: id ? 'near' : 'far', id, name: best ? best.name : '' }, '*'); } catch (e) {} }
 }

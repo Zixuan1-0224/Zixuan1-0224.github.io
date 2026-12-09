@@ -1099,7 +1099,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const stop = () => { tuneNet(0); if (iv) clearInterval(iv); iv = null; if (nodes) { try { nodes.n.stop(); nodes.o.stop(); } catch (e) {} nodes = null; } window.__tuneStop = null; };
     window.__tuneStop = stop; ensureAudio();
     try { const n = AC.createBufferSource(), ng = AC.createGain(), o = AC.createOscillator(), og = AC.createGain(); n.buffer = A.noise; n.loop = true; o.frequency.value = Math.max(120, Math.min(1800, c.cen || 400)); ng.gain.value = .08; og.gain.value = 0; n.connect(ng); ng.connect(AC.destination); o.connect(og); og.connect(AC.destination); n.start(); o.start(); nodes = { n, o, ng, og }; } catch (e) {}
-    const upd = () => { const k = cl(v); mx = Math.max(mx, k); if (nodes) { nodes.ng.gain.value = .09 * (1 - k); nodes.og.gain.value = .07 * k; }
+    const upd = () => { const k = cl(v); mx = Math.max(mx, k); if (nodes) { nodes.ng.gain.value = .02 * (1 - k); nodes.og.gain.value = .07 * k; }
       stageSet($('#tstage'), k, lock); };
     iv = setInterval(() => { const k = cl(v); if (!lock) { if (k > .85) { hold += 80; if (hold >= 700) { lock = true; tuneNet(2); sfx.got(); try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} const b = $('#tOk'); if (b) { b.textContent = '收下這個聲音'; popEl(b, 'bump'); } } } else hold = 0; } upd(); }, 80);
     $('#tdial').addEventListener('input', function () { v = Number(this.value); try { navigator.vibrate && navigator.vibrate(4); } catch (e) {} });
@@ -1443,7 +1443,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   setInterval(() => { try { trayRender(); } catch (e) {} }, 1500);
   let CTXK = '';
-  function ctxSend() { try { const o = { tunein: 'ctx', seeds: seedsGet().length, pl: (S.planted || []).length, tut: S.tutDone ? 0 : 1, ow: (!S.tutDone && !S.tutHi) ? 1 : 0, sel: (TR.open && TR.sel >= 0 && seedsGet()[TR.sel]) ? seedsGet()[TR.sel].k : '' }, k = JSON.stringify(o); if (k !== CTXK) { CTXK = k; toTown(o); } } catch (e) {} }
+  function ctxSend() { try { const o = { tunein: 'ctx', seeds: seedsGet().length, pl: (S.planted || []).length, tut: S.tutDone ? 0 : 1, ow: (!S.tutDone && !S.tutHi) ? 1 : 0, sel: (TR.open && TR.sel >= 0 && seedsGet()[TR.sel]) ? seedsGet()[TR.sel].k : '', gt: (() => { try { const bk = bookGet(); return ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => bk[x.id]).map(x => [x.name || '', x.bub || '', x.egg || '']).slice(0, 16); } catch (e) { return []; } })() }, k = JSON.stringify(o);   /* [S80a] gt＝已收集（調清楚）的聲音：名字／小反應／小知識，給 Blip 與實驗一號聊天用 */ if (k !== CTXK) { CTXK = k; toTown(o); } } catch (e) {} }
   setInterval(ctxSend, 1200);   /* [S15] 把「口袋有幾顆種子、種過幾朵」告訴小鎮，居民才知道要提示什麼 */
   /* [P93] 個人收集進度小圓點：4～5 顆（大螢幕仍是 8 種合奏）。已收集＝不同聲音種類數；固定位置不推擠版面；小鳥事件／非探索畫面隱藏；新回合 reset() 清空 S.cards 自然歸零 */
   /* [S1] 個人目標 4 顆（決定 3A）。已收集種類改成累計（種下去口袋變少也不退），換輪／reset 清空 */
@@ -1578,7 +1578,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=284&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=285&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1674,7 +1674,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   // 調頻時聲音的模糊程度：不清楚＝悶一點＋沙沙雜訊，但一定聽得到；越清楚越亮、雜訊越小（lp＝低通頻率 Hz、gain＝音量）
   /* [S114] 老師：調清楚應該是「很雜 → 乾淨」。拉大反差：一開始聲音悶（低通 700Hz）又小聲、被很大的沙沙雜訊蓋住；越接近越乾淨，雜訊後段掉得更快，c>=.97 雜訊一定是 0、低通全開＝完全乾淨 */
-  const tnLp = c => 700 + Math.pow(c, 1.6) * 14000, tnGain = c => .16 + .84 * Math.pow(c, 1.1), tnNoise = c => c >= .97 ? 0 : .3 * Math.pow(1 - c, 1.5), tnNoiseF = c => 900 + 2300 * c;
+  const tnLp = c => 700 + Math.pow(c, 1.6) * 14000, tnGain = c => .16 + .84 * Math.pow(c, 1.1), tnNoise = c => c >= .97 ? 0 : .04 * Math.pow(1 - c, 1.5), tnNoiseF = c => 500 + 1500 * c;   /* [S80a] 她說雜音會嚇到人：沙沙雜訊音量 .3→.04、改低通柔風（不再是高頻嘶嘶）；「模糊」改由聲音自己的悶＋輕輕起伏表現 */
   function tnParams(sp) {   // 難度：教學中的第一個聲音很好調；之後依類型（sound_spots.json 的 tune）越來越難
     const T = Object.assign({ h: .07, hold: 2, amp: .06, spd: .5, hop: 0, time: 30 }, (CODEX.cfg.tune || {})[sp.type] || {});
     if (tutActive()) return { h: .11, hold: 1.4, amp: 0, spd: 0, hop: 0, time: 0 };
@@ -1694,7 +1694,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     document.body.classList.add('tuning');
     dtTone(1568, 1568, .08, .25); dtTone(2093, 2093, .08, .3, .12); tnSetup(el); el.hidden = false; placeOv(el); spotHint(false);
     try { if (AC) { 
-      if (A.noise) { TN.ns = AC.createBufferSource(); TN.ns.buffer = A.noise; TN.ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = tnNoiseF(0); bp.Q.value = .35; TN.nbp = bp; TN.ng = AC.createGain(); TN.ng.gain.value = tnNoise(0); TN.ns.connect(bp); bp.connect(TN.ng); TN.ng.connect(AC.destination); TN.ns.start(); } } } catch (e) {}
+      if (A.noise) { TN.ns = AC.createBufferSource(); TN.ns.buffer = A.noise; TN.ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = tnNoiseF(0); bp.Q.value = .3; TN.nbp = bp; TN.ng = AC.createGain(); TN.ng.gain.value = tnNoise(0); TN.ns.connect(bp); bp.connect(TN.ng); TN.ng.connect(AC.destination); TN.ns.start(); } } } catch (e) {}
     try { navigator.vibrate && navigator.vibrate(20); } catch (e) {}
     TN.raf = requestAnimationFrame(tnLoop);
   }
@@ -1763,7 +1763,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const left = T.time ? T.time - es : 99;
     tnEl.querySelector('.sdx-tn-t').textContent = (mode !== 'tap' && ok) ? '穩住…' : left < 8 ? '聲音快溜走了！' : hint;
     tnWave(TN.c, now, ok && mode !== 'tap' ? true : (mode === 'tap' && TN.hits >= TN.need));
-    try { const sl = TSND.sl['sp_' + TN.id]; if (sl && sl.f) { sl.f.frequency.setTargetAtTime(tnLp(TN.c), AC.currentTime, .05); sl.g.gain.setTargetAtTime(tnGain(TN.c), AC.currentTime, .05); }
+    try { const sl = TSND.sl['sp_' + TN.id]; if (sl && sl.f) { sl.f.frequency.setTargetAtTime(tnLp(TN.c), AC.currentTime, .05); sl.g.gain.setTargetAtTime(tnGain(TN.c) * (1 - .3 * Math.pow(1 - TN.c, 1.2) * (.5 + .5 * Math.sin(now / 260))), AC.currentTime, .05); }
       if (TN.ng) { TN.ng.gain.setTargetAtTime(tnNoise(TN.c), AC.currentTime, .05); if (TN.nbp) TN.nbp.frequency.setTargetAtTime(tnNoiseF(TN.c), AC.currentTime, .08); } } catch (e) {}
     if (mode === 'tap' ? TN.hits >= TN.need : TN.hold >= T.hold) { tnDone(); return; }
     if (left <= 0) { tnFlee(); return; }
@@ -2260,9 +2260,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const d = e.data; if (!d || d.tunein !== 'talkEnd') return;
     S.talkOn = false;
     if (d.id === 'flower' && !S.tutDone && !S.tutHi) { S.tutHi = true; try { sessSave(); } catch (x) {} try { tutTick(); } catch (x) {} }   /* [S48] 聽完老闆說世界觀 → 進教學步驟 1 */
-    { S.unl = S.unl || {}; const fresh = !S.unl[d.id]; S.unl[d.id] = 1; toTown({ tunein: 'unlock', ids: Object.keys(S.unl) }); try { sessSave(); } catch (x) {}
+    if (d.id !== 'blip' && d.id !== 'exp1') { S.unl = S.unl || {}; const fresh = !S.unl[d.id]; S.unl[d.id] = 1; toTown({ tunein: 'unlock', ids: Object.keys(S.unl) }); try { sessSave(); } catch (x) {}
       if (fresh && CODEX.cfg && CODEX.cfg.spots.some(x => x.gate === d.id)) toast('打開探測器，找害羞的聲音', 'ok', 3600); }   // [P33] 跟居民聊過才找得到的聲音
-    try { if (NET.on) netPost('/residents/met', { id: d.id }); } catch (x) {}
+    try { if (NET.on && d.id !== 'blip' && d.id !== 'exp1') netPost('/residents/met', { id: d.id }); } catch (x) {}
     try { const b = $('#t3talk'); if (b) b.hidden = false; } catch (x) {}
     try { closeSheet(); } catch (y) {}   /* [P106] 聊完就結束，不再跳出舊的居民任務卡 */   // 聊完：顯示居民「想聽的聲音」那張卡（網頁原本的居民畫面）
   });
@@ -2275,6 +2275,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     house:  { f: 780, type: 'triangle', det: [0], scale: [0, 4, 7, 12, 16], lp: [2600, 5000], q: 1, dur: .05, vol: .075, wob: 12, trem: 0, dn: 1.3, spd: 38, pulses: 2 },   /* 老鼠奶奶：很高、很快、一字兩聲往上「啾啾」 */
     market: { f: 330, type: 'square', det: [0], scale: [0, 5, 7, 12], lp: [1200, 2200], q: 2, dur: .05, vol: .07, wob: 0, trem: 0, dn: 1, spd: 52, pulses: 1 },   /* 攤販：中音、乾脆的「噗」 */
     river:  { f: 190, type: 'square', det: [0, -25], scale: [0, -3], lp: [420, 900], q: 9, dur: .08, vol: .14, wob: 0, trem: 38, dn: .55, spd: 120, pulses: 2 },   /* 青蛙：74→190 Hz、快速震動＋尾音猛降，像「呱嚕呱嚕」 */
+    blip:  { f: 520, type: 'sine', det: [0, 7], scale: [0, 2, 4, 7, 9], lp: [1800, 3600], q: 1, dur: .09, vol: .09, wob: 6, trem: 0, dn: 1.1, spd: 62, pulses: 1 },   /* [S80a] Blip：柔、圓的「噗～」 */
+    exp1:  { f: 900, type: 'square', det: [0], scale: [0, 4, 7, 12], lp: [1600, 3200], q: 3, dur: .04, vol: .06, wob: 18, trem: 0, dn: 1.4, spd: 44, pulses: 2 },   /* [S80a] 實驗一號：小小的「嗶嗶」 */
     _: { f: 240, type: 'triangle', det: [0], scale: [0, 2, 4, 7, 9], lp: [800, 1800], q: 2, dur: .08, vol: .09, wob: 5, trem: 0, dn: 1, spd: 60, pulses: 1 }
   };
   function voxKey(id) { return VOX[id] ? id : ({ frog: 'river', mouse: 'house', cheese: 'house', rowan: 'flower' }[id] || '_'); }   /* [S68] 青蛙的對話 id 是 frog、不是 river → 以前一直落到通用音，三個居民聽起來很像 */
@@ -2344,7 +2346,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let b = $('#t3talk');
     if (d.tunein === 'far') { if (b) b.hidden = true; return; }
     if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 't3card'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }
-    { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); b.innerHTML = '<span class="tk-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg></span><span class="tk-tx"><b>' + nm + '</b><small>' + (d.id === 'flower' && !S.tutDone && !S.tutHi ? '聽老闆說說小鎮' : ((!S.tutDone || !S.planted.length) && !seedsGet().length && !S.planted.length ? '問問下一步' : '聊聊天')) + '</small></span><span class="tk-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
+    { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); b.innerHTML = '<span class="tk-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg></span><span class="tk-tx"><b>' + nm + '</b><small>' + (d.id === 'flower' && !S.tutDone && !S.tutHi ? '聽老闆說說小鎮' : ((!S.tutDone || !S.planted.length) && !seedsGet().length && !S.planted.length ? '問問下一步' : (d.id === 'blip' || d.id === 'exp1') ? '聊聊收到的聲音' : '聊聊天')) + '</small></span><span class="tk-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
   });
   let TKP = null;
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'npcPos') return; TKP = { x: d.x, y: d.y, w: d.w || 1, h: d.h || 1, ok: !!d.ok, t: Date.now() }; try { placeTalk(); } catch (x) {} });   /* [S15] 居民位置（小鎮每 0.1 秒回報一次），說話鈕跟著居民走 */
