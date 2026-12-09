@@ -403,7 +403,7 @@ const TEXS = { bridge: ['bridge'], ping: ['ping_base'], blip: ['blip'], mouse: [
 /* [S42] 村子房子的顏色變體貼圖（Unity BuildVillage 的 Variants）：tex_home1_butter.webp… 款式 home1／home2 各 5 色，紅色＝原貼圖 */
 const HCOLS = ['butter', 'coral', 'mint', 'rose', 'sky'];
 ['home1', 'home2'].forEach(k => HCOLS.forEach(c => { TEXS[k].push(k + '_' + c); }));
-const FALLBACK = { conifer: '#4FAE6C', flower: '#FFB5C1', mouse: '#F2DCC4', ping: '#FFB5C1' };
+const FALLBACK = { island: '#8E9A6A', lotusleaf: '#8FB878', cattail: '#9A8C6A', conifer: '#4FAE6C', flower: '#FFB5C1', mouse: '#F2DCC4', ping: '#FFB5C1' };
 const P_MOUNT = SOFT({ sh: C(.62, .68, .82), thr: .5, soft: .25, str: .7, amb: .4, rim: C(1, 1, 1), rimS: .12 });   // 山（Moutain_Toon.mat 近似）
 const PBY = { bridge: P_HOUSE, mountain0: P_MOUNT, mountain1: P_MOUNT, mountain2: P_MOUNT, blip: P_BLIP, bird1: P_MOUSE, bird2: P_MOUSE, ping: P_PING, rowan: P_ROWAN, mouse: P_MOUSE, frog: P_MOUSE, shop: P_HOUSE, cheese: P_HOUSE, home1: P_HOUSE, home2: P_HOUSE, mush1: P_HOUSE, mush2: P_HOUSE, bench: P_HARD, stone: P_HARD, flower: P_BLOSSOM, conifer: P_CONIFER, bush: P_BUSH2 };
 ['home1', 'home2'].forEach(k => HCOLS.forEach(c => { PBY[k + '_' + c] = P_HOUSE; }));
@@ -452,6 +452,7 @@ function lambertize(root, texKey, tex, pcol) {
     let map = old.map || null;
     if (map && map.image && map.image.width <= 2) map = null;      // FBX2glTF 的 1×1 佔位圖
     if (!map && tex && /_Mat$/.test(old.name || '')) map = tex;
+    if (/^(island|lotus|cattail)/.test(texKey)) { if (tex) map = tex; else console.warn('[池塘模型] 缺貼圖 tex_' + texKey, '→ 用備用色'); }   /* [S79e] 池塘的島／荷葉／香蒲：不論材質名一律貼自己的圖；沒載到就在 Console 提醒 */
     if (/^mountain/.test(texKey) && tex) map = tex;   /* [S45] 山 0 的材質名是 Moutain.00_Mat.002（不是 _Mat 結尾），之前沒貼到圖 */
     if (texKey === 'frog') map = /Rod_Line/.test(old.name || '') ? null : /Rod_Mat/.test(old.name || '') ? T.frogrod : T.frog;   /* [S2] 青蛙：身體 Frog_Color、釣竿 Rod_Color、釣線純色 */
     if (texKey === 'tree') map = /Leaf/i.test(old.name || '') ? T.treeleaf : T.tree;     // 樹：樹幹／球狀葉簇用 Tree_Color，葉片用 Leaf_Color
@@ -459,7 +460,8 @@ function lambertize(root, texKey, tex, pcol) {
     const stick = texKey === 'ping' && o.name === 'Vert007';   /* [S12] 頭上的天線桿：固定白色，不吃玩家色 */
     const hat = texKey === 'ping' && (/Ping_Pink/.test(old.name || '') || stick);   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
     if (hat) map = null;
-    const P = hat ? P_PINGHAT : texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
+    const Pk = /^(island|lotus|cattail)/.test(texKey) ? P_HOUSE : null;   /* [S79e] 池塘模型用跟房子一樣的卡通明暗（原本荷葉／香蒲落到 P_BLOSSOM，島是自動登記的 P_HOUSE） */
+    const P = Pk && !hat ? Pk : hat ? P_PINGHAT : texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
     if (hat) m.userData.fixed = true;
@@ -991,7 +993,7 @@ function buildWorld(L) {
       if (/^(lotus|cattail)/.test(k)) placePondProp(k, rows, gh);   /* [S78] 池塘：荷葉漂、香蒲搖 */
       else if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
       else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; const lst = rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh, t })); if (/^mush/.test(k)) lst.forEach(a => { a.s0 = a.s; if (a.t[2] < -.3 || a.t[5] > 1.6) { a.hide = 1; a.s = 1e-4; } });   /* [S76] Unity 裡沉在水面／地面下的香菇（底部 y<-0.3，或高度異常）看不到，網頁也先藏起來；Unity 回報牠走出來才顯示 */
- instSet(k, lst, tk, true, true); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
+ instSet(k, lst, tk, true, k !== 'island'); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
       { const bs = modelBox(k).s, cb = new THREE.Box3(new THREE.Vector3(-bs.x / 2, 0, -bs.z / 2), new THREE.Vector3(bs.x / 2, bs.y, bs.z / 2));
         rows.forEach(t => addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb)); } }); }
