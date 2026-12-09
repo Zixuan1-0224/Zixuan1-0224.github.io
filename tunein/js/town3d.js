@@ -2203,6 +2203,23 @@ function mushLure(items, wx, wz) {   /* 蘑菇跳著圍到花旁邊，約 4 秒�
   items.forEach((a, i) => { let st = MUSH.act.get(a); if (!st) { st = { x: a.t[1], y: a.t[2], z: a.t[3], ry: a.t[4], seen: now }; MUSH.act.set(a, st); } const an = i / Math.max(1, items.length) * 6.283 + .6; st.lure = { until: now + 4200, tx: wx + Math.cos(an) * 2.3, tz: wz + Math.sin(an) * 2.3, i }; });
 }
 const RX_OKTXT = { mtn: '山在回應你', fish: '魚聽到了！', chick: '小雞聽到了！', mush: '蘑菇收到電報了！' }, RX_NOTXT = { mtn: '山太遠了…', fish: '這裡沒有水…', chick: '這附近沒有小雞…', mush: '蘑菇太遠了…' }, RX_NAME = { mtn: '最近的山', fish: '最近的河', chick: '最近的小雞', mush: '最近的蘑菇' };
+/* [S79] 事件鏡頭（手機視角）：只有「自己種的花」觸發的事件才切鏡，所以不會所有玩家同時看到同一個畫面。
+   同 Unity：魚 5m 低角度、山＝山寬 1.2 倍略仰、小雞 3.5m、蘑菇 4.5m；切過去 0.3 秒左右、停 5～6 秒、冷卻 12 秒；對話／小鳥演出／別的鏡頭中不切 */
+let evShotNext = 0;
+function evShot(cat, wx, wz, T) {
+  const now = performance.now(); if (now < evShotNext || (shot && now < shot.until) || TK.on || B.phase || PAUSED || !me) return;
+  let cx = wx, cz = wz, dist = 4.5, camH = 1.2, lookH = .5, dur = 6000;
+  if (cat === 'fish') { const t = T[0]; if (t) { cx = (wx + t.x) / 2; cz = (wz + t.z) / 2; } dist = 5; camH = 1.0; lookH = .6; dur = 5000; }
+  else if (cat === 'mtn') { const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8; dist = Math.max(14, span * 1.2); camH = 2.0; lookH = 4.0; }
+  else if (cat === 'chick') { dist = 3.5; camH = 1.0; lookH = .5; }
+  const base = Math.atan2(me.x - cx, me.z - cz);   /* 先試玩家這一側 */
+  for (const k of [1, .8, .65]) for (const off of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
+    const x = cx + Math.sin(base + off) * dist * k, z = cz + Math.cos(base + off) * dist * k;
+    if (spotFree(x, z) && !rayBlocked(x, z, cx, cz)) {
+      shot = { p: U(x, camH, z), l: U(cx, lookH, cz), until: now + dur, r: 4 }; evShotNext = now + dur + 12000; return;
+    }
+  }
+}
 function townReact(cat, wx, wz, mine) {
   const R = rxFind(cat, wx, wz), near = me && Math.hypot(wx - me.x, wz - me.z) < 45; if (!mine && !near) return;
   const ok = R.inr.length > 0; let lines;
@@ -2210,6 +2227,7 @@ function townReact(cat, wx, wz, mine) {
     const T = R.inr.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3); lines = [RX_OKTXT[cat]];
     if (cat === 'fish') cueFireAt(wx, wz, 12); else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
     T.forEach((o, i) => rxBeam(wx, wz, o.x, o.z, i * .15, cat));
+    if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
   if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
@@ -2944,7 +2962,7 @@ function frameBody(now) {
   const target = U(me.x - fx * CFG.camBack, CFG.camHeight, me.z - fz * CFG.camBack), look = U(me.x + fx * CFG.camLookAhead, 1.2, me.z + fz * CFG.camLookAhead);
   if (!camPos.lengthSq()) { camPos.copy(target); camLook.copy(look); }
   const k = 1 - Math.exp(-dt * 10); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
-  if (shot && now < shot.until) { camPos.lerp(shot.p, 1 - Math.exp(-dt * 10)); camLook.lerp(shot.l, 1 - Math.exp(-dt * 10)); }
+  if (shot && now < shot.until) { const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.l, sk); }
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */
