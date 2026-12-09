@@ -608,6 +608,28 @@ function placeAnimProp(k, rows, gh) {
     if (clip) { const mixer = new THREE.AnimationMixer(root), act = mixer.clipAction(clip); act.play(); act.time = Math.random() * clip.duration; ANIMPROPS.push({ mixer, g }); }
   });
 }
+
+/* [S78] 池塘裝飾（荷葉、香蒲）：同 Unity PondDecorMotion——荷葉上下漂＋微傾＋轉向漂移，香蒲左右搖；每個實例獨立，70 公尺外不更新 */
+const PONDMOT = [];
+function placePondProp(k, rows, gh) {
+  const base = M[k].scene, bb = modelBox(k).b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y, leaf = /lotus|leaf/i.test(k);
+  lambertize(base, k, T[k]);
+  rows.forEach(t => {
+    const root = base.clone(true), g = new THREE.Group();
+    root.position.set(-cx, -by, -cz); g.add(root);
+    g.position.copy(U(t[1], t[2], t[3])); g.rotation.y = Math.PI - t[4] * Math.PI / 180; g.scale.setScalar(t[5] / gh);
+    root.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true; } });
+    scene.add(g);
+    PONDMOT.push({ g, leaf, y0: g.position.y, ry0: g.rotation.y, ph: Math.random() * 6.283, tm: (leaf ? 2 + Math.random() * 1.5 : 3) * Math.PI / 180 });
+  });
+}
+function pondMotionFrame(tt) {
+  for (let i = 0; i < PONDMOT.length; i++) {
+    const a = PONDMOT[i], g = a.g; if (g.position.distanceToSquared(cam.position) > 6400) continue;
+    if (a.leaf) { g.position.y = a.y0 + Math.sin(tt * 1.1 + a.ph) * .018; g.rotation.x = Math.sin(tt * .9 + a.ph * 1.3) * a.tm; g.rotation.z = Math.sin(tt * .7 + a.ph * .7) * a.tm; g.rotation.y = a.ry0 + Math.sin(tt * .25 + a.ph) * 6 * Math.PI / 180; }
+    else { g.rotation.x = Math.sin(tt * 1.2 + a.ph) * a.tm; g.rotation.z = Math.sin(tt * .8 + a.ph * 1.7) * a.tm; }
+  }
+}
 function animPropsFrame(dt) { for (let i = 0; i < ANIMPROPS.length; i++) { const a = ANIMPROPS[i]; if (a.g.position.distanceToSquared(cam.position) < (a.d2 || 4900)) a.mixer.update(dt); } }   /* 70 公尺外不更新動畫 */
 /* [S77b] 花店（295 個零件）、起司屋（202 個零件）共用同一張貼圖＝可以合成一個網格：每幀少約 500 次繪製呼叫（陰影那一輪也一樣）。
    原本的零件只是設成看不見，碰撞射線（SOLIDS）和碰撞框都還是用它們，所以走路碰撞不變。合併失敗就維持原樣。?merge=0 關閉 */
@@ -964,7 +986,8 @@ function buildWorld(L) {
   { const PR = L.props || [], kinds = [...new Set(PR.map(t => t[0]))];
     kinds.forEach(k => { const rowsAll = PR.filter(t => t[0] === k); if (!rowsAll.length || !M[k]) return; const gh = modelBox(k).s.y || 1;
       const rows = rowsAll, cols = [...new Set(rowsAll.map(t => t[6] || ''))];   /* [S42] t[6]＝顏色變體（沒有＝原色）：同款式依顏色分組，各用自己的貼圖 */
-      if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
+      if (/^(lotus|cattail)/.test(k)) placePondProp(k, rows, gh);   /* [S78] 池塘：荷葉漂、香蒲搖 */
+      else if ((M[k].animations || []).some(a => a.duration > .05)) placeAnimProp(k, rows, gh);   /* [S40] 有動畫：獨立實例＋播放 */
       else cols.forEach(c => { const tk = c && T[k + '_' + c] ? k + '_' + c : k; const lst = rowsAll.filter(t => (t[6] || '') === c).map(t => ({ p: U(t[1], t[2], t[3]), ry: Math.PI - t[4] * Math.PI / 180, s: t[5] / gh, t })); if (/^mush/.test(k)) lst.forEach(a => { a.s0 = a.s; if (a.t[2] < -.3 || a.t[5] > 1.6) { a.hide = 1; a.s = 1e-4; } });   /* [S76] Unity 裡沉在水面／地面下的香菇（底部 y<-0.3，或高度異常）看不到，網頁也先藏起來；Unity 回報牠走出來才顯示 */
  instSet(k, lst, tk, true, true); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
@@ -2909,7 +2932,7 @@ function frameBody(now) {
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
-  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
+  NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); pondMotionFrame(performance.now() / 1000); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } try { evFxFrame(now); } catch (e) { EVT.list.length = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
