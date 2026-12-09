@@ -2200,7 +2200,8 @@ function rxBeam(wx, wz, tx, tz, d0, cat) {   /* 聲音粒子從花飛向目標�
   (function tick() {
     const t = performance.now() / 1000 - t0;
     ps.forEach((sp, i) => { const k = (t - i * .07) / dur; if (k >= 1 || k <= 0) { sp.visible = false; return; } sp.visible = true; const e = k * k * (3 - 2 * k); sp.position.set(A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e + Math.sin(e * Math.PI) * arc, A.z + (B.z - A.z) * e); const s = .75 * (1 - .35 * k); sp.scale.set(s, s, 1); sp.material.opacity = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1; sp.material.rotation = k * 5; });
-    if (!hit && t > dur * .85) { hit = true; try { evFx({ mtn: 'ring', fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz); } catch (e) {} }
+    if (!hit && t > dur * .85) { hit = true; try { evFx({ mtn: 'ring', fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz); } catch (e) {}
+      if (cat === 'chick') { setTimeout(() => { try { evFx('appear', tx, tz); } catch (e) {} }, 700); setTimeout(() => { try { evFx('ring', tx, tz); } catch (e) {} }, 1900); } }   /* [S79j] 小雞：愛心（預告）→ 到達時小鳥降落那種大星星爆開 → 音符飄起（Unity 同順序：heart／arrive／notes） */
     if (t < dur + N * .07 + .1) requestAnimationFrame(tick); else ps.forEach(sp => { scene.remove(sp); sp.material.dispose(); });
   })();
 }
@@ -2647,8 +2648,8 @@ function actFrame(dt) {
   try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
   ACT.map.forEach(o => { const g = o.g;
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
+    else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }   /* [S79f] 修：S77z17 插入碰撞圓那行時把這個 else 接到 if (o.col) 後面了，有碰撞圓的角色（小雞、公雞、實驗一號全部）永遠不走這段 → 網頁上整隻站在第一次出現的位置不動；改回接在 !o.init 後面 */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.3, Math.min(1.3, o.fp * g.scale.x * .8)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
-    else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
     if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
