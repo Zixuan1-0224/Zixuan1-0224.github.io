@@ -2809,3 +2809,19 @@ body.ufull #dockbar>#guide>*{align-self:center !important}
 body.ufull #dockbar>#guide .tk-main,body.ufull #dockbar>#guide .tk-main>div{align-items:center !important;justify-content:center !important;margin:0 !important}
 body.ufull #dockbar>#guide .tk-h,body.ufull #dockbar>#guide .tk-p{margin:0 !important;line-height:1.35 !important;text-align:center !important}
 body.ufull #dockbar>#guide .tk-p:empty{display:none !important}
+
+/* [S80b] 對話鍵重設計：和地圖／關閉鈕同一語彙（2px 墨黑框＋實心下陰影），頭像＝角色的臉，右側是明確的「聊聊 ›」黑色膠囊；高度固定 64px，位置不會因量到的高度不同而跳 */
+body #t3talk.t3card,body.ufull #t3talk.t3card{display:flex;align-items:center;gap:10px;height:64px;min-height:64px;min-width:268px;max-width:min(332px,calc(100vw - 28px));padding:7px 8px 7px 8px !important;border:2px solid #1F1F1F !important;border-radius:32px;background:#fff;color:#1F1F1F;box-shadow:0 3px 0 #1F1F1F !important;font-size:16px;box-sizing:border-box}
+#t3talk .tk-av{width:48px;height:48px;border-radius:50%;background:#FFDBDB;overflow:hidden;flex:none}
+#t3talk .tk-av .tk-img{width:100%;height:100%;object-fit:contain;display:block}
+#t3talk .tk-tx{gap:1px;justify-content:center}
+#t3talk .tk-tx b{font-size:17px;font-weight:800;line-height:1.25;white-space:nowrap}
+#t3talk .tk-tx small{font-size:14px;font-weight:600;opacity:.72;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t3talk .tk-ar{display:flex;align-items:center;gap:2px;width:auto;height:48px;padding:0 12px 0 16px;border-radius:24px;background:#1F1F1F;color:#fff;flex:none}
+#t3talk .tk-ar i{font-style:normal;font-size:15px;font-weight:800;letter-spacing:.04em}
+#t3talk .tk-ar svg{width:18px;height:18px}
+/* 奔跑鍵放進方向鍵列中間：用版面置中，不靠 JS 量位置 */
+#dpad>#runBtn{position:static !important;flex:none;align-self:center;pointer-events:auto;margin:0 2px;transform:none}
+/* 地圖提示字 */
+.mo-t{font-size:15px !important;font-weight:700;color:#1F1F1F !important}
+.mo-lb text{letter-spacing:.02em}

@@ -2101,7 +2101,7 @@ function evFx(kind, wx, wz) {
     return ex;
   };
   if (['ring', 'ripple', 'bubble', 'heart', 'morse', 'leaf', 'fly', 'ember', 'appear'].indexOf(kind) < 0) return;
-  const EXK = base(kind === 'appear', { ring: [0, 1, 2], ripple: [1, 0], bubble: [1], heart: [0, 2], morse: [2, 1], leaf: [0, 2], fly: [0, 1, 2], ember: [2, 0] }[kind]);
+  const EXK = base(true, {   /* [S80b] 全部事件都用小鳥事件的完整星星爆開當基底（原本只有 appear），各事件再疊自己的圖案 */  ring: [0, 1, 2], ripple: [1, 0], bubble: [1], heart: [0, 2], morse: [2, 1], leaf: [0, 2], fly: [0, 1, 2], ember: [2, 0] }[kind]);
   if (kind === 'ring') { life = 2.3; mk('rs', { ro: 9, role: 'rsr', L: 1.3, s: 3.2 }); for (let i = 0; i < 5; i++) mk(i % 2 ? 'ic14' : 'ic13', { d: i * .11, a: (i - 2) * .55 + (rr() - .5) * .2, s: .36 + rr() * .1, i }); for (let i = 0; i < 4; i++) mk(['ic00', 'ic01', 'ic02'][i % 3], { d: .05 + i * .2, a: rr() * 6.28, r: .3 + rr() * .9, s: .3 + rr() * .2, i }); }   /* [S85] 鐘／風鈴：音符蹦出來＋閃光 */
   else if (kind === 'ripple') { life = 2.6; for (let i = 0; i < 3; i++) { const p = mk('gw' + [1, 0, 1][i], { d: i * .45, flat: true }); p.sp.renderOrder = 3; } }
   else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk(i % 3 === 0 ? 'ic08' : 'ic04', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
@@ -2798,19 +2798,11 @@ const OWNER_INTRO = [
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0, gt: [] };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0, gt: Array.isArray(d.gt) ? d.gt : [] }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
-function cutTxt(text, mx) {   /* [S77z20] 斷句重寫：一頁一~兩句完整的話（約 14～26 字）。先照句號切；短句往下併到 ~22 字；超過 26 字的句子在逗號處平均切成幾段；太短（<7 字）的尾巴併回前一頁；頁尾不留逗號 */
-  const MAXP = 26, GOAL = 26, s = String(text || '').trim(); if (!s) return [''];
-  const sen = s.split(/(?<=[。！？!?…])\s*/).map(x => x.trim()).filter(Boolean), parts = [];
-  sen.forEach(x => {
-    if (x.length <= MAXP) { parts.push(x); return; }
-    const n = Math.ceil(x.length / 20), idx = []; for (let i = 0; i < x.length - 1; i++) if (/[，、,；;：:]/.test(x[i])) idx.push(i + 1);
-    let last = 0; for (let k = 1; k < n; k++) { const want = x.length * k / n; let best = -1, bd = 1e9; idx.forEach(p => { if (p > last + 4 && p < x.length - 3 && Math.abs(p - want) < bd) { bd = Math.abs(p - want); best = p; } }); if (best < 0) best = Math.round(want); if (best > last) { parts.push(x.slice(last, best)); last = best; } }
-    parts.push(x.slice(last));
-  });
-  const out = []; let cur = '';
-  parts.forEach(x => { if (cur && (cur + x).length > GOAL && cur.length >= 8) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
-  const m = []; out.forEach(x => { if (m.length && x.length < 7 && (m[m.length - 1] + x).length <= 30) m[m.length - 1] += x; else m.push(x); });
-  return m.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
+function cutTxt(text, mx) {   /* [S80b] 她要求：對話一定要完整一句才換下一句。只在「。！？」整句結束處換頁（連同後面的」』）），逗號絕不切；太短（<6 字）的句子併回前一句，長句交給對話卡自動換行／縮字 */
+  const s = String(text || '').trim(); if (!s) return [''];
+  const sen = s.split(/(?<=[。！？!?…～][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = [];
+  sen.forEach(x => { if (out.length && out[out.length - 1].length < 6) out[out.length - 1] += x; else out.push(x); });
+  return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
 }
 function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 22).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
 function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
