@@ -2010,7 +2010,10 @@ let seenPlants = null, lastN = 0;
 /* ═════════ [S77] 種下聲音的事件特效：鳥是星星，其他事件各有自己的形狀與動作（同 Unity EventFX.cs） ═════════
    鐘／風鈴＝黃色音波圈　水滴／泡泡／青蛙＝青色泡泡　小雞＝粉紅愛心　蘑菇電報／時鐘＝點與線　風＝薰衣草葉子　貓頭鷹／蟋蟀＝螢火蟲　土裡悄悄話＝火星　鯨歌／海＝貼地水波 */
 const EVT = { tex: {}, list: [] };
-function evTex(name) {   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
+/* [S79] 她給的 20 個圖形（fxicons/icNN_名稱.png）：evTex('ic08') 直接用；同 Unity EventFX 的 Resources/FxIcons */
+const IC_FILES = ['sparkle4', 'sparkle4w', 'spike6', 'star_soft', 'bubble', 'clover', 'petal4', 'flower6', 'drop', 'bolt', 'dotstar', 'star5', 'circle', 'note1', 'note2', 'capsule', 'burst_g', 'rays', 'excl', 'burst_y'];
+function evTex(name) {
+  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png'); t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
   if (EVT.tex[name]) return EVT.tex[name];
   const n = /^bx/.test(name) ? 192 : 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
   const lin = (c0, c1) => { const l = g.createLinearGradient(-u * .6, -u * .8, u * .6, u * .8); l.addColorStop(0, c0); l.addColorStop(1, c1); return l; };
@@ -2087,24 +2090,24 @@ function evFx(kind, wx, wz) {
     const dir = (a0, a1) => { const an = rr() * 6.283, el = a0 + rr() * (a1 - a0); return { dx: Math.cos(an) * Math.cos(el), dz: Math.sin(an) * Math.cos(el), dy: Math.sin(el) }; };
     const bit = (tx, o) => mk(tx, Object.assign({ role: 'bit', d: rr() * .1, tw: (rr() - .5) * 4 }, o));
     const nb = full ? 7 : 3, nsm = full ? 8 : 0;
-    for (let i = 0; i < nb + nsm; i++) { const big = i < nb, ci = big ? CI[i % CI.length] : CI[(rr() * CI.length) | 0]; bit('bs' + ci, { mode: 'bb', d: big ? 0 : .12, L: 2.4 * (.85 + rr() * .15) * .85, a: rr() * 6.283, r: Math.sqrt(rr()) * .9, v: 3.83 * (.3 + rr() * .9), s: (big ? .76 + rr() * .33 : .29 + rr() * .21) * (full ? 1 : .7), w: (rr() - .5) * 1.6, rot0: (rr() - .5) * .7, i }); }
+    for (let i = 0; i < nb + nsm; i++) { const big = i < nb, ci = big ? CI[i % CI.length] : CI[(rr() * CI.length) | 0]; bit(full ? 'bs' + ci : ['ic03', 'ic11', 'ic00'][i % 3], { mode: 'bb', d: big ? 0 : .12, L: 2.4 * (.85 + rr() * .15) * .85, a: rr() * 6.283, r: Math.sqrt(rr()) * .9, v: 3.83 * (.3 + rr() * .9), s: (big ? .76 + rr() * .33 : .29 + rr() * .21) * (full ? 1 : .7), w: (rr() - .5) * 1.6, rot0: (rr() - .5) * .7, i }); }
     const np = full ? 6 : 2, nc = full ? 8 : 3;
-    for (let i = 0; i < np; i++) bit('sp' + (i % 3), Object.assign(dir(0, 1), { mode: 'star', L: .9 + rr() * .5, v: 1 + rr() * 1.4, s: .34 + rr() * .14, i }));
-    for (let i = 0; i < nc; i++) bit('dt' + (i % 3), Object.assign(dir(0, 1), { mode: 'dot', L: 1.5 + rr() * .5, v: .6 + rr(), s: .12 + rr() * .1, i }));
+    for (let i = 0; i < np; i++) bit(full ? 'sp' + (i % 3) : 'ic00', Object.assign(dir(0, 1), { mode: 'star', L: .9 + rr() * .5, v: 1 + rr() * 1.4, s: .34 + rr() * .14, i }));
+    for (let i = 0; i < nc; i++) bit(full ? 'dt' + (i % 3) : 'ic12', Object.assign(dir(0, 1), { mode: 'dot', L: 1.5 + rr() * .5, v: .6 + rr(), s: .12 + rr() * .1, i }));
     const ex = (tx, n, o) => { for (let i = 0; i < n; i++) bit(tx, Object.assign(dir(.2, 1), { mode: 'star', i }, typeof o === 'function' ? o(i) : o)); };
     if (full) { mk('rs', { ro: 9, role: 'rsr', L: 1.3, s: 3.8 }); ex('f5P', 3, i => ({ L: 1.3 + rr() * .3, v: 1.2 + rr() * 1.2, s: .7 + rr() * .3, nr: 0 })); ex('clY', 2, () => ({ L: 1.2, v: .6 + rr() * .6, s: 1 + rr() * .3, nr: 1 })); ex('clL', 1, () => ({ L: 1.2, v: .6 + rr() * .6, s: .9, nr: 1 })); }
     return ex;
   };
   if (['ring', 'ripple', 'bubble', 'heart', 'morse', 'leaf', 'fly', 'ember', 'appear'].indexOf(kind) < 0) return;
   const EXK = base(kind === 'appear', { ring: [0, 1, 2], ripple: [1, 0], bubble: [1], heart: [0, 2], morse: [2, 1], leaf: [0, 2], fly: [0, 1, 2], ember: [2, 0] }[kind]);
-  if (kind === 'ring') { life = 2.3; mk('rs', { ro: 9, role: 'rsr', L: 1.3, s: 3.2 }); for (let i = 0; i < 5; i++) mk('note' + (i % 3), { d: i * .11, a: (i - 2) * .55 + (rr() - .5) * .2, s: .36 + rr() * .1, i }); for (let i = 0; i < 4; i++) mk('sp' + (i % 3), { d: .05 + i * .2, a: rr() * 6.28, r: .3 + rr() * .9, s: .3 + rr() * .2, i }); }   /* [S85] 鐘／風鈴：音符蹦出來＋閃光 */
+  if (kind === 'ring') { life = 2.3; mk('rs', { ro: 9, role: 'rsr', L: 1.3, s: 3.2 }); for (let i = 0; i < 5; i++) mk(i % 2 ? 'ic14' : 'ic13', { d: i * .11, a: (i - 2) * .55 + (rr() - .5) * .2, s: .36 + rr() * .1, i }); for (let i = 0; i < 4; i++) mk(['ic00', 'ic01', 'ic02'][i % 3], { d: .05 + i * .2, a: rr() * 6.28, r: .3 + rr() * .9, s: .3 + rr() * .2, i }); }   /* [S85] 鐘／風鈴：音符蹦出來＋閃光 */
   else if (kind === 'ripple') { life = 2.6; for (let i = 0; i < 3; i++) { const p = mk('gw' + [1, 0, 1][i], { d: i * .45, flat: true }); p.sp.renderOrder = 3; } }
-  else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk('bubble', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
-  else if (kind === 'heart') { life = 2.2; EXK('f5P', 3, () => ({ L: 1.3 + rr() * .3, v: 1 + rr(), s: .6 + rr() * .2, nr: 0 })); for (let i = 0; i < 6; i++) mk('heart', { d: i * .12, a: rr() * 6.28, r: rr() * .6, s: .3 + rr() * .18 }); }
-  else if (kind === 'morse') { life = 2.6; EXK('cmY', 1, () => ({ mode: 'sw', L: .9, v: 3, s: 1.5, ax: 1, ay: 1 })); EXK('cmP', 1, () => ({ mode: 'sw', L: .9, v: 3, s: 1.5, ax: 1, ay: 1 })); EXK('cmM', 1, () => ({ mode: 'sw', L: .9, v: 3, s: 1.5, ax: 1, ay: 1 })); for (let i = 0; i < 6; i++) { const dash = i === 1 || i === 4; mk(dash ? 'pi' + (i % 3) : 'dt' + (i % 3), { d: i * .18, i, s: dash ? .34 : .2 }); } }
-  else if (kind === 'leaf') { life = 2.6; for (let i = 0; i < 8; i++) mk('pt' + ['P', 'L', 'Y'][i % 3], { d: i * .1, a: i / 8 * 6.28, s: .36 + rr() * .15 }); }
-  else if (kind === 'fly') { life = 3.2; EXK('sp2', 3, () => ({ L: 1.3, v: 1 + rr(), s: .4 }));  for (let i = 0; i < 9; i++) mk('sp' + (i % 2 ? 2 : 0), { d: rr() * .8, a: rr() * 6.28, r: .4 + rr() * 1.4, s: .3 + rr() * .2, i }); }
-  else if (kind === 'ember') { life = 1.8; EXK('clP', 2, () => ({ L: 1.3, v: .5 + rr() * .5, s: .8, nr: 1 })); EXK('clY', 1, () => ({ L: 1.3, v: .5, s: .7, nr: 1 })); for (let i = 0; i < 10; i++) mk('sp' + (i % 2 ? 2 : 0), { d: rr() * .5, a: rr() * 6.28, r: rr() * .5, s: .14 + rr() * .12, i }); }
+  else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk(i % 3 === 0 ? 'ic08' : 'ic04', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
+  else if (kind === 'heart') { life = 2.2; EXK('ic11', 3, () => ({ L: 1.3 + rr() * .3, v: 1 + rr(), s: .6 + rr() * .2, nr: 0 })); for (let i = 0; i < 6; i++) mk(['ic05', 'ic07', 'ic06'][i % 3], { d: i * .12, a: rr() * 6.28, r: rr() * .6, s: .3 + rr() * .18 }); }
+  else if (kind === 'morse') { life = 2.6; ['ic09', 'ic18', 'ic17'].forEach(t => EXK(t, 1, () => ({ L: 1.3, v: 1.6, s: .7 }))); for (let i = 0; i < 6; i++) { const dash = i === 1 || i === 4; mk(dash ? 'ic15' : 'ic12', { d: i * .18, i, s: dash ? .34 : .2 }); } }
+  else if (kind === 'leaf') { life = 2.6; for (let i = 0; i < 8; i++) mk(i % 2 ? 'ic05' : 'ic06', { d: i * .1, a: i / 8 * 6.28, s: .36 + rr() * .15 }); }
+  else if (kind === 'fly') { life = 3.2; EXK('sp2', 3, () => ({ L: 1.3, v: 1 + rr(), s: .4 }));  for (let i = 0; i < 9; i++) mk(i % 2 ? 'ic02' : 'ic01', { d: rr() * .8, a: rr() * 6.28, r: .4 + rr() * 1.4, s: .3 + rr() * .2, i }); }
+  else if (kind === 'ember') { life = 1.8; EXK('clP', 2, () => ({ L: 1.3, v: .5 + rr() * .5, s: .8, nr: 1 })); EXK('clY', 1, () => ({ L: 1.3, v: .5, s: .7, nr: 1 })); for (let i = 0; i < 10; i++) mk(i % 2 ? 'ic19' : 'ic00', { d: rr() * .5, a: rr() * 6.28, r: rr() * .5, s: .14 + rr() * .12, i }); }
   else if (kind === 'appear') { life = 1.7; }
   else return; EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
 }
@@ -2140,7 +2143,7 @@ function evFxFrame(now) {
       }
       if (!p.role && e.kind !== 'ripple') sc *= 1.05;   /* [S90] 特效圖案縮小（原 1.9 太大）*/ //   /* [S86b] 事件本體圖案放大，遠看也看得到 */
       if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
-      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .85 : .6; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ p.sp.scale.set(sc * ZK * (p.ax || 1), sc * ZK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al));
+      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .85 : .6; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ const IK = /^ic\d\d$/.test(p.tex) ? .85 : 1; /* [S79] 新圖形有深藍描邊：縮小、略透明，畫面才柔和 */ p.sp.scale.set(sc * ZK * IK * (p.ax || 1), sc * ZK * IK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al)) * (/^ic\d\d$/.test(p.tex) ? .9 : 1);
     }
     if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); if (p.sp.geometry) p.sp.geometry.dispose(); }); EVT.list.splice(q, 1); }
   }
