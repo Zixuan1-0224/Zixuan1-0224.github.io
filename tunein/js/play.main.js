@@ -2437,7 +2437,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!MP.el) {
       const el = document.createElement('div'); el.className = 'sdx-tm sdx-ki sdx-mo'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '小鎮地圖');
       el.innerHTML = '<div class="sdx-tmc"><div class="mo-h"><b>小鎮地圖</b><button type="button" class="mo-x" aria-label="關閉地圖"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>'
-        + '<div class="mo-w"><svg class="mo-m" viewBox="0 0 360 360" role="img" aria-label="小鎮地圖"><image href="map_bg.svg?v=' + ((document.getElementById('verTag') || {}).textContent || '').replace(/\D/g, '') + '" width="360" height="360"/><g class="mo-g"></g>'
+        + '<div class="mo-w"><svg class="mo-m" viewBox="-26 -26 412 412" role="img" aria-label="小鎮地圖"><image x="-26" y="-26" href="map_bg.svg?v=' + ((document.getElementById('verTag') || {}).textContent || '').replace(/\D/g, '') + '" width="412" height="412"/><g class="mo-g"></g>'
         + '</svg></div><p class="mo-t"></p></div>';
       document.body.appendChild(el); MP.el = el;
       el.querySelector('.mo-x').addEventListener('click', mapClose); el.addEventListener('click', e => { if (e.target === el) mapClose(); });
