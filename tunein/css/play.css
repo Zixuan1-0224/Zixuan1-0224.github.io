@@ -2894,3 +2894,12 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 .cool-note{margin:8px auto 0;padding:8px 16px;max-width:calc(100% - 32px);border-radius:999px;background:#FFF9F3;color:var(--ink);font-size:16px;font-weight:700;text-align:center;text-wrap:balance;box-shadow:inset 0 0 0 1.5px rgba(17,17,17,.14)}
 .cool-note[hidden]{display:none}
 .btn.cool{opacity:.5}
+
+/* [S149] 對話頭像底色：想換色改這裡就好（--av-*），每位角色一個顏色 */
+:root{--av-flower:#FFC9C9;--av-house:#C9D0FF;--av-market:#FFE39A;--av-river:#A9D4EA;--av-lilac:#D9C6F5;--av-sun:#FFE39A;--av-blip:#BFE8D2;--av-exp1:#FFD3A8;--av-default:#FFC9C9}
+.dlg .dlg-who .ico{background:var(--av,var(--c,#FFDBDB))}
+.dlg.l-flower{--av:var(--av-flower)}.dlg.l-house{--av:var(--av-house)}.dlg.l-market{--av:var(--av-market)}.dlg.l-river{--av:var(--av-river)}.dlg.l-lilac{--av:var(--av-lilac)}.dlg.l-sun{--av:var(--av-sun)}.dlg.l-blip{--av:var(--av-blip)}.dlg.l-exp1{--av:var(--av-exp1)}
+#t3talk .tk-av{background:var(--av-t,var(--av-default))}
+
+/* [S149] 地圖：配合遊戲的柔和泡泡色，外框更圓潤 */
+.mo-w{background:#DCE6FA !important;border-radius:26px !important}

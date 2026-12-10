@@ -1552,8 +1552,8 @@ const SPOT_MTN = { wind: 1, bell: 1, down4: 1, owl: 1, down2: 1 }, SPOT_FISH = {
 function spotEvent(o) {
   const k = o.sp.k, ek = SPOT_EV[k]; if (ek) { try { evFx(ek, o.x, o.z); } catch (e) {} }
   if (SPOT_MTN[k]) { try { mountainSing(o.x, o.z); } catch (e) {} }
-  else if (SPOT_FISH[k]) { try { townReact('fish', o.x, o.z, false); } catch (e) {} }
-  else if (SPOT_CHICK[k]) { try { townReact('chick', o.x, o.z, false); } catch (e) {} }
+  else if (SPOT_FISH[k]) { try { townReact('fish', o.x, o.z, rxFind('fish', o.x, o.z).inr.length > 0); } catch (e) {} }   /* [S149] 自己收到聲音 → 魚跳切鏡頭＋提示 */
+  else if (SPOT_CHICK[k]) { try { townReact('chick', o.x, o.z, rxFind('chick', o.x, o.z).inr.length > 0); } catch (e) {} }
   else if (SPOT_MUSH[k]) { try { townReact('mush', o.x, o.z, false); } catch (e) {} }
 }
 function buildSpots(L) {
@@ -2166,7 +2166,7 @@ function rxCat(tr) {
   if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音|大樹伸懶腰|低低震動/.test(tr)) return 'mtn';
   return null;
 }
-const RX_RANGE = { mtn: 25, fish: 12, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '河邊', chick: '小雞', mush: '蘑菇' };
+const RX_RANGE = { mtn: 25, fish: 20, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '河邊', chick: '小雞', mush: '蘑菇' };
 function rxFind(cat, x, z) {   /* x,z＝Unity 座標；回傳依距離排序的目標 */
   const items = [];
   if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r) }); });
@@ -2218,12 +2218,12 @@ let evShotNext = 0;
    ③ 魚：視線追著跳起來的那條魚；④ 山：從小鎮中心那一側拍山的正面。和 Unity 事件鏡頭同一套角度 */
 const EVQ = { req: null };
 function evShot(cat, wx, wz, T) { EVQ.req = { cat, wx, wz, T, exp: performance.now() + 7000 }; evShotTry(); }
-function evShotPick(cx, cz, base, dist, camH, lookV) {
+function evShotPick(cx, cz, base, dist, camH, lookV, opt) {
   const mk = (x, z) => ({ p: U(x, camH, z), l: lookV });
-  let first = null;
-  for (const k of [1, .9, .8]) for (const off of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
+  let first = null; const KS = opt && opt.ks || [1, .9, .8], OFFS = opt && opt.offs || [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6];
+  for (const k of KS) for (const off of OFFS) {
     const x = cx + Math.sin(base + off) * dist * k, z = cz + Math.cos(base + off) * dist * k; if (!first) first = mk(x, z);
-    if (spotFree(x, z) && !rayBlocked(x, z, cx, cz)) return mk(x, z);
+    if (opt && opt.free ? opt.free(x, z) : (spotFree(x, z) && !rayBlocked(x, z, cx, cz))) return mk(x, z);
   }
   return first;
 }
@@ -2241,14 +2241,16 @@ function evShotTry() {
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); lf = () => { const q = pos(), f = fl3(), dx = q[0] - wx, dz = -q[1] - (-wz), L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
   } else if (cat === 'fish') {
-    const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 9; camH = 2.0; dur = 6000;   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 7; camH = 1.7; dur = 6500;   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
     lf = () => { const f = FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
     dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮（沒有朝向資料時的備案） */
     { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
   }
-  const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz)); if (!pk) return;
+  let po = null;
+  if (cat === 'mtn') po = { offs: [0, .22, -.22, .45, -.45], ks: [1, 1.15, 1.3, .85], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
+  const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
   shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
 }
 setInterval(() => { try { evShotTry(); } catch (e) {} }, 250);
@@ -2842,7 +2844,8 @@ function palLines(id) {
   const g = CTX.gt || [], k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, s = g[(k - 1) % g.length]; if (!s) return [(id === 'blip' ? 'Blip' : '實驗一號') + '：先去收一個聲音吧。'];
   const nm = s[0], bub = s[1], egg = s[2];
   if (id === 'blip') return ['Blip：你把「' + nm + '」調清楚了！'].concat(egg ? ['Blip：' + egg] : []).concat(k === 1 && g.length < 3 ? ['Blip：多收幾個，小鎮會更熱鬧喔。'] : []);
-  return ['實驗一號：嗶嗶！是「' + nm + '」的味道！'].concat(bub ? ['實驗一號：' + bub] : []).concat(g.length >= 3 && k % 3 === 0 ? ['實驗一號：你收了好多聲音，我的耳朵都在跳舞了～'] : []);
+  const EO = ['嗶！你剛剛收的「' + nm + '」，我也有聽到耶！', '欸，是「' + nm + '」！我好喜歡這個聲音。', '「' + nm + '」聽起來好舒服，可以再讓我聽一次嗎？'];   /* [S149] 實驗一號改日常口吻，不說「味道」 */
+  return ['實驗一號：' + EO[(k - 1) % EO.length]].concat(bub ? ['實驗一號：' + bub] : []).concat(g.length >= 3 && k % 3 === 0 ? ['實驗一號：你收了好多聲音耶，好厲害！'] : []);
 }
 function visitLines(id) {
   const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];

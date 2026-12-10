@@ -1608,9 +1608,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
   const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['.sdx-pf', 92], ['#toast', 90], ['.gdchip', 58], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
   function uiGuard() {
-    const items = []; UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { el.classList.remove('ovh'); if (el.hidden) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
-    items.sort((a, b) => b.p - a.p); const kept = [];
-    items.forEach(it => { const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) it.el.classList.add('ovh'); else kept.push(it); });
+    /* [S149] 只在「該藏／不該藏」改變時才切換 .ovh（原本每 500ms 先拿掉再加回，淡出轉場被一直重播＝狂閃） */
+    const items = [], all = [];
+    UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { all.push(el); if (el.hidden) return; const ov = el.classList.contains('ovh'), cs = getComputedStyle(el); if (cs.display === 'none' || (!ov && cs.visibility === 'hidden')) return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
+    items.sort((a, b) => b.p - a.p); const kept = [], hide = new Set();
+    items.forEach(it => { const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) hide.add(it.el); else kept.push(it); });
+    all.forEach(el => { const want = hide.has(el), has = el.classList.contains('ovh'); if (want !== has) el.classList.toggle('ovh', want); });
   }
   setInterval(() => { try { cdRender(); placeHud(); uiGuard(); } catch (e) {} }, 500);
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
@@ -1699,7 +1702,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=294&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=295&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1831,9 +1834,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S77z21] 三種玩法：dial＝轉頻（看不到目標，起點一定離很遠）、tap＝點節奏（跟著小精靈的心跳點）、follow＝追螢火蟲（目標會飄，要追著它） */
   const TN_MODE = { clock: 'tap', fire: 'tap', chick: 'tap', bell: 'tap', owl: 'follow', frog: 'follow', down4: 'follow', odd4: 'follow' }, TN_IV = { clock: .6, fire: .9, chick: .5, bell: 1 };
   const TN_PROBE = false;   /* [S84] 摸索收法先關閉（兩個操作並排讓人更不知道在幹嘛）；收集手法討論定案後再決定要不要用 */
-  const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 4 次', follow: '讓滑桿跟上螢火蟲' };
-  const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在噗通跳…', follow: '它飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
-  const TN_HINT2 = { dial: '慢慢轉滑桿，找到清楚的位置', tap: '提示：跟著心跳的節拍點「點一下」', follow: '提示：滑桿要一直跟著它移動' };
+  const TN_HOW = { dial: '轉動滑桿，讓訊號變整齊', tap: '跟著節奏點 4 次', follow: '讓滑桿跟著發亮的光點' };
+  const TN_CLUE = { dial: '它躲在某個頻率裡，試試看', tap: '聽，它好像在噗通跳…', follow: '有個小光點飄來飄去，好難抓…' };   /* [S82] 謎語式線索（不直接說操作） */
+  const TN_HINT2 = { dial: '慢慢轉滑桿，找到清楚的位置', tap: '提示：跟著心跳的節拍點「點一下」', follow: '提示：滑桿要一直推到光點下面' };
   function tnKnown(k) { try { return !!JSON.parse(localStorage.getItem('tunein.known') || '{}')[k]; } catch (e) { return false; } }
   function tnLearn(k) { try { const m = JSON.parse(localStorage.getItem('tunein.known') || '{}'); m[k] = 1; localStorage.setItem('tunein.known', JSON.stringify(m)); } catch (e) {} }
   function tnReveal() {   /* 玩家摸到對的收法：揭曉、記住、給一聲回饋 */
@@ -1877,9 +1880,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (T.decoy && mode === 'dial') { if (TN.dc == null || TN.dcFor !== TN.base) { TN.dcFor = TN.base; TN.dc = TN.base < .5 ? TN.base + .34 : TN.base - .34; } TN.c = Math.max(TN.c, .72 * Math.max(0, 1 - Math.abs(v - TN.dc) / .1)); }   // [P28] 假的清楚位置
       TN.hold = ok ? TN.hold + dt : Math.max(0, TN.hold - dt * 1.5);
       const hd = (TNC.n | 0) < 3 || ((TNC.fail && TNC.fail[TN.id]) | 0) > 0;
-      hint = mode === 'follow' ? (ok ? '' : '追著小螢火蟲！') : (TN.c > .5 ? '接近了，慢慢轉' : hd ? (v < target ? '往右轉一點 →' : '← 往左轉一點') : '轉動滑桿，找訊號');
+      hint = mode === 'follow' ? (ok ? '' : '跟著發亮的光點！') : (TN.c > .5 ? '接近了，慢慢轉' : hd ? (v < target ? '往右轉一點 →' : '← 往左轉一點') : '轉動滑桿，找訊號');
     }
-    if (TN.probe) { if (mode !== 'tap' && TN.c > .5) tnReveal(); else hint = mode === 'tap' ? '好像有規律的心跳聲…' : mode === 'follow' ? '好像在動，抓不住…' : '轉動滑桿，找訊號'; }   /* [S82] 摸索中的提示：只描述感覺，不講操作 */
+    if (TN.probe) { if (mode !== 'tap' && TN.c > .5) tnReveal(); else hint = mode === 'tap' ? '好像有規律的心跳聲…' : mode === 'follow' ? '有個東西在飄，抓不住…' : '轉動滑桿，找訊號'; }   /* [S82] 摸索中的提示：只描述感覺，不講操作 */
     { const ic = tnEl.querySelector('.tn-ico svg'); tnEl.style.setProperty('--p', Math.round(Math.min(1, TN.hold / T.hold) * 360) + 'deg'); if (ic) { ic.style.filter = 'blur(' + ((1 - TN.c) * (1 - TN.c) * 6).toFixed(1) + 'px)'; ic.style.opacity = (.35 + .65 * TN.c).toFixed(2); } }   /* 進度＝圖示外圈；圖示越清楚越不模糊 */
     const left = T.time ? T.time - es : 99;
     tnEl.querySelector('.sdx-tn-t').textContent = (mode !== 'tap' && ok) ? '穩住…' : left < 8 ? '聲音快溜走了！' : hint;
@@ -2443,7 +2446,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   window.addEventListener('message', e => {   // 對話中的一句
     const d = e.data; if (!d || d.tunein !== 'dlgLine') return;
-    const n = N[d.id] || {}, last = d.i >= d.n - 1, cls = n.cls || 'flower', own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
+    const n = N[d.id] || {}, last = d.i >= d.n - 1, cls = n.cls || (d.id === 'blip' ? 'blip' : d.id === 'exp1' ? 'exp1' : 'flower'), own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
     S.talkOn = true;
     const prog = d.n > 1 ? '<span class="dlg-dots" role="img" aria-label="第 ' + (d.i + 1) + ' 句，共 ' + d.n + ' 句">' + Array.from({ length: d.n }, (_, k) => '<i class="' + (k === d.i ? 'on' : k < d.i ? 'dn' : '') + '"></i>').join('') + '</span>' : '';   /* [P44] 對話卡：說話的人、頁數文字、一個氣泡、一顆按鈕 */
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><span class="ico">' + (n.icon ? icon(n.icon) : '') + '</span><b>' + escH(d.who) + '</b>' + prog + CLOSE + '</div>' +
@@ -2593,7 +2596,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!MP.el || !MP.on) return; const d = MP.d, gEl = MP.el.querySelector('.mo-g'), tx = MP.el.querySelector('.mo-t');
     if (!d) { gEl.innerHTML = ''; tx.textContent = '地圖載入中…'; return; }
     const S = p => [+(p[0] / 320 * 360).toFixed(1), +(p[1] / 290 * 360).toFixed(1)], pl = a => (a || []).map(p => S(p).join(',')).join(' '), z = d.zone, me = S(d.me), yaw = d.me[2] || 0;
-    const chip = (x, y, t, k) => { const w = Math.max(22, String(t).length * 12 + 12); return '<g class="' + (k || '') + '"><rect x="' + (x - w / 2).toFixed(1) + '" y="' + (y - 9).toFixed(1) + '" width="' + w + '" height="18" rx="9" fill="#FFFDF7" stroke="#111" stroke-width="1.4"/><text x="' + x.toFixed(1) + '" y="' + (y + 4.2).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="800" fill="#111">' + escH(t) + '</text></g>'; };
+    const chip = (x, y, t, k) => { const w = Math.max(30, String(t).length * 15 + 18); return '<g class="' + (k || '') + '"><rect x="' + (x - w / 2).toFixed(1) + '" y="' + (y - 12).toFixed(1) + '" width="' + w + '" height="24" rx="12" fill="#FFFDF7" stroke="#111" stroke-width="1.8"/><text x="' + x.toFixed(1) + '" y="' + (y + 5.2).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="800" fill="#111">' + escH(t) + '</text></g>'; };
     let g = '', tgt = null, mTxt = '';
     /* 種花範圍：透明黃色疊在地形上（multiply 讓山、路、河還看得到） */
     if (z) {
@@ -2603,15 +2606,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     }
     /* 只顯示「種哪裡」：圓形圖標（白底珊瑚框、裡面是該聲音的小圖），中心＝地點；你＝黑點＋朝向扇形 */
     const ICO = { mtn: '<path d="M-9 6L-3 -6L1 0L4 -4L9 6Z"/>', fish: '<ellipse cx="-1.5" rx="6.5" ry="4.2"/><path d="M4 0L9 -4.5V4.5Z"/>', chick: '<circle cy="1" r="6.4"/><path d="M5 -.5L10 1L5 2.6Z"/>', mush: '<path d="M-8.5 1.2A8.5 8.5 0 0 1 8.5 1.2Z"/><rect x="-2.6" y="1" width="5.2" height="6.4" rx="2.2"/>' };
-    const mk = (x, y, cat) => '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><circle r="22" fill="none" stroke="#EE6F80" stroke-width="2.6"><animate attributeName="r" values="22;38" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.8s" repeatCount="indefinite"/></circle><circle r="22" fill="#EE6F80" stroke="#fff" stroke-width="3.6"/><g fill="#fff" transform="scale(1.35)">' + (ICO[cat] || ICO.mtn) + '</g></g>' + chip(x, y + 38, '種這裡', 'mo-lb');   /* [S80b] 目標改成實心珊瑚大圓＋白圖＋「種這裡」文字 */
-    if (z && !z.inr && tgt) { g += '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + tgt.x.toFixed(1) + '" y2="' + tgt.y.toFixed(1) + '" stroke="#EE6F80" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>' + mk(tgt.x, tgt.y, z.cat); mTxt = '約 ' + Math.max(1, Math.round(Math.hypot(tgt.x - me[0], tgt.y - me[1]))) + ' 公尺，沿著點點走'; }
+    const mk = (x, y, cat) => '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><circle r="22" fill="none" stroke="#E24A66" stroke-width="2.6"><animate attributeName="r" values="22;38" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.8s" repeatCount="indefinite"/></circle><circle r="28" fill="#E24A66" stroke="#fff" stroke-width="4"/><g fill="#fff" transform="scale(1.75)">' + (ICO[cat] || ICO.mtn) + '</g></g>' + chip(x, y + 46, '種這裡', 'mo-lb');   /* [S80b] 目標改成實心珊瑚大圓＋白圖＋「種這裡」文字 */
+    if (z && !z.inr && tgt) { g += '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + tgt.x.toFixed(1) + '" y2="' + tgt.y.toFixed(1) + '" stroke="#E24A66" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>' + mk(tgt.x, tgt.y, z.cat); mTxt = '約 ' + Math.max(1, Math.round(Math.hypot(tgt.x - me[0], tgt.y - me[1]))) + ' 公尺，沿著點點走'; }
     /* [S127] 固定地標圖示：花店（花）、奶奶家（小屋）、荷塘（水滴）；畫在目標圖標與你的下面，白底小圓＋藍紫／水藍，不閃不脈動 */
     const LI = { shop: ['#E26F93', '<g><circle cx="0" cy="-4.6" r="3.3"/><circle cx="4.4" cy="-1.4" r="3.3"/><circle cx="2.7" cy="3.7" r="3.3"/><circle cx="-2.7" cy="3.7" r="3.3"/><circle cx="-4.4" cy="-1.4" r="3.3"/><circle r="2.3" fill="#fff"/></g>', 14], home: ['#7E88E6', '<path d="M-8.5 0L0 -8L8.5 0H6V7.5H-6V0Z"/><rect x="-1.9" y="2" width="3.8" height="5.5" rx="1.2" fill="#fff"/>', 14], pond: ['#3FA9C2', '<path d="M0 -7.5C3.8 -2.2 6.4 .8 6.4 3.8A6.4 6.4 0 0 1 -6.4 3.8C-6.4 .8 -3.8 -2.2 0 -7.5Z"/>', 10.5] };
     const lm = (x, y, k) => { const q = LI[k], sc = q[2] / 14; return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><circle r="' + q[2] + '" fill="#fff" stroke="' + q[0] + '" stroke-width="2.6"/><g fill="' + q[0] + '" transform="scale(' + (k === 'pond' ? .82 : 1) + ')">' + q[1] + '</g></g>'; };
-    const LN = { shop: '花店', home: '奶奶家' }; let lg = ''; (d.lmk || []).forEach(q => { if (!LN[q[0]]) return; const c = S([q[1], q[2]]); lg += '<g transform="translate(' + c[0].toFixed(1) + ' ' + c[1].toFixed(1) + ') scale(1.45)"><circle r="14" fill="#fff" stroke="' + LI[q[0]][0] + '" stroke-width="2.6"/><g fill="' + LI[q[0]][0] + '">' + LI[q[0]][1] + '</g></g>' + chip(c[0], c[1] + 30, LN[q[0]], 'mo-lb'); }); g = lg + g;   /* [S80b] 池塘小水滴不畫（底圖本來就是藍色水面）；花店、奶奶家改大圖示＋名字 */
+    const LN = { shop: '花店', home: '奶奶家' }; let lg = ''; (d.lmk || []).forEach(q => { if (!LN[q[0]]) return; const c = S([q[1], q[2]]); lg += '<g transform="translate(' + c[0].toFixed(1) + ' ' + c[1].toFixed(1) + ') scale(1.95)"><circle r="14" fill="#fff" stroke="' + LI[q[0]][0] + '" stroke-width="2.6"/><g fill="' + LI[q[0]][0] + '">' + LI[q[0]][1] + '</g></g>' + chip(c[0], c[1] + 38, LN[q[0]], 'mo-lb'); }); g = lg + g;   /* [S80b] 池塘小水滴不畫（底圖本來就是藍色水面）；花店、奶奶家改大圖示＋名字 */
     const a0 = -30 * Math.PI / 180, a1 = 30 * Math.PI / 180, R = 30;
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.16)"/></g></g>';
-    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><ellipse cy="1" rx="9" ry="3.2" fill="rgba(17,17,17,.22)"/><path d="M0 0C-4 -9 -15 -15 -15 -29A15 15 0 0 1 15 -29C15 -15 4 -9 0 0Z" fill="#111" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><text y="-23.6" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">你</text></g>';   /* [S80b] 自己＝黑色大圖釘＋白字「你」，背景再亂也一眼找到 */
+    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><ellipse cy="1" rx="9" ry="3.2" fill="rgba(17,17,17,.22)"/><g transform="scale(1.3)"><path d="M0 0C-4 -9 -15 -15 -15 -29A15 15 0 0 1 15 -29C15 -15 4 -9 0 0Z" fill="#111" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><text y="-23.6" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">你</text></g></g>';   /* [S80b] 自己＝黑色大圖釘＋白字「你」，背景再亂也一眼找到 */
     gEl.innerHTML = g;
     tx.textContent = mTxt ? mTxt : !z ? '選好種子再開地圖，會標出可以種的地方' : z.any ? '這個聲音種哪裡都行' : z.inr ? '你就在可以種的地方，按「種下」' : '沿著圖標走，到了就能種';
   }
