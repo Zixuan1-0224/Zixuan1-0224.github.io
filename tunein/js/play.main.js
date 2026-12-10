@@ -737,18 +737,18 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $('#frMy').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); });
   }
   const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };   /* [S152] iOS Safari 不支援震動，所以橫幅／動畫／聲音是主提示，震動只是 Android 的加分 */
-  const GR = { el: null, pid: null, t1: 0, t2: 0 };
-  function grHide(key) { if (!GR.el || (key && GR.pid !== key)) return; clearTimeout(GR.t1); clearTimeout(GR.t2); const e = GR.el; GR.el = null; GR.pid = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 280); }
+  const GR = { el: null, pid: null, t1: 0, t2: 0, exp: null };
+  function grHide(key) { if (!GR.el || (key && GR.pid !== key)) return; clearTimeout(GR.t1); clearTimeout(GR.t2); const e = GR.el; GR.el = null; GR.pid = null; GR.exp = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 280); }
   function bnShow(key, o) {   /* [S153] 頂部橫幅（不擋操作）：打招呼、交換邀請共用。o = { col, title, sub, btn, tap, ms, mel } */
-    if (GR.pid === key) return; grHide();
+    if (GR.pid === key) return; { const f0 = GR.exp; grHide(); if (f0) f0(); }   /* 被別的橫幅換掉＝當作沒理會，執行上一個的 exp */
     const e = document.createElement('div');
     e.className = 'grbn'; e.setAttribute('role', 'alert'); e.style.setProperty('--gc', 'var(--av-' + (o.col || 'default') + ', var(--lilac))');
     e.innerHTML = '<i class="grbn-av" aria-hidden="true"><b>♪</b></i><span class="grbn-t"><b>' + o.title + '</b><small>' + o.sub + '</small></span><span class="grbn-b">' + o.btn + '</span>';
-    document.body.appendChild(e); GR.el = e; GR.pid = key;
+    document.body.appendChild(e); GR.el = e; GR.pid = key; GR.exp = o.exp || null;
     e.addEventListener('click', () => { grHide(); try { sfx.tap(); } catch (x) {} o.tap(); });
     try { ensureAudio(); if (o.mel) playMel(o.mel); else sfx.got(); } catch (x) {} vib([40, 60, 40, 60, 120]);
     GR.t1 = setTimeout(() => { if (GR.el === e) { vib([30, 50, 30]); e.classList.add('again'); setTimeout(() => e.classList.remove('again'), 900); } }, 9000);
-    GR.t2 = setTimeout(() => grHide(key), o.ms || 30000);
+    GR.t2 = setTimeout(() => { const f1 = GR.el === e ? GR.exp : null; grHide(key); if (f1) f1(); }, o.ms || 30000);
   }
   function grShow(q) { const f = FR[frIdx(q.pid)]; bnShow(q.pid, { col: f.col, title: pName(q) + '在打招呼！', sub: '點一下，聽聽他的聲音', btn: '回應', tap: () => greetPid(q.pid), mel: melPid(q.pid) }); }
   const EVT = { mtn: '你的聲音讓山唱歌了！', fish: '你的聲音讓魚跳起來了！', chick: '你的聲音把小雞叫來了！', mush: '你的聲音讓蘑菇跳過來了！' };
@@ -850,7 +850,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         $('#xsYes').addEventListener('click', async () => { const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(o => b[o.id]).length) { toast('你還沒有聲音，先去找一個吧。', 'warn'); netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); return; } await netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: true }); NET.lastPoll = 0; });
         $('#xsNo').addEventListener('click', () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); });
       };
-      bnShow('xs' + px.id, { col: FR[frIdx(other)].col, title: nm + '想和你交換聲音！', sub: '點一下，選一個聲音交換', btn: '查看', tap: showInv, ms: 45000 });
+      bnShow('xs' + px.id, { col: FR[frIdx(other)].col, title: nm + '想和你交換聲音！', sub: '點一下，選一個聲音交換', btn: '查看', tap: showInv, ms: 45000, exp: () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); toast('先略過交換邀請了。', 'info', 2400); } });   /* 沒點橫幅＝當作「下次」，免得對方一直等 */
       return;
     }
     if (px.st === 'pick' && XS.view !== 'pick' && XS.sid !== '' + 'zz' && XS.view !== 'count' && XS.view !== 'rev') { XS.sid = px.id; XS.pid = other; xsPickView(px, nm); }
