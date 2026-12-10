@@ -972,7 +972,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $('#btnBack').hidden = name !== 'cards'; $('#brand').hidden = name === 'cards'; $('#ttl').hidden = name !== 'cards'; $('#btnCards').hidden = true;
     $('#dockbar').hidden = !chrome; $('#res').hidden = true; $('#main').scrollTop = 0;
     $('#s-explore').setAttribute('data-view', S.view);
-    if (name === 'join') { $('#btnJoin').textContent = S.round > 1 ? '再玩一次' : '開始'; $('#btnSkip').hidden = true; joinPage(S.introDone || tutSeen() ? 2 : 1); $('#btnPrev').hidden = !!S.round; }
+    if (name === 'join') { $('#btnJoin').textContent = S.round > 1 ? '再玩一次' : '開始'; $('#btnSkip').hidden = true; joinPage(S.introDone || tutSeen() ? 2 : 1); $('#btnPrev').hidden = !!S.round; try { coolUi(); } catch (e) {} }
     if (name === 'cards') renderCards();
     if (name === 'explore') { renderMap(); netUi(); }
     try { const fr3 = $('#uFrame'); if (fr3 && fr3.contentWindow) fr3.contentWindow.postMessage({ tunein: 'pause', on: name === 'settle' || name === 'leave' || name === 'join' }, '*'); } catch (x) {}   /* [S3] 不在探索畫面時，小鎮 3D 暫停 */
@@ -1368,7 +1368,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openLeaveAsk() {
     if (!S.started || S.ended) return; const n = SPLV().filter(x => bookGet()[x.id]).length;
     openSheet('<div class="sh-h"><span></span><div><h2>要先離開嗎？</h2></div>' + CLOSE + '</div><div class="xs"><p class="xs-t">' + (n ? '你找到 ' + n + ' 個聲音，會留在圖鑑裡。' : '你還沒找到聲音，小鎮還在等你。') + '</p><button class="btn btn-ink btn-block" type="button" id="lvStay" data-close>繼續玩</button><button class="btn btn-soft btn-block" type="button" id="lvGo">離開</button></div>');
-    const go = $('#lvGo'); if (go) go.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (e) {} closeSheet(); openSettle(true); }); const st = $('#lvStay'); if (st) try { st.focus(); } catch (e) {}
+    const go = $('#lvGo'); if (go) go.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (e) {} closeSheet(); coolSet(); openSettle(true); }); const st = $('#lvStay'); if (st) try { st.focus(); } catch (e) {}
   }
   function SPLV() { return ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'); }
   if (DBG) window.__tiSettle = lv => { S.ended = false; openSettle(!!lv); };   /* [S145] 網址加 ?dbg=1，主控台輸入 __tiSettle() 就能直接看結果頁（預覽用） */
@@ -1482,7 +1482,19 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     for (let i = 0; i < 150 && full(s); i++) { await new Promise(r => setTimeout(r, 2000)); s = await get(); }   // 最多等 5 分鐘
     el.hidden = true;
   }
+  /* [S148] 主動離開後的短暫冷卻（展覽現場避免反覆進出佔位）：本機記時間，開始／跳過鈕變淡，上方小提示倒數；時間到自動解除 */
+  const COOL_SEC = 45;
+  function coolLeft() { try { return Math.max(0, Math.ceil((+localStorage.getItem('tunein.cool') - Date.now()) / 1000)); } catch (e) { return 0; } }
+  function coolSet() { try { localStorage.setItem('tunein.cool', String(Date.now() + COOL_SEC * 1000)); } catch (e) {} }
+  function coolUi() {
+    clearTimeout(coolUi.tm); const left = coolLeft(), sec = $('#s-join'); if (!sec) return; let n = $('#coolNote');
+    if (!n) { n = document.createElement('p'); n.id = 'coolNote'; n.className = 'cool-note'; n.setAttribute('role', 'status'); n.hidden = true; sec.insertBefore(n, sec.firstChild); }
+    ['btnJoin', 'btnSkip'].forEach(id => { const b = document.getElementById(id); if (b) { b.classList.toggle('cool', left > 0); if (left > 0) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); } });
+    if (left <= 0) { n.hidden = true; return; }
+    n.hidden = false; n.textContent = '休息一下，再 ' + left + ' 秒就能進小鎮'; coolUi.tm = setTimeout(coolUi, 1000);
+  }
   function startRound() {
+    if (coolLeft() > 0) { toast('休息一下，再 ' + coolLeft() + ' 秒就能進小鎮', 'warn', 2400); coolUi(); return; }
     if (NET.on && !S.gateOK) { gateJoin().then(() => { S.gateOK = true; try { startRound(); } finally { S.gateOK = false; } }); return; }
     NET.restored = false; ensureAudio(); A.init(); const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.started = true; S.roundEnd = Date.now() + ROUND_MS; S.view = 'map'; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); emInit(); newRoundReset(); netJoin(); syncRound();
     if (!$('#quiet')) $('#guide').insertAdjacentHTML('afterend', '<div class="card" id="quiet" hidden>小葵 Ping 正在收聲音，輕一點。</div>');
