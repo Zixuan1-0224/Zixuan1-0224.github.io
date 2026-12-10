@@ -746,7 +746,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     });
   }
   function openFriend() { toast('連上後，走近玩家交換聲音'); }
-  function openSoundSwap(pid) {
+  function openSoundSwapDirect(pid) {   /* 舊的單向直接送（儀式沒人回應時的備案） */
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(x => b[x.id]), nm = pName(q);
     const head = '<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">選一個送他</p></div>' + CLOSE + '</div>';
@@ -759,9 +759,80 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       else { $$('#sheetBody [data-sw]').forEach(x => { x.disabled = false; }); bt.textContent = '♪ ' + (sp ? sp.name : ''); toast(j && j.far ? '靠近一點再送。' : '送不出去，再試一次。', 'warn'); }
     }));
   }
+
+  /* ═════════ [S140] 聲音交換儀式：邀請 → 同意 → 各挑一個聲音泡泡 → 準備好 → 一起倒數 3·2·1 → 同時交換 → 收下。
+     流程由伺服器 xs 場次驅動（/xinvite /xaccept /xready /xcancel），兩支手機輪詢同一份狀態；倒數用伺服器的 goAt，兩邊同時揭曉。對方 8 秒沒回應 → 提供「直接送」備案。 ═════════ */
+  const XS = { sid: '', view: '', pid: '', tm: 0, cd: 0, shown: {}, inviteAt: 0 };
+  const XCOL = ['#FDDB88', '#66CCCC', '#C0C7FB', '#F0B5B5', '#8DB2C6', '#FFDBDB'];
+  const xBub = (i, t, cls) => '<span class="xs-bub' + (cls ? ' ' + cls : '') + '" style="--c:' + XCOL[i % XCOL.length] + '">' + t + '</span>';
+  function xsReset() { clearTimeout(XS.tm); clearInterval(XS.cd); XS.sid = ''; XS.view = ''; XS.pid = ''; XS.sel = ''; }
+  async function openSoundSwap(pid) {
+    const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
+    const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(x => b[x.id]).length) { openSoundSwapDirect(pid); return; }
+    const j = await netPost('/xinvite', { pid: NET.pid, to: pid });
+    if (!j || !j.ok) { toast(j && j.far ? '靠近一點再交換。' : j && j.busy ? '對方正在忙，等一下。' : '連不上，再試一次。', 'warn'); return; }
+    xsReset(); XS.sid = j.sid; XS.pid = pid; XS.view = 'wait'; NET.lastPoll = 0;
+    const nm = pName(q);
+    openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">已經邀請了</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row">' + xBub(0, '♪', 'pulse') + '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + xBub(1, '?', 'q') + '</div><p class="xs-t">等' + nm + '回應…</p><button class="btn btn-soft btn-block" type="button" id="xsCancel">先不要</button><button class="btn btn-ink btn-block" type="button" id="xsDirect" hidden>他沒回應，直接送一個聲音</button></div>');
+    $('#xsCancel').addEventListener('click', () => { netPost('/xcancel', { pid: NET.pid, sid: XS.sid }); xsReset(); closeSheet(); });
+    $('#xsDirect').addEventListener('click', () => { netPost('/xcancel', { pid: NET.pid, sid: XS.sid }); xsReset(); openSoundSwapDirect(pid); });
+    XS.tm = setTimeout(() => { const d = $('#xsDirect'); if (d && XS.view === 'wait') d.hidden = false; }, 8000);
+  }
+  function xsPickView(x, nm) {
+    const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(o => b[o.id]);
+    XS.view = 'pick'; XS.sel = '';
+    openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">各挑一個，一起交換</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-grid" role="group" aria-label="選一個聲音">' + mine.map((o, i) => '<button type="button" class="xs-pick" data-xp="' + o.id + '" aria-pressed="false">' + xBub(i, '♪') + '<span>' + o.name + '</span></button>').join('') + '</div><p class="xs-t" id="xsSt">點一下聽聽看，再選一個</p><button class="btn btn-ink btn-block" type="button" id="xsReady" disabled>準備好了</button></div>');
+    $$('#sheetBody [data-xp]').forEach(bt => bt.addEventListener('click', () => {
+      if (XS.locked) return; const id = bt.getAttribute('data-xp'), sp = L.find(o => o.id === id); XS.sel = id;
+      $$('#sheetBody [data-xp]').forEach(o => o.setAttribute('aria-pressed', o === bt ? 'true' : 'false')); try { ensureAudio(); sfx.tap(); if (sp) cuePlay(sp.k); } catch (e) {}
+      const r = $('#xsReady'); if (r) r.disabled = false;
+    }));
+    $('#xsReady').addEventListener('click', async () => {
+      if (!XS.sel || XS.locked) return; XS.locked = 1; $('#xsReady').disabled = true; $('#xsReady').textContent = '等' + nm + '…'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = true; });
+      const j = await netPost('/xready', { pid: NET.pid, sid: XS.sid, id: XS.sel }); NET.lastPoll = 0; if (!j || !j.ok) { XS.locked = 0; $('#xsReady').disabled = false; $('#xsReady').textContent = '準備好了'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = false; }); toast('連不上，再試一次。', 'warn'); }
+    });
+  }
+  function xsCount(x, nm, off) {
+    XS.view = 'count'; const L = ((CODEX.cfg && CODEX.cfg.spots) || []), amA = x.a === NET.pid, myId = amA ? x.ia : x.ib, thId = amA ? x.ib : x.ia, mySp = L.find(o => o.id === myId), thSp = L.find(o => o.id === thId), goLocal = x.goAt - off;
+    const mi = Math.max(0, L.indexOf(mySp)), ti = Math.max(1, L.indexOf(thSp));
+    openSheet('<div class="sh-h"><span></span><div><h2>一起交換</h2><p class="cap">跟' + nm + '</p></div></div><div class="xs"><div class="xs-row" id="xsRow">' + xBub(mi, '♪', 'mine') + '<b class="xs-n" id="xsN" aria-live="polite">3</b>' + xBub(ti, '?', 'q theirs') + '</div><p class="xs-t">你送出「' + (mySp ? mySp.name : '') + '」</p></div>');
+    let last = -1; clearInterval(XS.cd);
+    XS.cd = setInterval(() => {
+      const ms = goLocal - Date.now(), n = Math.max(0, Math.ceil(ms / 1000)), el = $('#xsN'); if (!el) { clearInterval(XS.cd); return; }
+      if (n !== last && n > 0) { last = n; el.textContent = String(n); el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); try { ensureAudio(); tone(NF[Math.min(2, 3 - Math.min(3, n))], 'triangle', .1, .22); navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
+      if (ms <= 0) { clearInterval(XS.cd); xsReveal(x, nm, mySp, thSp); }
+    }, 60);
+  }
+  function xsReveal(x, nm, mySp, thSp) {
+    XS.view = 'rev'; const row = $('#xsRow'); if (row) row.classList.add('swap'); try { ensureAudio(); sfx.got(); navigator.vibrate && navigator.vibrate([30, 40, 30]); burst(innerWidth / 2, innerHeight * .45, 34, 140); } catch (e) {}
+    setTimeout(() => {
+      const own = thSp ? !!bookGet()[thSp.id] : true; if (thSp && !own) giftAdd(thSp.id, nm); try { if (thSp) cuePlay(thSp.k); } catch (e) {} S.marks = (S.marks || 0) + 1; try { renderMap(); } catch (e) {}
+      const L = ((CODEX.cfg && CODEX.cfg.spots) || []);
+      openSheet('<div class="sh-h"><span></span><div><h2>交換成功！</h2><p class="cap">你和' + nm + '</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div><div class="bub small">' + nm + '送你「' + (thSp ? thSp.name : '') + '」' + (own ? '，你收過了，謝謝！' : '。' + (thSp && thSp.clue ? thSp.clue : '')) + '</div><p class="murmur">' + (own ? '' : '找到它，才算收進圖鑑　') + '交流記號 +1</p><button class="btn btn-ink btn-block" type="button" data-close>' + (own ? '好' : '我去找') + '</button></div>');
+      XS.shown[x.id] = 'done'; setTimeout(xsReset, 400);
+    }, 1100);
+  }
+  function xsSync(list, srvNow) {
+    if (!Array.isArray(list) || !NET.pid) return; const off = srvNow ? srvNow - Date.now() : 0;
+    const x = list.find(o => o.a === NET.pid || o.b === NET.pid && o.st !== 'cancel'), amA = x && x.a === NET.pid;
+    const mine = list.filter(o => (o.a === NET.pid || o.b === NET.pid)).sort((p, q) => (q.id > p.id ? 1 : -1))[0];
+    if (!mine) { if (XS.sid && XS.view && XS.view !== 'rev' && XS.view !== 'done') { toast('這次交換結束了。', 'info', 2400); try { closeSheet(); } catch (e) {} xsReset(); } return; }
+    const px = mine, other = px.a === NET.pid ? px.b : px.a, oq = (NET.list || []).find(o => o.pid === other), nm = oq ? pName(oq) : (px.a === NET.pid ? px.bn : px.an) || '朋友';
+    if (px.st === 'cancel') { if (XS.sid === px.id && XS.view && XS.view !== 'rev') { toast(nm + '這次先不換。', 'info', 2600); try { closeSheet(); } catch (e) {} xsReset(); } else if (XS.shown[px.id] !== 'cancel' && px.b === NET.pid && XS.view === 'invite') { try { closeSheet(); } catch (e) {} xsReset(); } XS.shown[px.id] = 'cancel'; return; }
+    if (px.st === 'invite' && px.b === NET.pid) {
+      if (XS.shown[px.id]) return; XS.shown[px.id] = 'invite'; xsReset(); XS.sid = px.id; XS.view = 'invite'; XS.pid = other; try { ensureAudio(); sfx.got(); navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {}
+      openSheet('<div class="sh-h"><span></span><div><h2>' + nm + '想跟你交換聲音</h2><p class="cap">一人給一個，一起交換</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row">' + xBub(0, '♪', 'pulse') + '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + xBub(1, '♪', 'pulse') + '</div><button class="btn btn-ink btn-block" type="button" id="xsYes">好啊</button><button class="btn btn-soft btn-block" type="button" id="xsNo">下次</button></div>');
+      $('#xsYes').addEventListener('click', async () => { const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(o => b[o.id]).length) { toast('你還沒有聲音，先去找一個。', 'warn'); netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); return; } await netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: true }); NET.lastPoll = 0; });
+      $('#xsNo').addEventListener('click', () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); });
+      return;
+    }
+    if (px.st === 'pick' && XS.view !== 'pick' && XS.sid !== '' + 'zz' && XS.view !== 'count' && XS.view !== 'rev') { XS.sid = px.id; XS.pid = other; xsPickView(px, nm); }
+    if (px.st === 'pick') { const st = $('#xsSt'), they = px.a === NET.pid ? px.rb : px.ra; if (st && XS.view === 'pick') st.textContent = XS.locked ? (they ? nm + '也準備好了！' : '等' + nm + '挑好…') : (they ? nm + '已經挑好了' : '點一下聽聽看，再選一個'); }
+    if (px.st === 'go' && XS.view !== 'count' && XS.view !== 'rev' && XS.shown[px.id] !== 'done') { XS.sid = px.id; XS.locked = 0; xsCount(px, nm, off); }
+  }
   function swapSync(list) {
     if (!Array.isArray(list)) return; const first = NET.swapSeen == null; let top = NET.swapSeen || 0; NET.swapDone = NET.swapDone || {};
-    list.forEach(w => { if (w.sid > top) top = w.sid; if (!first && w.to === NET.pid && !NET.swapDone[w.sid]) { NET.swapDone[w.sid] = 1; swapGot(w); } });
+    list.forEach(w => { if (w.sid > top) top = w.sid; if (!first && w.to === NET.pid && !w.rit && !NET.swapDone[w.sid]) { NET.swapDone[w.sid] = 1; swapGot(w); } });
     NET.swapSeen = top;
   }
   function swapGot(w) {   /* 收到朋友送的聲音：只響一次，彈出卡片告訴你是誰送的、聽起來怎樣、要往哪找 */
@@ -1582,7 +1653,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         s2.notices.forEach(n => { if (n.id > top) { top = n.id; if (!first && n.pid !== NET.pid && n.kind === 'accept') { toast((n.name || HUE[n.col] || '另一位玩家') + '　接受任務成功：' + (QN[n.quest] || ''), 'ok', Math.max(2500, 5000 - Math.max(0, (s2.now || n.t) - n.t))); } } });   /* 用伺服器時間算還剩多久：每支手機的提示一起消失 */
         NET.noteId = top;
       }
-      try { swapSync(s2.swaps); } catch (e) {}
+      try { swapSync(s2.swaps); } catch (e) {} try { xsSync(s2.xs, s2.now); } catch (e) {}
       NET.blipOn = !!s2.blip; try { const bv = (s2.blip && s2.blip.vis) || ''; if (bv !== NET.blipVis) { NET.blipVis = bv; if (BCH.on && bv !== NET.pid) bchatClose(); if (bv && bv === NET.pid) { toast('Blip 來了，點牠說話', 'ok', 3200); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} } } } catch (e) {}   /* [S53] Blip 走向你時：一句短話＋震動 */
       try { if (s2.players) { const mm0 = s2.players.find(q => q.pid === NET.pid); if (mm0) netSocial(mm0, s2.players.filter(q => q.pid !== NET.pid)); } } catch (e) {}
       try { const cm = s2.players && s2.players.find(q => q.pid === NET.pid); if (cm && cm.cue) { if (NET.cueId == null) NET.cueId = cm.cue.id; else if (cm.cue.id !== NET.cueId) { NET.cueId = cm.cue.id; const cf = { lock: 'note', got: 'got', oops: 'oops' }[cm.cue.kind]; if (cf && sfx[cf]) { ensureAudio(); sfx[cf](); } } } } catch (e) {}   /* Unity 鎖定／確認結果：手機播提示音 */
