@@ -2873,3 +2873,15 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{display:flex;align-items:center;ga
 @keyframes xsDot{50%{transform:translateY(-5px);opacity:.4}}
 @keyframes xsTick{0%{transform:scale(1.6);opacity:.2}100%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.xs-bub.pulse,.xs-dots i,.xs-n.tick,.xs-row.done .xs-bub{animation:none}.xs-bub{transition:none}}
+
+/* [S141] 附近玩家小卡改單行精簡（原本兩行 110px 高，一直擋住畫面）；開面板時不顯示；說明文字置中 */
+.nbcard{flex-direction:row;align-items:center;gap:8px;padding:5px 6px 5px 14px;border-radius:999px}
+.nbn{max-width:5.5em;font-size:15px}
+.nbr .uqb{min-width:0;min-height:44px;padding:0 14px;border-radius:999px}
+body:has(#sheet:not([hidden])) #uq{display:none !important}
+.murmur{text-align:center;margin:0 0 12px}
+
+/* [S142] 面板標題置中；對話字級固定；所有說明文字整句平衡斷行、句尾不留孤字 */
+#sheetBody .sh-h > div{text-align:center;min-width:0}
+.dlg-bub .st{font-size:inherit !important}
+#sheetBody p,#sheetBody .bub,#sheetBody .cap,.guide p,.tk-p,.tk-h,.xs-t,.murmur,.toast span,.dlg-ch .dlg-opt{text-wrap:balance;line-break:strict;word-break:normal;overflow-wrap:break-word}

@@ -706,7 +706,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     NET.fdone = NET.fdone || {}; if (NET.fdone[pid]) return; NET.fdone[pid] = 1;
     const q = (NET.list || []).find(x => x.pid === pid) || { pid, col: 'flower' }, k = frIdx(pid), f = FR[k], nm = pName(q);
     if (q.name) f.name = q.name; S.friends[k] = 1; S.marks++; try { frtDone(); } catch (e) {} sfx.got(); try { renderMap(); burst(innerWidth / 2, innerHeight * .4, 26, 120); } catch (e) {}
-    openSheet('<div class="sh-h l-' + f.col + '"><span class="ico">' + icon('door') + '</span><div><h2>' + nm + '</h2><p class="cap">新朋友</p></div>' + CLOSE + '</div><div class="bub small l-' + f.col + '">嗨！我們的聲音連在一起了。</div><p class="murmur">你和' + nm + '成為朋友了！　交流記號 +1</p><button class="btn btn-ink btn-block" type="button" id="frSw3">♪ 交換聲音</button>');
+    openSheet('<div class="sh-h l-' + f.col + '"><span class="ico">' + icon('door') + '</span><div><h2>' + nm + '</h2><p class="cap">新朋友</p></div>' + CLOSE + '</div><div class="bub small l-' + f.col + '">嗨！很高興認識你。</div><p class="murmur">你和' + nm + '成為朋友了！　交流記號 +1</p><button class="btn btn-ink btn-block" type="button" id="frSw3">♪ 交換聲音</button>');
     $('#frSw3').addEventListener('click', () => openSoundSwap(pid));
   }
   function frHead(q) { const f = FR[frIdx(q.pid)]; return '<div class="sh-h l-' + f.col + '"><span class="ico">' + icon('door') + '</span><div><h2>' + pName(q) + '</h2><p class="cap">旁邊的訪客</p></div>' + CLOSE + '</div>'; }
@@ -2395,7 +2395,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     }
   }
   function fitDlg(b) {   /* [S125] 對話字級自動縮：每個整句在 16px 以上能放進一行就縮到剛好放得下，不然維持原字級 */
-    b.style.fontSize = ''; const base = parseFloat(getComputedStyle(b).fontSize) || 17, sts = b.querySelectorAll('.st'); if (!sts.length) return;
+    b.style.fontSize = ''; return;   /* [S142] 她要求：對話字級一律相同，不再依句長縮小；長句靠平衡斷行 */
+    const base = parseFloat(getComputedStyle(b).fontSize) || 17, sts = b.querySelectorAll('.st'); if (!sts.length) return;
     const one = () => { const lh = parseFloat(getComputedStyle(b).lineHeight) || (parseFloat(getComputedStyle(b).fontSize) || base) * 1.6; return Array.prototype.every.call(sts, st => st.offsetHeight <= lh * 1.35); };   /* [S126] 每句獨立一行（block）→ 用高度判斷是否單行 */
     if (one()) return; for (let f = base - .5; f >= 16; f -= .5) { b.style.fontSize = f + 'px'; if (one()) return; } b.style.fontSize = '';
   }
@@ -2454,10 +2455,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   });
   let TKP = null;
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'npcPos') return; TKP = { x: d.x, y: d.y, w: d.w || 1, h: d.h || 1, ok: !!d.ok, t: Date.now() }; try { placeTalk(); } catch (x) {} });   /* [S15] 居民位置（小鎮每 0.1 秒回報一次），說話鈕跟著居民走 */
+  /* [S141] 直拿時「附近玩家小卡」：固定在小鎮畫面底部中央；說話鈕（Blip／居民）出現時就疊在它正上方，不再互相蓋住 */
+  function placeUq(r) {
+    const q = $('#uq'); if (!q || q.hidden) return; const tb = $('#t3talk'), tv = tb && !tb.hidden && tb.style.visibility !== 'hidden' && tb.offsetWidth > 0;
+    const edge = (tv ? tb.getBoundingClientRect().top : Math.min(r.bottom, ($('#dpad') && !$('#dpad').hidden ? $('#dpad').getBoundingClientRect().top : r.bottom))) - 10;
+    q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = Math.round(edge - (q.offsetHeight || 52) / 2) + 'px';
+  }
   function placeTalk() { const b = $('#t3talk'), f = $('#uFrame'); if (!b || !f || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return;
     if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) {   /* [S21] 直拿：對話鈕固定在小鎮畫面底部中央（拇指好按、不蓋居民、不隨居民位置跳動＝不閃） */
       const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null, sb = dq && dq.top > r.top + 100 ? dq.top : r.bottom, fc = $('#flwCard'), fo = !!(fc && !fc.hidden), bh = 64;
-      b.style.left = (r.left + r.width / 2) + 'px'; b.style.bottom = 'auto'; b.style.top = Math.round(sb - bh - 14) + 'px'; b.style.visibility = fo ? 'hidden' : ''; return; }
+      b.style.left = (r.left + r.width / 2) + 'px'; b.style.bottom = 'auto'; b.style.top = Math.round(sb - bh - 14) + 'px'; b.style.visibility = fo ? 'hidden' : ''; placeUq(r); return; }
     if (TKP && TKP.ok && Date.now() - TKP.t < 800 && !b.hidden) { const bw = b.offsetWidth || 180, bh = b.offsetHeight || 48, px = r.left + TKP.x * r.width / TKP.w, py = r.top + TKP.y * r.height / TKP.h - bh - 14; b.style.left = Math.max(r.left + bw / 2 + 10, Math.min(r.right - bw / 2 - 10, px)) + 'px'; const ls = matchMedia('(orientation:landscape) and (max-height:520px)').matches; b.style.top = Math.max(r.top + (ls ? 64 : 130), Math.min(r.bottom - (ls ? 130 : 230), py)) + 'px'; }
     else { b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + 124) + 'px'; } b.style.bottom = 'auto';   /* [S7] 對話卡放畫面上方（HUD 下面），不再擠在方向鍵／走路鍵中間 */ const q = $('#uq'); if (q) { q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = (r.bottom - 142) + 'px'; } }   /* [P94] 說話鈕放方向鍵正上方、不蓋 Ping */   /* 說話鈕固定在方向鍵正上方（原本會被方向鍵蓋住、誤觸） */   /* 說話鈕放在方向鍵上方，不壓到方向鍵 */
   window.addEventListener('resize', placeTalk);
