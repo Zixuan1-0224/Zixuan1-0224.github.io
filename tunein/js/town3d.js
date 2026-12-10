@@ -444,7 +444,7 @@ async function loadModels() {
   const miss = names.filter(k => !M[k]).concat(texs.filter(k => !T[k]));
   if (miss.length) {   /* 重試後還是缺：整頁自動重新載入一次（已存好的檔案會直接用），再不行才用備用造型 */
     let tried = '0'; try { tried = sessionStorage.getItem('tunein.reload') || '0'; } catch (e) {}
-    if (tried === '0') { try { sessionStorage.setItem('tunein.reload', '1'); } catch (e) {} document.getElementById('lt').textContent = '網路不穩，重新載入中…'; setTimeout(() => location.reload(), 600); await new Promise(() => {}); }
+    if (tried === '0') { try { sessionStorage.setItem('tunein.reload', '1'); } catch (e) {} document.getElementById('lt').textContent = '網路不太穩，正在重新連線……'; setTimeout(() => location.reload(), 600); await new Promise(() => {}); }
     else { try { sessionStorage.removeItem('tunein.reload'); } catch (e) {} console.warn('missing', miss); }
   } else { try { sessionStorage.removeItem('tunein.reload'); } catch (e) {} }
 }
@@ -809,6 +809,19 @@ function fishSnd(px, pz, k) {
   if (typeof me === 'undefined' || !me) return; const d = Math.hypot(px - me.x, pz - me.z), g = Math.max(0, 1 - d / 32); if (g < .05) return;
   FISH.nt = ((FISH.nt || 0) + 1 + (Math.random() * 2 | 0)) % 5; post({ tunein: 'snd', ev: 'splash', n: FISH.nt, g: +(g * g * (k || 1)).toFixed(2) });
 }
+/* [S153] 魚跳不穿橋：跳的那段河面（含前後各 1.5 m）如果碰到橋板／坡／碼頭的範圍，就不跳（橋面高度比水面高，魚會從橋板中間穿出來） */
+function fishJumpBlocked(f, ii0, dir) {
+  const R = WATER.river, n = R.length; if (!WATER.hz || !WATER.hz.length || !R || n < 3) return false;
+  const i = ii0 == null ? f.i : ii0, d = dir == null ? f.dir : dir, sg = Math.max(0, Math.min(n - 2, Math.floor(i))), sl = Math.hypot(R[sg + 1][0] - R[sg][0], R[sg + 1][1] - R[sg][1]) || 4;
+  for (let k = 0; k <= 12; k++) {
+    const ii = Math.max(0, Math.min(n - 1.001, i + d * ((k / 12) * (FSH.JD + 3) - 1.5) / sl)), a = Math.floor(ii), u = ii - a, A = R[a], B = R[a + 1];
+    let tx = B[0] - A[0], tz = B[1] - A[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
+    for (const wv of [-.3, 0, .3]) { const w = (f.off || 0) + wv, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
+      for (const b of WATER.hz) { const dx = px - b.x, dz = pz - b.z, sn = Math.sin(b.ry), c = Math.cos(b.ry), lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) <= b.hx + 1.3 && Math.abs(lz) <= b.hz + 1.3) return true; } }
+  }
+  return false;
+}
 function cueFireAt(x, z, maxD) {
   const f = FISH.list.find(q => q.cue); if (!f || f.cuing || !WATER.on) return false; const R = WATER.river; let bd = 1e9, bi = 0, bu = 0, bl = 4, tx = 0, tz = 1, cx0 = 0, cz0 = 0;
   for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz);
@@ -816,6 +829,7 @@ function cueFireAt(x, z, maxD) {
   if (bd > (maxD || 28)) return false;
   const hw = Math.max(.5, R[bi][2] + (R[bi + 1][2] - R[bi][2]) * bu), L = (x - cx0) * (-tz) + (z - cz0) * tx;   /* 目標點相對河中線的橫向位置，換算成魚的 off（魚橫向 = hw*.5*w） */
   f.off = Math.max(-1.3, Math.min(1.3, L / (hw * .5))); f.i = Math.max(1.5, Math.min(R.length - 2.6, bi + bu - (FSH.JD / 2) / bl)); f.dir = 1; f.yaw = undefined;
+  { const i00 = f.i; let okj = !fishJumpBlocked(f); for (const sh of [-1, 1, -2, 2, -3, 3, -4, 4, -6, 6]) { if (okj) break; const ni = Math.max(1.5, Math.min(R.length - 2.6, i00 + sh * 1.2 / bl)); if (!fishJumpBlocked(f, ni, f.dir)) { f.i = ni; okj = true; } } if (!okj) { f.i = i00; return false; } }   /* [S153] 目標在橋旁：把起跳點挪開，挪不開就不跳 */
   f.jc = 0; f.ex = false; f.en = false; f.rt = -1; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } f.cuing = true; return true;
 }
 function cueFrame(now) {
@@ -877,7 +891,7 @@ function fishFrame(dt, now) {
     const i0 = Math.max(0, Math.min(n - 2, Math.floor(f.i))), u = Math.min(1, f.i - i0), A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     const w = Math.sin(now / 1000 * .6 + f.ph) * .3 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
     let y = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012;
-    if (!jumping && (f.cue || unl('drop', 'frog', 'sea'))) { f.nj -= dt; if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
+    if (!jumping && (f.cue || unl('drop', 'frog', 'sea'))) { f.nj -= dt; if (f.nj <= 0 && fishJumpBlocked(f)) f.nj = .8; else if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
     let air = 0;
     if (f.jc >= 0) {
       if (!f.ex && f.jc >= FSH.EX) { f.ex = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); fishSnd(px, pz, .6); }
@@ -1384,7 +1398,7 @@ function npcPool(name) {
   const mine = SPOT.list.filter(o => o.sp.npc === name && !o.got && !o.lost && spotAct(o));
   const known = mine.filter(o => SPOT.heard[o.sp.id]), unk = mine.filter(o => !SPOT.heard[o.sp.id]);
   known.forEach(o => out.push([(o.sp.clue || '小鎮的某處有聲音') + '（從這裡看，在你' + spotWhere(o) + '）', '']));
-  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length) out.push(['我好像聽說有個聲音……先去聽聽 Blip 說了什麼吧？', '']); }
+  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length) out.push(['我好像聽說附近有個聲音……先去問問 Blip 吧？', '']); }
   else { if (hello) out.push([hello, '']); }
   return out;
 }
@@ -1402,12 +1416,12 @@ function voicePool(kind) {
 /* [S97] Blip 依情境主動開口（不加按鈕）：每種情境各有一組句子輪流說、不重複；兩句之間至少隔 14 秒；點 Blip 本體立刻回一句最符合現在的話 */
 const BCX = { last: 0, i: {}, gotN: -1, mvT: 0, mx: 0, mz: 0, nightSaid: 0, bridgeSaid: 0 };
 const BCX_POOL = {
-  got: ['哇，你收到了！它聽起來好像在笑。', '又一個！你的耳朵越來越靈了。', '把它種下去，小鎮會回你一句喔。'],
-  night: ['晚上的聲音會比較小聲，要靠近一點聽。', '你看，路燈亮起來了。'],
+  got: ['哇，你收到了！它聽起來好像在笑。', '又一個！你的耳朵越來越靈了。', '把它種下去，小鎮也會給你一些回應喔！'],
+  night: ['晚上的聲音比較小，要靠近一點才聽得清楚。', '你看，路燈亮起來了。'],
   bridge: ['橋下面有水聲，你聽到了嗎？', '慢慢走，橋會輕輕響。'],
-  detOn: ['探測器開了，我也豎起耳朵。', '箭頭轉到哪，聲音就在哪一邊。'],
-  idle: ['站著不動也可以聽，閉上眼睛試試。', '要不要開探測器？我陪你。', '小鎮今天好安靜，我們去逛逛吧。'],
-  tap: ['在這！我在聽。', '嘿，戳我幹嘛～要不要一起去找聲音？', '我的耳朵動了一下，附近好像有東西。']
+  detOn: ['探測器打開了，我也豎起耳朵一起聽！', '箭頭指向哪裡，聲音就在那個方向。'],
+  idle: ['不用走動也能聽到聲音，試著停下來、閉上眼睛聽聽看。', '要打開探測器嗎？我陪你一起找。', '今天的小鎮好安靜，我們到處走走，找找聲音吧！'],
+  tap: ['在這！我在聽。', '嘿，怎麼戳我啦～要不要一起去找聲音？', '我的耳朵動了一下，附近好像有東西。']
 };
 function blipPick(key) { const L = BCX_POOL[key]; if (!L) return ''; BCX.i[key] = (BCX.i[key] || 0) + 1; return L[(BCX.i[key] - 1) % L.length]; }
 function blipCtx(now, force) {
@@ -1436,7 +1450,7 @@ function voiceTick() {
   if (me.moving || DET.on || TUT.on || TK.on) VOICE.still = now; else if (now - (VOICE.still || (VOICE.still = now)) > 4000 && now - (VOICE.tQ || 0) > 14000) {
     let nb = null; try { const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x;
       SPOT.list.forEach(o => { if (o.got || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (d < 60 && (!nb || d < nb.d)) nb = { d, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; }); } catch (e) {}
-    if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; VOICE.tQ = now; VOICE.nQ = now; VOICE.npc = { who: '靜靜聽', text: '隱約聽到' + D[k] + '有聲音……打開探測器看看' }; }
+    if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; VOICE.tQ = now; VOICE.nQ = now; VOICE.npc = { who: '靜靜聽', text: '隱約聽到' + D[k] + '好像有聲音……打開探測器找找看吧！' }; }
   }
   if (VOICE.nQ && now - VOICE.nQ > 5000) { VOICE.nQ = 0; if (VOICE.npc && VOICE.npc.who === '靜靜聽') VOICE.npc = null; }
   // 青蛙：站在釣魚碼頭 7 公尺內
@@ -2222,7 +2236,7 @@ let evShotNext = 0;
 /* [S79h] 種花的玩家要「親眼看到事件」：原本有 12 秒冷卻、對話／小鳥演出中就整個放棄、鏡頭固定看花（雞和蘑菇是從遠處跑來，常常根本沒拍到）。
    現在：① 自己種的花一定切（不吃冷卻，會蓋掉上一個事件鏡頭）；對話／小鳥演出中就排隊，最多等 7 秒；② 小雞／蘑菇：鏡頭放在花的另一側（迎面拍牠們衝過來），視線追著牠們；
    ③ 魚：視線追著跳起來的那條魚；④ 山：從小鎮中心那一側拍山的正面。和 Unity 事件鏡頭同一套角度 */
-const EVQ = { req: null };
+const EVQ = { req: null }, EVC = { shot: null, cat: '' };
 function evShot(cat, wx, wz, T) { EVQ.req = { cat, wx, wz, T, exp: performance.now() + 7000 }; evShotTry(); }
 function evShotPick(cx, cz, base, dist, camH, lookV, opt) {
   const mk = (x, z) => ({ p: U(x, camH, z), l: lookV });
@@ -2258,8 +2272,10 @@ function evShotTry() {
   if (cat === 'mtn') po = { offs: [0, .22, -.22, .45, -.45], ks: [1, 1.15, 1.3, .85], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
   shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
+  EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
-setInterval(() => { try { evShotTry(); } catch (e) {} }, 250);
+setInterval(() => { try { evShotTry(); if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'evskip' && EVC.shot) { if (shot === EVC.shot) shot = null; EVC.shot = null; evShotNext = 0; post({ tunein: 'evcam', on: 0 }); } });   /* [S153] 玩家點「回到自己」→ 立刻結束事件鏡頭 */
 function townReact(cat, wx, wz, mine) {
   const R = rxFind(cat, wx, wz), near = me && Math.hypot(wx - me.x, wz - me.z) < 45; if (!mine && !near) return;
   const ok = R.inr.length > 0; let lines;
@@ -2279,11 +2295,11 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (me && !onGrassHere(me.x, me.z)) return { ok: 0, g: 0, text: '這裡不是草地，走到草地上再種' };
   const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
   if (sk === 'bird') return { ok: 1, text: '小鳥會飛來停一下' }; if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
-  if (!cat) return { ok: 1, text: '種哪裡都行，會冒出這個聲音的小特效、加進合奏' };
+  if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會出現聲音特效，也會加入小鎮合奏。' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
-  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
-  return { ok: 0, site: SITE, text: '這裡' + ({ mtn: '離山太遠，山聽不到', fish: '離河太遠，魚聽不到', chick: '離小雞太遠，牠聽不到', mush: '離蘑菇太遠，牠們聽不到' }[cat]) };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
+  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
+  return { ok: 0, site: SITE, text: '這裡' + ({ mtn: '離山太遠了，山聽不到這個聲音。', fish: '離河太遠了，魚聽不到這個聲音。', chick: '離小雞太遠了，牠聽不到這個聲音。', mush: '離蘑菇太遠了，牠們聽不到這個聲音。' }[cat]) };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, g: h.g === 0 ? 0 : 1, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
@@ -2307,14 +2323,14 @@ function guideCompute(sel) {
     const ent = TRK.find(x => x[1] === sel), tr = ent ? ent[0] : (sel === 'bird' ? '鳥' : sel === 'rain' ? '雨' : ''), cat = rxCat(tr);
     if (cat) {
       const R = rxFind(cat, me.x, me.z); if (R.inr.length) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '就是這裡！現在種就有反應' };
-      const n = R.near; if (!n) return { ok: 0, tx: me.x, tz: me.z, d: 0, txt: '小鎮裡暫時找不到' + RX_WHO[cat] + '，先種別的聲音吧', none: 1 };
+      const n = R.near; if (!n) return { ok: 0, tx: me.x, tz: me.z, d: 0, txt: '目前在小鎮裡找不到' + RX_WHO[cat] + '，先種別的聲音吧', none: 1 };
       const rg = (RX_RANGE[cat] || 10) * .55, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
       return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種', lab: cat === 'fish' ? '河邊' : RX_WHO[cat] + '旁', cat };
     }
-    return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音種哪裡都行，種在人多的地方更熱鬧' };
+    return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音可以種在小鎮的任何地方。，種在人多的地方更熱鬧' };
   }
   let nb = null; SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dd = Math.hypot(o.x - me.x, o.z - me.z); if (!nb || dd < nb.d) nb = { d: dd, o }; });
-  if (!nb) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '聲音都收完了，去種花吧', none: 1 };
+  if (!nb) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '聲音都收集好了，去把它們種成花吧！', none: 1 };
   const o = nb.o; return { ok: 0, tx: o.x, tz: o.z, d: nb.d, txt: '往 ' + rxArrow(o.x - me.x, o.z - me.z) + ' 走 ' + Math.max(5, Math.round(nb.d / 5) * 5) + ' 公尺，那邊有聲音', spot: 1, lab: '聲音' };
 }
 function guideCheer(txt) {   /* Blip 跑來回應一下（種花有反應時）：不畫光點、不改提示膠囊，4 秒後離開 */
@@ -2794,7 +2810,7 @@ const SNDN = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞'
 const SPK = { 老闆: '花店老闆', 奶奶: '老鼠奶奶', 青蛙: '釣魚的青蛙' };
 /* ═════════ [S7] 居民對話：名字對照、備用台詞（NPC_FALL）、「每次只說一條線索」的規則（visitLines）═════════ */
 const NPC_WHO = { flower: ['花店老闆', '老闆'], house: ['老鼠奶奶', '奶奶'], frog: ['釣魚的青蛙', '青蛙'] };
-const NPC_FALL = { flower: '歡迎來玩！聽到喜歡的聲音，就把它種成一朵花吧～', house: '嗯？你也聽到了嗎？草和泥土一直在小聲聊天呢。', frog: '噓——我在釣魚。不過今天水面好安靜，剛好可以聽聲音。' };
+const NPC_FALL = { flower: '歡迎來玩！聽到喜歡的聲音，就把它種成花吧～', house: '嗯？你也聽到了嗎？草和泥土一直在小聲聊天呢。', frog: '噓——我正在釣魚呢。不過今天水面很安靜，正好可以好好聽聽聲音。' };
 function talkLines(id) {   /* [P106/S7] 只用新台詞（sound_spots.json 的 _npc_hello），青蛙也能聊 */
   const w = NPC_WHO[id] || NPC_WHO.flower, H = SPOT.cfg && SPOT.cfg._npc_hello && SPOT.cfg._npc_hello[w[0]];
   return [w[1] + '：' + (H || NPC_FALL[id] || NPC_FALL.flower)];
@@ -2806,9 +2822,9 @@ function hintLines(id) {   /* [P98/S7] 這位居民的聲音線索：sound_spots
 }
 /* [S48] 教學前：花店老闆用 3 小段話說世界觀（來自 她確認的方向：安靜的小鎮→聲音散落→收聲音種成花）；不走 splitLines，一段就是一頁 */
 const OWNER_INTRO = [
-  '老闆：歡迎來到聲音小鎮。以前這裡滴滴答答的，花一聽到就醒了。',
-  '老闆：現在太安靜，花都低著頭不肯開。聲音沒有消失，只是散在小鎮各處。',
-  '老闆：你的探測器聽得到它們。收下聲音、種成花，小鎮就會熱鬧起來。'
+  '老闆：歡迎來到聲音小鎮！以前這裡總是滴滴答答的，花一聽到聲音就會醒來。',
+  '老闆：但現在太安靜了，花都低著頭，不肯開花。聲音沒有消失，只是散落在小鎮各處。',
+  '老闆：用你的探測器就能找到它們。把聲音收集起來，再種成花，小鎮就會慢慢熱鬧起來。'
 ];
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0, gt: [] };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
@@ -2821,9 +2837,9 @@ function cutTxt(text, mx) {   /* [S80b] 她要求：對話一定要完整一句�
 }
 function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 22).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
 function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
-  const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家旁邊' : '水邊';
+  const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家附近' : '水邊';
   if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！按「種花」，種在' + near + '吧。';
-  if (!CTX.pl) return nm + '：想找聲音嗎？打開下面的探測器，跟著箭頭走。';
+  if (!CTX.pl) return nm + '：想找聲音嗎？打開下方的探測器，跟著箭頭走吧！';
   return '';
 }
 /* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
@@ -2833,7 +2849,7 @@ function dirLine(id) {
     const w = NPC_WHO[id]; if (!w || !SPOT.list.length || typeof me === 'undefined' || !me) return '';
     let best = null, bd = 1e9; SPOT.list.forEach(s => { if (s.got || !s.g) return; const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; best = s; } });
     if (!best) return '';
-    if (bd < 28) return w[1] + '：聲音就在附近了！打開探測器，慢慢走，仔細聽。';
+    if (bd < 28) return w[1] + '：聲音就在附近！打開探測器，慢慢走、仔細聽。';
     const a = Math.atan2(best.z - me.z, best.x - me.x), D = ['東', '東北', '北', '西北', '西', '西南', '南', '東南'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
     return w[1] + '：我聽到' + D + '邊大約 ' + (Math.round(bd / 10) * 10) + ' 公尺，有聲音在動。';
   } catch (e) { return ''; }
@@ -2849,7 +2865,7 @@ function palOf(id) { return palList().find(x => x.id === id) || null; }
 function palLines(id) {
   const g = CTX.gt || [], k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, s = g[(k - 1) % g.length]; if (!s) return [(id === 'blip' ? 'Blip' : '實驗一號') + '：先去收一個聲音吧。'];
   const nm = s[0], bub = s[1], egg = s[2];
-  if (id === 'blip') return ['Blip：你把「' + nm + '」調清楚了！'].concat(egg ? ['Blip：' + egg] : []).concat(k === 1 && g.length < 3 ? ['Blip：多收幾個，小鎮會更熱鬧喔。'] : []);
+  if (id === 'blip') return ['Blip：你把「' + nm + '」調清楚了！'].concat(egg ? ['Blip：' + egg] : []).concat(k === 1 && g.length < 3 ? ['Blip：多收集幾個聲音，小鎮就會更熱鬧喔！'] : []);
   const EO = ['嗶！你剛剛收的「' + nm + '」，我也有聽到耶！', '欸，是「' + nm + '」！我好喜歡這個聲音。', '「' + nm + '」聽起來好舒服，可以再讓我聽一次嗎？'];   /* [S149] 實驗一號改日常口吻，不說「味道」 */
   return ['實驗一號：' + EO[(k - 1) % EO.length]].concat(bub ? ['實驗一號：' + bub] : []).concat(g.length >= 3 && k % 3 === 0 ? ['實驗一號：你收了好多聲音耶，好厲害！'] : []);
 }
@@ -2874,7 +2890,7 @@ function nmemGreet(id) {   /* 第 2 次起，開場多一句「認得你」；�
   if (n < 1) return ''; const nm = w[1], pl = CTX.pl | 0;
   const pool = [];
   if (n === 1) pool.push(nm + '：欸，又見面了！');
-  if (pl >= 3) pool.push(nm + '：你種了 ' + pl + ' 朵聲音花，小鎮愈來愈有聲音了。');
+  if (pl >= 3) pool.push(nm + '：你已經種下 ' + pl + ' 朵聲音花了，小鎮也變得越來越熱鬧！');
   else if (pl >= 1) pool.push(nm + '：我看到你種的花了，聽起來不錯喔。');
   if (n >= 4) pool.push(nm + '：你常來找我呢，我記得你。');
   if (m.last === 'share') pool.push(nm + '：上次你給我聽的聲音，我還在回味。');
@@ -2893,7 +2909,7 @@ function talkPick(k) {
   if (!TK.on || TK.picked) return; const id = TK.id, w = NPC_WHO[id]; if (!w) return; TK.picked = k;
   const nm = w[1], m = NMEM[id] || (NMEM[id] = { n: 1, pk: {} }); m.last = k; m.pk[k] = (m.pk[k] || 0) + 1; nmemSave();
   let L = [];
-  if (k === 'hint') { const dl = dirLine(id), H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0); L = dl ? [dl] : H.length ? [H[(m.pk.hint - 1) % H.length]] : [nm + '：我想不到新的線索了，去問問別人吧。']; }
+  if (k === 'hint') { const dl = dirLine(id), H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0); L = dl ? [dl] : H.length ? [H[(m.pk.hint - 1) % H.length]] : [nm + '：我暫時想不到新的線索了，去問問其他居民吧！']; }
   else if (k === 'chat') { const cp = npcChat(w[0]); L = cp.length ? [nm + '：' + cp[(m.pk.chat - 1) % cp.length][0]] : [nm + '：今天小鎮好安靜呢。']; }
   else if (k === 'share') { const g = CTX.gt || [], q = g[(m.pk.share - 1) % g.length]; L = q ? [nm + '：哇，是「' + q[0] + '」！' + (q[2] ? '' : '聽起來好特別。')].concat(q[2] ? [nm + '：' + q[2]] : []) : [nm + '：嗯嗯，我在聽。']; try { if (id === 'flower') window.__rowanHappy(); else if (id === 'house') window.__mouseAct && window.__mouseAct('wave'); } catch (e) {} }
   TK.lines = TK.lines.slice(0, TK.i + 1).concat(splitLines(L)); TK.i++; talkShow();
@@ -3077,7 +3093,7 @@ async function boot() {
   const lt = document.getElementById('lt');
   const T0 = performance.now(), prof = new URLSearchParams(location.search).get('prof') === '1', mark = s => { if (prof) console.log('PROF ' + s + ' ' + Math.round(performance.now() - T0)); };
   const pGrass = fetch('grass_points.bin?v=' + (Date.now() / 6e5 | 0)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), pState = api('/state').catch(() => null), pMask = loadMask(), pLayout = loadLayout(), pModels = loadModels();   // 狀態、地圖遮罩、配置、模型 同時開始載入（以前是一個等一個）
-  let L; try { L = await pLayout; } catch (e) { lt.textContent = '小鎮還沒準備好，請重新整理'; return; }
+  let L; try { L = await pLayout; } catch (e) { lt.textContent = '小鎮還沒準備好，請重新整理頁面再試一次。'; return; }
   await pModels; mark('models'); buildGround(await pMask); mark('ground');
   buildWorld(L); buildNpcs(); buildFrog(L); buildSpots(L); { const gb = await pGrass; if (!(gb && buildStaticGrass(gb))) buildGrass(); } buildBirds(); buildRain(); mark('built');
   me = { x: 6.37, z: -18.48, yaw: 0, moving: false, obj: null };
