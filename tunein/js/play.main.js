@@ -132,12 +132,12 @@
   } catch (e) {}
   function nbDlg(s) {   /* [S79] 對話只在逗號／句號後才換行：每個子句綁成一塊，數字加單位不拆開 */
     s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const sn = s.match(/[^。！？!?…]+[。！？!?…]*/g) || [s];   /* [S125] 先分句、再分子句：整句放得下就整句一行，放不下才在逗號處換行 */
-    return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?…]+[，、；：,;。！？!?…]*/g) || [t]).map(x => '<span class="cl">' + phHtml(x) + '</span>').join('') + '</span>').join('');
+    const sn = s.match(/[^。！？!?]+(?:[。！？!?]+[」』）)]*)?/g) || [s];   /* [S125] 先分句、再分子句：整句放得下就整句一行，放不下才在逗號處換行 */
+    return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?]+[，、；：,;。！？!?]*/g) || [t]).map(x => '<span class="cl">' + phHtml(x) + '</span>').join('') + '</span>').join('');
   }
   function cutTxt(text, mx) {   /* [S89] 斷句：只在「。！？」整句結束處換頁，絕不在句子中間（逗號）硬切；一頁 1～2 句，兩句合起來太長就各一頁。長句交給 CSS 平均換行 */
     const GOAL = 30, s = String(text || '').trim(); if (!s) return [''];
-    const sen = s.split(/(?<=[。！？!?…～][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = []; let cur = '';
+    const sen = s.split(/(?<=[。！？!?][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = []; let cur = '';
     sen.forEach(x => { if (cur && (cur + x).length > GOAL) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
     return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
   }
@@ -1676,7 +1676,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=293&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=294&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */

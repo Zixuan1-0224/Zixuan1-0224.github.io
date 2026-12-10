@@ -2807,7 +2807,7 @@ let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0, gt: [] };   /* [S15] 手機頁回報
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0, gt: Array.isArray(d.gt) ? d.gt : [] }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
 function cutTxt(text, mx) {   /* [S80b] 她要求：對話一定要完整一句才換下一句。只在「。！？」整句結束處換頁（連同後面的」』）），逗號絕不切；太短（<6 字）的句子併回前一句，長句交給對話卡自動換行／縮字 */
   const s = String(text || '').trim(); if (!s) return [''];
-  const sen = s.split(/(?<=[。！？!?…～][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = [];
+  const sen = s.split(/(?<=[。！？!?][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = [];
   sen.forEach(x => { if (out.length && out[out.length - 1].length < 6) out[out.length - 1] += x; else out.push(x); });
   return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
 }
