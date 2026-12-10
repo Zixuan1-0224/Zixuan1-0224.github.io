@@ -688,7 +688,7 @@ function placeMountains(list) {
     o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = true; } }); scene.add(o);
     { const an = (M['mountain' + m[0]].animations || []).filter(a => a.duration > .05), cl = an.find(a => /idle/i.test(a.name)) || an[0];   /* [S42] 山有動畫（Idle）：原地循環；山離得遠，距離放寬到 170 公尺 */
       if (cl) { const mx = new THREE.AnimationMixer(o), ac = mx.clipAction(cl); ac.play(); ac.time = Math.random() * cl.duration; ANIMPROPS.push({ mixer: mx, g: o, d2: 170 * 170 });
-        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10] }); mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
+        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10], fx: Math.sin(-m[4] * Math.PI / 180 + Math.PI), fz: -Math.cos(-m[4] * Math.PI / 180 + Math.PI) });   /* [S137] fx,fz＝山臉朝向（Unity 座標），事件鏡頭從臉的正前方拍 */ mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
     colliders.push({ x: m[6], z: m[7], r: m[10] });
   });
 }
@@ -2221,7 +2221,7 @@ function evShot(cat, wx, wz, T) { EVQ.req = { cat, wx, wz, T, exp: performance.n
 function evShotPick(cx, cz, base, dist, camH, lookV) {
   const mk = (x, z) => ({ p: U(x, camH, z), l: lookV });
   let first = null;
-  for (const k of [1, .9, .8]) for (const off of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
+  for (const k of [1, .9, .8]) for (const off of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
     const x = cx + Math.sin(base + off) * dist * k, z = cz + Math.cos(base + off) * dist * k; if (!first) first = mk(x, z);
     if (spotFree(x, z) && !rayBlocked(x, z, cx, cz)) return mk(x, z);
   }
@@ -2245,7 +2245,8 @@ function evShotTry() {
     lf = () => { const f = FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
-    dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮：從小鎮中心那一側拍 */
+    dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮（沒有朝向資料時的備案） */
+    { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
   }
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz)); if (!pk) return;
   shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
