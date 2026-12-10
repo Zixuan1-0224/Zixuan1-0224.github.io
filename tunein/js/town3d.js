@@ -378,6 +378,9 @@ function buildGround(mask) {
       const m = md[(((1 - v) * res | 0) * res + (u * res | 0)) * 4], k = (py * w + px) * 4; d[k] = d[k + 1] = d[k + 2] = m;
     }
     g.putImageData(im, x0, y0);
+    /* [S150] 河東岸那條路兩端原本停在草地中間（z≈117／-57）：往南北延伸出小鎮，尾端淡出，不再憑空斷掉（之後 Unity 重出路網若已延伸，這段重疊無害） */
+    { const lw = 3.6 / GR * W / 2, xr = X(146.6), fade = (zA, zB, zF0, zF1) => { const gr = g.createLinearGradient(0, Z(zA), 0, Z(zB)); gr.addColorStop(0, '#fff'); gr.addColorStop(Math.max(0, Math.min(1, (zF0 - zA) / (zB - zA))), '#fff'); gr.addColorStop(1, '#000'); g.strokeStyle = gr; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(xr, Z(zA)); g.lineTo(xr, Z(zB)); g.stroke(); };
+      fade(115, 215, 175, 215); fade(-55, -215, -175, -215); }
   } else {   // 沒有 Unity 的路網：用幾條彎彎的小路連起 出生點、花店、奶奶、起司屋
     g.filter = 'blur(5px)';
     const curve = (pts, wd) => { g.strokeStyle = '#fff'; g.lineWidth = wd / GR * W / 2; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const P = pts.map(q => [X(q[0]), Z(q[1])]);
@@ -896,9 +899,12 @@ function fishFrame(dt, now) {
 function waterBlocked(x, z) { return WATER.on && waterDist(x, z) < .3 && !onBridge(x, z); }
 function buildWater(W) {
   if (!W || !W.river || W.river.length < 2) return; WATER.on = true; WATER.river = W.river; WATER.ponds = W.ponds || [];
+  /* [S150] 河不能在草地中間突然斷掉：資料只到 ±200 公尺、地面卻到 330 公尺。畫面（水面／河岸）沿最後一段方向再往兩端延伸到地面邊緣附近；邏輯用的 WATER.river 不動 */
+  const RV = (() => { const R0 = W.river, n = R0.length, ext = (a, b, sign) => { let dx = a[0] - b[0], dz = a[1] - b[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const out = []; for (let k = 1; k <= 55; k++) out.push([a[0] + dx * 2 * k, a[1] + dz * 2 * k, a[2]]); return out; };
+    const head = ext(R0[0], R0[Math.min(n - 1, 10)]).reverse(), tail = ext(R0[n - 1], R0[Math.max(0, n - 11)]); return head.concat(R0, tail); })();
   // [水面] 一張自訂 Shader：中間深→岸邊淺的漸層、流動的白色細紋、岸邊泡沫線、閃光點（aE：中線 0 → 岸邊 1）
   const mk = (extra, y, mat, k) => {
-    const pos = [], idx = [], ae = [], R = W.river;
+    const pos = [], idx = [], ae = [], R = RV;
     for (let i = 0; i < R.length; i++) {
       const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       const hw = Math.max(.1, R[i][2] * k + extra), nx = -tz, nz = tx;
@@ -938,7 +944,7 @@ function buildWater(W) {
         gl_FragColor=vec4(col*vec3(.92,.92,.9),1.); }` });
   /* [T07c] 凹下去的河床（照 Unity：水面 y=-0.85、岸壁往下）：地面挖洞 → 水面放低 → 兩側鋪岸壁（上緣沙色、下緣青綠） */
   const WY = -.85, hole = [], walls = [];
-  { const R = W.river, Lp = [], Rp = [];
+  { const R = RV, Lp = [], Rp = [];
     for (let i = 0; i < R.length; i++) { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const hw = Math.max(.3, R[i][2]); Lp.push([R[i][0] - tz * hw, R[i][1] + tx * hw]); Rp.push([R[i][0] + tz * hw, R[i][1] - tx * hw]); }
     hole.push(Lp.concat(Rp.slice().reverse())); walls.push(Lp, Rp);
     for (const p of WATER.ponds) { const pts = []; for (let j = 0; j < 64; j++) { const an = j / 64 * Math.PI * 2, r = Math.max(.3, p.r[j]); pts.push([p.x + Math.cos(an) * r, p.z + Math.sin(an) * r]); } hole.push(pts); walls.push(pts.concat([pts[0]])); } }
@@ -950,7 +956,7 @@ function buildWater(W) {
   { const pos = [], col = [], idx = [], top = new THREE.Color('#EBC884'), bot = new THREE.Color('#D9BD83');
     for (const w of walls) { const b0 = pos.length / 3; for (const q of w) { pos.push(q[0], 0, -q[1], q[0], WY - .1, -q[1]); col.push(top.r, top.g, top.b, bot.r, bot.g, bot.b); }
       for (let i = 0; i < w.length - 1; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();   /* [S150] 岸壁原本沒有法線 → 受光材質算出全黑，河邊才會有一條黑帶 */
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }   /* [S80g] 岸壁改受光：下雨／夜晚不再是一條發亮的黃線 */
   mk(0, WY, wmat, 1);
   const wood = new THREE.MeshLambertMaterial({ color: '#C99B6D' }), bg = new THREE.BoxGeometry(1, 1, 1);
