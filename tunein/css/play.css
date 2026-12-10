@@ -2885,3 +2885,7 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 #sheetBody .sh-h > div{text-align:center;min-width:0}
 .dlg-bub .st{font-size:inherit !important}
 #sheetBody p,#sheetBody .bub,#sheetBody .cap,.guide p,.tk-p,.tk-h,.xs-t,.murmur,.toast span,.dlg-ch .dlg-opt{text-wrap:balance;line-break:strict;word-break:normal;overflow-wrap:break-word}
+
+/* [S146] 圖鑑底部「離開小鎮」：低調文字鈕（不誤觸），觸控區 44px */
+.bk-leave{display:flex;justify-content:center;margin-top:10px}
+.bk-leave .btn-text{min-height:44px;padding:0 16px;font-size:16px}

@@ -862,7 +862,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let sel = L.findIndex(x => !b[x.id]); if (sel < 0) sel = 0;
     const tiles = L.map((x, i) => { const on = !!b[x.id], gift = !on && !!gf[x.id], off = !on && !gift && spotIsOff(x.id), ic = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (on || gift ? (BKI[x.k] || BKI.bird) : off ? '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>' : '<path d="M9.5 9a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 1.8M12 17h.01"/>') + '</svg>';
       return '<button type="button" class="bk-t' + (on ? ' on' : '') + (gift ? ' gift' : '') + (off ? ' off' : '') + (i === sel ? ' sel' : '') + '" data-i="' + i + '" style="--c:' + PC[i % 3] + '" aria-label="' + (on ? x.name : '還沒找到') + '"><i>' + ic + '</i><b>' + (on ? x.name.replace(/的/g, '') : gift ? '朋友給的' : off ? '今天沒有' : '？？？') + '</b></button>'; }).join('');
-    openSheet('<div class="sh-h"><span></span><div><h2>聲音圖鑑</h2></div>' + CLOSE + '</div><div class="bk-p"><div class="bk-bar"><i style="width:' + Math.round(n / Math.max(1, L.length) * 100) + '%"></i></div><b>' + n + '／' + L.length + '</b></div><div class="bk-g">' + tiles + '</div><div class="bk-d" id="bkDet" aria-live="polite"></div>');
+    openSheet('<div class="sh-h"><span></span><div><h2>聲音圖鑑</h2></div>' + CLOSE + '</div><div class="bk-p"><div class="bk-bar"><i style="width:' + Math.round(n / Math.max(1, L.length) * 100) + '%"></i></div><b>' + n + '／' + L.length + '</b></div><div class="bk-g">' + tiles + '</div><div class="bk-d" id="bkDet" aria-live="polite"></div>' + (S.started && !S.ended ? '<div class="bk-leave"><button type="button" class="btn-text" id="bkLeave">離開小鎮</button></div>' : ''));
+    { const lb1 = $('#bkLeave'); if (lb1) lb1.addEventListener('click', openLeaveAsk); }
     const dnote = () => { const e = window.__env || {}, a = []; if (e.at != null) a.push(e.at > .66 ? '今天暖，音調高一點' : e.at < .4 ? '今天冷，音調低一點' : ''); if ((e.rn || 0) > .08) a.push('下雨，節奏變密'); else if ((e.wd || 0) > .35) a.push('風大，節奏變快'); if ((e.pm || 0) > .5) a.push('空氣悶，聲音變悶'); return a.filter(Boolean).join('；'); };
     const det = () => { const x = L[sel]; if (!x) return; const on = !!b[x.id]; const gift = !on && !!gf[x.id]; const off = !on && !gift && spotIsOff(x.id); $('#bkDet').innerHTML = '<b>' + (on ? x.name : gift ? gf[x.id] + '給的「' + x.name + '」' : off ? '今天沒有這個聲音' : '還沒找到') + '</b><span>' + (off ? '<em>' + x.name + '</em>' + (x.condText || '') : (x.npc ? '<em>' + x.npc + '</em>' : '') + (on ? x.egg : x.clue)) + '</span>' + (on && dnote() ? '<span><em>今天的資料</em>' + dnote() + '。</span>' : ''); $$('#sheetBody .bk-t').forEach((e, i) => e.classList.toggle('sel', i === sel)); };
     $$('#sheetBody .bk-t').forEach(e => e.addEventListener('click', () => { sel = +e.getAttribute('data-i'); det(); try { sfx.tap(); } catch (x) {} })); det();
@@ -1317,18 +1318,20 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const IC_LAYER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 18v-5M10 18V6M15 18V9M20 18v-4"/></svg>';
   const rsStat = (ic, n, l) => '<span class="rs-s"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></span>';
   /* [S9] 結束過場：時間到時先蓋一層柔和的「這一輪結束了」淡入（0.45 秒）→ 停一下 → 換成結算頁、同時淡出，不再突然跳畫面 */
-  function endVeil(cb) {
+  function endVeil(cb, ttl, sub) {
     let v = document.getElementById('endVeil');
     if (!v) { v = document.createElement('div'); v.id = 'endVeil'; v.className = 'endveil'; v.setAttribute('role', 'status'); v.innerHTML = '<i class="ev-r" aria-hidden="true"></i><b>這一輪結束了</b><small>小鎮正在整理你的聲音</small>'; document.body.appendChild(v); }
+    { const vb = v.querySelector('b'), vs = v.querySelector('small'); if (vb) vb.textContent = ttl || '這一輪結束了'; if (vs) vs.textContent = sub || '小鎮正在整理你的聲音'; }
     const RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, T = RM ? 120 : 450;
     v.style.setProperty('--t', T + 'ms'); v.hidden = false; void v.offsetWidth; v.classList.add('on');
     setTimeout(() => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => { v.classList.remove('on'); setTimeout(() => { v.hidden = true; }, T + 40); }, RM ? 60 : 500); }, T + (RM ? 120 : 800));
   }
-  function openSettle() {
+  function openSettle(lv) {   /* [S146] lv＝玩家自己確認離開（結果頁換成「先走一步」版：不倒數、按鈕改回到開頭） */
     if (S.ended) return; S.ending = false; if (S.tutDone) tutMark(); S.ended = true; try { sndClearAll('settle'); } catch (x) {} try { localStorage.removeItem('tunein.sess'); } catch (e) {} closeSheet(); clearInterval(S.settleTimer);
     const bk = bookGet(), SPL = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), a = SPL.filter(x => bk[x.id]).length, avail = SPL.filter(x => bk[x.id] || !spotIsOff(x.id)).length, kinds = new Set(S.planted.map(x => x.name)).size, aq = S.planted.length ? S.planted.reduce((t, x) => t + (x.q || 0), 0) / S.planted.length : 0;
     let E = (a >= Math.ceil(avail * .75) || (NET.lv | 0) >= 2) ? ['小鎮好熱鬧', 'Blip 坐到你身邊，耳朵輕輕晃'] : a >= Math.ceil(avail * .42) ? ['小鎮熱鬧起來了', '好多聲音疊在一起了。'] : a >= 2 ? ['小鎮慢慢熱鬧起來', '你找到的聲音，讓小鎮更熱鬧。'] : ['小鎮靜悄悄', '下次再來，一起找聲音吧。'];   /* [P105] 結局改看找到幾種聲音（原本看叫醒幾位居民） */
     if (S.planted.length) E = [E[0], E[1] + '\n' + (aq >= .75 ? '你聽得很專心。' : '你種下的聲音也來幫忙了。')];
+    if (lv) E = [a >= 2 ? '先走一步' : '下次再來', (a >= 1 ? '你找到的聲音會留在圖鑑裡。' : '小鎮還在等你一起找聲音。') + (S.planted.length ? '\n你種下的聲音也留在小鎮裡。' : '')];
     S.end = E;
     const N7 = avail || 7, PC = ['#F3AAB1', '#F6CDC9', '#B9CAE8'], R = 38, CIR = 2 * Math.PI * R, lay = ensTier(GP && GP.kinds);
     const ring = '<div class="rs-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + R + '" class="bg"/><circle cx="50" cy="50" r="' + R + '" class="fg" stroke-dasharray="' + (CIR * a / Math.max(1, N7)).toFixed(1) + ' ' + CIR.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + a + '<small>/' + N7 + '</small></b></div>';
@@ -1351,16 +1354,24 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const av = $('#finAv'); if (av) av.style.setProperty('--pc', hx);
     $('#stRound').textContent = ''; $('#stRound').hidden = true; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip;
     $('#stLine').textContent = ''; $('#stLine').hidden = true; $('#stMine').hidden = true;   /* [P136] 結果頁只留：頭像＋稱號＋進度＋三數字＋圖示牆，不放說明文字 */
-    const pr = $('#stProg'); pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
+    const pr = $('#stProg'); pr.hidden = !!lv; pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
     NetLeave();   // 看結果時 Ping 先離場；再玩一次才重新加入
     const goSettle = () => {
       show('settle'); if (a >= 4) sfx.wake();
-      clearInterval(S.settleTimer); clearInterval(S.leaveTimer); let lt = Math.round(SETTLE_MS / 1000) + LEAVE_AUTO; const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次（' + lt + '）';
+      clearInterval(S.settleTimer); clearInterval(S.leaveTimer); if (lv) { const lb0 = $('#lvAgain'); if (lb0) lb0.textContent = '回到開頭'; return; } let lt = Math.round(SETTLE_MS / 1000) + LEAVE_AUTO; const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次（' + lt + '）';
       S.leaveTimer = setInterval(() => { if (S.screen !== 'settle') { clearInterval(S.leaveTimer); return; } lt--; if (lb) lb.textContent = '再玩一次（' + Math.max(lt, 0) + '）'; if (lt <= 0) { clearInterval(S.leaveTimer); playAgain(); } }, 1000);
     };
-    endVeil(goSettle);
+    if (lv) endVeil(goSettle, '先走一步', '小鎮幫你收好聲音'); else endVeil(goSettle);
   }
   function showLeave() { openSettle(); }
+  /* [S146] 玩家主動離開：圖鑑底部「離開小鎮」→ 確認 → 結果頁（先走一步版）；確認面板預設focus在「繼續玩」，避免誤觸 */
+  function openLeaveAsk() {
+    if (!S.started || S.ended) return; const n = SPLV().filter(x => bookGet()[x.id]).length;
+    openSheet('<div class="sh-h"><span></span><div><h2>要先離開嗎？</h2></div>' + CLOSE + '</div><div class="xs"><p class="xs-t">' + (n ? '你找到 ' + n + ' 個聲音，會留在圖鑑裡。' : '你還沒找到聲音，小鎮還在等你。') + '</p><button class="btn btn-ink btn-block" type="button" id="lvStay" data-close>繼續玩</button><button class="btn btn-soft btn-block" type="button" id="lvGo">離開</button></div>');
+    const go = $('#lvGo'); if (go) go.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (e) {} closeSheet(); openSettle(true); }); const st = $('#lvStay'); if (st) try { st.focus(); } catch (e) {}
+  }
+  function SPLV() { return ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'); }
+  if (DBG) window.__tiSettle = lv => { S.ended = false; openSettle(!!lv); };   /* [S145] 網址加 ?dbg=1，主控台輸入 __tiSettle() 就能直接看結果頁（預覽用） */
   const LEAVE_AUTO = CONFIG.leaveAutoSec;
   function NetLeave() { if (NET.on && NET.joined) { NET.joined = false; NET.left = true; netPost('/leave', { pid: NET.pid }); } }
   /* ═════════ [S7] 再玩一次：釋放 3D、回選 Ping 頁、重置所有狀態（改再玩一次行為改這裡）═════════ */
