@@ -2857,15 +2857,48 @@ function visitLines(id) {
   if (!H.length) return [nm + '：我想不到新的了。去問問' + ot + '，他說不定知道。'];
   return [H[(k - 2) % H.length]].concat(cl ? [cl] : [nm + '：' + ot + '好像也聽過。去找他聊聊？']);
 }
+/* [S138] 居民記得你：見面次數、上次聊的話題存在這台手機（localStorage），台詞依熟悉度變化；對話最後一句改成「你想做什麼」的選擇 */
+const NMEM = (() => { try { return JSON.parse(localStorage.getItem('tunein.npcmem') || '{}') || {}; } catch (e) { return {}; } })();
+function nmemSave() { try { localStorage.setItem('tunein.npcmem', JSON.stringify(NMEM)); } catch (e) {} }
+function nmemGreet(id) {   /* 第 2 次起，開場多一句「認得你」；依次數與種花數變化，不重複同一句 */
+  const w = NPC_WHO[id]; if (!w) return ''; const m = NMEM[id] || (NMEM[id] = { n: 0, pk: {} }); const n = m.n; m.n = n + 1; nmemSave();
+  if (n < 1) return ''; const nm = w[1], pl = CTX.pl | 0;
+  const pool = [];
+  if (n === 1) pool.push(nm + '：欸，又見面了！');
+  if (pl >= 3) pool.push(nm + '：你種了 ' + pl + ' 朵聲音花，小鎮愈來愈有聲音了。');
+  else if (pl >= 1) pool.push(nm + '：我看到你種的花了，聽起來不錯喔。');
+  if (n >= 4) pool.push(nm + '：你常來找我呢，我記得你。');
+  if (m.last === 'share') pool.push(nm + '：上次你給我聽的聲音，我還在回味。');
+  else if (m.last === 'chat') pool.push(nm + '：今天也想隨便聊聊嗎？');
+  else if (m.last === 'hint') pool.push(nm + '：上次的線索有幫上忙嗎？');
+  if (!pool.length) pool.push(nm + '：嗨，你來啦。');
+  return pool[(n - 1) % pool.length];
+}
+function talkChoices(id) {   /* 回傳目前能選的項目；教學中、老闆世界觀、朋友（Blip／實驗一號）不出選項 */
+  if (!NPC_WHO[id] || CTX.tut || (id === 'flower' && CTX.ow) || TK.picked) return null;
+  const c = [{ k: 'hint', t: '問問聲音在哪' }, { k: 'chat', t: '隨便聊聊' }];
+  if (CTX.gt && CTX.gt.length) c.push({ k: 'share', t: '讓你聽聽我收的聲音' });
+  return c;
+}
+function talkPick(k) {
+  if (!TK.on || TK.picked) return; const id = TK.id, w = NPC_WHO[id]; if (!w) return; TK.picked = k;
+  const nm = w[1], m = NMEM[id] || (NMEM[id] = { n: 1, pk: {} }); m.last = k; m.pk[k] = (m.pk[k] || 0) + 1; nmemSave();
+  let L = [];
+  if (k === 'hint') { const dl = dirLine(id), H = hintLines(id).filter(l => l.indexOf('打開探測器') < 0); L = dl ? [dl] : H.length ? [H[(m.pk.hint - 1) % H.length]] : [nm + '：我想不到新的線索了，去問問別人吧。']; }
+  else if (k === 'chat') { const cp = npcChat(w[0]); L = cp.length ? [nm + '：' + cp[(m.pk.chat - 1) % cp.length][0]] : [nm + '：今天小鎮好安靜呢。']; }
+  else if (k === 'share') { const g = CTX.gt || [], q = g[(m.pk.share - 1) % g.length]; L = q ? [nm + '：哇，是「' + q[0] + '」！' + (q[2] ? '' : '聽起來好特別。')].concat(q[2] ? [nm + '：' + q[2]] : []) : [nm + '：嗯嗯，我在聽。']; try { if (id === 'flower') window.__rowanHappy(); else if (id === 'house') window.__mouseAct && window.__mouseAct('wave'); } catch (e) {} }
+  TK.lines = TK.lines.slice(0, TK.i + 1).concat(splitLines(L)); TK.i++; talkShow();
+}
 function talkShow() {
   const m = /^(.+?)：(.*)$/.exec(TK.lines[TK.i]) || ['', '', TK.lines[TK.i]];
-  if (EMBED) { post({ tunein: 'dlgLine', id: TK.id, who: SPK[m[1]] || m[1], text: m[2], i: TK.i, n: TK.lines.length }); return; }   // 手機頁用自己的對話卡（有「繼續」按鈕），這裡不畫
+  if (EMBED) { post({ tunein: 'dlgLine', id: TK.id, who: SPK[m[1]] || m[1], text: m[2], i: TK.i, n: TK.lines.length, ch: TK.i >= TK.lines.length - 1 ? talkChoices(TK.id) : null }); return; }   // 手機頁用自己的對話卡（有「繼續」按鈕），這裡不畫
   document.getElementById('dn').textContent = SPK[m[1]] || m[1]; document.getElementById('dt').textContent = m[2];
   document.getElementById('dk').textContent = TK.i < TK.lines.length - 1 ? '點一下繼續' : '點一下結束';
 }
 function talkStart(id) {
   const n = NPCS.find(x => x.id === id) || palOf(id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.g = n.pal ? n.obj : null; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
+   TK.on = true; TK.id = id; TK.g = n.pal ? n.obj : null; TK.picked = ''; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
+  if (!n.pal && !(id === 'flower' && CTX.ow) && !CTX.tut) { try { const gr = nmemGreet(id); if (gr) TK.lines = splitLines([gr]).concat(TK.lines); } catch (e) {} }
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog' && !n.pal) n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
   const mx = (n.x + me.x) / 2, mz = (n.z + me.z) / 2, sx = -dz / d, sz = dx / d;   // 兩人連線的側邊
@@ -2894,7 +2927,7 @@ function resetWorld() {
   if (BLIP && BLIP.obj.userData.bub) { BLIP.obj.remove(BLIP.obj.userData.bub); BLIP.obj.userData.bub = null; BLIP.say = ''; }
   api('/state').then(applyState).catch(() => {});
 }
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'pause') PAUSED = !!d.on; if (d && d.tunein === 'reset') { resetWorld(); spotReset(); } if (d && d.tunein === 'talk') talkStart(d.id); if (d && d.tunein === 'talkNext') talkNext(); if (d && d.tunein === 'talkStop' && TK.on) talkEnd(false); if (d && d.tunein === 'pid' && d.pid && d.pid !== PID) { PID = d.pid; holdView(true); if (others[PID]) { scene.remove(others[PID].obj); delete others[PID]; } spawned = false; meAppeared = !!d.restore; camPos.set(0, 0, 0); api('/state').then(applyState).catch(() => {}); } });
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'pause') PAUSED = !!d.on; if (d && d.tunein === 'reset') { resetWorld(); spotReset(); } if (d && d.tunein === 'talk') talkStart(d.id); if (d && d.tunein === 'talkNext') talkNext(); if (d && d.tunein === 'talkPick') talkPick(String(d.k || '')); if (d && d.tunein === 'talkStop' && TK.on) talkEnd(false); if (d && d.tunein === 'pid' && d.pid && d.pid !== PID) { PID = d.pid; holdView(true); if (others[PID]) { scene.remove(others[PID].obj); delete others[PID]; } spawned = false; meAppeared = !!d.restore; camPos.set(0, 0, 0); api('/state').then(applyState).catch(() => {}); } });
 
 /* ═════════ [T19] 靠近居民：通知 play.html 顯示「說話」按鈕 ═════════ */
 let nearId = '';

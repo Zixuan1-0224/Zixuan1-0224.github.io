@@ -2836,3 +2836,16 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{display:flex;align-items:center;ga
 
 /* [S80g] 提示頁內容垂直置中（蓋過 .how-top 的 flex-start） */
 #jpH .join-top { justify-content: center; padding-bottom: 4vh; }
+
+/* [S138] 選擇式對話：最後一句下方 2～3 顆選項（淺色膠囊），「先這樣」降為次要按鈕 */
+.dlg-ch{display:flex;flex-direction:column;gap:8px;margin:10px 0 8px}
+.dlg-opt{min-height:48px;padding:0 18px;border-radius:26px;border:2px solid #1F1F1F;background:#FCFCFC;color:#1F1F1F;font:800 16px/1.2 var(--font-body);box-shadow:0 3px 0 rgba(0,0,0,.12);text-align:center;-webkit-tap-highlight-color:transparent}
+.dlg-opt:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+.dlg-opt:focus-visible{outline:3px solid #66CCCC;outline-offset:2px}
+.dlg-go.alt{background:transparent !important;color:#1F1F1F !important;box-shadow:none !important;min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+
+/* [S139] 交朋友微教學：任務卡的「略過」＋打招呼鍵閃一下 */
+.tk-skip{align-self:center;min-height:44px;padding:0 10px;margin-left:auto;font:700 14px/1 var(--font-body);color:#1F1F1F;text-decoration:underline;text-underline-offset:4px;background:transparent;border:0}
+.uqb.frt-pulse{animation:frtPulse 1.2s ease-in-out infinite}
+@keyframes frtPulse{0%,100%{box-shadow:0 0 0 0 rgba(102,204,204,.7)}50%{box-shadow:0 0 0 10px rgba(102,204,204,0)}}
+@media (prefers-reduced-motion:reduce){.uqb.frt-pulse{animation:none;outline:3px solid #66CCCC}}
