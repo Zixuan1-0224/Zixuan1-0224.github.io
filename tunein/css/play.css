@@ -2942,3 +2942,7 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 .dlg .dlg-opt{width:100%;min-height:48px;padding:6px 16px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;line-height:1.3}
 .dlg-bub,.dlg .dlg-bub,.dlg-bub .st,.dlg-bub .cl{text-align:center !important}
 .dlg-bub .cl{text-wrap:balance !important}
+
+/* [S177] 居民對話泡泡：整句為一塊，只在句號／逗號處換行，文字置中 */
+.bub.small .st{display:block;text-align:center}
+.bub.small .cl{display:inline-block;max-width:100%;text-align:center}

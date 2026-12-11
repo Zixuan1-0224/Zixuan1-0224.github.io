@@ -930,8 +930,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       let body;
       if (r && (r.want || []).length) {
         const ws = r.want.map(k => '<span class="wchip' + ((r.got || []).includes(k) ? ' got' : '') + '">' + ((r.got || []).includes(k) ? '✓ ' : '') + ((SNAME && SNAME[k]) || k) + '</span>').join('');
-        body = r.done ? '<div class="bub small l-' + n.cls + '">「聽到了，謝謝你！」</div>' : '<div class="bub small l-' + n.cls + '">「我想聽這兩個聲音。」</div><div class="wrow">' + ws + '</div><p class="cap">找到聲音後，按「種花」送給我吧！我在這裡等你。</p><button class="btn btn-ink btn-block" type="button" id="resGo">好，我去找</button>';
-      } else body = '<div class="bub small l-' + n.cls + '">「我想聽的聲音還在想……等一下再來找我。」</div>';
+        body = r.done ? '<div class="bub small l-' + n.cls + '">「' + nbDlg('聽到了，謝謝你！') + '」</div>' : '<div class="bub small l-' + n.cls + '">「' + nbDlg('我想聽這兩個聲音。') + '」</div><div class="wrow">' + ws + '</div><p class="cap">找到聲音後，按「種花」送給我吧！我在這裡等你。</p><button class="btn btn-ink btn-block" type="button" id="resGo">好，我去找</button>';
+      } else body = '<div class="bub small l-' + n.cls + '">「' + nbDlg('我想聽的聲音還在想……等一下再來找我。') + '」</div>';
       openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + rname(id) + '</h2><p class="cap">' + (r && r.done ? '聽到了' : '想聽的聲音') + '</p></div>' + CLOSE + '</div>' + body);
       const gb = $('#resGo'); if (gb) gb.addEventListener('click', () => { closeSheet(); });   /* [S89] 舊 listen.html 收聲音流程已刪除 */
       try { renderGuide(); } catch (e) {}
@@ -940,15 +940,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (n.main && !S.woke[id] && !srcOn(id)) { S.cur = id; sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2><p class="cap">' + n.name + '・' + (RES_EM[id] + 1) + ' 號小裝置沒聲音</p></div>' + CLOSE + '</div><p class="narr">' + n.who + '旁邊的聲音點正在休息，現在聽不到。</p><p class="murmur">Blip：聲音點會輪流醒來，先去' + N[curM].who + '那邊看看吧。</p><button class="btn btn-ink btn-block" type="button" id="goCur">去找' + N[curM].who + '</button>'); $('#goCur').addEventListener('click', () => { closeSheet(); walkTo(N[curM].x - 30, N[curM].y + 22); }); return; }
     S.cur = id; S.tgt = id; const A = (S.asked[id] = S.asked[id] || {}), done = S.woke[id] || S.side[id], tg = n.nb && N[n.nb.about], st = SETUP[id];
     const qs = [['s0', '今天怎麼了？'], ['own', '你以前常聽到什麼聲音？']]; if (tg) qs.push(['nb', '你聽過' + tg.name + '那邊的聲音嗎？']);
-    const bub = t => '<div class="bub small l-' + n.cls + '">「' + t + '」</div>', ask = q => '<div class="ask">' + q + '</div>';
+    const bub = t => '<div class="bub small l-' + n.cls + '">「' + nbDlg(t) + '」</div>', ask = q => '<div class="ask">' + q + '</div>';
     let talk = '';
     if (A.s0) talk += ask(qs[0][1]) + '<p class="narr">' + st[0] + '</p>' + bub(st[1]);
-    const hush = '<div class="bub small l-' + n.cls + '">「嗯……這件事，我只跟別的訪客說過。」</div><p class="murmur">Blip：這條線索你還聽不到喔。其他訪客聽過這個聲音，可以試著和他們交朋友、交換聲音。</p>';
+    const hush = '<div class="bub small l-' + n.cls + '">「' + nbDlg('嗯……這件事，我只跟別的訪客說過。') + '」</div><p class="murmur">Blip：這條線索你還聽不到喔。其他訪客聽過這個聲音，可以試著和他們交朋友、交換聲音。</p>';
     if (A.own) talk += ask(qs[1][1]) + (S.mine[id + '.own'] ? bub(n.own) : hush);
     if (A.nb) talk += ask(qs[2][1]) + (S.mine[id + '.nb'] ? bub(n.nb.line) : hush);
     if (!talk) talk = '<p class="narr">' + st[0] + '</p>';
     const gv = giver(), canAcc = id === gv && !done && !(S.quest && !S.woke[S.quest]);
-    if (canAcc) talk = '<div class="bub small l-' + n.cls + '">「小鎮太安靜了……你能幫我，把我的聲音找回來嗎？」</div><button class="btn btn-ink btn-block" type="button" data-acc="' + id + '">接任務：叫醒' + n.who + '</button>' + talk;
+    if (canAcc) talk = '<div class="bub small l-' + n.cls + '">「' + nbDlg('小鎮太安靜了……你能幫我，把我的聲音找回來嗎？') + '」</div><button class="btn btn-ink btn-block" type="button" data-acc="' + id + '">接任務：叫醒' + n.who + '</button>' + talk;
     else if (S.quest === id && !done) talk = '<p class="murmur">任務進行中：叫醒' + n.who + '。先問問他，再去找聲音。</p>' + talk;
     const nx = qs.filter(q => !A[q[0]])[0];
     openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2><p class="cap">' + n.name + '・' + (done ? n.fx : '睡著了') + '</p></div>' + CLOSE + '</div>' + talk +
@@ -978,7 +978,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   async function handIn(id, cs) {
     const n = N[id]; let ok; const bl = cs.find(c => (c.clar == null ? 3 : c.clar) < 2);
-    if (bl) { sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2></div>' + CLOSE + '</div><div class="bub small l-' + n.cls + '">「有點模糊……我聽不太清楚。」</div><p class="murmur">Blip：這個聲音還不夠清楚，轉動旋鈕調整後再試一次。</p><button class="btn btn-ink btn-block" type="button" id="reT">調清晰</button>'); $('#reT').addEventListener('click', () => openTune(bl, () => { judge(bl); openRes(id); })); return; }
+    if (bl) { sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2></div>' + CLOSE + '</div><div class="bub small l-' + n.cls + '">「' + nbDlg('有點模糊……我聽不太清楚。') + '」</div><p class="murmur">Blip：這個聲音還不夠清楚，轉動旋鈕調整後再試一次。</p><button class="btn btn-ink btn-block" type="button" id="reT">調清晰</button>'); $('#reT').addEventListener('click', () => openTune(bl, () => { judge(bl); openRes(id); })); return; }
     if (n.main) ok = cs[0].name === n.need; else if (id === 'trav') ok = cs.some(c => c.weight === '重') && cs.some(c => c.weight === '輕'); else ok = cs.some(c => c.pitch === '高') && cs.some(c => c.pitch === '低');
     if (!ok) { sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2></div>' + CLOSE + '</div><div class="bub small l-' + n.cls + '">' + n.wrong + '</div><p class="murmur">Blip：換一張，或問問旁邊的人。</p>'); return; }
     if (id === 'house' && S.players > 1) { openSheet('<div class="sh-h l-house"><span class="ico">' + icon('door') + '</span><div><h2>奶奶</h2></div></div><div class="bub small l-house">奶奶想聽很多人的聲音……</div><p class="murmur">等小葵 Ping 過來，再一起把聲音疊起來。</p>'); await sleep(1600); }
@@ -1730,7 +1730,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=315&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=316&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
