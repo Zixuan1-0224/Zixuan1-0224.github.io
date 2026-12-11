@@ -2546,11 +2546,21 @@ if (new URLSearchParams(location.search).get('dbg') === '1') setTimeout(() => to
 
 /* ═════════ [T16] 移動（碰撞：圓形擋住樹、長椅、石頭、NPC、Blip；方形擋住房子；邊界） ═════════ */
 const PR = .5;
-function pushOutSpawn() {   /* 出現點保險：萬一伺服器給的位置落在樹／房子／石頭裡，把 Ping 推到旁邊空地（伺服器新版已會避開，這是舊版或固定點的保險） */
+/* [S175] 花店／起司屋整棟外框（牆、櫃檯、箱子等實體的聯集，世界座標）：出生點不能落在裡面 */
+let FOOT = null;
+function footBoxes() {
+  if (FOOT) return FOOT; const out = [], tb = new THREE.Box3(), sz = new THREE.Vector3();
+  ['shop', 'cheese'].forEach(k => { const o = M[k] && M[k].scene; if (!o) return; o.updateMatrixWorld(true); const u = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, n: 0 };
+    o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb.getSize(sz); if (tb.min.y > 2.5 || tb.max.y < .5 || (sz.x > 24 && sz.z > 24) || sz.x * sz.z < .25) return; u.x0 = Math.min(u.x0, tb.min.x); u.x1 = Math.max(u.x1, tb.max.x); u.z0 = Math.min(u.z0, -tb.max.z); u.z1 = Math.max(u.z1, -tb.min.z); u.n++; });
+    if (u.n) out.push(u); });
+  if (out.length) FOOT = out; return out;
+}
+function pushOutSpawn(spawnOnly) {   /* 出現點保險：萬一伺服器給的位置落在樹／房子／石頭裡，把 Ping 推到旁邊空地（伺服器新版已會避開，這是舊版或固定點的保險） */
   for (let k = 0; k < 6; k++) {
     for (const c of colliders) { const dx = me.x - c.x, dz = me.z - c.z, rr = c.r + PR + .3, d2 = dx * dx + dz * dz; if (d2 < rr * rr) { const d = Math.sqrt(d2); if (d > 1e-3) { me.x = c.x + dx / d * rr; me.z = c.z + dz / d * rr; } else me.x = c.x + rr; } }
     for (const b of boxes) { const m = PR + .3; if (me.x > b.x0 - m && me.x < b.x1 + m && me.z > b.z0 - m && me.z < b.z1 + m) { const l = me.x - (b.x0 - m), r = (b.x1 + m) - me.x, t = me.z - (b.z0 - m), u = (b.z1 + m) - me.z, mn = Math.min(l, r, t, u); if (mn === l) me.x = b.x0 - m; else if (mn === r) me.x = b.x1 + m; else if (mn === t) me.z = b.z0 - m; else me.z = b.z1 + m; } }
   }
+  if (spawnOnly) { try { for (let k = 0; k < 3; k++) for (const f of footBoxes()) { const m = 3.5; if (me.x > f.x0 - m && me.x < f.x1 + m && me.z > f.z0 - m && me.z < f.z1 + m) { const l = me.x - (f.x0 - m), r = (f.x1 + m) - me.x, t = me.z - (f.z0 - m), u = (f.z1 + m) - me.z, mn = Math.min(l, r, t, u); if (mn === l) me.x = f.x0 - m; else if (mn === r) me.x = f.x1 + m; else if (mn === t) me.z = f.z0 - m; else me.z = f.z1 + m; } } } catch (e) {} }   /* [S175] 出生點在花店／起司屋外框裡 → 從最近的一邊推出去（外框外再多 3.5 m） */
   /* [P134] 站在水裡（河／池塘）就往外找最近的乾地（離水 ≥3 m），Ping 不會出生在河中 */
   try { if (WATER.on && waterDist(me.x, me.z) < 3 && !onBridge(me.x, me.z)) { for (let r = 2; r <= 60; r += 2) { let hit = false; for (let a = 0; a < 16; a++) { const x = me.x + Math.cos(a / 16 * 6.2832) * r, z = me.z + Math.sin(a / 16 * 6.2832) * r; if (waterDist(x, z) >= 3 && freeAt(x, z)) { me.x = x; me.z = z; hit = true; break; } } if (hit) break; } } } catch (e) {}
 }
@@ -2868,7 +2878,7 @@ function applyState(j) {
   if (j.residents) RES = j.residents;
   try { if (!BLIP_FAST) applyBlip(j.blip); } catch (e) { console.warn('blip', e); }   /* [S11] 快速通道 /blip 能用就只聽它，兩條線交錯送舊位置會讓 Blip 來回跳 */
   (j.players || []).forEach(p => {
-    if (p.pid === PID) { if (meAppeared && !p.at && Date.now() - (window.__reAskT || 0) > 3000) { window.__reAskT = Date.now(); api('/appear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: PID }) }); }   /* [P92] 伺服器重置後我重新加入（出現時間歸零）→ 再要一次出現時間，Unity 的 Ping 才會顯示（原本只要一次，之後 Unity 永遠把我藏著） */ if (M.ping) { const k = (p.hex || '') + '|' + (p.col || ''); if (me.ck !== k) { me.ck = k; tintPing(me.obj, pingColor(p.hex, p.col)); } } setTag(me.obj, p.name, undefined, false, true); if (!spawned) { const [wx, wz] = mapToWorld(p.x, p.y); me.x = wx; me.z = wz; pushOutSpawn(); spawned = true; camPos.set(0, 0, 0); holdView(false); try { updateGrass(me.x, me.z, true); } catch (e) {} if (readySent || !PID) {} if (PID && !meAppeared) me.obj.scale.setScalar(.001); ownTryAppear(); } return; }
+    if (p.pid === PID) { if (meAppeared && !p.at && Date.now() - (window.__reAskT || 0) > 3000) { window.__reAskT = Date.now(); api('/appear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: PID }) }); }   /* [P92] 伺服器重置後我重新加入（出現時間歸零）→ 再要一次出現時間，Unity 的 Ping 才會顯示（原本只要一次，之後 Unity 永遠把我藏著） */ if (M.ping) { const k = (p.hex || '') + '|' + (p.col || ''); if (me.ck !== k) { me.ck = k; tintPing(me.obj, pingColor(p.hex, p.col)); } } setTag(me.obj, p.name, undefined, false, true); if (!spawned) { const [wx, wz] = mapToWorld(p.x, p.y); me.x = wx; me.z = wz; pushOutSpawn(true); spawned = true; camPos.set(0, 0, 0); holdView(false); try { updateGrass(me.x, me.z, true); } catch (e) {} if (readySent || !PID) {} if (PID && !meAppeared) me.obj.scale.setScalar(.001); ownTryAppear(); } return; }
     const [wx, wz] = mapToWorld(p.x, p.y); let o = others[p.pid];
     if (!o) {
       o = others[p.pid] = { obj: makePing(p.col, p.name || '', p.hex), x: wx, z: wz }; scene.add(o.obj);
@@ -3155,7 +3165,7 @@ function frameBody(now) {
   const dtRaw = Math.min(.1, (now - last) / 1000); last = now; fr++;
   DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, dtRaw > DTS.v * 2.2 ? DTS.v * 1.6 : dtRaw));   /* [S103] 位移／鏡頭／動畫用真實幀間隔：幀間隔忽長忽短時，固定步長會讓畫面上的移動忽快忽慢＝抖動；只把單次卡頓尖峰壓成 1.6 倍平均，避免突然暴衝 */
   if (GATE && now - (CTLDBG.t || 0) > 700) { CTLDBG.t = now; const sg = [CTLDBG.n, +!!appearGo, +!!spawned, +!!meAppeared, me && me.lockUntil > now ? 1 : 0, ctl.fwd, ctl.turn, TK.on ? 1 : 0, Math.round(me ? me.x : 0), Math.round(me ? me.z : 0)].join(','); if (sg !== CTLDBG.last) { CTLDBG.last = sg; post({ tunein: 'dbg', s: 'n=' + CTLDBG.n + ' go=' + +!!appearGo + ' pid=' + +!!PID + ' sp=' + +!!spawned + ' ap=' + +!!meAppeared + ' lock=' + (me && me.lockUntil > now ? 1 : 0) + ' f=' + ctl.fwd + ' t=' + ctl.turn + ' talk=' + (TK.on ? 1 : 0) + ' x=' + (me ? me.x.toFixed(1) : '-') + ' z=' + (me ? me.z.toFixed(1) : '-') }); } }
-  if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
+  if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(true); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
   if (me && (me.lockUntil > now || RIT.on || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
