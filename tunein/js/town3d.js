@@ -891,7 +891,7 @@ function fishFrame(dt, now) {
     const i0 = Math.max(0, Math.min(n - 2, Math.floor(f.i))), u = Math.min(1, f.i - i0), A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     const w = Math.sin(now / 1000 * .6 + f.ph) * .3 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
     let y = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012;
-    if (!jumping && (f.cue || unl('drop', 'frog', 'sea'))) { f.nj -= dt; if (f.nj <= 0 && fishJumpBlocked(f)) f.nj = .8; else if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
+    if (!jumping && f.cue) {   /* [S178] 事件觸發前不會有魚跳出水面：只有事件（cue）才跳 */ f.nj -= dt; if (f.nj <= 0 && fishJumpBlocked(f)) f.nj = .8; else if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
     let air = 0;
     if (f.jc >= 0) {
       if (!f.ex && f.jc >= FSH.EX) { f.ex = true; f.rt = 0; splashBurst(px, f.wy, -pz, true); fishSnd(px, pz, .6); }
@@ -1568,7 +1568,7 @@ function spotIcon(k) {
 }
 /* [S77u] 收下聲音 → 事件就在這個聲音點發生（k → 事件種類；鳥沒有事件）；與 Unity SoundSpotView→TownReactions.SpotEvent 同規則 */
 const SPOT_EV = { clock: 'morse', drop: 'bubble', frog: 'bubble', chick: 'heart', chime: 'ring', bell: 'ring', odd4: 'ring', wind: 'leaf', down4: 'ripple', owl: 'fly', cricket: 'fly', fire: 'ember' };
-const SPOT_MTN = { wind: 1, bell: 1, down4: 1, owl: 1, down2: 1 }, SPOT_FISH = { drop: 1, frog: 1 }, SPOT_CHICK = { cricket: 1, chick: 1, chime: 1 }, SPOT_MUSH = { clock: 1, fire: 1 };   /* [S98] 全部聲音都歸到三個既有事件：魚跳／山唱歌／小雞公雞開心 */
+const SPOT_MTN = { wind: 1, bell: 1, down4: 1, owl: 1, down2: 1, down3: 1, odd2: 1, sea: 1 }, SPOT_FISH = { drop: 1, frog: 1, down5: 1, odd1: 1, odd3: 1, odd4: 1 }, SPOT_CHICK = { cricket: 1, chick: 1, chime: 1, down1: 1 }, SPOT_MUSH = { odd5: 1, clock: 1, fire: 1 };   /* [S98] 全部聲音都歸到三個既有事件：魚跳／山唱歌／小雞公雞開心 */
 function spotEvent(o) {
   const k = o.sp.k, ek = SPOT_EV[k]; if (ek) { try { evFx(ek, o.x, o.z); } catch (e) {} }
   if (SPOT_MTN[k]) { try { mountainSing(o.x, o.z); } catch (e) {} }
@@ -1619,7 +1619,7 @@ function spotSave() { try { localStorage.setItem('tunein.codex', JSON.stringify(
 const TOWNFX = { t0: -1e9, x: 0, z: 0, n: 0 }; window.__tfx = TOWNFX;
 function townCount() { try { return Math.min(7, Object.keys(SPOT.got).filter(k => k !== 's01').length); } catch (e) { return 0; } }
 let EVLIFT = { until: 0 };   /* [S176] 事件播放時整個小鎮短暫提亮 */
-function townGlow() { const nk = Math.min(1, Math.max(0, 1 - TOD.day)), el = Math.max(0, Math.min(1, (EVLIFT.until - performance.now()) / 1200)); return { sat: townCount() * .02, gain: nk * .55 + nk * el * .5 };   /* [S176] 夜晚整體提亮（只有晚上）；事件中再多提亮 */ }
+function townGlow() { const nk = Math.min(1, Math.max(0, 1 - TOD.day)), el = Math.max(0, Math.min(1, (EVLIFT.until - performance.now()) / 1200)); return { sat: townCount() * .02, gain: nk * .55 + nk * el * .9 };   /* [S176] 夜晚整體提亮（只有晚上）；事件中再多提亮 */ }
 function townCelebrate(o, now) { TOWNFX.amp = 1; TOWNFX.t0 = now; TOWNFX.x = o.g.position.x; TOWNFX.z = o.g.position.z; }
 function townFxFrame(now, dt) {
   if (TOWNFX.fin && now >= TOWNFX.nx && me) { TOWNFX.nx = now + 2400; TOWNFX.t0 = now; TOWNFX.x = me.x; TOWNFX.z = me.z; TOWNFX.amp = 2.4; }   /* [P131] 結局合奏：同 Unity，每 2.4 秒從自己腳下一道大彈跳波 */
@@ -1926,7 +1926,7 @@ function weatherFx(dt) {
   ['dim', 'sat', 'lift', 'sun', 'amb', 'cl', 'wind', 'rain', 'fog', 'cs', 'gain', 'wg', 'wf', 'wr', 'wc'].forEach(k => { c[k] = f(c[k], t[k]); });
   for (let i = 0; i < 3; i++) c.tint[i] = f(c.tint[i], t.tint[i]);
   c.top.lerp(t.top, s); c.mid.lerp(t.mid, s); c.hor.lerp(t.hor, s);
-  todUpdate(); UN.uNight.value = Math.min(1, Math.max(0, 1 - TOD.day)); UN.uWxDim.value = c.dim + TOD.dim; UN.uFogK.value = .2 + .5 * Math.min(1, c.fog);   /* [S54] 霧天遠景霧最多 .7（原 1.0）*/   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
+  todUpdate(); UN.uNight.value = Math.min(1, Math.max(0, 1 - TOD.day)); UN.uWxDim.value = Math.max(0, c.dim + TOD.dim - Math.max(0, Math.min(1, (EVLIFT.until - performance.now()) / 1200)) * .2); UN.uFogK.value = .2 + .5 * Math.min(1, c.fog);   /* [S54] 霧天遠景霧最多 .7（原 1.0）*/   /* [P135] Unity 晴天 m_Fog＝0，網頁原本永遠有 140→330 m 的霧（遠景發白）→ 只有霧天才加強 */  { const tg = townGlow(); UN.uWxSat.value = c.sat * TOD.sat - 1 + tg.sat; UN.uWxGain.value = c.gain + tg.gain; } UN.uWxLift.value = c.lift; if (window.__WU) { __WU.uWG.value = c.wg; __WU.uWF.value = c.wf; __WU.uWR.value = c.wr; __WU.uWC.value = c.wc; __WU.uWS.value.set(c.mid.r, c.mid.g, c.mid.b); __WU.uWD.value = c.rain * .06 + c.dim * .15 - c.fog * .06; { const rK = Math.min(1, c.rain), fK = Math.min(1, c.fog), k = Math.min(.55, .2 + .25 * rK + .2 * fK), dk = 1 - Math.min(.16, .08 * rK + .2 * c.dim);   /* [S4] 各天氣河水都要亮，基準＝Unity 晴天青綠 */ __WU.uWK.value.set(Math.min(1, (.36 * (1 - k) + c.mid.r * .80 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.g * .92 * k) * dk + fK * .14 + rK * .1), Math.min(1, (.84 * (1 - k) + c.mid.b * k) * dk + fK * .14 + rK * .1)); } } UN.uWxTint.value.set((1 + c.tint[0]) * TOD.tint.r - 1, (1 + c.tint[1]) * TOD.tint.g - 1, (1 + c.tint[2]) * TOD.tint.b - 1); UN.uCl.value = c.cl; UN.uWind.value = c.wind + townCount() * .06;
   SKY_TOP.copy(c.top).lerp(TOD.top, TOD.mix); SKY_MID.copy(c.mid).lerp(TOD.mid, TOD.mix); HOR.copy(c.hor).lerp(TOD.hor, TOD.mix);
   SUN_COL.copy(WX_BASE.sun).multiply(TOD.col).multiplyScalar(c.sun * TOD.sun); sun.intensity = Math.max(.15, c.sun * TOD.sun);   /* [S78c] 影子強度同 Unity WeatherFx：夜晚／黃昏影子變淡（.4～1）× 太陽強度（.75～1），不要又黑又硬 */ try { const dk = TOD.dayK == null ? 1 : TOD.dayK; sun.shadow.intensity = (.4 + .6 * dk) * (.75 + .25 * Math.min(1, Math.max(0, TOD.sun))); } catch (e) {}
   UN.uAmbU.value.copy(WX_BASE.ambU).multiplyScalar(c.amb * TOD.amb); UN.uAmbM.value.copy(WX_BASE.ambM).multiplyScalar(c.amb * TOD.amb); UN.uAmbD.value.copy(WX_BASE.ambD).multiplyScalar(c.amb * TOD.amb);
@@ -2273,10 +2273,11 @@ const RX = { sel: '', key: '', tk: 0 };
 function rxCat(tr) {
   tr = String(tr || '');
   if (/蘑菇小電報|爬樓梯|時鐘|土裡悄悄話/.test(tr)) return 'mush';
-  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕/.test(tr)) return 'fish';
+  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕|玻璃/.test(tr)) return 'fish';
   if (/鳥|雨/.test(tr)) return null;
   if (/小雞|降頻啾聲|啾|花瓣共鳴|蟲鳴/.test(tr)) return 'chick';
-  if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音|大樹伸懶腰|低低震動/.test(tr)) return 'mtn';
+  if (/風|鐘|雲朵|鯨|海|沙沙|拉長和音|大樹伸懶腰|低低震動|貓頭鷹/.test(tr)) return 'mtn';
+  if (/火堆/.test(tr)) return 'mush';
   return null;
 }
 const RX_RANGE = { mtn: 25, fish: 20, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '河邊', chick: '小雞', mush: '蘑菇' };
@@ -2344,12 +2345,12 @@ function evShotTry() {
   const r = EVQ.req; if (!r) return; const now = performance.now(); if (now > r.exp) { EVQ.req = null; return; }
   if (TK.on || B.phase || PAUSED || !me || (shot && shot.cine && now < shot.until)) return;   /* 對話／小鳥演出中：先排隊 */
   EVQ.req = null; const { cat, wx, wz, T } = r;
-  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000, base = Math.atan2(me.x - wx, me.z - wz), lf = null;
+  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000, base = Math.atan2(me.x - wx, me.z - wz), lf = null, pf = null;
   const fl3 = () => U(wx, .6, wz);
   const follow = (px, pz) => { dist = 4.8; camH = 1.0; dur = 8500; const dx = wx - px, dz = wz - pz; if (dx * dx + dz * dz > 4) base = Math.atan2(dx, dz); };   /* 鏡頭放在「牠們跑來方向」的前方＝花的另一側，迎面拍 */
   if (cat === 'chick') {
     const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
-    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 3.6; camH = .6; dur = 6500; const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
+    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 2.6; camH = .5; dur = 7000; pf = p => { const g = best.g.position, gx = g.x, gz = -g.z, dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.2, Math.min(2.6, L - .6)); p.copy(U(gx + ux * k - uz * .9, .5, gz + uz * k + ux * .9)); };   /* [S178] 超近特寫：鏡頭一路貼在領頭雞前方 1.2～2.6 m、離地 .5，拍牠開心跑向花 */ const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; return V3.set(g.x, .38, g.z); if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
     else { dist = 7.5; camH = 1.7; dur = 8000; }
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); lf = () => { const q = pos(), f = fl3(), dx = q[0] - wx, dz = -q[1] - (-wz), L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
@@ -2370,7 +2371,7 @@ function evShotTry() {
     if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
   }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
-  shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: cat === 'chick' ? 6 : 4 }; evShotNext = now + dur + 3000;
+  shot = { p: pk.p, l: pk.l, lf, pf, until: now + dur, r: cat === 'chick' ? 10 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
 setInterval(() => { try { evShotTry(); if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
@@ -2754,10 +2755,10 @@ async function actPoll() {
     const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now; if (rowsU.length) ACT.uAny = now;   /* [S108] Unity 有在回報＝Unity 在跑 */
     const rows = rowsU.slice(); const nU = rowsU.filter(r => r[0] === 'exp1').length;
     if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);
-    else if (nU < 4) { const tmp = []; expLocal(tmp, now); tmp.filter(t => !rowsU.some(r => r[0] === 'exp1' && Math.hypot(r[2] - t[2], r[4] - t[4]) < 8)).slice(0, 6 - nU).forEach(t => rows.push(t)); }   /* [S97] Unity 只回報 1～3 隻時，網頁補到 6 隻（補的避開 Unity 那幾隻 8 公尺內），兩邊都看得到好幾隻 */   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
+    else if (nU < 7) { const tmp = []; expLocal(tmp, now); tmp.filter(t => !rowsU.some(r => r[0] === 'exp1' && Math.hypot(r[2] - t[2], r[4] - t[4]) < 8)).slice(0, 10 - nU).forEach(t => rows.push(t)); }   /* [S97] Unity 只回報 1～3 隻時，網頁補到 6 隻（補的避開 Unity 那幾隻 8 公尺內），兩邊都看得到好幾隻 */   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
-      o.seen = now; const p = U(r[2], r[3], r[4]); o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
+      o.seen = now; const p = U(r[2], r[3], r[4]); if (o.pt && now - o.pt > 150 && now - o.pt < 1500 && r[7]) { const kv = 1000 / (now - o.pt); o.vx = (p.x - o.tx) * kv; o.vz = (p.z - o.tz) * kv; const sv = Math.hypot(o.vx, o.vz); if (sv > 14) { o.vx *= 14 / sv; o.vz *= 14 / sv; } } else { o.vx = 0; o.vz = 0; } o.pt = now; o.tx = p.x;   /* [S178] 估速度往前推算 */ o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
   ACT.busy = false;
@@ -2765,7 +2766,7 @@ async function actPoll() {
 /* [S90] 網頁自己的實驗一號（備援）：4 隻各自繞著「家」走走停停，欄位格式同 Unity /actors：[款式, id, x, y, z, 朝向度, 身高, 走路中] */
 const EXPL = { list: null, t: 0 };
 /* [S89] 實驗一號固定出生點（x, z；Unity 座標）：小鎮中心附近的空地，和 Unity Exp1Wander.WebHomes 同一組（本體＋5 隻＝6 隻）。原本放在離出生點 70～85 公尺外，被「太遠就隱藏」剔除，所以網頁永遠看不到 */
-const EXP_HOMES = [[22, 0], [-11, 19.1], [-21.8, -2.9], [-5.7, -21.2], [18.3, -23.8], [46, 0]];
+const EXP_HOMES = [[22, 0], [-11, 19.1], [-21.8, -2.9], [-5.7, -21.2], [18.3, -23.8], [-18.7, 45.8], [48.6, 39.6], [-33.4, 37], [-48, -40.3], [46, 0]];   /* [S178] 6→10 個（和 Unity Exp1Wander.WebHomes 同一組同順序） */
 /* [S89b] 實驗一號依小鎮熱鬧度「行為」跟著變（不只換動畫）：
    0 靜悄悄＝膽小：慢慢走、小範圍、玩家走近就躲開
    1 慢慢熱鬧＝好奇：正常速度、停下來轉頭看玩家
@@ -2809,12 +2810,12 @@ function expMood(o, dt) {
     if (d2 < 400) { o.mixer.update(dt); o.acc = 0; } else if (d2 < 2025) { o.acc = (o.acc || 0) + dt; if ((o.lf = (o.lf || 0) + 1) % 3 === 0) { o.mixer.update(o.acc); o.acc = 0; } } }
 }
 function actFrame(dt) {
-  const t = 1 - Math.exp(-dt * 9);
+  const t = 1 - Math.exp(-dt * 12);
   try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
-  ACT.map.forEach(o => { const g = o.g;
-    if (o.exp && o.init && TK.on && TK.id === 'exp1' && TK.g === g && me) { o.mv = 0; o.tx = g.position.x; o.tz = g.position.z; o.tr = Math.PI - Math.atan2(me.x - g.position.x, me.z + g.position.z); }   /* [S135] 跟實驗一號對話：停下腳步、轉身面向玩家（Unity 回報的位置／朝向在對話中不採用） */
+  ACT.map.forEach(o => { const g = o.g; const exA = o.vx || o.vz ? Math.min(.55, (performance.now() - (o.pt || 0)) / 1000) : 0;
+    if (o.exp && o.init && TK.on && TK.id === 'exp1' && TK.g === g && me) { o.mv = 0; o.vx = 0; o.vz = 0; o.tx = g.position.x; o.tz = g.position.z; o.tr = Math.PI - Math.atan2(me.x - g.position.x, me.z + g.position.z); }   /* [S135] 跟實驗一號對話：停下腳步、轉身面向玩家（Unity 回報的位置／朝向在對話中不採用） */
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
-    else { g.position.x += (o.tx - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz - g.position.z) * t; let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }   /* [S79f] 修：S77z17 插入碰撞圓那行時把這個 else 接到 if (o.col) 後面了，有碰撞圓的角色（小雞、公雞、實驗一號全部）永遠不走這段 → 網頁上整隻站在第一次出現的位置不動；改回接在 !o.init 後面 */
+    else { g.position.x += (o.tx + (o.vx || 0) * exA - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz + (o.vz || 0) * exA - g.position.z) * t;   /* [S178] 小雞／公雞／實驗一號：位置每 0.4 秒才更新一次，原本只用指數追＝一頓一頓；現在沿著估計速度往前推，走路變連續 */ let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }   /* [S79f] 修：S77z17 插入碰撞圓那行時把這個 else 接到 if (o.col) 後面了，有碰撞圓的角色（小雞、公雞、實驗一號全部）永遠不走這段 → 網頁上整隻站在第一次出現的位置不動；改回接在 !o.init 後面 */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
@@ -3206,7 +3207,7 @@ function frameBody(now) {
   const target = U(me.x - fx * CFG.camBack, CFG.camHeight, me.z - fz * CFG.camBack), look = U(me.x + fx * CFG.camLookAhead, 1.2, me.z + fz * CFG.camLookAhead);
   if (!camPos.lengthSq()) { camPos.copy(target); camLook.copy(look); }
   const k = 1 - Math.exp(-dt * 10); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
-  if (shot && now < shot.until) { const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.lf ? shot.lf() : shot.l, sk); }
+  if (shot && now < shot.until) { if (shot.pf) shot.pf(shot.p); const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.lf ? shot.lf() : shot.l, sk); }
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
   /* 區塊不再依距離整組關掉（整張地圖才 270 公尺，關掉會在遠處突然冒出來）；看不到的由 three 的視錐剔除自動略過 */

@@ -2946,3 +2946,10 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 /* [S177] 居民對話泡泡：整句為一塊，只在句號／逗號處換行，文字置中 */
 .bub.small .st{display:block;text-align:center}
 .bub.small .cl{display:inline-block;max-width:100%;text-align:center}
+
+/* [S178] 調頻（收集聲音）面板更矮：縮小內距與波形、說明只留一行，調音時小鎮畫面看得更完整 */
+.sdx-tn{padding:8px 12px 10px !important;gap:4px !important;border-radius:22px !important;max-width:min(320px,calc(100vw - 24px)) !important}
+.sdx-tn:not(.below) .sdx-tn-w{height:28px !important}
+.sdx-tn.below .sdx-tn-w{height:40px !important}
+.sdx-tn .tn-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sdx-tn:not(.below){opacity:.95}
