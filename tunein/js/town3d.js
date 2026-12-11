@@ -1589,6 +1589,13 @@ function buildSpots(L) {
     const pc = new THREE.Color(col).lerp(new THREE.Color(0xFFFFFF), .45), spr = new THREE.Group(); spr.position.y = 1.2; g.add(spr);
     /* [S77u] 聲音點造型：圓形徽章＋各聲音的圖案（與 Unity SoundIcons 同一批圖）；orb 仍是 .material.color 可調色的物件，收下時照舊染成金黃 */
     const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotBall(sp.type), transparent: true, depthWrite: false, fog: false })); orb.scale.set(1.1, 1.1, 1); orb.renderOrder = 8; spr.add(orb);
+    /* [S173] 聲音點改成真的 3D 球（以前是一張畫好的圓球貼圖，永遠是平的）：有光源方向的明暗、邊緣柔光、高光、底部暖反光；夜晚整體提亮＋邊緣光加強，晚上也看得到。orb 貼圖保留給拖尾與狀態（透明度、顏色、被拉長）使用，這裡每幀跟著它 */
+    orb.visible = false;
+    const bU = { uR: { value: new THREE.Color({ env: 0xFBD98A, down: 0xBFE6D4, odd: 0xFFC3CF }[sp.type] || 0xFBD98A) }, uT: { value: new THREE.Color(1, 1, 1) }, uO: { value: 1 }, uN: { value: 0 } };
+    const ball3d = new THREE.Mesh(new THREE.SphereGeometry(.37, 32, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: bU,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uR; uniform vec3 uT; uniform float uO; uniform float uN; varying vec3 vN; varying vec3 vV; void main(){ vec3 n = normalize(vN); vec3 L = normalize(vec3(-.4, .65, .65)); float l = dot(n, L) * .5 + .5; vec3 c = mix(uR * 1.02, vec3(1., .93, .66), smoothstep(.1, .55, l)); c = mix(c, vec3(1., .985, .88), smoothstep(.55, 1., l)); float fr = pow(1. - max(dot(n, vV), 0.), 2.4); c += fr * vec3(1., .9, .7) * (.3 + .45 * uN); float sp = pow(max(dot(reflect(-L, n), vV), 0.), 28.); c += sp * .9; c = mix(c, vec3(1., .78, .66), smoothstep(.1, -.8, n.y) * .25); c *= 1. + uN * .3; gl_FragColor = vec4(c * uT, uO); }' }));
+    ball3d.renderOrder = 8; ball3d.onBeforeRender = () => { bU.uO.value = orb.material.opacity; bU.uT.value.copy(orb.material.color); bU.uN.value = Math.max(0, Math.min(1, 1 - TOD.day)); const kx = orb.scale.x / 1.15, ky = orb.scale.y / 1.15; ball3d.scale.set(kx, ky, kx); }; spr.add(ball3d);
     const trail = [0, 1].map(() => { const t = new THREE.Sprite(orb.material.clone()); t.renderOrder = 7; t.visible = false; g.add(t); return t; });   /* [S77w] 融球移動的拖尾小水球 */
     const dk = new THREE.MeshBasicMaterial({ color: 0x5A3E6B }), pk = new THREE.MeshBasicMaterial({ color: 0xFF9DB5, transparent: true, opacity: .75 });
     const eyes = new THREE.Group(); spr.add(eyes);   // 不畫臉（眼睛組留空，避免其他程式出錯）
@@ -2158,7 +2165,7 @@ function evKind(tr) {
 }
 function evFx(kind, wx, wz) {
   if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
-  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0 })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
+  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, fog: false })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
     const PL = ['Y', 'P', 'M', 'L'], CI = cis || [0, 1, 2];
@@ -2203,6 +2210,8 @@ function evFx(kind, wx, wz) {
     for (let i = 0; i < 8; i++) tint(mk('shd', { add: true, ro: 13, role: 'shard', L: .75, s: 1.2, ax: 2, ay: .45, d: .31 + rr() * .05, a: i / 8 * 6.283 + (rr() - .5) * .5, v: 1.3 + rr() * 1.1 }), SC[i % 5]);
     for (let c = 0; c < 5; c++) { const a0 = c / 5 * 6.283 + rr() * .8, vv = 2.2 + rr() * 1.6, cv = (rr() < .5 ? -1 : 1) * (.5 + rr() * .7); for (let j = 0; j < 5; j++) tint(mk(j === 0 ? 'ic11' : 'ic00', { add: j > 0, ro: 14, role: 'comet', L: 1.5, s: j === 0 ? .6 : .36, d: .42 + j * .045 + c * .05, a: a0, v: vv, cv, j, i: c }), SC[(c + 1) % 5]); }
     tint(mk('hring', { flat: true, add: true, ro: 3, role: 'hring', L: 1.8, s: 9, d: .34 }), '#FFFFFF');
+    /* [S173] 夜晚補光：天黑時事件容易淹沒在暗色裡 → 地上多一圈暖色光池（像路燈照出來的）＋一團更亮的暖白光暈；特效貼圖不吃霧，遠處也不會變暗 */
+    { const NK = Math.max(0, Math.min(1, 1 - TOD.day)); if (NK > .1) { const pl = mk('glow', { flat: true, add: true, ro: 2, role: 'npool', L: 3.4, s: 11, d: 0 }); tint(pl, '#FFE3B8'); pl.nk = NK; const wg = mk('glow', { add: true, ro: 6, role: 'dgl', L: 2.4, s: 3.2 + 1.6 * NK, d: .2 }); tint(wg, '#FFF1CE'); wg.nk = NK; life = Math.max(life, 3.8); } }
     life = Math.max(life, 3.6);
   } catch (e) { console.warn('dream', e); }
   EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
@@ -2221,6 +2230,7 @@ function evFxFrame(now) {
           else if (p.role === 'core') { y += 1.2; sc = p.s * (.25 + .9 * (1 - Math.pow(1 - k, 3))); al = Math.pow(1 - k, 1.6); }
           else if (p.role === 'shard') { const ez = 1 - Math.pow(1 - k, 3), r = .3 + p.v * ez; x += right.x * Math.cos(p.a) * r; z += right.z * Math.cos(p.a) * r; y += 1.2 + Math.sin(p.a) * r; sc = p.s * Math.min(1, k / .12 + .15) * (1 - .45 * k); rot = p.a; al = k < .7 ? 1 : 1 - (k - .7) / .3; }
           else if (p.role === 'comet') { const dist = p.v * (1 - Math.pow(1 - k, 2.2)), cu = p.cv * Math.sin(k * Math.PI), ax = Math.cos(p.a) * dist - Math.sin(p.a) * cu, ay = Math.sin(p.a) * dist + Math.cos(p.a) * cu; x += right.x * ax; z += right.z * ax; y += 1.2 + ay + k * .8 - k * k * .6; sc = p.s * (1 - p.j * .15) * Math.min(1, k / .12) * (1 - .4 * k); al = (1 - p.j * .18) * (k < .15 ? k / .15 : k > .7 ? (1 - k) / .3 : 1); rot = p.j ? 0 : k * 4; }
+          else if (p.role === 'npool') { const ez = 1 - Math.pow(1 - k, 2); y += .06; sc = p.s * (.55 + .45 * ez); al = Math.sin(Math.min(1, k * 1.1) * Math.PI) * .75 * (p.nk || 1); }
           else if (p.role === 'hring') { y += .1; sc = p.s * (.25 + .75 * (1 - Math.pow(1 - k, 2.2))); al = Math.pow(1 - k, 1.2) * .8; }
           else if (p.role === 'dgl') { const ez = 1 - Math.pow(1 - k, 2); y += 1.2; sc = p.s * (.5 + .5 * ez) * (1 + .06 * Math.sin(nowS * 3 + p.d * 5)); al = Math.sin(Math.min(1, k * 1.15) * Math.PI) * .5; }
           else if (p.role === 'dring') { y += 1.2; const ez = 1 - Math.pow(1 - k, 1.8); sc = p.s * (.2 + .8 * ez); al = Math.pow(1 - k, 1.4) * .55; rot = k * .8; }
