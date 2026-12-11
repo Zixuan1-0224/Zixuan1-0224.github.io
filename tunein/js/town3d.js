@@ -2019,8 +2019,63 @@ function appearFx(now) {
     if (ts > 3.3) { o.scale.setScalar(1); scene.remove(a.grp); a.dots.forEach(m => m.material.dispose()); APPEAR.splice(i, 1); }
   }
 }
+/* ═════════ [S166] 聲音交換儀式（場景演出）：手機端 XS 流程每進一步就送 xsRit 過來。
+   face＝兩人面對面定住 → count＝頭上各浮一顆聲音泡泡、一起上下浮動 → swap＝泡泡飛到對方頭上 → after＝頭上留一個 ♪ 約 3 秒 → 解除。
+   安全：任何一方離開 14 公尺、對方消失、或 40 秒沒收到新訊息（手機斷線）就自動解除。 ═════════ */
+const RIT = { on: false, ph: '', pid: '', t0: 0, last: 0, goAt: 0, cm: '#FDDB88', ct: '#C0C7FB', bm: null, bt: null, swapAt: 0, afterAt: 0, flip: false };
+function ritTex(col, ch) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(46, 42, 6, 64, 64, 58); gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(.35, col); gr.addColorStop(1, col);
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = gr; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke();
+  g.fillStyle = '#1F1F1F'; g.font = '700 64px ' + (typeof NT_FONT !== 'undefined' ? NT_FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function ritBub(col, ch) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ritTex(col, ch), transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 12; s.scale.set(.1, .1, 1); scene.add(s); return s; }
+function ritDrop(s) { if (!s) return; try { scene.remove(s); s.material.map.dispose(); s.material.dispose(); } catch (e) {} }
+function ritEnd() { ritDrop(RIT.bm); ritDrop(RIT.bt); RIT.bm = RIT.bt = null; RIT.on = false; RIT.ph = ''; RIT.pid = ''; }
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.tunein !== 'xsRit') return; const now = performance.now();
+  if (d.st === 'off') { if (RIT.ph === 'swap' || RIT.ph === 'after') return; ritEnd(); return; }   // 交換演出中不被「結束」打斷，自己播完
+  RIT.last = now;
+  if (d.st === 'face') { if (!RIT.on || RIT.pid !== d.pid) { ritEnd(); RIT.on = true; RIT.pid = d.pid; RIT.t0 = now; } RIT.ph = 'face'; return; }
+  if (!RIT.on) { RIT.on = true; RIT.pid = d.pid || RIT.pid; RIT.t0 = now; }
+  if (d.st === 'count') { RIT.ph = 'count'; RIT.cm = d.cm || RIT.cm; RIT.ct = d.ct || RIT.ct; RIT.goAt = now + (d.goIn || 3000); ritDrop(RIT.bm); ritDrop(RIT.bt); RIT.bm = ritBub(RIT.cm, '♪'); RIT.bt = ritBub(RIT.ct, '?'); RIT.t0 = now; return; }
+  if (d.st === 'swap') { RIT.ph = 'swap'; RIT.swapAt = now; RIT.flip = false; if (!RIT.bm) { RIT.bm = ritBub(RIT.cm, '♪'); RIT.bt = ritBub(RIT.ct, '?'); } }
+});
+function ritFrame(now, dt) {
+  if (!RIT.on) return;
+  const o = others[RIT.pid];
+  if (!o || !o.obj || !me || !me.obj || now - RIT.last > 40000 || Math.hypot(o.x - me.x, o.z - me.z) > 14) { ritEnd(); return; }
+  me.lockUntil = Math.max(me.lockUntil || 0, now + 400); ctl.fwd = 0; ctl.turn = 0; me.moving = false;
+  const ty = Math.atan2(o.x - me.x, o.z - me.z); let dy = ty - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); me.yaw += dy * Math.min(1, dt * 6);   // 兩人轉向對方
+  o.obj.rotation.y = Math.PI - Math.atan2(me.x - o.x, me.z - o.z);
+  const hm = U(me.x, (me.gy || 0) + 2.5, me.z), ho = U(o.x, 2.5, o.z), t = (now - RIT.t0) / 1000;
+  if (RIT.ph === 'face') return;
+  if (RIT.ph === 'count') {   // 各自頭上浮一顆泡泡，一起輕輕上下浮動，越接近 0 越大
+    const k = Math.max(0, Math.min(1, 1 - (RIT.goAt - now) / 3000)), sz = .75 + .35 * k, bob = Math.sin(t * 5) * .12;
+    RIT.bm.position.set(hm.x, hm.y + bob, hm.z); RIT.bt.position.set(ho.x, ho.y + bob, ho.z); RIT.bm.scale.set(sz, sz, 1); RIT.bt.scale.set(sz, sz, 1);
+    return;
+  }
+  if (RIT.ph === 'swap') {   // 泡泡拱形飛到對方頭上（0.9 秒）
+    const p = Math.min(1, (now - RIT.swapAt) / 900), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2, arc = Math.sin(p * Math.PI) * 1.1, sz = .85 + Math.sin(p * Math.PI) * .25;
+    RIT.bm.position.set(hm.x + (ho.x - hm.x) * e, hm.y + (ho.y - hm.y) * e + arc, hm.z + (ho.z - hm.z) * e); RIT.bt.position.set(ho.x + (hm.x - ho.x) * e, ho.y + (hm.y - ho.y) * e + arc, ho.z + (hm.z - ho.z) * e);
+    RIT.bm.scale.set(sz, sz, 1); RIT.bt.scale.set(sz, sz, 1);
+    if (p >= 1) {   // 到達：換成 ♪ 並進入餘韻
+      try { RIT.bt.material.map.dispose(); RIT.bt.material.map = ritTex(RIT.ct, '♪'); RIT.bt.material.needsUpdate = true; } catch (e2) {}
+      RIT.ph = 'after'; RIT.afterAt = now;
+    }
+    return;
+  }
+  if (RIT.ph === 'after') {   // 頭上各留一個 ♪ 約 3 秒，慢慢縮小淡出，然後解除
+    const p = (now - RIT.afterAt) / 3000, f = p > .7 ? Math.max(0, 1 - (p - .7) / .3) : 1, sz = .85 * (.6 + .4 * f), bob = Math.sin(t * 4) * .1;
+    RIT.bm.position.set(ho.x, ho.y + bob, ho.z); RIT.bt.position.set(hm.x, hm.y + bob, hm.z); RIT.bm.scale.set(sz, sz, 1); RIT.bt.scale.set(sz, sz, 1);
+    RIT.bm.material.opacity = RIT.bt.material.opacity = f;
+    if (p >= 1) ritEnd();
+  }
+}
 let cineOn = false;
 function fxFrame(now, dt) {
+  try { ritFrame(now, dt); } catch (e) { RIT.on = false; console.warn(e); }   /* [S166] 聲音交換儀式 */
   { const cn = !!(shot && shot.cine && now < shot.until); if (cn !== cineOn) { cineOn = cn; post({ tunein: 'cine', on: cn }); } }
   birdMarkFrame(now); birdFx(now); rainFx(now); appearFx(now); if (appearGo && !appearAsked && !meAppeared) ownTryAppear();
   if (B.partner && B.partner.userData.mixer) B.partner.userData.mixer.update(dt);
@@ -3058,7 +3113,7 @@ function frameBody(now) {
   DTS.v = DTS.v ? DTS.v + (dtRaw - DTS.v) * (dtRaw > DTS.v * 2.5 ? .5 : .12) : dtRaw; const dt = Math.min(.05, Math.max(.004, dtRaw > DTS.v * 2.2 ? DTS.v * 1.6 : dtRaw));   /* [S103] 位移／鏡頭／動畫用真實幀間隔：幀間隔忽長忽短時，固定步長會讓畫面上的移動忽快忽慢＝抖動；只把單次卡頓尖峰壓成 1.6 倍平均，避免突然暴衝 */
   if (GATE && now - (CTLDBG.t || 0) > 700) { CTLDBG.t = now; const sg = [CTLDBG.n, +!!appearGo, +!!spawned, +!!meAppeared, me && me.lockUntil > now ? 1 : 0, ctl.fwd, ctl.turn, TK.on ? 1 : 0, Math.round(me ? me.x : 0), Math.round(me ? me.z : 0)].join(','); if (sg !== CTLDBG.last) { CTLDBG.last = sg; post({ tunein: 'dbg', s: 'n=' + CTLDBG.n + ' go=' + +!!appearGo + ' pid=' + +!!PID + ' sp=' + +!!spawned + ' ap=' + +!!meAppeared + ' lock=' + (me && me.lockUntil > now ? 1 : 0) + ' f=' + ctl.fwd + ' t=' + ctl.turn + ' talk=' + (TK.on ? 1 : 0) + ' x=' + (me ? me.x.toFixed(1) : '-') + ' z=' + (me ? me.z.toFixed(1) : '-') }); } }
   if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
-  if (me && (me.lockUntil > now || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
+  if (me && (me.lockUntil > now || RIT.on || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
   me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * (1 - Math.exp(-dt * 24));   /* [S77] 貼地平滑改成跟幀率無關 */ me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw;   // Three 的 z 取負：朝向 (sin, -cos)
