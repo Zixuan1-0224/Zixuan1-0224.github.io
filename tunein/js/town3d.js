@@ -2324,7 +2324,13 @@ function evShotTry() {
     { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
   }
   let po = null;
-  if (cat === 'mtn') po = { offs: [0, .22, -.22, .45, -.45], ks: [1, 1.15, 1.3, .85], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
+  if (cat === 'mtn') {   /* [S167] 山事件鏡頭常停在大樹旁／樹幹後面，整個畫面只看到樹幹：先找「離樹夠遠、到山中間的視線沒有樹擋」的位置（正面 ±35° 內），都沒有才退回原本的寬鬆條件 */
+    const clear = (x, z, pad, lpad) => { for (const c of colliders) { if (Math.hypot(c.x - x, c.z - z) < c.r + pad) return false; if (lpad > 0 && c.r < 5) { const vx = cx - x, vz = cz - z, L2 = vx * vx + vz * vz, k = L2 ? ((c.x - x) * vx + (c.z - z) * vz) / L2 : 0; if (k > .05 && k < .97 && Math.hypot(c.x - (x + vx * k), c.z - (z + vz * k)) < c.r + lpad) return false; } } return true; };
+    let okS = false; const strict = { offs: [0, .2, -.2, .4, -.4, .62, -.62], ks: [1, 1.15, .85, 1.3, .7], free: (x, z) => { const r = clear(x, z, 4.5, 2.4); if (r) okS = true; return r; } };
+    let pk0 = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), strict);
+    po = okS ? null : { offs: [0, .22, -.22, .45, -.45], ks: [1, 1.15, 1.3, .85], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };
+    if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
+  }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
   shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
