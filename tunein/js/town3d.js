@@ -2944,7 +2944,9 @@ function talkShow() {
   document.getElementById('dk').textContent = TK.i < TK.lines.length - 1 ? '點一下繼續' : '點一下結束';
 }
 function talkStart(id) {
-  const n = NPCS.find(x => x.id === id) || palOf(id); if (!n) return; if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
+  const n = NPCS.find(x => x.id === id) || palOf(id); if (!n) return;
+  if (Math.hypot(n.x - me.x, n.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '再靠近一點才能說話' }); return; }   /* [S160] 所有對話都要在 NPC 附近才能開始（含過期的按鈕、Blip／實驗一號） */
+  if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
    TK.on = true; TK.id = id; TK.g = n.pal ? n.obj : null; TK.picked = ''; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
   if (!n.pal && !(id === 'flower' && CTX.ow) && !CTX.tut) { try { const gr = nmemGreet(id); if (gr) TK.lines = splitLines([gr]).concat(TK.lines); } catch (e) {} }
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
@@ -2962,7 +2964,7 @@ function talkEnd(notify) { try { if (TK.on && TK.id === 'flower') window.__rowan
 function talkNext() { if (!TK.on) return; if (++TK.i >= TK.lines.length) talkEnd(true); else talkShow(); }
 /* [S90] 點 Blip 本人＝問路／聊天（取代手機畫面的 Blip 按鈕）：把 Blip 投影到螢幕，手指落在 64px 內就通知外層 */
 renderer.domElement.addEventListener('pointerdown', e => {
-  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) { post({ tunein: 'blipTap' }); try { const q = blipCtx(performance.now(), true); if (q) { BLIP.loc = q; BLIP.locT = performance.now(); VOICE.tB = performance.now() + 1500; blipBub(); } } catch (y) {} } } catch (x) {}
+  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) { if (Math.hypot(BLIP.x - me.x, BLIP.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '走近一點才能找 Blip' }); return; }   /* [S161] 點 Blip 問路也要靠近 */ post({ tunein: 'blipTap' }); try { const q = blipCtx(performance.now(), true); if (q) { BLIP.loc = q; BLIP.locT = performance.now(); VOICE.tB = performance.now() + 1500; blipBub(); } } catch (y) {} } } catch (x) {}
 });
 document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventDefault(); talkNext(); });
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */

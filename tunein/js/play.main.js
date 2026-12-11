@@ -1729,7 +1729,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=301&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=303&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2419,7 +2419,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (d.id !== 'blip' && d.id !== 'exp1') { S.unl = S.unl || {}; const fresh = !S.unl[d.id]; S.unl[d.id] = 1; toTown({ tunein: 'unlock', ids: Object.keys(S.unl) }); try { sessSave(); } catch (x) {}
       if (fresh && CODEX.cfg && CODEX.cfg.spots.some(x => x.gate === d.id)) toast('打開探測器，找害羞的聲音', 'ok', 3600); }   // [P33] 跟居民聊過才找得到的聲音
     try { if (NET.on && d.id !== 'blip' && d.id !== 'exp1') netPost('/residents/met', { id: d.id }); } catch (x) {}
-    try { const b = $('#t3talk'); if (b) b.hidden = false; } catch (x) {}
+    try { const b = $('#t3talk'); if (b) b.hidden = true; T3N.coolUntil = Date.now() + 5000; if (T3N.id === d.id) talkCardShow(d.id, 5100); } catch (x) {}   /* [S159] 聊完不要馬上又浮出同一張卡（原本立刻 hidden=false，像對話又跳出來） */
     try { closeSheet(); } catch (y) {}   /* [P106] 聊完就結束，不再跳出舊的居民任務卡 */   // 聊完：顯示居民「想聽的聲音」那張卡（網頁原本的居民畫面）
   });
   /* ═════════ [P27] 3D 小鎮對話卡：用網頁自己的底部對話卡＋「繼續」按鈕（不用點螢幕）；頭上名字／Blip 說話顯示在畫面左上角 ═════════ */
@@ -2498,14 +2498,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     hb.innerHTML = (names.length ? '<div class="t3row">' + names.join('') + '</div>' : '') + (d.blip ? '<div class="t3say"><b>Blip</b>' + escH(d.blip) + '</div>' : '') + (d.npc && d.npc.text ? '<div class="t3say"><b>' + escH(d.npc.who) + '</b>' + escH(d.npc.text) + '</div>' : '');
     hb.hidden = !hb.innerHTML;
   });
+  function talkCardShow(id, delay) {   /* [S159] 說話卡延遲浮出：對話中、剛聊完 5 秒內、已走開都不出現 */
+    clearTimeout(T3N.tm); T3N.tm = setTimeout(() => { const b = $('#t3talk'); if (!b || T3N.id !== id || S.talkOn) return; const w = (T3N.coolUntil || 0) - Date.now(); if (w > 0) { talkCardShow(id, w + 60); return; } b.hidden = false; try { placeTalk(); } catch (x) {} }, delay);
+  }
   window.addEventListener('message', e => {
     const d = e.data; if (!d || !d.tunein || (d.tunein !== 'near' && d.tunein !== 'far')) return;
     T3N.id = d.tunein === 'near' ? (d.id || '') : ''; try { uqUpdate(); } catch (x) {}
     let b = $('#t3talk');
-    if (d.tunein === 'far') { if (b) b.hidden = true; return; }
+    if (d.tunein === 'far') { clearTimeout(T3N.tm); if (b) b.hidden = true; return; }
     if (!b) { b = document.createElement('button'); b.id = 't3talk'; b.type = 'button'; b.className = 't3card'; document.body.appendChild(b); b.addEventListener('click', () => { const id = b.getAttribute('data-id'); try { ensureAudio(); sfx.tap(); } catch (x) {} if (id) { b.hidden = true; try { const fr = $('#uFrame'); fr.contentWindow.postMessage({ tunein: 'talk', id }, '*'); } catch (x) {} } }); }
     { const nm = d.name === '奶奶' ? '老鼠奶奶' : (d.name || '居民'); const AVX = d.id === 'blip' ? BLIP_HEAD('tk-img') : d.id === 'exp1' ? EXP1_FLAT('tk-img') : '<svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg>';   /* [S80b] Blip／實驗一號用自己的臉當頭像 */
-    b.innerHTML = '<span class="tk-av" aria-hidden="true">' + AVX + '</span><span class="tk-tx"><b>' + nm + '</b><small>' + (d.id === 'flower' && !S.tutDone && !S.tutHi ? '聽老闆說說小鎮' : ((!S.tutDone || !S.planted.length) && !seedsGet().length && !S.planted.length ? '問問下一步' : (d.id === 'blip' || d.id === 'exp1') ? '聊聊收到的聲音' : '聊聊天')) + '</small></span><span class="tk-ar" aria-hidden="true"><i>聊聊</i><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = false; placeTalk();
+    b.innerHTML = '<span class="tk-av" aria-hidden="true">' + AVX + '</span><span class="tk-tx"><b>' + nm + '</b><small>' + (d.id === 'flower' && !S.tutDone && !S.tutHi ? '聽老闆說說小鎮' : ((!S.tutDone || !S.planted.length) && !seedsGet().length && !S.planted.length ? '問問下一步' : (d.id === 'blip' || d.id === 'exp1') ? '聊聊收到的聲音' : '聊聊天')) + '</small></span><span class="tk-ar" aria-hidden="true"><i>聊聊</i><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'; b.setAttribute('aria-label', '和' + nm + '聊聊天'); } b.setAttribute('data-id', d.id); b.hidden = true; talkCardShow(d.id, 450);   /* [S159] 走近要站穩 0.45 秒才浮出「聊聊」卡（走過去不閃一下） */
   });
   let TKP = null;
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'npcPos') return; TKP = { x: d.x, y: d.y, w: d.w || 1, h: d.h || 1, ok: !!d.ok, t: Date.now() }; try { placeTalk(); } catch (x) {} });   /* [S15] 居民位置（小鎮每 0.1 秒回報一次），說話鈕跟著居民走 */
