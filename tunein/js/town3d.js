@@ -2345,7 +2345,10 @@ function guideStop() {
 }
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
-  const g = guideCompute(sel); if (!g) return; if (g.spot && !DET.on) return;   /* [S107] 探測器沒開：不立光柱、不畫光點 */
+  const g = guideCompute(sel); if (!g) return;
+  if (g.spot) {   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
+    try { const n = nearestSpot(); if (n && (!auto || performance.now() - HT.say > 60000)) { HT.say = performance.now(); htSet(n.s); post({ tunein: 'hintSay', text: '聲音在你的' + spotWhere(n.s) }); } } catch (e) {} return;
+  }   /* [S107] 探測器沒開：不立光柱、不畫光點 */
   GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '', cat: g.cat || '' }); GD.tk = 0;
   { const dg = new THREE.CircleGeometry(.3, 18); dg.rotateX(-Math.PI / 2); for (let i = 0; i < 10; i++) { const sp = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); } }   /* [S124] 指引＝地上一排白色小圓點（像地圖上的點點路線），不再是飄動的光點 */
   if (sel && !g.ok && !g.spot && g.lab) {   /* [S116] 種花地點：地上一圈光環＋頭上一塊「種花地點・山旁」牌子，遠遠就看得到、不只靠一根淡淡的光柱 */
@@ -2844,14 +2847,34 @@ function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就�
 }
 /* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
 /* [S55] 居民的方向線索：問居民不只聽閒聊，還會說「哪個方向、大約多遠有聲音」（挑離玩家最近、還沒收的聲音點）→ 有理由去找 NPC，單人也比較容易找到 */
+/* [S157] 聲音大概在哪：方向（相對鏡頭）＋距離＋附近地標。居民說明、Blip 提示、偏離提醒共用；不再畫引導線，讓玩家自己走、自己找 */
+function placeNear(x, z) {
+  try {
+    const L = LMK || {}, c = [];
+    if (L.shop) c.push(['花店', L.shop[0], L.shop[2]]); if (L.mouse) c.push(['奶奶家', L.mouse[0], L.mouse[1]]); if (L.frog) c.push(['釣魚青蛙', L.frog[0], L.frog[1]]);
+    let nm = '', bd = 1e9; c.forEach(p => { const d = Math.hypot(p[1] - x, p[2] - z); if (d < bd) { bd = d; nm = p[0]; } });
+    let rd = 1e9; if (WATER.on) WATER.river.forEach(p => { const d = Math.hypot(p[0] - x, p[1] - z) - (p[2] || 0); if (d < rd) rd = d; });
+    if (rd < 8 && rd <= bd) return '靠近河邊'; if (bd < 30) return '在' + nm + '附近'; return '';
+  } catch (e) { return ''; }
+}
+function nearestSpot() { let best = null, bd = 1e9; SPOT.list.forEach(s => { if (s.got || s.lost || !s.g || !spotAct(s)) return; const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; best = s; } }); return best ? { s: best, d: bd } : null; }
+const HT = { s: null, minD: 0, t0: 0, last: 0, px: 0, pz: 0, say: 0 };   /* 問過方向的那顆聲音：之後走偏了就提醒一次 */
+function htSet(s) { HT.s = s; HT.minD = Math.hypot(s.x - me.x, s.z - me.z); HT.t0 = HT.last = performance.now(); HT.px = s.x; HT.pz = s.z; }
+setInterval(() => { try {
+  const s = HT.s; if (!s || !me || document.hidden || PAUSED || TK.on || TUT.on) return; const now = performance.now();
+  if (s.got || s.lost || now - HT.t0 > 240000 || Math.hypot(s.x - HT.px, s.z - HT.pz) > 3) { HT.s = null; return; }   /* 收走、消失、換地方、太久都不追 */
+  const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < 14) { HT.s = null; return; }
+  if (d < HT.minD) { HT.minD = d; return; }
+  if (d > HT.minD + 22 && d > 30 && now - HT.last > 25000) { HT.last = now; HT.minD = d; post({ tunein: 'hintSay', drift: 1, text: '偏了喔，聲音在' + spotWhere(s).replace(/約.*$/, '') }); }
+} catch (e) {} }, 1000);
 function dirLine(id) {
   try {
     const w = NPC_WHO[id]; if (!w || !SPOT.list.length || typeof me === 'undefined' || !me) return '';
-    let best = null, bd = 1e9; SPOT.list.forEach(s => { if (s.got || !s.g) return; const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; best = s; } });
-    if (!best) return '';
-    if (bd < 28) return w[1] + '：聲音就在附近！打開探測器，慢慢走、仔細聽。';
-    const a = Math.atan2(best.z - me.z, best.x - me.x), D = ['東', '東北', '北', '西北', '西', '西南', '南', '東南'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
-    return w[1] + '：我聽到' + D + '邊大約 ' + (Math.round(bd / 10) * 10) + ' 公尺，有聲音在動。';
+    const n = nearestSpot(); if (!n) return '';
+    htSet(n.s);
+    if (n.d < 28) return w[1] + '：聲音就在附近！打開探測器，慢慢走、仔細聽。';
+    const pl = placeNear(n.s.x, n.s.z);
+    return w[1] + '：聲音在你的' + spotWhere(n.s) + '。' + (pl ? '那邊' + pl + '，' : '') + '往那個方向走，邊走邊聽就會發現。';
   } catch (e) { return ''; }
 }
 /* [S80a] 收集到（調清楚）的聲音，才能在小鎮裡跟 Blip、實驗一號聊：Blip 講小知識、實驗一號用「嗶嗶」反應；一次聊一個已收的聲音，下次換下一個 */

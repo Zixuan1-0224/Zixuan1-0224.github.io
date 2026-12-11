@@ -2936,3 +2936,9 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 .evflash{position:fixed;inset:0;z-index:89;background:#fff;pointer-events:none;animation:evFl .4s ease-out both}
 @keyframes evFl{from{opacity:.55}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.evcap{animation:none !important}.evflash{display:none}}
+
+/* [S157] 對話卡：選項滿版（原本只佔一半寬）、文字置中、子句內平均換行（不留「的，」孤字） */
+.dlg .dlg-ch{grid-column:1/-1;display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0}
+.dlg .dlg-opt{width:100%;min-height:48px;padding:6px 16px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;line-height:1.3}
+.dlg-bub,.dlg .dlg-bub,.dlg-bub .st,.dlg-bub .cl{text-align:center !important}
+.dlg-bub .cl{text-wrap:balance !important}

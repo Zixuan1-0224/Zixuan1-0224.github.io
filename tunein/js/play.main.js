@@ -1729,7 +1729,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=299&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=300&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2265,6 +2265,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡，按「種下」' : (+d.d > 0 ? (d.lab ? '往' + d.lab + '走 ' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; if (spotHintEl) spotHintEl.classList.remove('show'); c.style.display = ''; placeTop(c);   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
+  window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'hintSay' && d.text) { try { toast(String(d.text).slice(0, 40), d.drift ? 'warn' : 'info', 3600); } catch (x) {} } });   /* [S157] 聲音方向一句話／走偏提醒（取代引導線） */
   /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
   { let stuck = 0, idle0 = 0, idle1 = 0; setInterval(() => { try {
     if (!(U.m === 1 && S.started && !S.ended && NET.joined) || S.talkOn || !S.tutDone || GDE.on || document.hidden) { stuck = 0; return; }
@@ -2473,7 +2474,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   window.addEventListener('message', e => {   // 對話中的一句
     const d = e.data; if (!d || d.tunein !== 'dlgLine') return;
-    const n = N[d.id] || {}, last = d.i >= d.n - 1, cls = n.cls || (d.id === 'blip' ? 'blip' : d.id === 'exp1' ? 'exp1' : 'flower'), own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
+    const n = N[d.id] || (d.id === 'frog' ? { icon: 'water', cls: 'river' } : {}), last = d.i >= d.n - 1, cls = n.cls || (d.id === 'blip' ? 'blip' : d.id === 'exp1' ? 'exp1' : 'flower'), own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
     S.talkOn = true;
     const prog = d.n > 1 ? '<span class="dlg-dots" role="img" aria-label="第 ' + (d.i + 1) + ' 句，共 ' + d.n + ' 句">' + Array.from({ length: d.n }, (_, k) => '<i class="' + (k === d.i ? 'on' : k < d.i ? 'dn' : '') + '"></i>').join('') + '</span>' : '';   /* [P44] 對話卡：說話的人、頁數文字、一個氣泡、一顆按鈕 */
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><span class="ico">' + (n.icon ? icon(n.icon) : '') + '</span><b>' + escH(d.who) + '</b>' + prog + CLOSE + '</div>' +
