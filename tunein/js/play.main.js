@@ -1729,7 +1729,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=298&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=299&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2932,7 +2932,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (d.tunein === 'prog') { const p = Math.max(0, Math.min(100, +d.p || 0)); $('#sdxB').style.width = p + '%'; $('#sdxT').textContent = p >= 99 ? '快好了，再等一下…' : 'Blip 正在布置小鎮… ' + p + '%'; }
       if (d.tunein === 'ready') { try { if (NET.pid) uPid(); } catch (x) {} fin(); }
     });
-    setTimeout(() => { if (!done) fin(); }, 90000);   // 已取消「先進來看看」按鈕：玩家不用選，等小鎮準備好自動進入；萬一 90 秒還沒好就自動放行，不會卡住
+    setTimeout(() => { if (!done) fin(); }, 25000);   // 已取消「先進來看看」按鈕：玩家不用選，等小鎮準備好自動進入；萬一 90 秒還沒好就自動放行，不會卡住
   })();
   $('#s-listen').innerHTML = '<div class="inner"><div class="lbar"><button class="icon-btn" id="lLeave" type="button" aria-label="離開"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>' +
     '<div class="lcenter"><div class="orbwrap" id="orbWrap"><svg class="orb" viewBox="0 0 240 240" role="img" aria-label="收聲音的進度圈"><circle class="rip" cx="120" cy="120" r="92"/><circle class="rip" cx="120" cy="120" r="92"/><circle class="rip" cx="120" cy="120" r="92"/>' +
