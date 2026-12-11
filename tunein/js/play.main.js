@@ -1522,7 +1522,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function startRound() {
     if (coolLeft() > 0) { toast('休息一下，再 ' + coolLeft() + ' 秒就能進小鎮', 'warn', 2400); coolUi(); return; }
-    if (NET.on && !S.gateOK) { gateJoin().then(() => { S.gateOK = true; try { startRound(); } finally { S.gateOK = false; } }); return; }
+    /* [S155] 途中隨時可以加入：不再顯示「等待中」關卡（一輪改成找齊聲音點才結束，不是倒數；gateJoin 保留但不再呼叫） */
     NET.restored = false; ensureAudio(); A.init(); const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.started = true; S.roundEnd = Date.now() + ROUND_MS; S.view = 'map'; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); emInit(); newRoundReset(); netJoin(); syncRound();
     if (!$('#quiet')) $('#guide').insertAdjacentHTML('afterend', '<div class="card" id="quiet" hidden>小葵 Ping 正在收聲音，輕一點。</div>');
     show('explore'); tickRound();
