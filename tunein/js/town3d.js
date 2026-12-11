@@ -1648,7 +1648,7 @@ function spotFrame(now) {
     else if (!o.got && !TUT.on && now - o.born > o.life && Math.hypot(o.x - me.x, o.z - me.z) > 30) spotRelocate(o, now);   /* 沒人收的聲音點：消失、換地方 */
     const d = Math.hypot(o.x - me.x, o.z - me.z), H = (C.hear || 14), tk = o.got && o.tk && (now - o.tk) < 1500, on0 = DET.on && !o.got && d < (o.shown ? H + 2.5 : H) && bandOf(o) === DET.band;
     if (on0) o.onT = now; const show = tk || on0 || (o.shown && o.onT && now - o.onT < 350);   /* P70：邊界遲滯＋離開後多留 0.35 秒，聲音點不會在範圍邊緣閃現 */
-    if (show && !o.got) { if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { o.seenOn = false; seenPost(o, 0); }
+    if (show && !o.got) { o.offT = 0; if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { if (!o.offT) o.offT = now; if (now - o.offT > 1500) { o.seenOn = false; o.offT = 0; seenPost(o, 0); } }   /* [S172] 邊界附近來回走：「看見／看不見」要離開 1.5 秒才回報，大螢幕不會一直重播出現動畫 */
     /* [S77y] 出現／消失動畫：出現＝由地面鼓成球（變透明→實體、彈兩下）；消失＝像融球一樣壓扁、沉進地面、淡出 */
     { const vt = o.vt || now; o.vt = now; const dtv = Math.min(100, now - vt); o.vis = Math.max(0, Math.min(1, (o.vis == null ? 0 : o.vis) + (show ? dtv / 450 : -dtv / 420))); }
     if (!show && o.vis <= 0) { o.g.visible = false; o.shown = false; return; }
@@ -1659,7 +1659,7 @@ function spotFrame(now) {
     const headOn = DET.on && me.moving && SM.f > .2 && d > .01 && ((o.x - me.x) * Math.sin(me.yaw) + (o.z - me.z) * Math.cos(me.yaw)) / d > .82;   /* [S77z9] 「正面衝過來」＝朝著它走、且它在正前方約 35° 內。（以前用「跑」判斷，但探測器開著時不能跑，所以永遠不會逃） */
     if (show && !o.hop && !o.got && headOn && d < 6.5 && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
-    if (!o.shown) { o.shown = true; o.t0 = now; if (now - (o.fxAt || 0) > 4000) { o.fxAt = now; try { evFx('appear', o.x, o.z); } catch (e) {} } } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
+    if (!o.shown) { o.shown = true; o.t0 = now; if (now - (o.fxAt || 0) > 9000) { o.fxAt = now; try { evFx('appear', o.x, o.z); } catch (e) {} } } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
@@ -1687,7 +1687,7 @@ function spotFrame(now) {
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
     o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .75; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .5;
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
-    if (show && d < R && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };
+    if (show && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
   const nid = DET.on && best ? best.id : ''; if (nid !== SPOT.nid) { SPOT.nid = nid; post({ tunein: 'spotNear', on: !!nid, id: nid, type: best ? best.type : '', k: best ? best.k : '' }); }
 }
@@ -2338,7 +2338,7 @@ function evShotTry() {
   const follow = (px, pz) => { dist = 4.8; camH = 1.0; dur = 8500; const dx = wx - px, dz = wz - pz; if (dx * dx + dz * dz > 4) base = Math.atan2(dx, dz); };   /* 鏡頭放在「牠們跑來方向」的前方＝花的另一側，迎面拍 */
   if (cat === 'chick') {
     const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
-    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 7.5; camH = 1.7; dur = 10000; lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1, m = Math.min(L * .4, 3.5); return new THREE.Vector3(f.x + dx / L * m, .6, f.z + dz / L * m); }; }   /* [S80d] 小雞看不到：鏡頭拉到 7.5 m、停 10 秒，視線留在花與雞之間靠花那側，讓花和跑來的雞同框 */
+    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 3.6; camH = .6; dur = 6500; const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
     else { dist = 7.5; camH = 1.7; dur = 8000; }
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); lf = () => { const q = pos(), f = fl3(), dx = q[0] - wx, dz = -q[1] - (-wz), L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
@@ -2359,7 +2359,7 @@ function evShotTry() {
     if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
   }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
-  shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000;
+  shot = { p: pk.p, l: pk.l, lf, until: now + dur, r: cat === 'chick' ? 6 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
 setInterval(() => { try { evShotTry(); if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
