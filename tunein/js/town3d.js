@@ -2186,7 +2186,16 @@ function evFx(kind, wx, wz) {
   else if (kind === 'fly') { life = 3.2; EXK('sp2', 3, () => ({ L: 1.3, v: 1 + rr(), s: .4 }));  for (let i = 0; i < 9; i++) mk(i % 2 ? 'ic02' : 'ic01', { d: rr() * .8, a: rr() * 6.28, r: .4 + rr() * 1.4, s: .3 + rr() * .2, i }); }
   else if (kind === 'ember') { life = 1.8; EXK('clP', 2, () => ({ L: 1.3, v: .5 + rr() * .5, s: .8, nr: 1 })); EXK('clY', 1, () => ({ L: 1.3, v: .5, s: .7, nr: 1 })); for (let i = 0; i < 10; i++) mk(i % 2 ? 'ic19' : 'ic00', { d: rr() * .5, a: rr() * 6.28, r: rr() * .5, s: .14 + rr() * .12, i }); }
   else if (kind === 'appear') { life = 1.7; }
-  else return; EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
+  else return;
+  /* [S170] 夢幻層（所有事件共用，以小鳥事件的星星為底再延伸）：①兩層粉彩柔光慢慢呼吸擴散 ②一圈淡淡的光環往外飄 ③十幾顆粉彩星塵螺旋往上、忽明忽暗（像泡泡裡的亮粉） */
+  try {
+    const DC = ['#FFE7A8', '#FFC9D6', '#D6DBFF', '#CFF1EE'], tint = (p, hex) => { try { p.sp.material.color.set(hex); } catch (e) {} };
+    tint(mk('glow', { add: true, ro: 5, role: 'dgl', L: 2.6, s: 7.5, d: 0 }), '#FFD3E0'); tint(mk('glow', { add: true, ro: 5, role: 'dgl', L: 2.8, s: 6, d: .3 }), '#D6DBFF');
+    tint(mk('rs', { ro: 8, role: 'dring', L: 2.2, s: 4.6, d: .1 }), '#FFFFFF');
+    for (let i = 0; i < 16; i++) tint(mk(i % 3 === 0 ? 'ic01' : 'ic00', { add: true, ro: 13, role: 'dust', L: 2.2 + rr() * 1.4, s: .28 + rr() * .3, d: rr() * 1.1, a: rr() * 6.283, r: .35 + rr() * 1.5, i, tw: (rr() - .5) * 2 }), DC[i % 4]);
+    life = Math.max(life, 3.2);
+  } catch (e) { console.warn('dream', e); }
+  EVT.list.push({ kind, g, ps, life, t0: performance.now() / 1000 });
 }
 function evFxFrame(now) {
   if (!EVT.list.length) return; const nowS = now / 1000, fwd = new THREE.Vector3(); cam.getWorldDirection(fwd); const right = new THREE.Vector3().crossVectors(fwd, cam.up); right.y = 0; right.normalize();
@@ -2198,7 +2207,10 @@ function evFxFrame(now) {
       switch (p.role ? 'appear' : e.kind) {
         case 'ring': if (p.tex.slice(0, 2) === 'sp') { x += Math.cos(p.a) * p.r; z += Math.sin(p.a) * p.r; y += 1.3 + k * .7; sc = p.s * 2 * Math.sin(k * Math.PI) * (.85 + .15 * Math.sin(nowS * 16 + p.i)); al = 1; rot = k * 2; }
           else { const ax = p.a * (.5 + k * 1.6); x += right.x * ax; z += right.z * ax; y += 1.2 + Math.sin(Math.min(1, k * 1.25) * Math.PI) * 1.3 + k * .5; sc = p.s * 2; al = k < .78 ? 1 : 1 - (k - .78) / .22; rot = Math.sin(k * 9 + p.i) * .3; } break;
-        case 'appear': { if (p.role === 'glow') { const ez = 1 - Math.pow(1 - k, 2); y += 1.2; sc = p.s * (.35 + .65 * ez); al = (1 - k) * (k < .12 ? k / .12 : 1) * .85; }
+        case 'appear': { if (p.role === 'dgl') { const ez = 1 - Math.pow(1 - k, 2); y += 1.2; sc = p.s * (.5 + .5 * ez) * (1 + .06 * Math.sin(nowS * 3 + p.d * 5)); al = Math.sin(Math.min(1, k * 1.15) * Math.PI) * .5; }
+          else if (p.role === 'dring') { y += 1.2; const ez = 1 - Math.pow(1 - k, 1.8); sc = p.s * (.2 + .8 * ez); al = Math.pow(1 - k, 1.4) * .55; rot = k * .8; }
+          else if (p.role === 'dust') { const an = p.a + k * 2.2; x += Math.cos(an) * p.r * (.5 + k * .6); z += Math.sin(an) * p.r * (.5 + k * .6); y += .5 + k * 2.8 + Math.sin(k * 7 + p.i) * .12; sc = p.s * (.6 + .4 * Math.sin(nowS * 6 + p.i * 1.9)) * Math.min(1, k / .15 + .2); al = Math.sin(k * Math.PI) * (.45 + .55 * Math.abs(Math.sin(nowS * 5 + p.i * 2.3))); rot = k * p.tw * 2; }
+          else if (p.role === 'glow') { const ez = 1 - Math.pow(1 - k, 2); y += 1.2; sc = p.s * (.35 + .65 * ez); al = (1 - k) * (k < .12 ? k / .12 : 1) * .85; }
           else if (p.role === 'flash') { y += 1.2; sc = p.s * (.25 + .75 * (1 - Math.pow(1 - k, 2))); al = Math.pow(1 - k, 1.5); }
           else if (p.role === 'ring') { y += .1; const ez = 1 - Math.pow(1 - k, 2.4); sc = p.s * (.15 + .85 * ez); al = (k < .1 ? k / .1 : 1) * Math.pow(1 - k, 1.1) * .95; p.sp.rotation.z = k * 1.4; }
           else if (p.role === 'rsr') { const ez = 1 - Math.pow(1 - k, 2.2); y += 1.3; sc = p.s * (.25 + .75 * ez); al = (k < .12 ? k / .12 : 1) * Math.pow(1 - k, 1.2) * .95; rot = k * 1.6; }
