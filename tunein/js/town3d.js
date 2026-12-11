@@ -1618,7 +1618,8 @@ function spotSave() { try { localStorage.setItem('tunein.codex', JSON.stringify(
 /* ═════════ [P116] 收到聲音時「小鎮自己動」：以聲音點為中心，一道輕輕的彈跳波往外傳（草、花、樹、房子、Ping 依距離先後彈一下），不放任何貼圖粒子；找到越多，草越愛搖 ═════════ */
 const TOWNFX = { t0: -1e9, x: 0, z: 0, n: 0 }; window.__tfx = TOWNFX;
 function townCount() { try { return Math.min(7, Object.keys(SPOT.got).filter(k => k !== 's01').length); } catch (e) { return 0; } }
-function townGlow() { return { sat: townCount() * .02, gain: 0 }; }
+let EVLIFT = { until: 0 };   /* [S176] 事件播放時整個小鎮短暫提亮 */
+function townGlow() { const nk = Math.min(1, Math.max(0, 1 - TOD.day)), el = Math.max(0, Math.min(1, (EVLIFT.until - performance.now()) / 1200)); return { sat: townCount() * .02, gain: nk * .55 + nk * el * .5 };   /* [S176] 夜晚整體提亮（只有晚上）；事件中再多提亮 */ }
 function townCelebrate(o, now) { TOWNFX.amp = 1; TOWNFX.t0 = now; TOWNFX.x = o.g.position.x; TOWNFX.z = o.g.position.z; }
 function townFxFrame(now, dt) {
   if (TOWNFX.fin && now >= TOWNFX.nx && me) { TOWNFX.nx = now + 2400; TOWNFX.t0 = now; TOWNFX.x = me.x; TOWNFX.z = me.z; TOWNFX.amp = 2.4; }   /* [P131] 結局合奏：同 Unity，每 2.4 秒從自己腳下一道大彈跳波 */
@@ -1916,7 +1917,7 @@ function lampFrame(now) {
   if (!LAMP.n) return;
   const g = 1 - smooth01(.25, .75, TOD.day) * (1 - .12), n = LAMP.mat.color;   /* Unity LampGlow：白天只剩 12% 亮度 */
   n.setRGB(.84 + .16 * g, .83 + .15 * g, .78 + .1 * g).multiplyScalar(.86 + .75 * g);   /* [S107] 燈泡夜晚 1.16→1.61 倍 */
-  LAMP.haloMat.opacity = .95 * Math.max(0, (g - .12) / .88);   /* [S107] 光暈 .62→.95 */ LAMP.halo.visible = LAMP.haloMat.opacity > .01;
+  LAMP.haloMat.opacity = 1 * Math.max(0, (g - .12) / .88); try { LAMP.halo.children.forEach(h => { if (h.scale) { if (!h.userData.s0) h.userData.s0 = h.scale.x; h.scale.setScalar(h.userData.s0 * (1 + .35 * (1 - TOD.day))); } }); } catch (e) {}   /* [S176] 夜晚光暈放大 */   /* [S107] 光暈 .62→.95 */ LAMP.halo.visible = LAMP.haloMat.opacity > .01;
   const col = new THREE.Color(); LAMP.ims.forEach(im => { for (let i = 0; i < LAMP.n; i++) { const k = 1 + .06 * Math.sin(now * .0016 + LAMP.phase[i]); im.setColorAt(i, col.setRGB(k, k, k)); } im.instanceColor.needsUpdate = true; });
 }
 function weatherSet(k, lv) { if (!WX_PROF[k]) return; WEA.kind = k; WEA.lv = lv || 1; WEA.tgt = wxTarget(k, WEA.lv); }
@@ -2164,7 +2165,7 @@ function evKind(tr) {
   return null;
 }
 function evFx(kind, wx, wz) {
-  if (!kind || !scene) return; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
+  if (!kind || !scene) return; EVLIFT.until = performance.now() + 5200; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
   const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, fog: false })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
@@ -3094,6 +3095,13 @@ function npcPosFrame(now) {   /* [S15] 把居民頭上的畫面位置回報給�
   const wp = new THREE.Vector3(); (n.pal ? n.obj : n.m).getWorldPosition(wp); wp.y += .4; wp.project(cam); const W = innerWidth, H = innerHeight;
   post({ tunein: 'npcPos', id: nearId, x: (wp.x * .5 + .5) * W, y: (-wp.y * .5 + .5) * H, w: W, h: H, ok: wp.z < 1 ? 1 : 0 });
 }
+const QM = { s: null, tex: null };
+function qmTex() { if (QM.tex) return QM.tex; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fillStyle = '#FFF6D8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#3B3B3B'; g.stroke(); g.fillStyle = '#2B2B2B'; g.font = '800 78px ' + (typeof NT_FONT !== 'undefined' ? NT_FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('？', 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; QM.tex = t; return t; }
+function qmFrame(now) {   /* [S176] 靠近能說話的居民／Blip／實驗一號：頭上浮出「？」（輕輕上下浮動），走遠就收起 */
+  if (!scene) return; if (!QM.s) { QM.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: qmTex(), transparent: true, depthTest: false, depthWrite: false, fog: false })); QM.s.renderOrder = 13; QM.s.visible = false; scene.add(QM.s); }
+  const n = nearId ? (NPCS.find(x => x.id === nearId) || palOf(nearId)) : null, o = n && (n.pal ? n.obj : (n.obj || n.m)); if (!o || TK.on) { QM.s.visible = false; return; }
+  const wp = new THREE.Vector3(); o.getWorldPosition(wp); QM.s.position.set(wp.x, wp.y + (n.h || 3.2) * .5 + 1.6 + Math.sin(now * .004) * .18, wp.z); QM.s.scale.setScalar(1.15); QM.s.visible = true;
+}
 function checkNear() {
   let best = null, bd = 1e9;
   NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = d < 16; if (d < bd) { bd = d; best = n; } });
@@ -3207,7 +3215,7 @@ function frameBody(now) {
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
   { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || mv || !sun.shadow.map || (fr % SH.n) === 0; }
-  try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
+  try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 

@@ -639,8 +639,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const n = seedsGet().length;
       t.free = true;   // 教學結束後的任務卡：只說「現在的目標」，不編步驟號（避免和教學的 1/5 混在一起）
       if (TN.on) { t.h = '調頻中'; t.p = '移動滑桿，讓波形看起來最整齊。'; return t; }
-      if (n >= POCKET) { t.h = '口袋滿了'; t.p = '先按「種花」'; return t; }
-      if (n > 0) { t.h = '種花'; t.p = '按「種花」'; return t; }
+      if (n >= POCKET) { t.h = '口袋滿了'; t.p = '先種花'; return t; }
+      if (n > 0) { t.h = '種花'; t.p = '按種花'; return t; }
       const I = DETS.info;
       if (DETS.on && I && I.left <= 0 && I.locked > 0) { t.h = '找居民聊聊'; t.p = '居民可能知道其他聲音的線索。'; return t; }
       const pn = S.planted.length, pg = '';
@@ -652,7 +652,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         if (I.shy === 1) { t.h = '它很怕生'; t.p = pg + '從旁邊慢慢靠近它。'; return t; }
         t.h = '再靠近一點'; t.p = pg + '靠近後就能調頻，把聲音調清楚再收下。'; return t;
       }
-      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '打開「探測器」，聽聽看哪裡有聲音。'; return t;
+      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '開探測器聽聲音'; return t;
     } } catch (e) {}
     if (awake >= 4) { t.h = '四位居民都醒了'; t.p = '等這一輪結束，看看小鎮變成什麼樣子。'; return t; }
     if (!S.quest || S.woke[S.quest]) { const gv = giver(), gn = N[gv]; t.id = gv; t.h = rname(gv) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
@@ -751,12 +751,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     GR.t2 = setTimeout(() => { const f1 = GR.el === e ? GR.exp : null; grHide(key); if (f1) f1(); }, o.ms || 30000);
   }
   function grShow(q) { const f = FR[frIdx(q.pid)]; bnShow(q.pid, { col: f.col, title: pName(q) + '在打招呼！', sub: '點一下，聽聽他的聲音', btn: '回應', tap: () => greetPid(q.pid), mel: melPid(q.pid) }); }
-  const EVT = { mtn: '你的聲音讓山唱歌了！', fish: '你的聲音讓魚跳起來了！', chick: '你的聲音把小雞叫來了！', mush: '你的聲音讓蘑菇跳過來了！' };
+  const EVT = { mtn: '山唱歌了！', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇跳過來了！' };
   const EVC = { el: null };
   function evcHide() { const e = EVC.el; if (!e) return; EVC.el = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 260); }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'evcam') return; if (!d.on) { evcHide(); return; }   /* [S153] 事件鏡頭：切過去時說明「發生了什麼」，並讓玩家能點一下回到自己 */
     evcHide(); const el = document.createElement('div'); el.className = 'evcap'; el.setAttribute('role', 'status');
-    el.innerHTML = '<i aria-hidden="true">♪</i><span><b>' + (EVT[d.cat] || '你的聲音有回應了！') + '</b><small>點一下，回到自己</small></span>';
+    el.innerHTML = '<i aria-hidden="true">♪</i><span><b>' + (EVT[d.cat] || '你的聲音有回應了！') + '</b><small>點一下回來</small></span>';
     document.body.appendChild(el); EVC.el = el; const fl = document.createElement('div'); fl.className = 'evflash'; document.body.appendChild(fl); setTimeout(() => { try { fl.remove(); } catch (x) {} }, 400);
     el.addEventListener('click', () => { evcHide(); try { sfx.tap(); } catch (x) {} toTown({ tunein: 'evskip' }); }); vib(18); });
   function netSocial(mm, list) {   // 別人向我打招呼 → 提示；雙方都打過招呼 → 成為朋友
@@ -1730,7 +1730,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=314&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=315&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2645,8 +2645,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const lm = (x, y, k) => { const q = LI[k], sc = q[2] / 14; return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><circle r="' + q[2] + '" fill="#fff" stroke="' + q[0] + '" stroke-width="2.6"/><g fill="' + q[0] + '" transform="scale(' + (k === 'pond' ? .82 : 1) + ')">' + q[1] + '</g></g>'; };
     const LN = { shop: '花店', home: '奶奶家' }; let lg = ''; (d.lmk || []).forEach(q => { if (!LN[q[0]]) return; const c = S([q[1], q[2]]); lg += '<g transform="translate(' + c[0].toFixed(1) + ' ' + c[1].toFixed(1) + ') scale(1.95)"><circle r="14" fill="#fff" stroke="' + LI[q[0]][0] + '" stroke-width="2.6"/><g fill="' + LI[q[0]][0] + '">' + LI[q[0]][1] + '</g></g>' + chip(c[0], c[1] + 38, LN[q[0]], 'mo-lb'); }); g = lg + g;   /* [S80b] 池塘小水滴不畫（底圖本來就是藍色水面）；花店、奶奶家改大圖示＋名字 */
     const a0 = -34 * Math.PI / 180, a1 = 34 * Math.PI / 180, R = 60;   /* [S167] 面向扇形加大、外緣加一個黑色箭頭：圖釘很大會蓋住原本的小扇形，看不出玩家朝哪裡 */
-    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.2)"/><path d="M0 -78L-11 -59Q0 -64 11 -59Z" fill="#111" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>';
-    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><ellipse cy="1" rx="9" ry="3.2" fill="rgba(17,17,17,.22)"/><g transform="scale(1.3)"><path d="M0 0C-4 -9 -15 -15 -15 -29A15 15 0 0 1 15 -29C15 -15 4 -9 0 0Z" fill="#111" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><text y="-23.6" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">你</text></g></g>';   /* [S80b] 自己＝黑色大圖釘＋白字「你」，背景再亂也一眼找到 */
+    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.2)"/></g></g>';
+    g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><circle r="17" fill="rgba(255,255,255,.55)"/><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 -21L15 15L0 8L-15 15Z" fill="#111" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/></g></g>';   /* [S176] 自己＝黑色導航箭頭（白外框＋白色底圈），箭頭尖端直接指向面向方向，不再用圖釘＋「你」 */
     gEl.innerHTML = g;
     tx.textContent = mTxt ? mTxt : !z ? '選好聲音種子後再開啟地圖，就會標出可以種花的位置。' : z.any ? '這個聲音可以種在小鎮的任何地方。' : z.inr ? '你現在就在可以種花的位置，按下「種下」就可以了。' : '沿著地圖上的標記走，抵達後就能種花。';
   }
