@@ -2381,7 +2381,7 @@ function guideFrame(dt) {
   }
   if (GD.fixed && age > 4.2) { guideStop(); return; }
   const dx = GD.tx - me.x, dz = GD.tz - me.z, dd = Math.hypot(dx, dz) || 1, ux = dx / dd, uz = dz / dd, show = !GD.ok || GD.spot;
-  GD.dots.forEach((sp, i) => { sp.visible = show && dd > 4; if (!sp.visible) return; const n = GD.dots.length, L = Math.min(dd - 1.5, 18), r = 2.4 + (i / (n - 1)) * Math.max(0, L - 2.4), w = .5 + .5 * Math.sin(age * 4 - i * .8); sp.position.set(me.x + ux * r, .12, -(me.z + uz * r)); const sc = .75 + .45 * w; sp.scale.set(sc, 1, sc); sp.material.opacity = (.35 + .55 * w) * Math.min(1, age * 2); });
+  GD.dots.forEach((sp, i) => { sp.visible = false; /* [S158] 白色點點引導線全部拿掉（種花地點只留光柱／圖標／Blip） */ if (!sp.visible) return; const n = GD.dots.length, L = Math.min(dd - 1.5, 18), r = 2.4 + (i / (n - 1)) * Math.max(0, L - 2.4), w = .5 + .5 * Math.sin(age * 4 - i * .8); sp.position.set(me.x + ux * r, .12, -(me.z + uz * r)); const sc = .75 + .45 * w; sp.scale.set(sc, 1, sc); sp.material.opacity = (.35 + .55 * w) * Math.min(1, age * 2); });
   if (GD.lbl) { const k = Math.max(2.6, Math.min(6.5, dd * .13)); GD.lbl.scale.set(k, k * (GD.lbl.userData.r || .5), 1); GD.lbl.position.set(GD.tx, 3.2 + k * .5 + .25 * Math.sin(age * 2.6), -GD.tz); GD.lbl.visible = dd > 3; }
   if (GD.rng) { const pu = 1 + .08 * Math.sin(age * 3.2); GD.rng.position.set(GD.tx, .14, -GD.tz); GD.rng.scale.set(pu, 1, pu); GD.rng.visible = dd > 2; }
   const b = GD.gb; if (b) {
