@@ -2090,7 +2090,7 @@ const EVT = { tex: {}, list: [] };
 /* [S79] 她給的 20 個圖形（fxicons/icNN_名稱.png）：evTex('ic08') 直接用；同 Unity EventFX 的 Resources/FxIcons */
 const IC_FILES = ['sparkle4', 'sparkle4w', 'spike6', 'star_soft', 'bubble', 'clover', 'petal4', 'flower6', 'drop', 'bolt', 'dotstar', 'star5', 'circle', 'note1', 'note2', 'capsule', 'burst_g', 'rays', 'excl', 'burst_y'];
 function evTex(name) {
-  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png'); t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
+  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png?v=169');   /* [S168] 特效圖案重上色，加版本號避免吃到舊圖 */ t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
   if (EVT.tex[name]) return EVT.tex[name];
   const n = /^bx/.test(name) ? 192 : 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
   const lin = (c0, c1) => { const l = g.createLinearGradient(-u * .6, -u * .8, u * .6, u * .8); l.addColorStop(0, c0); l.addColorStop(1, c1); return l; };
@@ -2220,7 +2220,7 @@ function evFxFrame(now) {
       }
       if (!p.role && e.kind !== 'ripple') sc *= 1.05;   /* [S90] 特效圖案縮小（原 1.9 太大）*/ //   /* [S86b] 事件本體圖案放大，遠看也看得到 */
       if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
-      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .85 : .6; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ const IK = /^ic\d\d$/.test(p.tex) ? .85 : 1; /* [S79] 新圖形有深藍描邊：縮小、略透明，畫面才柔和 */ p.sp.scale.set(sc * ZK * IK * (p.ax || 1), sc * ZK * IK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al)) * (/^ic\d\d$/.test(p.tex) ? .9 : 1);
+      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .85 : .6; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ const IK = /^ic\d\d$/.test(p.tex) ? 1.13 : 1;   /* [S169] 圖案縮成 75% 留邊給光暈，.85÷.75≈1.13 補回原本視覺大小 */ /* [S79] 新圖形有深藍描邊：縮小、略透明，畫面才柔和 */ p.sp.scale.set(sc * ZK * IK * (p.ax || 1), sc * ZK * IK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al)) * (/^ic\d\d$/.test(p.tex) ? .9 : 1);
     }
     if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); if (p.sp.geometry) p.sp.geometry.dispose(); }); EVT.list.splice(q, 1); }
   }
