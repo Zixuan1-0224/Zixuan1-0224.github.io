@@ -2395,33 +2395,50 @@ function evShotTry() {
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return sm(st ? st.x : a.t[1], st ? st.z : a.t[3]); }; const p0 = pos(); follow(p0[0], p0[1]); dist = 4.0; camH = .9; dur = 9000; pf0 = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
-    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(FISH.jtx || 0, FISH.jtz || 1); } dist = fj ? 5.2 : 7; camH = fj ? 1.0 : 1.7; dur = 6500;   /* [S198] 鏡頭放在魚「前進方向的正前方」：魚迎面跳向鏡頭 */   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
-    lf = () => U(cx, .55, cz);   /* [S197] 魚事件鏡頭位置、視線都固定在跳起來的地點（不追著跳動的魚，畫面才穩） */
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(FISH.jtx || 0, FISH.jtz || 1); } dist = fj ? 4.2 : 7; camH = fj ? .8 : 1.7; dur = 5500;   /* [S198] 鏡頭放在魚「前進方向的正前方」：魚迎面跳向鏡頭 */   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
+    lf = () => U(cx, fj ? 1.0 : .55, cz);   /* [S197] 魚事件鏡頭位置、視線都固定在跳起來的地點（不追著跳動的魚，畫面才穩） */
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
     dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮（沒有朝向資料時的備案） */
-    { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); if (bq.h) { camH = Math.max(2, bq.h * .3); lookH = bq.h * .72; dist = Math.max(dist, bq.h * 1.8); } } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
+    { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); if (bq.h) { camH = Math.max(2, bq.h * .3); lookH = bq.h * .72; dist = Math.max(dist, bq.h * 2.1); } } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
   }
   let po = null;
-  if (cat === 'chick' || cat === 'mush') {   /* [S199] 雞／蘑菇事件：鏡頭固定在花的「側面」，視線偏向花的另一邊（遠離玩家），畫面拍到動物跑向花，玩家在畫面外 */
-    let ux = wx - me.x, uz = wz - me.z; const L = Math.hypot(ux, uz); if (L > .8) { ux /= L; uz /= L; } else { ux = Math.sin(me.yaw); uz = Math.cos(me.yaw); }
-    cx = wx; cz = wz; dist = 5.2; camH = 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null;
-    lf = () => U(wx, .55, wz); lookH = .55;
-    try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}   /* 花通常就種在玩家腳邊：事件播放時把自己暫時隱藏，畫面只剩動物和花（鏡頭結束就還原） */
-    po = { offs: [0, .18, -.18, .36, -.36], ks: [1, .85, 1.12], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };
+  if (cat === 'chick' || cat === 'mush') {   /* [S200] 雞／蘑菇：只拍動物、不拍花和玩家（玩家暫時隱藏）；鏡頭站在牠們「前進方向的正前方」，一路退著拍牠們走過來：先慢慢推近、再拉遠 */
+    let getPos = null;
+    if (cat === 'chick') { const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } }); if (best) getPos = () => { const g = best.g.position; return sm(g.x, -g.z); }; }
+    else { const a0 = T[0] && T[0].a; if (a0) getPos = () => { const st = MUSH.act.get(a0); return sm(st ? st.x : a0.t[1], st ? st.z : a0.t[3]); }; }
+    try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}
+    if (getPos) {
+      const p0 = getPos(); let ux = wx - p0[0], uz = wz - p0[1]; const L0 = Math.hypot(ux, uz); if (L0 > 1.5) { ux /= L0; uz /= L0; } else { ux = me.x - wx; uz = me.z - wz; const l2 = Math.hypot(ux, uz); if (l2 > .5) { ux /= l2; uz /= l2; } else { ux = 0; uz = 1; } }
+      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v);
+      pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
+        if (la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
+        let dd = tt < 4.5 ? 7 + (3.2 - 7) * ez(tt / 4.5) : 3.2 + (5.8 - 3.2) * ez(Math.min(1, (tt - 4.5) / 3.5));
+        let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd *= .8; x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, ch, z)); };
+      lf = () => { const q = getPos(); return U(q[0], .45, q[1]); };
+      cx = p0[0]; cz = p0[1]; dist = 7; camH = ch; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
+    } else {   /* 找不到動物：退回「花的側面、看向花」的固定鏡頭 */
+      let ux = wx - me.x, uz = wz - me.z; const L = Math.hypot(ux, uz); if (L > .8) { ux /= L; uz /= L; } else { ux = Math.sin(me.yaw); uz = Math.cos(me.yaw); }
+      cx = wx; cz = wz; dist = 5.2; camH = 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null; lf = () => U(wx, .55, wz); lookH = .55;
+      po = { offs: [0, .18, -.18, .36, -.36], ks: [1, .85, 1.12], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };
+    }
   }
   if (cat === 'mtn') {   /* [S167] 山事件鏡頭常停在大樹旁／樹幹後面，整個畫面只看到樹幹：先找「離樹夠遠、到山中間的視線沒有樹擋」的位置（正面 ±35° 內），都沒有才退回原本的寬鬆條件 */
     const clear = (x, z, pad, lpad) => { for (const c of colliders) { if (Math.hypot(c.x - x, c.z - z) < c.r + pad) return false; if (lpad > 0 && c.r < 5) { const vx = cx - x, vz = cz - z, L2 = vx * vx + vz * vz, k = L2 ? ((c.x - x) * vx + (c.z - z) * vz) / L2 : 0; if (k > .05 && k < .97 && Math.hypot(c.x - (x + vx * k), c.z - (z + vz * k)) < c.r + lpad) return false; } } return true; };
     let okS = false; const strict = { offs: [0, .2, -.2, .4, -.4, .62, -.62], ks: [1, 1.15, .85, 1.3, .7], free: (x, z) => { const r = clear(x, z, 4.5, 2.4); if (r) okS = true; return r; } };
     let pk0 = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), strict);
     po = okS ? null : { offs: [0, .22, -.22, .45, -.45], ks: [1, 1.15, 1.3, .85], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };
-    if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
+    if (okS) {
+      /* [S200] 山：鏡頭在山臉正前方「環繞掃過去」（±最多 28°，路徑上樹不擋才掃），山越高退得越遠一點，邊掃邊微微升高 */
+      const px = pk0.p.x, pz = -pk0.p.z, bA = Math.atan2(px - cx, pz - cz), dd0 = Math.hypot(px - cx, pz - cz) * 1.3; let sw = 0; for (const sv of [.12, .24, .36, .5]) { const okA = [bA + sv, bA - sv].every(an => clear(cx + Math.sin(an) * dd0, cz + Math.cos(an) * dd0, 3.5, 0)); if (okA) sw = sv; else break; }
+      if (sw >= .12) { dur = 9000; pf = p => { const tt = Math.max(0, Math.min(1, (performance.now() - (shot && shot.t0 || now)) / 8200)), e = tt * tt * (3 - 2 * tt), an = bA - sw + 2 * sw * e; p.copy(U(cx + Math.sin(an) * dd0, camH * (1 + .35 * e), cz + Math.cos(an) * dd0)); }; }
+      shot = { p: pk0.p, l: pk0.l, lf, pf, t0: now, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
   }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
   shot = { p: pk.p, l: pk.l, lf, pf, t0: now, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 5 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
-setInterval(() => { try { if (EVC.hid && !(EVC.shot && shot === EVC.shot && performance.now() < EVC.shot.until)) { EVC.hid = false; if (me && me.obj) me.obj.visible = true; } evShotTry(); if (EVC.shot && TK.on && shot === EVC.shot) shot = null;   /* [S185] 開始跟居民對話時，事件鏡頭立刻結束（原本鏡頭繼續跑，對話卡蓋掉半個畫面） */
+setInterval(() => { try { { const live = !!(shot && performance.now() < shot.until && (shot.cine || shot === EVC.shot)); if (live && !EVC.hid && me && me.obj) { me.obj.visible = false; EVC.hid = true; } else if (!live && EVC.hid) { EVC.hid = false; if (me && me.obj) me.obj.visible = true; } } evShotTry(); if (EVC.shot && TK.on && shot === EVC.shot) shot = null;   /* [S185] 開始跟居民對話時，事件鏡頭立刻結束（原本鏡頭繼續跑，對話卡蓋掉半個畫面） */
   if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'evskip' && EVC.shot) { if (shot === EVC.shot) shot = null; EVC.shot = null; evShotNext = 0; post({ tunein: 'evcam', on: 0 }); } });   /* [S153] 玩家點「回到自己」→ 立刻結束事件鏡頭 */
 function townReact(cat, wx, wz, mine) {
