@@ -603,12 +603,12 @@ function mountainSing(wx, wz) {
 function mountainFx(q) {   /* [S193] 山唱歌特效（可愛華麗版）：彩色音符＋愛心沿山身螺旋上升、亮晶晶星星閃爍、山臉三層粉／薄荷／奶油光暈一圈圈擴散、頂端星星收尾 */
   const h = q.h || 12, R = Math.max(2, q.r), T = 4.6, t0 = performance.now() / 1000, rr = Math.random, ps = [];
   const mk = (tex, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, fog: false, opacity: 0 })); sp.renderOrder = 12; sp.visible = false; if (o.add) sp.material.blending = THREE.AdditiveBlending; if (o.col) sp.material.color.set(o.col); scene.add(sp); const p = Object.assign({ sp }, o); ps.push(p); return p; };
-  const NS = Math.max(1.1, Math.min(3, h * .12)), PAS = ['#FFB5C8', '#FFE08A', '#B8F0DA', '#CBB8FF', '#FFFFFF'], NT = ['note0', 'note1', 'note2', 'ic13'];
+  const NS = Math.max(1.1, Math.min(3, h * .12)), PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8', '#FFF2E9'], NT = ['note0', 'note1', 'note2', 'ic13'];
   for (let i = 0; i < 26; i++) mk(NT[i % 4], { a: i / 26 * 6.283 * 2 + rr() * .4, r: R * (.7 + rr() * .4), d: i * .1 + rr() * .1, L: 2.6 + rr() * .8, s: NS * (.85 + rr() * .5), bob: 1 });
-  for (let i = 0; i < 10; i++) mk('heart', { a: rr() * 6.283, r: R * (.55 + rr() * .5), d: .3 + i * .2, L: 2.2 + rr() * .6, s: NS * (.5 + rr() * .3), col: i % 2 ? '#FF9CBF' : '#FFC9D9', bob: 1 });
+  for (let i = 0; i < 10; i++) mk('heart', { a: rr() * 6.283, r: R * (.55 + rr() * .5), d: .3 + i * .2, L: 2.2 + rr() * .6, s: NS * (.5 + rr() * .3), col: i % 3 === 0 ? '#FF9E9C' : '#FFFFFF', bob: 1 });
   for (let i = 0; i < 24; i++) mk('ic00', { a: rr() * 6.283, r: R * (.5 + rr() * .7), d: rr() * 2.4, L: 1.4 + rr() * .9, s: NS * (.4 + rr() * .45), col: PAS[i % 5], tw: 1 });
-  [['#FFB5D6', 0], ['#BDF2DD', .5], ['#FFF0B8', 1]].forEach((c, i) => mk('glow', { add: true, col: c[0], d: c[1], L: 2.6, s: h * 1.5, pulse: 1, ph: i }));
-  mk('glow', { add: true, col: '#FFF6D8', d: 0, L: T, s: h * .8, glow: 1 }); mk('ic00', { col: '#FFF3B8', d: 2.4, L: 1.9, s: h * .5, top: 1 });
+  [['#F8BBD0', 0], ['#B2EBF2', .5], ['#FFF59D', 1]].forEach((c, i) => mk('glow', { add: true, col: c[0], d: c[1], L: 2.6, s: h * 1.5, pulse: 1, ph: i }));
+  mk('glow', { add: true, col: '#FFFDE7', d: 0, L: T, s: h * .8, glow: 1 }); mk('ic00', { col: '#FFF59D', d: 2.4, L: 1.9, s: h * .5, top: 1 });
   (function tick() {
     const t = performance.now() / 1000 - t0; let any = false;
     for (const p of ps) {
@@ -2116,13 +2116,13 @@ const EVT = { tex: {}, list: [] };
 /* [S79] 她給的 20 個圖形（fxicons/icNN_名稱.png）：evTex('ic08') 直接用；同 Unity EventFX 的 Resources/FxIcons */
 const IC_FILES = ['sparkle4', 'sparkle4w', 'spike6', 'star_soft', 'bubble', 'clover', 'petal4', 'flower6', 'drop', 'bolt', 'dotstar', 'star5', 'circle', 'note1', 'note2', 'capsule', 'burst_g', 'rays', 'excl', 'burst_y'];
 function evTex(name) {
-  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png?v=169');   /* [S168] 特效圖案重上色，加版本號避免吃到舊圖 */ t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
+  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png?v=194');   /* [S168] 特效圖案重上色，加版本號避免吃到舊圖 */ t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
   if (EVT.tex[name]) return EVT.tex[name];
   const n = /^bx/.test(name) ? 192 : 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
   const lin = (c0, c1) => { const l = g.createLinearGradient(-u * .6, -u * .8, u * .6, u * .8); l.addColorStop(0, c0); l.addColorStop(1, c1); return l; };
   const shine = (x, y, rx, ry, a) => { g.save(); g.fillStyle = 'rgba(255,255,255,' + (a || .8) + ')'; g.beginPath(); g.ellipse(x, y, rx, ry, -.6, 0, 7); g.fill(); g.restore(); };
   const star4 = (r, k, fill) => { g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); const b = a + Math.PI / 4; g.lineTo(Math.cos(b) * r * k, Math.sin(b) * r * k); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = u * .16; g.strokeStyle = fill; g.stroke(); g.fillStyle = fill; g.fill(); };
-  const PAL = { Y: ['#FFFBE9', '#FBE38A'], P: ['#FFE0F0', '#FA96CD'], M: ['#E8F7FF', '#8FD4F5'], L: ['#F3E8FF', '#CDB6F2'] };   /* [S86g] 全部改成小鳥事件配色家族：芝士黃／桃桃粉／海鹽藍／淡紫 */
+  const PAL = { Y: ['#FFFDE7', '#FFF59D'], P: ['#F8BBD0', '#F48FB1'], M: ['#E0F7FA', '#B2EBF2'], L: ['#E6ECF8', '#B9CAE8'] };   /* [S194] 換成她給的 4 組配色（人魚淚珊瑚／粉紅房間／荔枝／晨光） */   /* [S86g] 全部改成小鳥事件配色家族：芝士黃／桃桃粉／海鹽藍／淡紫 */
   const nw = /^(pt|f5|cm|cl)([YPML])$/.exec(name), bsm = /^bs([012])$/.exec(name), nn = /^(sp|dt|pi|gw|bx)([012])$/.exec(name);
   /* [S86e] 新圖形（參考圖 2 發光水滴、圖 3 四瓣花＋點點圓、圖 4 孟菲斯幾何）：逐像素距離場，Unity EventFX.cs 用同一套公式；座標 y 向上 */
   const cl01 = v => Math.max(0, Math.min(1, v)), hexc = h => { const v = parseInt(h.slice(1), 16); return [(v >> 16) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; }, mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], aa = (d, w) => cl01(-d / w + .5);
@@ -2152,14 +2152,14 @@ function evTex(name) {
   };
   const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
   const CLD = [[-.42, 0, .3], [-.1, .14, .36], [.26, .04, .32], [.5, -.08, .2], [-.08, -.16, .3], [.2, -.2, .24]];
-  const RSC = ['#FF9CCB', '#9AD7F5', '#FFE9A0'];
+  const RSC = ['#F48FB1', '#B2EBF2', '#FFF59D'];
   const rsFn = () => { const cs = RSC.map(hexc); return (x, y) => { const r = Math.hypot(x, y), th = wrapA(Math.atan2(y, x)), kk = Math.floor(th / (Math.PI / 3)), a = (kk + .5) * Math.PI / 3, dth = Math.abs(th - a), hl = .38; let d; if (dth <= hl) d = Math.abs(r - .7); else { const ph = dth - hl; d = Math.sqrt(Math.max(0, r * r + .49 - 1.4 * r * Math.cos(ph))); } d -= .09; const c = cs[kk % 3], col = mix3(c, [1, 1, 1], .25 * cl01(.5 + y * .8)); return [col[0], col[1], col[2], Math.max(aa(d, .06), d > 0 ? Math.exp(-d * 8) * .3 : 0)]; }; };
   const rgba = (h, a) => { const v = parseInt(h.slice(1), 16); return 'rgba(' + (v >> 16) + ',' + (v >> 8 & 255) + ',' + (v & 255) + ',' + a + ')'; };
   const sparkle = (r, q, rot, c0, c1, lw) => { g.save(); g.rotate(rot); g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 - Math.PI / 2, b = a + Math.PI / 4, na = a + Math.PI / 2; if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.quadraticCurveTo(Math.cos(b) * r * q, Math.sin(b) * r * q, Math.cos(na) * r, Math.sin(na) * r); } g.closePath(); const f = g.createRadialGradient(0, 0, 0, 0, 0, r); f.addColorStop(0, c0); f.addColorStop(.3, c0); f.addColorStop(1, c1); g.fillStyle = f; g.fill(); g.lineJoin = 'round'; g.lineWidth = lw || u * .025; g.strokeStyle = c1; g.stroke(); g.restore(); };
   const halo = (col, a0) => { const gl = g.createRadialGradient(0, 0, 0, 0, 0, u); gl.addColorStop(0, rgba(col, a0)); gl.addColorStop(1, rgba(col, 0)); g.fillStyle = gl; g.fillRect(-u, -u, n, n); };
-  const NOTE = { note0: ['#FFC1E0', '#F58CC8'], note1: ['#DDF2FF', '#7FC3EE'], note2: ['#FFF6D0', '#F0C95A'] };
+  const NOTE = { note0: ['#F8BBD0', '#F48FB1'], note1: ['#E0F7FA', '#B2EBF2'], note2: ['#FFFDE7', '#FFF59D'] };
   if (name === 'bubble') { const r = g.createRadialGradient(0, 0, u * .15, 0, 0, u * .86); r.addColorStop(0, 'rgba(255,255,255,.1)'); r.addColorStop(.75, 'rgba(190,232,240,.42)'); r.addColorStop(1, 'rgba(160,220,235,.7)'); g.beginPath(); g.arc(0, 0, u * .86, 0, 7); g.fillStyle = r; g.fill(); g.lineWidth = u * .06; g.strokeStyle = 'rgba(255,255,255,.85)'; g.stroke(); shine(-u * .34, -u * .36, u * .2, u * .12, .95); shine(u * .3, u * .32, u * .07, u * .07, .8); }
-  else if (name === 'heart') { g.beginPath(); g.moveTo(0, u * .74); g.bezierCurveTo(-u * 1.05, u * .08, -u * .66, -u * .8, 0, -u * .3); g.bezierCurveTo(u * .66, -u * .8, u * 1.05, u * .08, 0, u * .74); g.closePath(); g.fillStyle = lin('#FFC1E0', '#FA96CD'); g.fill(); g.lineJoin = 'round'; g.lineWidth = u * .08; g.strokeStyle = '#F26DB5'; g.stroke(); shine(-u * .4, -u * .26, u * .17, u * .1, .85); }
+  else if (name === 'heart') { g.beginPath(); g.moveTo(0, u * .74); g.bezierCurveTo(-u * 1.05, u * .08, -u * .66, -u * .8, 0, -u * .3); g.bezierCurveTo(u * .66, -u * .8, u * 1.05, u * .08, 0, u * .74); g.closePath(); g.fillStyle = lin('#F8BBD0', '#F48FB1'); g.fill(); g.lineJoin = 'round'; g.lineWidth = u * .08; g.strokeStyle = '#F26DB5'; g.stroke(); shine(-u * .4, -u * .26, u * .17, u * .1, .85); }
   else if (name === 'shd') { const gl = g.createLinearGradient(-u, 0, u, 0); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(.35, '#FFFFFF'); gl.addColorStop(1, '#FFD3E0'); g.fillStyle = gl; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.lineJoin = 'round'; g.shadowColor = 'rgba(255,200,225,.9)'; g.shadowBlur = 10; g.beginPath(); [[-.95, 0], [-.45, -.1], [-.18, .05], [.2, -.16], [.5, -.02], [.95, 0], [.5, .06], [.12, .2], [-.15, 0], [-.5, .12]].forEach((q, i) => i ? g.lineTo(q[0] * u, q[1] * u) : g.moveTo(q[0] * u, q[1] * u)); g.closePath(); g.fill(); g.stroke(); }   /* [S171] 放射尖刺碎片（參考圖：爆開時的閃電感碎片），粉彩白→粉 */
   else if (name === 'hring') { g.fillStyle = '#FFFFFF'; for (const [R0, N, rd] of [[.86, 36, .028], [.66, 26, .022], [.46, 18, .016]]) for (let i = 0; i < N; i++) { const a = i / N * 6.283; g.globalAlpha = .55 + .45 * Math.abs(Math.sin(i * 2.1)); g.beginPath(); g.arc(Math.cos(a) * R0 * u, Math.sin(a) * R0 * u, rd * u * 1.6, 0, 7); g.fill(); } g.globalAlpha = .28; g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, .86 * u, 0, 7); g.stroke(); }   /* [S171] 地面網點光環（參考圖：爆炸時地面一圈網點橢圓） */
   else if (name === 'glow') { const gl = g.createRadialGradient(0, 0, 0, 0, 0, u); gl.addColorStop(0, 'rgba(255,252,235,.95)'); gl.addColorStop(.3, 'rgba(255,240,170,.55)'); gl.addColorStop(.65, 'rgba(255,232,150,.16)'); gl.addColorStop(1, 'rgba(255,232,150,0)'); g.fillStyle = gl; g.fillRect(-u, -u, n, n); }
