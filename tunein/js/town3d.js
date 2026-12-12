@@ -2176,9 +2176,9 @@ function evFx(kind, wx, wz) {
     if (lite) mk('gw' + CI[0], { flat: true, ro: 3, role: 'wave', d: .05, L: 1.3, s: 3.4 }); else for (let i = 0; i < 2; i++) mk('wave', { flat: true, ro: 3, role: 'wave', d: .12 + i * .22, L: 1.4, s: 6 - i * .5 });
     const dir = (a0, a1) => { const an = rr() * 6.283, el = a0 + rr() * (a1 - a0); return { dx: Math.cos(an) * Math.cos(el), dz: Math.sin(an) * Math.cos(el), dy: Math.sin(el) }; };
     const bit = (tx, o) => mk(tx, Object.assign({ role: 'bit', d: rr() * .1, tw: (rr() - .5) * 4 }, o));
-    const nb = full ? 7 : 3, nsm = full ? 8 : 0;
+    const nb = full ? 7 : 0, nsm = full ? 8 : 0;   /* [S182] 非小鳥事件不再放一堆通用小圖案，只留各自的主角 */
     for (let i = 0; i < nb + nsm; i++) { const big = i < nb, ci = big ? CI[i % CI.length] : CI[(rr() * CI.length) | 0]; bit(full ? 'bs' + ci : ['ic03', 'ic11', 'ic00'][i % 3], { mode: 'bb', d: big ? 0 : .12, L: 2.4 * (.85 + rr() * .15) * .85, a: rr() * 6.283, r: Math.sqrt(rr()) * .9, v: 3.83 * (.3 + rr() * .9), s: (big ? .76 + rr() * .33 : .29 + rr() * .21) * (full ? 1 : .7), w: (rr() - .5) * 1.6, rot0: (rr() - .5) * .7, i }); }
-    const np = full ? 6 : 2, nc = full ? 8 : 3;
+    const np = full ? 6 : 0, nc = full ? 8 : 0;
     for (let i = 0; i < np; i++) bit(full ? 'sp' + (i % 3) : 'ic00', Object.assign(dir(0, 1), { mode: 'star', L: .9 + rr() * .5, v: 1 + rr() * 1.4, s: .34 + rr() * .14, i }));
     for (let i = 0; i < nc; i++) bit(full ? 'dt' + (i % 3) : 'ic12', Object.assign(dir(0, 1), { mode: 'dot', L: 1.5 + rr() * .5, v: .6 + rr(), s: .12 + rr() * .1, i }));
     const ex = (tx, n, o) => { for (let i = 0; i < n; i++) bit(tx, Object.assign(dir(.2, 1), { mode: 'star', i }, typeof o === 'function' ? o(i) : o)); };
@@ -2186,7 +2186,7 @@ function evFx(kind, wx, wz) {
     return ex;
   };
   if (['ring', 'ripple', 'bubble', 'heart', 'morse', 'leaf', 'fly', 'ember', 'appear'].indexOf(kind) < 0) return;
-  const EXK = base(true, {   /* [S80b] 全部事件都用小鳥事件的完整星星爆開當基底（原本只有 appear），各事件再疊自己的圖案 */  ring: [0, 1, 2], ripple: [1, 0], bubble: [1], heart: [0, 2], morse: [2, 1], leaf: [0, 2], fly: [0, 1, 2], ember: [2, 0] }[kind]);
+  const EXK = base(kind === 'appear', {   /* [S80b] 全部事件都用小鳥事件的完整星星爆開當基底（原本只有 appear），各事件再疊自己的圖案 */  ring: [0, 1, 2], ripple: [1, 0], bubble: [1], heart: [0, 2], morse: [2, 1], leaf: [0, 2], fly: [0, 1, 2], ember: [2, 0] }[kind]);
   if (kind === 'ring') { life = 2.3; mk('rs', { ro: 9, role: 'rsr', L: 1.3, s: 3.2 }); for (let i = 0; i < 5; i++) mk(i % 3 === 0 ? 'ic07' : i % 3 === 1 ? 'ic06' : 'ic01', { d: i * .11, a: (i - 2) * .55 + (rr() - .5) * .2, s: .36 + rr() * .1, i }); for (let i = 0; i < 4; i++) mk(['ic00', 'ic01', 'ic02'][i % 3], { d: .05 + i * .2, a: rr() * 6.28, r: .3 + rr() * .9, s: .3 + rr() * .2, i }); }   /* [S85] 鐘／風鈴：音符蹦出來＋閃光 */
   else if (kind === 'ripple') { life = 2.6; for (let i = 0; i < 3; i++) { const p = mk('gw' + [1, 0, 1][i], { d: i * .45, flat: true }); p.sp.renderOrder = 3; } }
   else if (kind === 'bubble') { life = 2.2; for (let i = 0; i < 9; i++) mk(i % 3 === 0 ? 'ic08' : 'ic04', { d: rr() * .7, a: rr() * 6.28, r: rr() * .8, s: .22 + rr() * .3 }); }
@@ -2199,17 +2199,20 @@ function evFx(kind, wx, wz) {
   else return;
   /* [S170] 夢幻層（所有事件共用，以小鳥事件的星星為底再延伸）：①兩層粉彩柔光慢慢呼吸擴散 ②一圈淡淡的光環往外飄 ③十幾顆粉彩星塵螺旋往上、忽明忽暗（像泡泡裡的亮粉） */
   try {
-    const DC = ['#FFE7A8', '#FFC9D6', '#D6DBFF', '#CFF1EE'], tint = (p, hex) => { try { p.sp.material.color.set(hex); } catch (e) {} };
-    tint(mk('glow', { add: true, ro: 5, role: 'dgl', L: 2.6, s: 7.5, d: 0 }), '#FFD3E0'); tint(mk('glow', { add: true, ro: 5, role: 'dgl', L: 2.8, s: 6, d: .3 }), '#D6DBFF');
+    /* [S182] 特效分配：每種事件只用「自己的主角圖案＋一個主色」，其餘層按需要打開（小鳥出現＝完整夢幻爆開；其他事件＝主角＋少量同色星塵）
+       鈴／風鈴＝金色＋尖刺碎片　水波＝藍色圈圈　泡泡＝薄荷色泡泡　愛心＝粉紅　摩斯＝金色點線　葉子＝綠　飛行＝藍白＋拖尾星星　餘燼＝粉橘＋碎片 */
+    const AP = kind === 'appear', KC = { ring: '#FFE7A8', ripple: '#D6DBFF', bubble: '#CFF1EE', heart: '#FFC9D6', morse: '#FFE7A8', leaf: '#CFF1EE', fly: '#D6DBFF', ember: '#FFC9D6' }[kind] || '#FFD3E0';
+    const DC = AP ? ['#FFE7A8', '#FFC9D6', '#D6DBFF', '#CFF1EE'] : [KC, '#FFFFFF'], tint = (p, hex) => { try { p.sp.material.color.set(hex); } catch (e) {} };
+    tint(mk('glow', { add: true, ro: 5, role: 'dgl', L: 2.6, s: AP ? 7.5 : 6, d: 0 }), AP ? '#FFD3E0' : KC); if (AP) tint(mk('glow', { add: true, ro: 5, role: 'dgl', L: 2.8, s: 6, d: .3 }), '#D6DBFF');
     tint(mk('rs', { ro: 8, role: 'dring', L: 2.2, s: 4.6, d: .1 }), '#FFFFFF');
-    for (let i = 0; i < 16; i++) tint(mk(i % 3 === 0 ? 'ic01' : 'ic00', { add: true, ro: 13, role: 'dust', L: 2.2 + rr() * 1.4, s: .28 + rr() * .3, d: rr() * 1.1, a: rr() * 6.283, r: .35 + rr() * 1.5, i, tw: (rr() - .5) * 2 }), DC[i % 4]);
+    for (let i = 0; i < (AP ? 16 : 5); i++) tint(mk(i % 3 === 0 && AP ? 'ic01' : 'ic00', { add: true, ro: 13, role: 'dust', L: 2.2 + rr() * 1.4, s: .28 + rr() * .3, d: rr() * 1.1, a: rr() * 6.283, r: .35 + rr() * 1.5, i, tw: (rr() - .5) * 2 }), DC[i % DC.length]);
     /* [S171] 參考圖的三段節奏：①蓄力（原本的爆開延後 .32 秒，中心兩團粉紅／薄荷小光團不穩定抖動、色彩偏移）②爆發（白熱核心＋放射尖刺碎片＋地面網點光環）③餘韻（星星帶拖尾沿弧線飛出） */
     ps.forEach(p => { if (p.role !== 'dgl' && p.role !== 'dring' && p.role !== 'dust') p.d += .32; });
     tint(mk('glow', { add: true, ro: 12, role: 'jit', L: .36, s: 1.5, d: 0, i: 0 }), '#FFC0D8'); tint(mk('glow', { add: true, ro: 12, role: 'jit', L: .36, s: 1.5, d: 0, i: 1 }), '#BDEFF0');
     tint(mk('glow', { add: true, ro: 12, role: 'core', L: .5, s: 3.2, d: .3 }), '#FFFFFF');
     const SC = ['#FFFFFF', '#FFD3E0', '#FFE7A8', '#D6DBFF', '#CFF1EE'];
-    for (let i = 0; i < 8; i++) tint(mk('shd', { add: true, ro: 13, role: 'shard', L: .75, s: 1.2, ax: 2, ay: .45, d: .31 + rr() * .05, a: i / 8 * 6.283 + (rr() - .5) * .5, v: 1.3 + rr() * 1.1 }), SC[i % 5]);
-    for (let c = 0; c < 5; c++) { const a0 = c / 5 * 6.283 + rr() * .8, vv = 2.2 + rr() * 1.6, cv = (rr() < .5 ? -1 : 1) * (.5 + rr() * .7); for (let j = 0; j < 5; j++) tint(mk(j === 0 ? 'ic11' : 'ic00', { add: j > 0, ro: 14, role: 'comet', L: 1.5, s: j === 0 ? .6 : .36, d: .42 + j * .045 + c * .05, a: a0, v: vv, cv, j, i: c }), SC[(c + 1) % 5]); }
+    if (AP || kind === 'ring' || kind === 'ember') for (let i = 0; i < (AP ? 8 : 5); i++) tint(mk('shd', { add: true, ro: 13, role: 'shard', L: .75, s: 1.2, ax: 2, ay: .45, d: .31 + rr() * .05, a: i / 8 * 6.283 + (rr() - .5) * .5, v: 1.3 + rr() * 1.1 }), SC[i % 5]);
+    if (AP || kind === 'fly') for (let c = 0, nC = AP ? 5 : 3; c < nC; c++) { const a0 = c / nC * 6.283 + rr() * .8, vv = 2.2 + rr() * 1.6, cv = (rr() < .5 ? -1 : 1) * (.5 + rr() * .7); for (let j = 0; j < 5; j++) tint(mk(j === 0 ? 'ic11' : 'ic00', { add: j > 0, ro: 14, role: 'comet', L: 1.5, s: j === 0 ? .6 : .36, d: .42 + j * .045 + c * .05, a: a0, v: vv, cv, j, i: c }), SC[(c + 1) % 5]); }
     tint(mk('hring', { flat: true, add: true, ro: 3, role: 'hring', L: 1.8, s: 9, d: .34 }), '#FFFFFF');
     /* [S173] 夜晚補光：天黑時事件容易淹沒在暗色裡 → 地上多一圈暖色光池（像路燈照出來的）＋一團更亮的暖白光暈；特效貼圖不吃霧，遠處也不會變暗 */
     { const NK = Math.max(0, Math.min(1, 1 - TOD.day)); if (NK > .1) { const pl = mk('glow', { flat: true, add: true, ro: 2, role: 'npool', L: 3.4, s: 11, d: 0 }); tint(pl, '#FFE3B8'); pl.nk = NK; const wg = mk('glow', { add: true, ro: 6, role: 'dgl', L: 2.4, s: 3.2 + 1.6 * NK, d: .2 }); tint(wg, '#FFF1CE'); wg.nk = NK; life = Math.max(life, 3.8); } }
