@@ -603,18 +603,18 @@ function mountainSing(wx, wz) {
 function mountainFx(q) {   /* [S197] 山唱歌特效改成「常駐」：觸發後留 14 秒以上，每 0.4 秒一拍；其他玩家也種下就升級（最多 6 級）——音符更多、加愛心、加星星、加彩色光暈環，越來越華麗 */
   const now = performance.now() / 1000, ex = q.fxs;
   if (ex && now < ex.end) { ex.lv = Math.min(6, ex.lv + 1); ex.end = Math.max(ex.end, now + 12 + 3 * ex.lv); return; }
-  const h = q.h || 12, R = Math.max(2, q.r), BT = .4, rr = Math.random, NS = Math.max(2.2, Math.min(6, h * .24));
+  const h = q.h || 12, R = Math.max(2, q.r), BT = .4, rr = Math.random, NS = Math.max(1.3, Math.min(3.4, h * .13));   /* [S199] 音符縮小（原 h*.24 太大遮住山） */
   const F = q.fxs = { lv: 1, end: now + 14, t0: now, beat: 0, ps: [], pool: [] };
   const PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8', '#FFF2E9'], HOT = ['#EF5350', '#F48FB1', '#FFF59D', '#B2EBF2'], NT = ['note0', 'note1', 'note2', 'ic13', 'ic14'], BC = ['#F8BBD0', '#B2EBF2', '#FFF59D', '#B9CAE8'];
   const get = (tex, col, add) => { let sp = F.pool.pop(); if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 })); sp.renderOrder = 12; scene.add(sp); } sp.material.map = evTex(tex); sp.material.color.set(col || '#ffffff'); sp.material.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; sp.visible = true; return sp; };
   const add = (tex, o) => { if (F.ps.length > 70) return; o.sp = get(tex, o.col, o.add); o.t = performance.now() / 1000; F.ps.push(o); };
   const spawn = i => {
     const lv = F.lv, pc = lv >= 3 ? HOT : PAS;
-    add('glow', { add: 1, col: BC[i % 4], L: 1.0, s: h * (1.5 + lv * .12), pulse: 1 });   /* 每拍一圈光暈 */
+    add('glow', { add: 1, col: BC[i % 4], L: 1.0, s: h * (.9 + lv * .08), pulse: 1 });   /* 每拍一圈光暈 */
     for (let k = 0; k < 2 + lv; k++) add(NT[(i + k) % 5], { a: rr() * 6.283, r: R * (.6 + rr() * .5), y0: h * (.05 + rr() * .3), L: 1.6 + rr() * .6, s: NS * (.95 + rr() * .6), col: pc[k % pc.length] === HOT[0] ? '#ffffff' : '#ffffff', bob: 1, rise: h * (.5 + rr() * .5) });
     if (lv >= 2) for (let k = 0; k < 1 + (lv >> 1); k++) add('heart', { a: rr() * 6.283, r: R * (.5 + rr() * .5), y0: h * .1, L: 1.8, s: NS * (.8 + rr() * .4), col: k % 2 ? '#FF9E9C' : '#FFFFFF', bob: 1, rise: h * .8 });
     if (lv >= 3) for (let k = 0; k < lv; k++) add('ic00', { a: rr() * 6.283, r: R * (.4 + rr() * .7), y0: h * rr() * .5, L: 1.2 + rr() * .6, s: NS * (.6 + rr() * .5), col: pc[k % pc.length], tw: 1, rise: h * .5 });
-    if (lv >= 4 && i % 2 === 0) add('ic00', { a: 0, r: 0, y0: h * 1.0, L: 1.4, s: h * .55, col: '#FFF59D', top: 1, rise: 0 });
+    if (lv >= 4 && i % 2 === 0) add('ic00', { a: 0, r: 0, y0: h * 1.0, L: 1.4, s: h * .24, col: '#FFF59D', top: 1, rise: 0 });
   };
   (function tick() {
     const t = performance.now() / 1000;
@@ -624,10 +624,10 @@ function mountainFx(q) {   /* [S197] 山唱歌特效改成「常駐」：觸發�
       const p = F.ps[i], k = (t - p.t) / p.L, sp = p.sp;
       if (k >= 1) { sp.visible = false; sp.material.opacity = 0; F.pool.push(sp); F.ps.splice(i, 1); continue; }
       const sn = Math.sin(k * Math.PI);
-      if (p.pulse) { sp.position.set(q.x, h * .66, -q.z); sp.scale.setScalar(p.s * (.25 + k * 1.1)); sp.material.opacity = (1 - k) * .75; continue; }
-      if (p.top) { sp.position.set(q.x, h * 1.12, -q.z); sp.scale.setScalar(p.s * (.4 + sn * .9)); sp.material.opacity = sn; sp.material.rotation = k * 4; continue; }
+      if (p.pulse) { sp.position.set(q.x, h * .66, -q.z); sp.scale.setScalar(p.s * (.25 + k * 1.1)); sp.material.opacity = (1 - k) * .2; continue; }   /* [S199] 光暈減亮（原 .75 太刺眼） */
+      if (p.top) { sp.position.set(q.x, h * 1.12, -q.z); sp.scale.setScalar(p.s * (.4 + sn * .9)); sp.material.opacity = sn * .6; sp.material.rotation = k * 4; continue; }
       const an = p.a + k * 3.2, rad = p.r * (1 + .18 * k); sp.position.set(q.x + Math.cos(an) * rad, p.y0 + p.rise * k + (p.bob ? Math.sin(t * 11 + p.a * 2) * .55 : 0), -(q.z + Math.sin(an) * rad));
-      sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 12 + p.a * 3)) : pop) * (.55 + .45 * sn)); sp.material.opacity = Math.min(1, sn * 1.8); sp.material.rotation = p.tw ? t * 3 : Math.sin(k * 7 + p.a) * .35;
+      sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 12 + p.a * 3)) : pop) * (.55 + .45 * sn)); sp.material.opacity = Math.min(.85, sn * 1.6); sp.material.rotation = p.tw ? t * 3 : Math.sin(k * 7 + p.a) * .35;
     }
     try { if (q.sing && !q.sing.isRunning() && t < F.end - 1) { q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); } } catch (e) {}   /* 特效還在時山繼續唱 */
     if (t < F.end || F.ps.length) requestAnimationFrame(tick); else { F.pool.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); q.fxs = null; }
@@ -1662,7 +1662,7 @@ function townFxFrame(now, dt) {
   B.set(TOWNFX.x, TOWNFX.z, age, Math.max(0, 1 - age / 3.6) * (TOWNFX.amp || 1));
 }
 function spotTake(id) {
-  const o = spotGet(id); if (!o || o.got) return; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
+  const o = spotGet(id); if (!o || o.got) return; o.hop = null; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
   try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
   try { spotEvent(o); } catch (e) {}   /* [S77u] 事件從聲音點發生 */
   try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
@@ -1671,6 +1671,7 @@ function spotTake(id) {
 }
 function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = true; o.relocAt = performance.now() + 400; o.hop = null; o.flee = 0; o.shown = false; o.seenOn = false; o.born = performance.now(); }); SPOT.nid = ''; }   /* [S77z11] 新的一輪：全部換新地方（以前原地復活，像是又出現同一個） */
 /* [S77w] 聲音怕生：探測器找到它之後，Ping「跑」著靠近（4.6 公尺內）它會嚇一跳、蹦蹦跳開（最多 3 次，之後累了不跑）；用「走」的慢慢靠近就不會嚇到它。Unity 讀伺服器位置，同步看到它跳開 */
+let SPOTTUNE = false;   /* [S199] 正在「讓聲音變清楚」＝已經抓住它，不准再逃 */
 const SHY_MAX = 1;   /* [S77z10] 只躲一次：以前最多 3 次，玩家追著跳來跳去、重複調頻，不知道為什麼 */
 /* [S77y] 回報「這個聲音點被我的探測器偵測到了」給伺服器：大螢幕（Unity）只畫被偵測到的點 */
 const seenPost = (o, on) => { try { api('/spotseen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, pid: PID, on: on ? 1 : 0 }) }); } catch (e) {} };
@@ -1700,14 +1701,14 @@ function spotFrame(now) {
       o.orb.material.opacity = 1; const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
       o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; if (o.glow) o.glow.material.opacity = .4 * (1 - t); return; }
     const headOn = DET.on && me.moving && SM.f > .2 && d > .01 && ((o.x - me.x) * Math.sin(me.yaw) + (o.z - me.z) * Math.cos(me.yaw)) / d > .82;   /* [S77z9] 「正面衝過來」＝朝著它走、且它在正前方約 35° 內。（以前用「跑」判斷，但探測器開著時不能跑，所以永遠不會逃） */
-    if (show && !o.hop && !o.got && headOn && d < 6.5 && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
+    if (show && !o.hop && !o.got && !SPOTTUNE && headOn && d < 6.5 && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
     if (!o.shown) { o.shown = true; o.t0 = now; if (now - (o.fxAt || 0) > 9000) { o.fxAt = now; try { evFx('appear', o.x, o.z); } catch (e) {} } } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
     { const w = Math.sin(now / 330 + o.x * 1.7) * .045; spr.scale.x *= 1 + w; spr.scale.y *= 1 - w; }   /* [S77w] 果凍般軟軟地呼吸 */
-    if (headOn && d < 10 && (o.flee || 0) < SHY_MAX && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
+    if (headOn && !SPOTTUNE && d < 10 && (o.flee || 0) < SHY_MAX && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
     if (o.hop) {   /* [S77w] 融球式逃跑：像水銀／史萊姆一樣貼地流過去——先被拉長（往移動方向）、拖出兩顆越來越小的水球、最後縮回圓球 */
       const H = o.hop, t = (now - H.t0) / H.dur, OS = 1.15;
       if (t >= 1) { o.hop = null; o.g.position.copy(U(o.x, 0, o.z)); o.orb.scale.set(OS, OS, 1); o.orb.material.rotation = 0; o.trail.forEach(q => { q.visible = false; }); }
@@ -1754,7 +1755,7 @@ function sndSend() {
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
-addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
+addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOT.list.forEach(o => { o.hop = null; }); } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
@@ -2402,6 +2403,13 @@ function evShotTry() {
     { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); if (bq.h) { camH = Math.max(2, bq.h * .3); lookH = bq.h * .72; dist = Math.max(dist, bq.h * 1.8); } } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
   }
   let po = null;
+  if (cat === 'chick' || cat === 'mush') {   /* [S199] 雞／蘑菇事件：鏡頭固定在花的「側面」，視線偏向花的另一邊（遠離玩家），畫面拍到動物跑向花，玩家在畫面外 */
+    let ux = wx - me.x, uz = wz - me.z; const L = Math.hypot(ux, uz); if (L > .8) { ux /= L; uz /= L; } else { ux = Math.sin(me.yaw); uz = Math.cos(me.yaw); }
+    cx = wx; cz = wz; dist = 5.2; camH = 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null;
+    lf = () => U(wx, .55, wz); lookH = .55;
+    try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}   /* 花通常就種在玩家腳邊：事件播放時把自己暫時隱藏，畫面只剩動物和花（鏡頭結束就還原） */
+    po = { offs: [0, .18, -.18, .36, -.36], ks: [1, .85, 1.12], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };
+  }
   if (cat === 'mtn') {   /* [S167] 山事件鏡頭常停在大樹旁／樹幹後面，整個畫面只看到樹幹：先找「離樹夠遠、到山中間的視線沒有樹擋」的位置（正面 ±35° 內），都沒有才退回原本的寬鬆條件 */
     const clear = (x, z, pad, lpad) => { for (const c of colliders) { if (Math.hypot(c.x - x, c.z - z) < c.r + pad) return false; if (lpad > 0 && c.r < 5) { const vx = cx - x, vz = cz - z, L2 = vx * vx + vz * vz, k = L2 ? ((c.x - x) * vx + (c.z - z) * vz) / L2 : 0; if (k > .05 && k < .97 && Math.hypot(c.x - (x + vx * k), c.z - (z + vz * k)) < c.r + lpad) return false; } } return true; };
     let okS = false; const strict = { offs: [0, .2, -.2, .4, -.4, .62, -.62], ks: [1, 1.15, .85, 1.3, .7], free: (x, z) => { const r = clear(x, z, 4.5, 2.4); if (r) okS = true; return r; } };
@@ -2410,10 +2418,10 @@ function evShotTry() {
     if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
   }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
-  shot = { p: pk.p, l: pk.l, lf, pf, t0: now, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 2.5 : 4 }; evShotNext = now + dur + 3000;
+  shot = { p: pk.p, l: pk.l, lf, pf, t0: now, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 5 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
-setInterval(() => { try { evShotTry(); if (EVC.shot && TK.on && shot === EVC.shot) shot = null;   /* [S185] 開始跟居民對話時，事件鏡頭立刻結束（原本鏡頭繼續跑，對話卡蓋掉半個畫面） */
+setInterval(() => { try { if (EVC.hid && !(EVC.shot && shot === EVC.shot && performance.now() < EVC.shot.until)) { EVC.hid = false; if (me && me.obj) me.obj.visible = true; } evShotTry(); if (EVC.shot && TK.on && shot === EVC.shot) shot = null;   /* [S185] 開始跟居民對話時，事件鏡頭立刻結束（原本鏡頭繼續跑，對話卡蓋掉半個畫面） */
   if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'evskip' && EVC.shot) { if (shot === EVC.shot) shot = null; EVC.shot = null; evShotNext = 0; post({ tunein: 'evcam', on: 0 }); } });   /* [S153] 玩家點「回到自己」→ 立刻結束事件鏡頭 */
 function townReact(cat, wx, wz, mine) {

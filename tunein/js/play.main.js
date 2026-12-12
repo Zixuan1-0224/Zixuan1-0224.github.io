@@ -713,7 +713,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     NET.fdone = NET.fdone || {}; if (NET.fdone[pid]) return; NET.fdone[pid] = 1;
     const q = (NET.list || []).find(x => x.pid === pid) || { pid, col: 'flower' }, k = frIdx(pid), f = FR[k], nm = pName(q);
     if (q.name) f.name = q.name; S.friends[k] = 1; S.marks++; grHide(pid); vib([30, 40, 30, 40, 90]); try { frtDone(); } catch (e) {} sfx.got(); try { renderMap(); burst(innerWidth / 2, innerHeight * .4, 26, 120); } catch (e) {}
-    openSheet('<div class="sh-h l-' + f.col + '"><span class="ico">' + icon('door') + '</span><div><h2>' + nm + '</h2><p class="cap">新朋友</p></div>' + CLOSE + '</div><div class="bub small l-' + f.col + '">嗨！很高興認識你。</div><p class="murmur">你和' + nm + '成為朋友了！　交流記號 +1</p><button class="btn btn-ink btn-block" type="button" id="frSw3">♪ 交換聲音</button>');
+    openSheet('<div class="frnew l-' + f.col + '"><span class="ico">' + icon('door') + '</span><div class="frt"><b>' + escH(nm) + '</b><span>成為朋友了！交流記號 +1</span></div>' + CLOSE + '</div><div class="frb"><button class="btn btn-ink" type="button" id="frSw3">♪ 交換聲音</button><button class="btn btn-soft" type="button" data-close>先不用</button></div>'); try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}   /* [S199] 新朋友卡：改成不壓暗畫面的小卡（一列名字＋兩顆按鈕），不再整片底部面板疊住上方 UI */
     $('#frSw3').addEventListener('click', () => openSoundSwap(pid));
   }
   function frHead(q) { const f = FR[frIdx(q.pid)]; return '<div class="sh-h l-' + f.col + '"><span class="ico">' + icon('door') + '</span><div><h2>' + pName(q) + '</h2><p class="cap">旁邊的訪客</p></div>' + CLOSE + '</div>'; }
@@ -1745,7 +1745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=333&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=334&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1859,7 +1859,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (TNC.cool[id] && Date.now() < TNC.cool[id]) return;
     if (seedsGet().length >= POCKET) { if (!TNC.fullAt || Date.now() - TNC.fullAt > 6000) { TNC.fullAt = Date.now(); toast('口袋滿了！先按「種花」吧。', '', 2600); } return; }   // 收集的取捨：口袋只有幾格，要先種才能再收
     const T = tnParams(sp);
-    ensureAudio(); const el = tnBuild(); TN.on = true; TN.id = id; TN.sp = sp; TN.T = T; TN.base = .2 + Math.random() * .6; TN.ph = Math.random() * 6.28; TN.hold = 0; TN.c = 0; TN.last = performance.now(); TN.t0 = TN.last; TN.hopAt = T.hop ? TN.last + T.hop * 1000 : 0;
+    ensureAudio(); const el = tnBuild(); TN.on = true; try { toTown({ tunein: 'tuning', on: 1 }); } catch (x) {} TN.id = id; TN.sp = sp; TN.T = T; TN.base = .2 + Math.random() * .6; TN.ph = Math.random() * 6.28; TN.hold = 0; TN.c = 0; TN.last = performance.now(); TN.t0 = TN.last; TN.hopAt = T.hop ? TN.last + T.hop * 1000 : 0;
     document.body.classList.add('tuning');
     dtTone(1568, 1568, .08, .25); dtTone(2093, 2093, .08, .3, .12); tnSetup(el); el.hidden = false; placeOv(el); spotHint(false);
     try { if (AC) { 
@@ -1868,7 +1868,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     TN.raf = requestAnimationFrame(tnLoop);
   }
   function tnClose() {
-    if (!TN.on) return; TN.on = false; cancelAnimationFrame(TN.raf); if (tnEl) tnEl.hidden = true; document.body.classList.remove('tuning');
+    if (!TN.on) return; TN.on = false; try { toTown({ tunein: 'tuning', on: 0 }); } catch (x) {} cancelAnimationFrame(TN.raf); if (tnEl) tnEl.hidden = true; document.body.classList.remove('tuning');
     try { if (TN.osc) { TN.og.gain.setTargetAtTime(0, AC.currentTime, .05); TN.osc.stop(AC.currentTime + .3); } if (TN.ns) { TN.ng.gain.setTargetAtTime(0, AC.currentTime, .05); TN.ns.stop(AC.currentTime + .3); } } catch (e) {} TN.osc = null; TN.og = null; TN.ns = null; TN.ng = null;
     if (DETS.on) { detHint(); clearTimeout(DETS.tm); DETS.tm = setTimeout(dtScan, 900); }
   }
@@ -2362,12 +2362,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const el = $('#uq'); if (!el) return; if (U.m !== 1 || !S.started) { el.hidden = true; return; }
     const cur = S.quest && !S.woke[S.quest] ? S.quest : null, gv = giver();
     const tg = cur || gv, nr = NET.mx == null || !tg || S.woke[tg] ? null : (Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) < 30 && (Date.now() - T3N.t > 5000 || T3N.id === tg) ? tg : null);   // 只有「該找的那位」才出現說話按鈕
-    const nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0];
+    let nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0]; if (nv) { uqUpdate.last = { q: nv, t: Date.now() }; } else if (uqUpdate.last && Date.now() - uqUpdate.last.t < 1800 && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid)) nv = (NET.list || []).find(q => q.pid === uqUpdate.last.q.pid);   /* [S199] 離開範圍後再留 1.8 秒，避免邊界上來回閃 */
+    if (nv && S.friends[frIdx(nv.pid)]) nv = null;   /* [S199] 已是朋友：畫面上不再顯示交換卡，交換統一從右上「朋友」鈕進去 */
     let h = '';
     if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
-    if (nv) h += '<div class="nbcard"><b class="nbn">' + pName(nv) + '</b><div class="nbr">' + (S.friends[frIdx(nv.pid)] ? '' : '<button type="button" class="btn btn-soft uqb' + ((frtOn() && FRT.step <= 1) || nv.gt === NET.pid ? ' frt-pulse' : '') + '" data-v="' + nv.pid + '">♪ ' + (nv.gt === NET.pid ? '回應' : '打招呼') + '</button>') + '<button type="button" class="btn btn-ink uqb" data-sw="' + nv.pid + '">交換聲音</button></div></div>';   /* [S13] 一張小卡：名字＋兩顆短按鈕（原本兩顆長按鈕疊在一起，位置還會跑到畫面外） */
+    if (nv) h += '<div class="nbcard"><b class="nbn">' + pName(nv) + '</b><div class="nbr">' + (S.friends[frIdx(nv.pid)] ? '' : '<button type="button" class="btn btn-soft uqb' + ((frtOn() && FRT.step <= 1) || nv.gt === NET.pid ? ' frt-pulse' : '') + '" data-v="' + nv.pid + '">♪ ' + (nv.gt === NET.pid ? '回應' : '打招呼') + '</button>') + '</div></div>';   /* [S13] 一張小卡：名字＋兩顆短按鈕（原本兩顆長按鈕疊在一起，位置還會跑到畫面外） */
     if (!h && !cur && !(NET.list || []).length) { /* 沒訪客 */ }
-    if (!h && (NET.list || []).length) h = '<span class="uqt uqs">有訪客在線　走近就能交換聲音</span>';
+    if (!h && (NET.list || []).length) h = '<span class="uqt uqs">點右上角「朋友」，就能交換聲音</span>';
     if (!h) { const d = (tg && NET.mx != null) ? Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) : 999; h = cur ? '' : '<span class="uqt uqs">' + (d < 120 ? '快到了，再靠近一點' : '往他走過去') + '</span>'; }   // 提示不重複任務標題；高度固定，按鈕出現時畫面不跳動
     try { placeTalk(); } catch (e) {}   /* [S13] 每次更新都重新定位（原本只在內容變動時定位，畫面還沒準備好時會留在左上角外面） */
     if (el.getAttribute('data-h') !== h) {

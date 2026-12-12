@@ -2998,3 +2998,10 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .sdx-mo .mo-h{width:100%;box-sizing:border-box;padding:14px 16px 0;display:flex;justify-content:space-between;align-items:center}
 .sdx-mo .mo-w{width:100%}
 .sdx-mo .mo-t{padding:0 16px}
+
+/* [S199] 新朋友小卡 */
+.frnew{display:grid;grid-template-columns:44px 1fr 44px;gap:12px;align-items:center}
+.frnew .ico{width:44px;height:44px;border-radius:50%;background:var(--c);display:grid;place-items:center}
+.frnew .ico svg{width:28px;height:28px;color:var(--ink)}
+.frt{display:grid;gap:2px;text-align:left;min-width:0}.frt b{font:800 18px var(--font-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frt span{font-size:14px;color:#555}
+.frb{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-top:10px}.frb .btn{min-height:48px;width:100%}
