@@ -2972,3 +2972,7 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 .dlg-go,.dlg-skip{font-size:18px !important}
 /* 事件說明條放在畫面下緣（位置由 JS 依 #uFrame 計算），確保不蓋到上方控制 */
 .evcap{top:auto}
+
+/* [S184] 對比補強（WCAG 1.4.3 ≥4.5:1）：探測器開啟底色 #1E8484→#1A7B7B（白字 4.48→5.04）；名字旁「你」不透明度 .6→.75（約 4.4→7:1） */
+body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{background:#1A7B7B !important}
+#t3hud .t3p em{opacity:.75}
