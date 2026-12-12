@@ -1651,13 +1651,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const UIP = [['#sheet.dlgmode #sheetBody', 100], ['.evcap', 75], ['#tnCard,.sdx-tn', 95], ['.sdx-pf', 92], ['#toast', 90], ['.gdchip', 58], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
   function uiGuard() {
     /* [S149] 只在「該藏／不該藏」改變時才切換 .ovh（原本每 500ms 先拿掉再加回，淡出轉場被一直重播＝狂閃） */
-    const items = [], all = [];
-    UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { all.push(el); if (el.hidden) return; const ov = el.classList.contains('ovh'), cs = getComputedStyle(el); if (cs.display === 'none' || (!ov && cs.visibility === 'hidden')) return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
+    const items = [], all = []; let modal = false; try { const sh = document.getElementById('sheet'); modal = !!(sh && !sh.hidden && getComputedStyle(sh).display !== 'none') || (typeof MP !== 'undefined' && MP.on); } catch (e) {}   /* [S188] 圖鑑／地圖／對話面板開著時，底下的提示條、說話鈕、小標籤全部收起來，不再穿過面板 */
+    UIP.forEach(([q, p]) => document.querySelectorAll(q).forEach(el => { all.push(el); if (modal && q !== '#sheet.dlgmode #sheetBody' && q !== '#tnCard,.sdx-tn') { items.push({ el, p: -1, r: { left: 0, right: 0, top: 0, bottom: 0 }, force: 1 }); return; } if (el.hidden) return; const ov = el.classList.contains('ovh'), cs = getComputedStyle(el); if (cs.display === 'none' || (!ov && cs.visibility === 'hidden')) return; const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ el, p, r }); }));
     items.sort((a, b) => b.p - a.p); const kept = [], hide = new Set();
-    items.forEach(it => { const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) hide.add(it.el); else kept.push(it); });
+    items.forEach(it => { if (it.force) { hide.add(it.el); return; } const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) hide.add(it.el); else kept.push(it); });
     all.forEach(el => { const want = hide.has(el), has = el.classList.contains('ovh'); if (want !== has) el.classList.toggle('ovh', want); });
   }
   setInterval(() => { try { cdRender(); placeHud(); evcPlace(); uiGuard(); if (typeof TN !== 'undefined' && TN.on && tnEl && !tnEl.hidden) placeOv(tnEl); } catch (e) {} }, 500);   /* [S180] 調音中版面若變動（方向鍵收起、網址列伸縮），面板跟著重新貼到畫面下方 */
+  try { new MutationObserver(() => { try { uiGuard(); } catch (e) {} }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['hidden', 'class'] }); } catch (e) {}   /* [S188] 圖鑑／對話面板一開就立刻收起底下的提示，不等 0.5 秒 */
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
   function resSync(rs) { S.rs = rs; let ch = false; rs.forEach(r => { if (r.done && MAIN.includes(r.id) && !S.woke[r.id]) { S.woke[r.id] = '聽到了'; ch = true; } }); if (ch) { try { renderGuide(); renderMap(); } catch (e) {} } }
   const NET = { on: false, api: '', pid: '', lastPoll: 0, lastPost: 0, px: -99, py: -99, joined: false, others: {} };
@@ -1744,7 +1745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=323&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=324&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2663,8 +2664,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const a0 = -34 * Math.PI / 180, a1 = 34 * Math.PI / 180, R = 60;   /* [S167] 面向扇形加大、外緣加一個黑色箭頭：圖釘很大會蓋住原本的小扇形，看不出玩家朝哪裡 */
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.2)"/></g></g>';
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><circle r="17" fill="rgba(255,255,255,.55)"/><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 -21L15 15L0 8L-15 15Z" fill="#111" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/></g></g>';   /* [S176] 自己＝黑色導航箭頭（白外框＋白色底圈），箭頭尖端直接指向面向方向，不再用圖釘＋「你」 */
+    /* [S188] 所有「種了有反應」的地方一次標出來（山、河、小雞、蘑菇）：小圓章＋圖例；選了種子時，那一類畫大一點，其他類淡一點 */
+    { const PZ = d.pz || {}, selc = z && z.cat, NM = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }; let pg = '';
+      ['mtn', 'fish', 'chick', 'mush'].forEach(c => (PZ[c] || []).forEach(q => { const p = S(q), big = !selc || selc === c, k = big ? .95 : .7; pg += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')" opacity="' + (big ? 1 : .6) + '"><circle r="' + (21 * k).toFixed(1) + '" fill="#fff" stroke="#E24A66" stroke-width="3.2"/><g fill="#E24A66" transform="scale(' + (1.35 * k).toFixed(2) + ')">' + ICO[c] + '</g></g>'; }));
+      let lx = 8; ['mtn', 'fish', 'chick', 'mush'].forEach(c => { const w = NM[c].length * 14 + 40; pg += '<g transform="translate(' + (lx + 12) + ' 372)"><circle r="12" fill="#fff" stroke="#E24A66" stroke-width="2.4"/><g fill="#E24A66" transform="scale(.82)">' + ICO[c] + '</g></g><text x="' + (lx + 30) + '" y="378" font-size="14" font-weight="800" fill="#111">' + NM[c] + '</text>'; lx += w + 8; });
+      g = pg + g; }
     gEl.innerHTML = g;
-    tx.textContent = mTxt ? mTxt : !z ? '選好聲音種子後再開啟地圖，就會標出可以種花的位置。' : z.any ? '這個聲音可以種在小鎮的任何地方。' : z.inr ? '你現在就在可以種花的位置，按下「種下」就可以了。' : '沿著地圖上的標記走，抵達後就能種花。';
+    tx.textContent = mTxt ? mTxt : !z ? '圓章標的是種了會有反應的地方：山邊、河邊、小雞旁、蘑菇旁。' : z.any ? '這個聲音可以種在小鎮的任何地方。' : z.inr ? '你現在就在可以種花的位置，按下「種下」就可以了。' : '沿著地圖上的標記走，抵達後就能種花。';
   }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapdata') return; try { MP.d = Object.assign({}, MP.base || {}, d); MP.d.zone = d.zone; if (d.full) MP.base = d; mapRender(); } catch (x) {} });
   setInterval(() => { try { if (MP.on && (S.ended || S.screen !== 'explore' || U.m !== 1 || (typeof tutActive === 'function' && tutActive()))) mapClose(); } catch (e) {} }, 1000);

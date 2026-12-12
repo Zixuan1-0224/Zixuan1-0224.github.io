@@ -691,7 +691,7 @@ function placeMountains(list) {
     o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = true; } }); scene.add(o);
     { const an = (M['mountain' + m[0]].animations || []).filter(a => a.duration > .05), cl = an.find(a => /idle/i.test(a.name)) || an[0];   /* [S42] 山有動畫（Idle）：原地循環；山離得遠，距離放寬到 170 公尺 */
       if (cl) { const mx = new THREE.AnimationMixer(o), ac = mx.clipAction(cl); ac.play(); ac.time = Math.random() * cl.duration; ANIMPROPS.push({ mixer: mx, g: o, d2: 170 * 170 });
-        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10], fx: Math.sin(-m[4] * Math.PI / 180 + Math.PI), fz: -Math.cos(-m[4] * Math.PI / 180 + Math.PI) });   /* [S137] fx,fz＝山臉朝向（Unity 座標），事件鏡頭從臉的正前方拍 */ mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
+        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10], h: m[9], fx: Math.sin(-m[4] * Math.PI / 180 + Math.PI), fz: -Math.cos(-m[4] * Math.PI / 180 + Math.PI) });   /* [S137] fx,fz＝山臉朝向（Unity 座標），事件鏡頭從臉的正前方拍 */ mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
     colliders.push({ x: m[6], z: m[7], r: m[10] });
   });
 }
@@ -2282,7 +2282,7 @@ function rxCat(tr) {
 const RX_RANGE = { mtn: 25, fish: 20, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '河邊', chick: '小雞', mush: '蘑菇' };
 function rxFind(cat, x, z) {   /* x,z＝Unity 座標；回傳依距離排序的目標 */
   const items = [];
-  if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r) }); });
+  if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r), q }); });
   else if (cat === 'fish') { if (WATER.on && WATER.river && WATER.river.length > 1) { const R = WATER.river; let bd = 1e9, bx = 0, bz = 0; for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; bx = cx; bz = cz; } } items.push({ x: bx, z: bz, d: bd }); } }
   else if (cat === 'chick') { ACT.map.forEach(o => { if (o.k === 'chick' || o.k === 'rooster') { const px = o.g.position.x, pz = -o.g.position.z; items.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z) }); } }); if (!items.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') items.push({ x: t[1], z: t[3], d: Math.hypot(t[1] - x, t[3] - z) }); }); }
   else if (cat === 'mush') MUSH.items.forEach(a => { if (a.hide) return; const st = MUSH.act.get(a), px = st ? st.x : a.t[1], pz = st ? st.z : a.t[3]; items.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z), a }); });
@@ -2306,10 +2306,10 @@ function rxSay(lines, wx, wz, ok) {
   const sp = rxTag(lines, ok); sp.position.set(wx, 3.2, -wz); scene.add(sp); const t0 = performance.now();
   (function tick() { const a = (performance.now() - t0) / 1000; if (a >= 4.6) { scene.remove(sp); try { sp.material.map.dispose(); sp.material.dispose(); } catch (e) {} return; } sp.position.y = 3.2 + Math.min(a, 1.2) * .45; sp.material.opacity = a < .2 ? a / .2 : a > 4 ? (4.6 - a) / .6 : 1; requestAnimationFrame(tick); })();
 }
-function rxBeam(wx, wz, tx, tz, d0, cat) {   /* 聲音粒子從花飛向目標，到了目標那邊再放該事件的特效 */
+function rxBeam(wx, wz, tx, tz, d0, cat, ty) {   /* [S188] ty＝目標高度（山：飛到山的臉那麼高，不再貼著山腳橫著飛一排點） */   /* 聲音粒子從花飛向目標，到了目標那邊再放該事件的特效 */
   const col = { mtn: 1, fish: 1, chick: 0, mush: 2 }[cat] || 0, ps = [], N = 8;
   for (let i = 0; i < N; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex('sp' + ((i + col) % 3)), transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 9; sp.visible = false; scene.add(sp); ps.push(sp); }
-  const t0 = performance.now() / 1000 + (d0 || 0), A = new THREE.Vector3(wx, 1.5, -wz), B = new THREE.Vector3(tx, 1.4, -tz), dist = A.distanceTo(B), arc = Math.min(6, 1.2 + dist * .14), dur = Math.max(.9, Math.min(1.9, dist / 13)); let hit = false;
+  const t0 = performance.now() / 1000 + (d0 || 0), A = new THREE.Vector3(wx, 1.5, -wz), B = new THREE.Vector3(tx, ty || 1.4, -tz), dist = A.distanceTo(B), arc = Math.min(6, 1.2 + dist * .14), dur = Math.max(.9, Math.min(1.9, dist / 13)); let hit = false;
   (function tick() {
     const t = performance.now() / 1000 - t0;
     ps.forEach((sp, i) => { const k = (t - i * .07) / dur; if (k >= 1 || k <= 0) { sp.visible = false; return; } sp.visible = true; const e = k * k * (3 - 2 * k); sp.position.set(A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e + Math.sin(e * Math.PI) * arc, A.z + (B.z - A.z) * e); const s = .75 * (1 - .35 * k); sp.scale.set(s, s, 1); sp.material.opacity = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1; sp.material.rotation = k * 5; });
@@ -2354,12 +2354,12 @@ function evShotTry() {
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); dist = 2.8; camH = .8; dur = 7500; pf = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
-    const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 7; camH = 1.7; dur = 6500;   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const f0 = FISH.list.find(q => q.cue), g0 = f0 && f0.g; if (g0) { cx = g0.position.x; cz = -g0.position.z; base = Math.atan2(me.x - cx, me.z - cz); } dist = g0 ? 5 : 7; camH = g0 ? 1.1 : 1.7; dur = 6500;   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
     lf = () => { const f = FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
     dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮（沒有朝向資料時的備案） */
-    { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
+    { let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd) { bd = d; bq = q; } }); if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); if (bq.h) { camH = Math.max(2, bq.h * .3); lookH = bq.h * .72; dist = Math.max(dist, bq.h * 1.8); } } }   /* [S137] 以最近的那座山為主，鏡頭放在山臉正前方（原本從小鎮中心＋偏 34° 拍，常變側面） */
   }
   let po = null;
   if (cat === 'mtn') {   /* [S167] 山事件鏡頭常停在大樹旁／樹幹後面，整個畫面只看到樹幹：先找「離樹夠遠、到山中間的視線沒有樹擋」的位置（正面 ±35° 內），都沒有才退回原本的寬鬆條件 */
@@ -2382,7 +2382,7 @@ function townReact(cat, wx, wz, mine) {
   if (ok) {
     const T = R.inr.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3); lines = [RX_OKTXT[cat]];
     if (cat === 'fish') cueFireAt(wx, wz, 12); else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
-    T.forEach((o, i) => rxBeam(wx, wz, o.x, o.z, i * .15, cat));
+    T.forEach((o, i) => { if (cat === 'mtn' && o.q && o.q.h) { const q = o.q, dd = Math.hypot(wx - q.x, wz - q.z) || 1, fk = (q.fx || 0) * (wx - q.x) + (q.fz || 0) * (wz - q.z) >= 0 ? 1 : -1; rxBeam(wx, wz, q.x + (q.fx || 0) * q.r * .9 * fk, q.z + (q.fz || 0) * q.r * .9 * fk, i * .15, cat, q.h * .7); } else rxBeam(wx, wz, o.x, o.z, i * .15, cat); });
     if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
@@ -2451,7 +2451,7 @@ function guideStart(sel, auto, quiet) {
   }   /* [S107] 探測器沒開：不立光柱、不畫光點 */
   GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '', cat: g.cat || '' }); GD.tk = 0;
   { const dg = new THREE.CircleGeometry(.3, 18); dg.rotateX(-Math.PI / 2); for (let i = 0; i < 10; i++) { const sp = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 8; scene.add(sp); GD.dots.push(sp); } }   /* [S124] 指引＝地上一排白色小圓點（像地圖上的點點路線），不再是飄動的光點 */
-  if (sel && !g.ok && !g.spot && g.lab) {   /* [S116] 種花地點：地上一圈光環＋頭上一塊「種花地點・山旁」牌子，遠遠就看得到、不只靠一根淡淡的光柱 */
+  if (false && sel && !g.ok && !g.spot && g.lab) {   /* [S188] 她說種花地點只標在地圖上，小鎮裡不再立紅色圖標／光環 */   /* [S116] 種花地點：地上一圈光環＋頭上一塊「種花地點・山旁」牌子，遠遠就看得到、不只靠一根淡淡的光柱 */
     try {
       const tg = rxBadge(g.cat); tg.userData.r = 1; tg.material.depthTest = false; tg.renderOrder = 11; scene.add(tg); GD.lbl = tg;
       const rg = new THREE.RingGeometry(1.7, 2.1, 48); rg.rotateX(-Math.PI / 2); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#EE6F80', transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide })); rm.renderOrder = 7; scene.add(rm); GD.rng = rm;
@@ -2500,6 +2500,10 @@ function mapPosts(full) {
   if (!me) return; const S2 = (x, z) => worldToMap(x, z).map(v => Math.round(v * 10) / 10), kx = 320 / AREA, ky = 290 / AREA;
   const o = { tunein: 'mapdata', kx, ky, me: S2(me.x, me.z).concat([+(me.yaw || 0).toFixed(2)]), others: Object.keys(others).map(k => { const q = others[k]; return q && q.x != null && q.obj && q.obj.visible !== false ? S2(q.x, q.z).concat([q.hex || '', q.nm || '']) : null; }).filter(Boolean) };
   if (full) { o.full = 1; o.river = WATER.on ? WATER.river.map(q => S2(q[0], q[1])) : []; o.mts = MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r * 10) / 10])); o.npcs = NPCS.map(n => S2(n.x, n.z).concat([n.id, n.name])); o.lmk = [['shop'].concat(S2.apply(null, MAPLM.shop || [-7.06, -9.4])), ['home'].concat(S2.apply(null, MAPLM.home || [59.2, 74.3]))]; o.ponds = WATER.ponds.map(q => S2(q.x, q.z)); }   /* [S127] 花店、奶奶家、荷塘的圖示位置 */
+  { const CL = (pts, cell, n) => { const m = new Map(); pts.forEach(p => { const k = Math.round(p[0] / cell) + ',' + Math.round(p[1] / cell), e = m.get(k) || { x: 0, z: 0, n: 0 }; e.x += p[0]; e.z += p[1]; e.n++; m.set(k, e); }); return [...m.values()].sort((a, b) => b.n - a.n).slice(0, n).map(e => S2(e.x / e.n, e.z / e.n)); };
+    const ch = []; ACT.map.forEach(q => { if (q.k === 'chick' || q.k === 'rooster') ch.push([q.g.position.x, -q.g.position.z]); }); if (!ch.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') ch.push([t[1], t[3]]); });
+    const R = WATER.on && WATER.river ? WATER.river : [], fs = []; if (R.length > 1) { const st = Math.max(1, Math.floor(R.length / 4)); for (let i = Math.floor(st / 2); i < R.length; i += st) fs.push(S2(R[i][0], R[i][1])); }
+    o.pz = { mtn: MSING.map(q => S2(q.x, q.z)), fish: fs, chick: CL(ch, 30, 3), mush: CL(MUSH.items.filter(a => !a.hide).map(a => [a.t[1], a.t[3]]), 22, 6) }; }   /* [S188] 所有「種了有反應」的地方都標在地圖上（山、河、小雞、蘑菇），不用先選種子 */
   const sk = MAPS.sel || RX.sel;
   if (sk) {
     const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
