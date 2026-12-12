@@ -119,7 +119,7 @@ function glowFrame() {
 }
 /* ═════════ [T03] 渲染 ═════════ */
 let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;font:700 18px/1.5 sans-serif;color:#111;background:#F7F5F2">這支手機打不開小鎮<button type="button" onclick="location.reload()" style="min-height:48px;padding:0 24px;border:2px solid #111;border-radius:24px;background:#fff;font:700 16px sans-serif">重新整理</button></div>'; try { parent.postMessage({ tunein: 'webglFail' }, '*'); } catch (e2) {} throw e; }
-const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.25 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.1 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = IS_TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   /* [S60] 手機用較省的陰影取樣 */
@@ -600,27 +600,37 @@ function mountainSing(wx, wz) {
   c.forEach((o, i) => setTimeout(() => { try { const q = o.q; q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); mountainFx(q); } catch (e) {} }, i * 1000));
   return c.length;
 }
-function mountainFx(q) {   /* [S196] 山唱歌特效（大圖案＋快節奏）：每 0.4 秒一拍——光暈環往外彈開、音符愛心跟著拍子彈一下；圖案放大約 1.7 倍、整段縮短到 3 秒；配色用人魚淚／粉紅房間／晨光 */
-  const h = q.h || 12, R = Math.max(2, q.r), T = 3.2, BT = .4, t0 = performance.now() / 1000, rr = Math.random, ps = [];
-  const mk = (tex, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, fog: false, opacity: 0 })); sp.renderOrder = 12; sp.visible = false; if (o.add) sp.material.blending = THREE.AdditiveBlending; if (o.col) sp.material.color.set(o.col); scene.add(sp); const p = Object.assign({ sp }, o); ps.push(p); return p; };
-  const NS = Math.max(1.8, Math.min(4.8, h * .2)), PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8', '#FFF2E9'], NT = ['note0', 'note1', 'note2', 'ic13', 'ic14'];
-  for (let i = 0; i < 20; i++) mk(NT[i % 5], { a: i / 20 * 6.283 * 1.5 + rr() * .3, r: R * (.7 + rr() * .35), d: i * .07, L: 1.5 + rr() * .5, s: NS * (.95 + rr() * .5), bob: 1 });
-  for (let i = 0; i < 8; i++) mk('heart', { a: rr() * 6.283, r: R * (.5 + rr() * .45), d: .2 + i * .22, L: 1.4 + rr() * .4, s: NS * (.75 + rr() * .35), col: i % 3 === 0 ? '#FF9E9C' : '#FFFFFF', bob: 1 });
-  for (let i = 0; i < 18; i++) mk('ic00', { a: rr() * 6.283, r: R * (.5 + rr() * .65), d: rr() * 1.8, L: 1.0 + rr() * .6, s: NS * (.55 + rr() * .5), col: PAS[i % 5], tw: 1 });
-  const BC = ['#F8BBD0', '#B2EBF2', '#FFF59D', '#B9CAE8'];
-  for (let i = 0; i < 7; i++) mk('glow', { add: true, col: BC[i % 4], d: i * BT, L: 1.0, s: h * 1.7, pulse: 1 });   /* 每一拍一圈光暈 */
-  mk('glow', { add: true, col: '#FFFDE7', d: 0, L: T, s: h * .9, glow: 1 }); mk('ic00', { col: '#FFF59D', d: 2.1, L: 1.0, s: h * .6, top: 1 });
+function mountainFx(q) {   /* [S197] 山唱歌特效改成「常駐」：觸發後留 14 秒以上，每 0.4 秒一拍；其他玩家也種下就升級（最多 6 級）——音符更多、加愛心、加星星、加彩色光暈環，越來越華麗 */
+  const now = performance.now() / 1000, ex = q.fxs;
+  if (ex && now < ex.end) { ex.lv = Math.min(6, ex.lv + 1); ex.end = Math.max(ex.end, now + 12 + 3 * ex.lv); return; }
+  const h = q.h || 12, R = Math.max(2, q.r), BT = .4, rr = Math.random, NS = Math.max(2.2, Math.min(6, h * .24));
+  const F = q.fxs = { lv: 1, end: now + 14, t0: now, beat: 0, ps: [], pool: [] };
+  const PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8', '#FFF2E9'], HOT = ['#EF5350', '#F48FB1', '#FFF59D', '#B2EBF2'], NT = ['note0', 'note1', 'note2', 'ic13', 'ic14'], BC = ['#F8BBD0', '#B2EBF2', '#FFF59D', '#B9CAE8'];
+  const get = (tex, col, add) => { let sp = F.pool.pop(); if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 })); sp.renderOrder = 12; scene.add(sp); } sp.material.map = evTex(tex); sp.material.color.set(col || '#ffffff'); sp.material.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; sp.visible = true; return sp; };
+  const add = (tex, o) => { if (F.ps.length > 70) return; o.sp = get(tex, o.col, o.add); o.t = performance.now() / 1000; F.ps.push(o); };
+  const spawn = i => {
+    const lv = F.lv, pc = lv >= 3 ? HOT : PAS;
+    add('glow', { add: 1, col: BC[i % 4], L: 1.0, s: h * (1.5 + lv * .12), pulse: 1 });   /* 每拍一圈光暈 */
+    for (let k = 0; k < 2 + lv; k++) add(NT[(i + k) % 5], { a: rr() * 6.283, r: R * (.6 + rr() * .5), y0: h * (.05 + rr() * .3), L: 1.6 + rr() * .6, s: NS * (.95 + rr() * .6), col: pc[k % pc.length] === HOT[0] ? '#ffffff' : '#ffffff', bob: 1, rise: h * (.5 + rr() * .5) });
+    if (lv >= 2) for (let k = 0; k < 1 + (lv >> 1); k++) add('heart', { a: rr() * 6.283, r: R * (.5 + rr() * .5), y0: h * .1, L: 1.8, s: NS * (.8 + rr() * .4), col: k % 2 ? '#FF9E9C' : '#FFFFFF', bob: 1, rise: h * .8 });
+    if (lv >= 3) for (let k = 0; k < lv; k++) add('ic00', { a: rr() * 6.283, r: R * (.4 + rr() * .7), y0: h * rr() * .5, L: 1.2 + rr() * .6, s: NS * (.6 + rr() * .5), col: pc[k % pc.length], tw: 1, rise: h * .5 });
+    if (lv >= 4 && i % 2 === 0) add('ic00', { a: 0, r: 0, y0: h * 1.0, L: 1.4, s: h * .55, col: '#FFF59D', top: 1, rise: 0 });
+  };
   (function tick() {
-    const t = performance.now() / 1000 - t0; let any = false, bp = ((t % BT) / BT), pop = 1 + .38 * Math.exp(-bp * 6);   /* 拍子：每拍開頭圖案彈大一下再縮回 */
-    for (const p of ps) {
-      const k = (t - p.d) / p.L; if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true; const sn = Math.sin(Math.min(1, k) * Math.PI);
-      if (p.pulse) { p.sp.position.set(q.x + (q.fx || 0) * R * .25, h * .66, -(q.z + (q.fz || 0) * R * .25)); p.sp.scale.setScalar(p.s * (.25 + k * 1.1)); p.sp.material.opacity = (1 - k) * .7; continue; }
-      if (p.glow) { p.sp.position.set(q.x + (q.fx || 0) * R * .25, h * .7, -(q.z + (q.fz || 0) * R * .25)); p.sp.scale.setScalar(p.s * pop); p.sp.material.opacity = sn * .55; continue; }
-      if (p.top) { p.sp.position.set(q.x, h * 1.15, -q.z); p.sp.scale.setScalar(p.s * (.4 + sn * .9)); p.sp.material.opacity = sn; p.sp.material.rotation = k * 4; continue; }
-      const an = p.a + k * 3.4, rad = p.r * (1 + .18 * k); p.sp.position.set(q.x + Math.cos(an) * rad, h * (.06 + .9 * k) + (p.bob ? Math.sin(t * 11 + p.a * 2) * .55 : 0), -(q.z + Math.sin(an) * rad));
-      p.sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 12 + p.a * 3)) : pop) * (.55 + .45 * sn)); p.sp.material.opacity = Math.min(1, sn * 1.8); p.sp.material.rotation = p.tw ? t * 3 : Math.sin(k * 7 + p.a) * .35;
+    const t = performance.now() / 1000;
+    while (t < F.end && t >= F.t0 + F.beat * BT) spawn(F.beat++);
+    const bp = ((t - F.t0) % BT) / BT, pop = 1 + .35 * Math.exp(-bp * 6), cx = q.x, cz = q.z;
+    for (let i = F.ps.length - 1; i >= 0; i--) {
+      const p = F.ps[i], k = (t - p.t) / p.L, sp = p.sp;
+      if (k >= 1) { sp.visible = false; sp.material.opacity = 0; F.pool.push(sp); F.ps.splice(i, 1); continue; }
+      const sn = Math.sin(k * Math.PI);
+      if (p.pulse) { sp.position.set(q.x, h * .66, -q.z); sp.scale.setScalar(p.s * (.25 + k * 1.1)); sp.material.opacity = (1 - k) * .75; continue; }
+      if (p.top) { sp.position.set(q.x, h * 1.12, -q.z); sp.scale.setScalar(p.s * (.4 + sn * .9)); sp.material.opacity = sn; sp.material.rotation = k * 4; continue; }
+      const an = p.a + k * 3.2, rad = p.r * (1 + .18 * k); sp.position.set(q.x + Math.cos(an) * rad, p.y0 + p.rise * k + (p.bob ? Math.sin(t * 11 + p.a * 2) * .55 : 0), -(q.z + Math.sin(an) * rad));
+      sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 12 + p.a * 3)) : pop) * (.55 + .45 * sn)); sp.material.opacity = Math.min(1, sn * 1.8); sp.material.rotation = p.tw ? t * 3 : Math.sin(k * 7 + p.a) * .35;
     }
-    if (any) requestAnimationFrame(tick); else ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); });
+    try { if (q.sing && !q.sing.isRunning() && t < F.end - 1) { q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); } } catch (e) {}   /* 特效還在時山繼續唱 */
+    if (t < F.end || F.ps.length) requestAnimationFrame(tick); else { F.pool.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); q.fxs = null; }
   })();
 }
 function placeAnimProp(k, rows, gh) {
@@ -1074,7 +1084,7 @@ function grassTuft() {   // 一叢：6 片草，每片 3 排（根→尖），�
 }
 /* [T08b] 靜態草（照 Unity）：讀 Unity 匯出的 grass_points.bin（GrassScatter 的草點，世界座標），整個小鎮一次擺好、不隨玩家移動重排 → 不會邊走邊長出來。
    分成 GCHUNK 公尺的小區塊，視錐外的區塊不畫、太遠的區塊不畫。沒有這個檔案就退回下面的「玩家周圍動態草」。 */
-let GSHOW = 46; const GCHUNK = 20;   // 區塊大小；離玩家超過 GSHOW 公尺的區塊不畫
+let GSHOW = IS_TOUCH ? 38 : 46; const GCHUNK = 20;   // 區塊大小；離玩家超過 GSHOW 公尺的區塊不畫
 let grassChunks = null;
 function buildStaticGrass(buf) {   // [T08c] 43 萬個草點：先只分區塊（很快），區塊走近了才真的建；遠處的區塊只畫一部分（LOD）
   try {
@@ -2373,19 +2383,19 @@ function evShotTry() {
   const r = EVQ.req; if (!r) return; const now = performance.now(); if (now > r.exp) { EVQ.req = null; return; }
   if (TK.on || B.phase || PAUSED || !me || (shot && shot.cine && now < shot.until)) return;   /* 對話／小鳥演出中：先排隊 */
   EVQ.req = null; const { cat, wx, wz, T } = r;
-  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000, base = Math.atan2(me.x - wx, me.z - wz), lf = null, pf = null;
+  let cx = wx, cz = wz, dist = 5.5, camH = 1.5, lookH = .6, dur = 6000, base = Math.atan2(me.x - wx, me.z - wz), lf = null, pf = null, pf0 = null;
   const fl3 = () => U(wx, .6, wz);
   const SMT = { x: null, z: 0, t: 0 }, sm = (gx, gz) => { const n = performance.now(); if (SMT.x === null) { SMT.x = gx; SMT.z = gz; } else if (n > SMT.t) { const k = 1 - Math.exp(-(n - SMT.t) / 1000 * 3); SMT.x += (gx - SMT.x) * k; SMT.z += (gz - SMT.z) * k; } SMT.t = n; return [SMT.x, SMT.z]; };   /* [S196] 鏡頭追的目標先低通（約 0.3 秒跟上）：動物位置是快照內插，鏡頭直接咬住會跟著抖 */
   const follow = (px, pz) => { dist = 4.8; camH = 1.0; dur = 8500; const dx = wx - px, dz = wz - pz; if (dx * dx + dz * dz > 4) base = Math.atan2(dx, dz); };   /* 鏡頭放在「牠們跑來方向」的前方＝花的另一側，迎面拍 */
   if (cat === 'chick') {
     const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
-    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 2.6; camH = .8; dur = 7000; pf = p => { const g = best.g.position, sq = sm(g.x, -g.z), gx = sq[0], gz = sq[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.2, Math.min(2.6, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); };   /* [S180] 鏡頭離地由 .5 抬到 .8，避免被草擋住 */ /* [S178] 超近特寫：鏡頭一路貼在領頭雞前方 1.2～2.6 m、離地 .5，拍牠開心跑向花 */ const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, sq = sm(g.x, -g.z), f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; return V3.set(sq[0], .42, -sq[1]); if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
+    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 3.8; camH = .9; dur = 9000; pf0 = p => { const g = best.g.position, sq = sm(g.x, -g.z), gx = sq[0], gz = sq[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.2, Math.min(2.6, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); };   /* [S180] 鏡頭離地由 .5 抬到 .8，避免被草擋住 */ /* [S178] 超近特寫：鏡頭一路貼在領頭雞前方 1.2～2.6 m、離地 .5，拍牠開心跑向花 */ const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, sq = sm(g.x, -g.z), f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; return V3.set(sq[0], .42, -sq[1]); if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
     else { dist = 7.5; camH = 1.7; dur = 8000; }
   } else if (cat === 'mush') {
-    const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return sm(st ? st.x : a.t[1], st ? st.z : a.t[3]); }; const p0 = pos(); follow(p0[0], p0[1]); dist = 2.8; camH = .8; dur = 7500; pf = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
+    const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return sm(st ? st.x : a.t[1], st ? st.z : a.t[3]); }; const p0 = pos(); follow(p0[0], p0[1]); dist = 4.0; camH = .9; dur = 9000; pf0 = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
     const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(me.x - cx, me.z - cz); } dist = fj ? 6 : 7; camH = fj ? 1.3 : 1.7; dur = 6500;   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
-    lf = () => { const f = (FISH.pj && FISH.pj.jmp && performance.now() - FISH.jt < 4000) ? FISH.pj : FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
+    lf = () => U(cx, .55, cz);   /* [S197] 魚事件鏡頭位置、視線都固定在跳起來的地點（不追著跳動的魚，畫面才穩） */
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
     dist = Math.max(24, span * 2); camH = 4.0; lookH = 5.5; dur = 7500;   /* [S80e] 山也拉遠：整座山＋周圍都要入鏡，鏡頭抬高一點、多停 1 秒 */ base = Math.atan2(-cx, -cz);   /* 山的正面朝小鎮（沒有朝向資料時的備案） */
@@ -2400,7 +2410,7 @@ function evShotTry() {
     if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
   }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
-  shot = { p: pk.p, l: pk.l, lf, pf, t0: now, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 3.5 : 4 }; evShotNext = now + dur + 3000;
+  shot = { p: pk.p, l: pk.l, lf, pf, t0: now, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 2.5 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
 setInterval(() => { try { evShotTry(); if (EVC.shot && TK.on && shot === EVC.shot) shot = null;   /* [S185] 開始跟居民對話時，事件鏡頭立刻結束（原本鏡頭繼續跑，對話卡蓋掉半個畫面） */
@@ -3264,7 +3274,7 @@ function qGov(now, dt) {
   post({ tunein: 'perf', lv: QG.lv, fps: QG.fps });
 }
 /* [S9] 遠處的角色（居民、青蛙、魚、其他玩家）整組不畫：角色骨架網格不做視錐剔除，160 個網格每幀全畫（影片卡頓的主因之一）。只收回「我們自己藏起來的」，不動別處設的 visible */
-let CHAR_K = 1;
+let CHAR_K = IS_TOUCH ? .85 : 1;
 function charCull() {
   const mp = me && me.obj ? me.obj.position : null; if (!mp) return;
   for (const ch of scene.children) {
@@ -3341,7 +3351,7 @@ function frameBody(now) {
   /* [S72] 陰影圖是最吃手機的一步（2048 的圖每幀重畫所有樹、花、角色）：幀率夠高（≥52）每幀畫；不夠高就隔一幀畫一次，角色陰影慢半拍但不明顯，整體約省 1/4 的繪製時間。?sh=1 回到每幀畫 */
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
-  { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || mv || !sun.shadow.map || (fr % SH.n) === 0; }
+  { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (mv && (!IS_TOUCH || (fr % 3) === 0)) || !sun.shadow.map || (fr % SH.n) === 0; }
   try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; renderer.render(scene, cam); PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }

@@ -1745,7 +1745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=331&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=332&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1799,7 +1799,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
     if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 10) + 'px'; el.style.top = 'auto'; el.style.width = Math.min(r.width - 24, 320) + 'px';
       /* [S89c] 3D 畫面下面還有空位（方向鍵在調音時會藏起來）→ 卡片貼到畫面「下方」，調頻時整個小鎮都看得到 */
-      let dkT = innerHeight; ['#dockbar', '#act'].forEach(q => { const x = $(q); if (x && !x.hidden) { const b = x.getBoundingClientRect(); if (b.height > 0 && b.top > r.bottom + 20) dkT = Math.min(dkT, b.top); } });   /* [S180] 下緣＝下方最近的按鈕列（探測器／種花），調音面板只用 3D 畫面與它之間的空白 */
+      let dkT = innerHeight; const isTn = el.classList.contains('sdx-tn'); if (isTn) { const pb = [].slice.call(document.querySelectorAll('button')).find(b => /種花/.test(b.textContent) && b.offsetParent); if (pb) { const t0 = pb.getBoundingClientRect().top - 14; if (t0 > r.bottom + 20) dkT = t0; } }   /* [S197] 調音面板的下緣＝「探測器／種花」按鈕列的上緣（中間那張「找聲音」提示卡可以被蓋住），面板一定移到 3D 畫面下方的空白 */
+      (isTn ? [] : ['#dockbar', '#act']).forEach(q => { const x = $(q); if (x && !x.hidden) { const b = x.getBoundingClientRect(); if (b.height > 0 && b.top > r.bottom + 20) dkT = Math.min(dkT, b.top); } });   /* [S180] 下緣＝下方最近的按鈕列（探測器／種花），調音面板只用 3D 畫面與它之間的空白 */
       const room = dkT - r.bottom - 12;
       if (el.classList.contains('sdx-tn') && room >= 110) { el.style.top = (r.bottom + 6) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = 'none'; el.classList.add('below'); const hh = el.offsetHeight; if (hh > room) { el.style.top = Math.max(r.top + 150, dkT - hh - 8) + 'px'; } } else el.classList.remove('below'); }   /* [S180] 面板比空白高時往上多蓋一點畫面下緣，也不切掉按鈕 */
     else { el.style.left = '50%'; el.style.bottom = '150px'; el.style.width = 'min(88vw,320px)'; }
