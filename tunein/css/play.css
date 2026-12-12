@@ -2983,3 +2983,8 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .dlg .dlg-go{background:var(--c,#FFDBDB) !important;color:#1F1F1F !important}
 .dlg .dlg-go.alt{background:transparent !important}
 .dlg-bub .qt{white-space:nowrap}
+
+/* [S189] 地圖鈕閃動提示（引導去看地圖） */
+.tkb.nudge{animation:mapNudge 1.1s ease-in-out 4;box-shadow:0 0 0 3px #E24A66}
+@keyframes mapNudge{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.tkb.nudge{animation:none}}

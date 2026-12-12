@@ -1594,7 +1594,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (sb) { const i = +sb.getAttribute('data-i'); TR.sel = i; trayRender(); return; }
     if (!gb || TR.sel < 0 || !sd[TR.sel] || gb.disabled) return;
     if (ENVH.g === 0 && ENVH.k === (sd[TR.sel] && sd[TR.sel].k) && Date.now() - ENVH.t < 9000 && gb.getAttribute('data-at') !== 'resident') { toast('這裡不是草地，走到草地上再種', 'info', 2200); return; }   /* [S80g] 花只能種在草地 */
-    if (gb.getAttribute('data-at') === 'guide') { try { guideAsk(false, false); toast('跟著 Blip 走，到了「' + (ENVH.site || '') + '」再種', 'info', 2600); } catch (x) {} return; }   /* [S97] 還沒到指定地點：不種，改叫 Blip 帶路 */
+    if (gb.getAttribute('data-at') === 'guide') { try { mapOpen(); toast('地圖上標了「' + (ENVH.site || '可以種') + '」的位置，走到那裡再種', 'info', 3000); } catch (x) {} return; }   /* [S97] 還沒到指定地點：不種，改叫 Blip 帶路 */
     const s = sd[TR.sel], n = Math.max(0, SKEY.indexOf(s.k)); if (TR.busy) return; TR.busy = true; gb.disabled = true; const gt = gb.textContent; gb.textContent = '種下中…';
     const j = await netPost('/plant', { pid: NET.pid, rh: n % 3, pt: ((n / 3) | 0) % 3, wt: ((n / 9) | 0) % 3, q: .8, tr: STOK[s.k] || SNAME[s.k] || '', sn: SNAME[s.k] || '', sk: s.k, fine: s.l === 'f' ? 1 : 0, at: gb.getAttribute('data-at'), res: gb.getAttribute('data-res') || '' });
     if (j && j.ok) { try { S.planted.push({ id: 'sd' + Date.now(), name: SNAME[s.k] || '', k: s.k, q: .8, cls: 'flower', at: gb.getAttribute('data-at') || 'ground', res: gb.getAttribute('data-res') || '' }); ctxSend(); } catch (x) {}   /* [S61] 用種子盤種的花也要算進「種下」（結算頁以前永遠是 0） */
@@ -2268,7 +2268,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const BC = { cd: 0 };
   /* ═════════ [S88] Blip 帶路（手機端）：問小鎮「現在該去哪」→ 小鎮放 Blip／光點／光柱，這裡顯示一顆會轉向的箭頭小膠囊（一次只一個提示） ═════════ */
   const GDE = { on: 0, auto: 0, lastAuto: 0, tx: '' };
+  function mapNudge() { try { const b = document.querySelector('.tkb[data-open="m"]'); if (!b) return; b.classList.add('nudge'); setTimeout(() => b.classList.remove('nudge'), 5200); } catch (x) {} }   /* [S189] 地圖鈕閃一下：小鎮裡不立紅色標記，改引導去看地圖 */
   function guideAsk(off, auto) {
+    if (!off && ENVH.site && Date.now() - ENVH.t < 15000 && !ENVH.ok) { if (auto) { if (!$('#sheet').hidden || (typeof MP !== 'undefined' && MP.on)) return; toast('打開右上角的地圖，看「' + ENVH.site + '」在哪裡', 'info', 3200); mapNudge(); GDE.lastAuto = Date.now(); } else { mapOpen(); } return; }   /* [S189] 需要特定地點的聲音：不叫 Blip 帶路、小鎮裡也不標記，直接引導去看地圖（地圖上標了所有可以種的地方） */
     try { const fr = $('#uFrame'); if (!fr || !fr.contentWindow) return; const sd = seedsGet(); const sel = (TR.sel >= 0 && sd[TR.sel]) ? sd[TR.sel].k : (sd[0] ? sd[0].k : '');
       fr.contentWindow.postMessage(off ? { tunein: 'guide', off: 1 } : { tunein: 'guide', sel, auto: auto ? 1 : 0 }, '*'); if (auto) GDE.lastAuto = Date.now(); } catch (x) {}
   }
