@@ -2988,3 +2988,6 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .tkb.nudge{animation:mapNudge 1.1s ease-in-out 4;box-shadow:0 0 0 3px #E24A66}
 @keyframes mapNudge{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 @media (prefers-reduced-motion:reduce){.tkb.nudge{animation:none}}
+
+/* [S190] 載入畫面的開聲音提醒 */
+.sdx-snd{margin:20px 0 0;max-width:300px;text-align:center;font-size:15px;line-height:1.5;font-weight:700;color:#4A4A4A}

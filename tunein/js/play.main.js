@@ -1745,7 +1745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=324&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=325&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2667,8 +2667,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.2)"/></g></g>';
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><circle r="17" fill="rgba(255,255,255,.55)"/><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 -21L15 15L0 8L-15 15Z" fill="#111" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/></g></g>';   /* [S176] 自己＝黑色導航箭頭（白外框＋白色底圈），箭頭尖端直接指向面向方向，不再用圖釘＋「你」 */
     /* [S188] 所有「種了有反應」的地方一次標出來（山、河、小雞、蘑菇）：小圓章＋圖例；選了種子時，那一類畫大一點，其他類淡一點 */
-    { const PZ = d.pz || {}, selc = z && z.cat, NM = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }; let pg = '';
-      ['mtn', 'fish', 'chick', 'mush'].forEach(c => (PZ[c] || []).forEach(q => { const p = S(q), big = !selc || selc === c, k = big ? .95 : .7; pg += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')" opacity="' + (big ? 1 : .6) + '"><circle r="' + (21 * k).toFixed(1) + '" fill="#fff" stroke="#E24A66" stroke-width="3.2"/><g fill="#E24A66" transform="scale(' + (1.35 * k).toFixed(2) + ')">' + ICO[c] + '</g></g>'; }));
+    if (!z || !z.cat) { const PZ = d.pz || {}, NM = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }; let pg = '';
+      ['mtn', 'fish', 'chick', 'mush'].forEach(c => (PZ[c] || []).forEach(q => { const p = S(q), big = 1, k = .8; pg += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')" opacity="' + (big ? 1 : .6) + '"><circle r="' + (21 * k).toFixed(1) + '" fill="#fff" stroke="#E24A66" stroke-width="3.2"/><g fill="#E24A66" transform="scale(' + (1.35 * k).toFixed(2) + ')">' + ICO[c] + '</g></g>'; }));
       let lx = 8; ['mtn', 'fish', 'chick', 'mush'].forEach(c => { const w = NM[c].length * 14 + 40; pg += '<g transform="translate(' + (lx + 12) + ' 372)"><circle r="12" fill="#fff" stroke="#E24A66" stroke-width="2.4"/><g fill="#E24A66" transform="scale(.82)">' + ICO[c] + '</g></g><text x="' + (lx + 30) + '" y="378" font-size="14" font-weight="800" fill="#111">' + NM[c] + '</text>'; lx += w + 8; });
       g = pg + g; }
     gEl.innerHTML = g;
@@ -2951,7 +2951,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!T3) return;
     const f = $('#uFrame'), ex = $('#s-explore'); if (!f || !ex) return;
     const cv = document.createElement('div'); cv.id = 'sdxBoot'; cv.setAttribute('role', 'status'); cv.setAttribute('aria-live', 'polite');
-    cv.innerHTML = '<div class="sdx-in">' + BLIP_FLAT('sdx-ic') + '<div class="sdx-t" id="sdxT">Blip 正在布置小鎮…</div><div class="sdx-bar" aria-hidden="true"><i id="sdxB"></i></div></div>';
+    cv.innerHTML = '<div class="sdx-in">' + BLIP_FLAT('sdx-ic') + '<div class="sdx-t" id="sdxT">Blip 正在布置小鎮…</div><div class="sdx-bar" aria-hidden="true"><i id="sdxB"></i></div><p class="sdx-snd">請把手機靜音關掉、音量打開，聲音是遊戲的一部分</p></div>';   /* [S190] 載入時提醒開聲音 */
     document.body.appendChild(cv);
     let done = false;
     const fin = () => { if (done) return; done = true; ex.classList.remove('sdx-pre'); if (!U.m) f.hidden = true; cv.classList.add('sdx-off'); setTimeout(() => { try { cv.remove(); } catch (e) {} }, 500); };
