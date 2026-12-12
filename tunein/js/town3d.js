@@ -2700,7 +2700,7 @@ function mushRow(r, now) {
   if (!best) return; let st = MUSH.act.get(best);
   if (!st) { st = { x: best.t[1], y: best.t[2], z: best.t[3], ry: best.t[4] }; MUSH.act.set(best, st); }
   st.tx = r[2]; st.ty = r[3]; st.tz = r[4]; st.tr = r[5]; st.seen = now;
-  { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { sn.push({ t: now, x: r[2], y: r[3], z: r[4], r: r[5] }); if (sn.length > 6) sn.shift(); } }   /* [S185] 蘑菇也用快照補間 */
+  { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { const tt = ACT.tS || now; sn.push({ t: ls && tt <= ls.t ? ls.t + 1 : tt, x: r[2], y: r[3], z: r[4], r: r[5] }); if (sn.length > 8) sn.shift(); } }   /* [S185] 蘑菇也用快照補間 */
 }
 function mushFrame(dt, now) {
   if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 24), d = MUSH.tmpD, mm = MUSH.tmpM, rt = now - ACT.dl;
@@ -2721,7 +2721,7 @@ function mushFrame(dt, now) {
     if (done) MUSH.act.delete(a);
   });
 }
-const ACT = { map: new Map(), busy: false, lam: {}, gd: null, dl: 430 };   /* [S185] dl＝角色顯示延遲（毫秒）：Unity 位置每 0.4 秒才來一筆，改成「落後一筆」在兩筆之間補間，走路才會連續 */   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
+const ACT = { map: new Map(), busy: false, lam: {}, gd: null, dl: 300 };   /* [S185] dl＝角色顯示延遲（毫秒）：Unity 位置每 0.4 秒才來一筆，改成「落後一筆」在兩筆之間補間，走路才會連續 */   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
 const ACT_MAT = { rooster: { 'Material.001': 'tex', 'Material.002': [.2, .12, .11], 'Material.003': [.94, .78, .35], 'Material.004': [.93, .45, .42] }, chick: { 'Material.004': [.93, .45, .42], 'Material.005': 'tex', 'Material.007': [.2, .12, .11] } };   /* 身體＝貼圖；眼睛深褐、嘴黃、雞冠紅 */
 /* [S76] 走動角色的材質整理（只做一次）：FBX2glTF 轉出來每個材質都是同一個粉紅，身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照。固定擺放的雞（placeAnimProp）也要先走這一步，不然共用模型先被換掉，走動的雞就全粉紅 */
 function actPrep(k) {
@@ -2755,9 +2755,10 @@ function actSpawn(r) {
   return o;
 }
 async function actPoll() {
-  if (ACT.busy || document.hidden || PAUSED || !due('ac', 400)) return; ACT.busy = true;
+  if (ACT.busy || document.hidden || PAUSED || !due('ac', 200)) return; ACT.busy = true;
   try {
     let j = null; try { j = await api('/actors'); } catch (e) {} const now = performance.now();   /* [S89] 伺服器連不上時也要放備援的實驗一號 */
+    const age = j && j.n && j.ut ? Math.max(0, Math.min(1200, j.n - j.ut)) : 0, tS = now - age; ACT.tS = tS;   /* [S187] 資料在伺服器放了多久＝age；快照時間扣掉它，才是 Unity 真正的時間，不受網路抖動影響 */
     const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now; if (rowsU.length) ACT.uAny = now;   /* [S108] Unity 有在回報＝Unity 在跑 */
     const rows = rowsU.slice(); const nU = rowsU.filter(r => r[0] === 'exp1').length;
     if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);
@@ -2765,7 +2766,7 @@ async function actPoll() {
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]), trN = Math.PI - r[5] * Math.PI / 180; const sn = o.sn || (o.sn = []), ls = sn[sn.length - 1];
-      if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; sn.push({ t: now, x: p.x, y: p.y, z: p.z, r: trN }); if (sn.length > 6) sn.shift(); }   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
+      if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; sn.push({ t: ls && tS <= ls.t ? ls.t + 1 : tS, x: p.x, y: p.y, z: p.z, r: trN }); if (sn.length > 8) sn.shift(); }   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
       o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
