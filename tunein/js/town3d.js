@@ -2738,6 +2738,7 @@ function mushFrame(dt, now) {
       else if (rt <= sn[0].t) { const L = sn[0]; tx = L.x; ty = L.y; tz = L.z; trg = L.r; }
       else { while (kk > 0 && sn[kk - 1].t > rt) kk--; const A = sn[kk - 1], B = sn[kk], u = (rt - A.t) / Math.max(1, B.t - A.t); let q = B.r - A.r; q = ((q + 540) % 360) - 180; tx = A.x + (B.x - A.x) * u; ty = A.y + (B.y - A.y) * u; tz = A.z + (B.z - A.z) * u; trg = A.r + q * u; }
       const L2 = sn[sn.length - 1], P2 = sn[sn.length - 2]; if (P2 && L2.t > P2.t && now - L2.t < 700 && Math.hypot(L2.x - P2.x, L2.z - P2.z) / (L2.t - P2.t) * 1000 > .5) ty = a.t[2] + .24 * Math.abs(Math.sin(now / 150 + (a.ii || 0) * 1.7)); }
+    if (st.hop) { const aa = (now - st.hop) / 1000; if (aa < .8) ty += Math.abs(Math.sin(aa * Math.PI * 2)) * (st.hopA || .35) * (1 - aa / .8); else st.hop = 0; }   /* [S195] 被戳／被走過：蹦一下 */
     let dr = trg - st.ry; dr = ((dr + 540) % 360) - 180;
     st.x += (tx - st.x) * k; st.y += (ty - st.y) * k; st.z += (tz - st.z) * k; st.ry += dr * k;
     const done = lost && Math.hypot(st.x - tx, st.z - tz) < .01 && Math.abs(dr) < 1;
@@ -2843,6 +2844,7 @@ function expMood(o, dt) {
   const gd = ACT.gd, loud = gd ? +gd.loud || 0 : 0, lv = gd ? +gd.lv || 0 : 0, A = o.acts, now = performance.now();
   const tier = lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0, wantH = tier >= 3 || (tier >= 1 && loud >= o.hat);
   const play = n => { const nx = A[n]; if (!nx) return false; const pv = A[o.cur]; nx.reset().play(); if (pv && pv !== nx) nx.crossFadeFrom(pv, .3, false); o.cur = n; return true; };
+  if (o.poke) { o.poke = 0; if (now > o.once && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }   /* [S195] 被戳：笑一下 */
   if (wantH !== o.happy) { o.happy = wantH; if (wantH && now > o.once && now > o.gigT && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }
   if (tier !== o.tier) { if (tier === 3 && o.tier >= 0) o.cheerT = now + 300 + Math.random() * 2200; o.tier = tier; }
   if (tier === 3) { if (o.cheerT && now > o.cheerT && now > o.once) { if (play('cheer')) { o.once = now + 2200; } o.cheerT = now + 25000 + Math.random() * 25000; } else if (!o.cheerT) o.cheerT = now + 8000 + Math.random() * 17000; } else o.cheerT = 0;
@@ -2867,6 +2869,7 @@ function actFrame(dt) {
       if (dd > 30) { g.position.x = tx; g.position.z = tz; o.cu = 0; } else if (dd > 1e-4) { const st = Math.min(dd, dd * (1 - Math.exp(-dt * 28)), (o.cu ? 5 : 16) * dt); g.position.x += dx / dd * st; g.position.z += dz / dd * st; if (o.cu && dd < .3) o.cu = 0; }
       g.position.y += (ty - g.position.y) * t; let d = tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t;
       { const sp = Math.hypot(g.position.x - px0, g.position.z - pz0) / Math.max(dt, .001); o.spd = (o.spd || 0) + (sp - (o.spd || 0)) * Math.min(1, dt * 6); if (!frz) o.mv = o.spd > .5 ? 1 : o.spd < .2 ? 0 : o.mv; } }   /* [S185] 走／停的動畫依「實際畫面上有沒有在動」切換，不再用 Unity 的旗標（它比畫面早 0.4 秒，會變成還沒動就先踏步） */
+    if (o.hopT) { const a = (performance.now() - o.hopT) / 1000, rt = g.children[0]; if (rt) { if (o.ry0 === undefined) o.ry0 = rt.position.y; if (a < 1) rt.position.y = o.ry0 + Math.abs(Math.sin(a * Math.PI * (o.hopBig ? 3 : 2))) * (o.hopBig ? .65 : .45) * (1 - a) / Math.max(.2, g.scale.x); else { rt.position.y = o.ry0; o.hopT = 0; } } }   /* [S195] 被戳／被走過：蹦一下（只動模型本體，不影響 Unity 同步來的位置） */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
@@ -3138,6 +3141,48 @@ function talkStart(id) {
 }
 function talkEnd(notify) { try { if (TK.on && TK.id === 'flower') window.__rowanHappy(); } catch (e) {} TK.on = false; shot = null; document.getElementById('dlg').hidden = true; post({ tunein: 'dlgClose' }); if (notify) post({ tunein: 'talkEnd', id: TK.id }); }
 function talkNext() { if (!TK.on) return; if (++TK.i >= TK.lines.length) talkEnd(true); else talkShow(); }
+/* [S195] 戳小動物＋走過去的反應（只在自己這支手機看得到，不送伺服器；Unity 位置不受影響）
+   戳：小雞／公雞／實驗一號／蘑菇，手指落在 60 px 內、人在 8 公尺內 → 蹦一下＋頭上冒圖案＋叮聲（6 秒內連戳 3 下 → 大一點的回應）；太遠會提示走近。
+   走過去：慢慢走近小雞／蘑菇 1.5 公尺內 → 牠們自己蹦一下＋一顆小亮點（每隻 7～9 秒才一次，不吵） */
+const POKE = { t: 0, n: new Map(), wb: 0, far: 0 };
+function pokeFx(p, kind, big) {
+  const t0 = performance.now() / 1000, rr = Math.random, ps = [], CF = { chick: ['heart', 'ic00'], rooster: ['ic13', 'ic11', 'ic00'], mush: ['ic00', 'ic04', 'ic12'], exp1: ['heart', 'ic00', 'ic13'], walk: ['ic00'] }[kind] || ['ic00'], N = kind === 'walk' ? 2 : big ? 9 : 5;
+  for (let i = 0; i < N; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(CF[i % CF.length]), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 })); sp.renderOrder = 12; sp.visible = false; scene.add(sp); ps.push({ sp, a: i / N * 6.283 + rr(), v: .7 + rr() * .7, d: i * .06, L: .9 + rr() * .5, s: (kind === 'walk' ? .3 : .46) * (.8 + rr() * .5) * (big ? 1.25 : 1) }); }
+  (function tick() {
+    const t = performance.now() / 1000 - t0; let any = false;
+    for (const q of ps) { const k = (t - q.d) / q.L; if (k >= 1) { q.sp.visible = false; continue; } any = true; if (k <= 0) continue; const sn = Math.sin(k * Math.PI); q.sp.visible = true; q.sp.position.set(p.x + Math.cos(q.a) * .55 * k * (big ? 1.3 : 1), p.y + k * 1.2 * q.v, p.z + Math.sin(q.a) * .55 * k * (big ? 1.3 : 1)); q.sp.scale.setScalar(q.s * (.5 + .5 * sn)); q.sp.material.opacity = Math.min(1, sn * 1.8); q.sp.material.rotation = Math.sin(k * 5 + q.a) * .3; }
+    if (any) requestAnimationFrame(tick); else ps.forEach(q => { scene.remove(q.sp); q.sp.material.dispose(); });
+  })();
+}
+function pokeAct(o, now) {
+  const c = (POKE.n.get(o) || 0) + 1; POKE.n.set(o, c); setTimeout(() => { if (POKE.n.get(o) === c) POKE.n.delete(o); }, 6000);
+  const big = c % 3 === 0, h = o.gh * o.g.scale.x; o.hopT = now; o.hopBig = big; if (o.exp) o.poke = now;
+  pokeFx(new THREE.Vector3(o.g.position.x, o.g.position.y + h * 1.05 + .2, o.g.position.z), o.k, big); post({ tunein: 'poke', k: o.k, big: big ? 1 : 0, c });
+}
+function pokeMush(a, now, walk) {
+  let st = MUSH.act.get(a); if (!st) { st = { x: a.t[1], y: a.t[2], z: a.t[3], ry: a.t[4], tx: a.t[1], ty: a.t[2], tz: a.t[3], tr: a.t[4] }; MUSH.act.set(a, st); }
+  st.seen = now; st.hop = now; st.hopA = walk ? .2 : .4;
+  const c = walk ? 0 : (POKE.n.get(a) || 0) + 1; if (!walk) { POKE.n.set(a, c); setTimeout(() => { if (POKE.n.get(a) === c) POKE.n.delete(a); }, 6000); }
+  pokeFx(U(st.x, st.y + .9, st.z), walk ? 'walk' : 'mush', !walk && c % 3 === 0); if (!walk) post({ tunein: 'poke', k: 'mush', big: c % 3 === 0 ? 1 : 0, c });
+}
+function pokeFrame(dt, now) {
+  if (!me || !me.moving || TK.on || now - POKE.wb < 160) return; POKE.wb = now;
+  ACT.map.forEach(o => { if ((o.k !== 'chick' && o.k !== 'rooster') || !o.init || now - (o.wbT || 0) < 9000) return; if (Math.hypot(o.g.position.x - me.x, -o.g.position.z - me.z) < 1.6) { o.wbT = now; o.hopT = now; o.hopBig = false; pokeFx(new THREE.Vector3(o.g.position.x, o.g.position.y + o.gh * o.g.scale.x + .2, o.g.position.z), 'walk', false); } });
+  let n = 0; for (const a of MUSH.items) { if (now - (a.wbT || 0) < 7000) continue; const st = MUSH.act.get(a), ux = st ? st.x : a.t[1], uz = st ? st.z : a.t[3]; if (Math.abs(ux - me.x) < 1.5 && Math.abs(uz - me.z) < 1.5 && Math.hypot(ux - me.x, uz - me.z) < 1.4) { a.wbT = now; pokeMush(a, now, true); if (++n >= 2) break; } }
+}
+renderer.domElement.addEventListener('pointerdown', e => {
+  try {
+    if (EMBED === false || !me || TK.on) return; const now = performance.now(); if (now - POKE.t < 380) return;
+    const r = renderer.domElement.getBoundingClientRect(); if (BLIP && BLIP.obj && BLIP.obj.visible) { const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z < 1 && Math.hypot(e.clientX - (r.left + (v.x * .5 + .5) * r.width), e.clientY - (r.top + (-v.y * .5 + .5) * r.height)) < 64) return; }   /* 點 Blip 本人是問路，不是戳 */
+    let best = null, bd = 60, bx = 0, bz = 0;
+    const test = (v, ref, ux, uz) => { v.project(cam); if (v.z > 1) return; const d = Math.hypot(e.clientX - (r.left + (v.x * .5 + .5) * r.width), e.clientY - (r.top + (-v.y * .5 + .5) * r.height)); if (d < bd) { bd = d; best = ref; bx = ux; bz = uz; } };
+    ACT.map.forEach(o => { if (!o.init || !o.g.visible || (o.k !== 'chick' && o.k !== 'rooster' && o.k !== 'exp1')) return; test(new THREE.Vector3(o.g.position.x, o.g.position.y + o.gh * o.g.scale.x * .5, o.g.position.z), { o }, o.g.position.x, -o.g.position.z); });
+    MUSH.items.forEach(a => { const st = MUSH.act.get(a), ux = st ? st.x : a.t[1], uy = st ? st.y : a.t[2], uz = st ? st.z : a.t[3]; if (Math.abs(ux - me.x) > 16 || Math.abs(uz - me.z) > 16) return; test(U(ux, uy + .45, uz), { a }, ux, uz); });
+    if (!best) return; POKE.t = now;
+    if (Math.hypot(bx - me.x, bz - me.z) > 8) { if (now - POKE.far > 3000) { POKE.far = now; post({ tunein: 'hintSay', text: '走近一點才能摸摸牠' }); } return; }
+    if (best.o) pokeAct(best.o, now); else pokeMush(best.a, now, false);
+  } catch (e2) {}
+});
 /* [S90] 點 Blip 本人＝問路／聊天（取代手機畫面的 Blip 按鈕）：把 Blip 投影到螢幕，手指落在 64px 內就通知外層 */
 renderer.domElement.addEventListener('pointerdown', e => {
   try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) { if (Math.hypot(BLIP.x - me.x, BLIP.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '走近一點才能找 Blip' }); return; }   /* [S161] 點 Blip 問路也要靠近 */ post({ tunein: 'blipTap' }); try { const q = blipCtx(performance.now(), true); if (q) { BLIP.loc = q; BLIP.locT = performance.now(); VOICE.tB = performance.now() + 1500; blipBub(); } } catch (y) {} } } catch (x) {}
@@ -3272,7 +3317,7 @@ function frameBody(now) {
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); pondMotionFrame(performance.now() / 1000); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
-  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } try { evFxFrame(now); } catch (e) { EVT.list.length = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
+  UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } try { evFxFrame(now); } catch (e) { EVT.list.length = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} try { pokeFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺

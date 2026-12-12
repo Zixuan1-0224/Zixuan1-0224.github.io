@@ -1745,7 +1745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=329&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=330&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2847,6 +2847,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     } catch (e) {}
   }
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'step') fsPlay(+d.v || 0); });
+  /* [S195] 戳小動物的叮聲：小雞＝高音兩下叮、公雞＝低一點的圓音、蘑菇＝噗＋叮、實驗一號＝三音上行；連戳第 3 下（big）多一個音 */
+  function pokeSnd(d) {
+    if (!AC) return; const k = d.k, B = d.big;
+    if (k === 'chick') { pluck(1568, .1, .12); pluck(1976, .08, .1, .09); if (B) pluck(2349, .07, .12, .18); }
+    else if (k === 'rooster') { tone(523, 'triangle', .12, .18); tone(698, 'triangle', .1, .2, .11); if (B) tone(880, 'triangle', .09, .22, .22); }
+    else if (k === 'mush') { tone(330, 'sine', .1, .1); tone(520, 'sine', .08, .1, .05); pluck(1047, .08, .12, .1); if (B) pluck(1319, .07, .12, .2); }
+    else { pluck(880, .1, .15); pluck(1175, .08, .15, .1); pluck(1397, .07, .18, .2); if (B) pluck(1760, .06, .2, .3); }
+  }
+  window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'poke') pokeSnd(d); });
   /* P62 保護：小鎮還沒認到我（沒收到 pid、訊息在 iframe 載入前漏掉）就每 1.5 秒重送一次，直到小鎮回報 sp=1；Ping 不會因為一次訊息漏掉就一直隱形、方向鍵一直鎖住 */
   const TOWN = { sp: false, t: 0 };
   setInterval(() => { try { if (NET.pid && S.started && !TOWN.sp) uPid(); } catch (x) {} }, 1500);
