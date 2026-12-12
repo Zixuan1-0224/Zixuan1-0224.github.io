@@ -133,6 +133,8 @@
   function nbDlg(s) {   /* [S79] 對話只在逗號／句號後才換行：每個子句綁成一塊，數字加單位不拆開 */
     s = String(s == null ? '' : s); const e = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const sn = s.match(/[^。！？!?]+(?:[。！？!?]+[」』）)]*)?/g) || [s];   /* [S125] 先分句、再分子句：整句放得下就整句一行，放不下才在逗號處換行 */
+    { const mg = [], len = t => t.replace(/[。！？!?，、；：,;」』）)\s]/g, '').length; let acc = '';   /* [S180] 太短的句子（「對！」「好喔。」）不單獨佔一行：併到下一句，最後一句太短就併回前一句 */
+      sn.forEach(t => { acc += t; if (len(acc) >= 5) { mg.push(acc); acc = ''; } }); if (acc) { if (mg.length) mg[mg.length - 1] += acc; else mg.push(acc); } if (mg.length) { sn.length = 0; mg.forEach(x => sn.push(x)); } }
     return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?]+[，、；：,;。！？!?]*/g) || [t]).map(x => '<span class="cl">' + phHtml(x) + '</span>').join('') + '</span>').join('');
   }
   function cutTxt(text, mx) {   /* [S89] 斷句：只在「。！？」整句結束處換頁，絕不在句子中間（逗號）硬切；一頁 1～2 句，兩句合起來太長就各一頁。長句交給 CSS 平均換行 */
@@ -1643,7 +1645,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     items.forEach(it => { const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) hide.add(it.el); else kept.push(it); });
     all.forEach(el => { const want = hide.has(el), has = el.classList.contains('ovh'); if (want !== has) el.classList.toggle('ovh', want); });
   }
-  setInterval(() => { try { cdRender(); placeHud(); uiGuard(); } catch (e) {} }, 500);
+  setInterval(() => { try { cdRender(); placeHud(); uiGuard(); if (typeof TN !== 'undefined' && TN.on && tnEl && !tnEl.hidden) placeOv(tnEl); } catch (e) {} }, 500);   /* [S180] 調音中版面若變動（方向鍵收起、網址列伸縮），面板跟著重新貼到畫面下方 */
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
   function resSync(rs) { S.rs = rs; let ch = false; rs.forEach(r => { if (r.done && MAIN.includes(r.id) && !S.woke[r.id]) { S.woke[r.id] = '聽到了'; ch = true; } }); if (ch) { try { renderGuide(); renderMap(); } catch (e) {} } }
   const NET = { on: false, api: '', pid: '', lastPoll: 0, lastPost: 0, px: -99, py: -99, joined: false, others: {} };
@@ -1730,7 +1732,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=317&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=318&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1784,8 +1786,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
     if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 10) + 'px'; el.style.top = 'auto'; el.style.width = Math.min(r.width - 24, 320) + 'px';
       /* [S89c] 3D 畫面下面還有空位（方向鍵在調音時會藏起來）→ 卡片貼到畫面「下方」，調頻時整個小鎮都看得到 */
-      const dk = $('#dockbar'), dkT = dk && !dk.hidden && dk.getBoundingClientRect().height ? dk.getBoundingClientRect().top : innerHeight, room = dkT - r.bottom - 12;
-      if (el.classList.contains('sdx-tn') && room >= 120) { el.style.top = (r.bottom + 8) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = room + 'px'; el.classList.add('below'); } else el.classList.remove('below'); }
+      let dkT = innerHeight; ['#dockbar', '#act'].forEach(q => { const x = $(q); if (x && !x.hidden) { const b = x.getBoundingClientRect(); if (b.height > 0 && b.top > r.bottom + 20) dkT = Math.min(dkT, b.top); } });   /* [S180] 下緣＝下方最近的按鈕列（探測器／種花），調音面板只用 3D 畫面與它之間的空白 */
+      const room = dkT - r.bottom - 12;
+      if (el.classList.contains('sdx-tn') && room >= 110) { el.style.top = (r.bottom + 6) + 'px'; el.style.bottom = 'auto'; el.style.maxHeight = 'none'; el.classList.add('below'); const hh = el.offsetHeight; if (hh > room) { el.style.top = Math.max(r.top + 150, dkT - hh - 8) + 'px'; } } else el.classList.remove('below'); }   /* [S180] 面板比空白高時往上多蓋一點畫面下緣，也不切掉按鈕 */
     else { el.style.left = '50%'; el.style.bottom = '150px'; el.style.width = 'min(88vw,320px)'; }
   }
   /* [S64] 畫面上方「不重疊」：提示條／教學卡一律放在進度條（#guide）下面，而且左右各讓出 68px 給右側的記事本／Blip 鈕 */

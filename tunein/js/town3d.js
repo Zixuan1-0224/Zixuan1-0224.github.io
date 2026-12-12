@@ -2350,10 +2350,10 @@ function evShotTry() {
   const follow = (px, pz) => { dist = 4.8; camH = 1.0; dur = 8500; const dx = wx - px, dz = wz - pz; if (dx * dx + dz * dz > 4) base = Math.atan2(dx, dz); };   /* 鏡頭放在「牠們跑來方向」的前方＝花的另一側，迎面拍 */
   if (cat === 'chick') {
     const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
-    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 2.6; camH = .5; dur = 7000; pf = p => { const g = best.g.position, gx = g.x, gz = -g.z, dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.2, Math.min(2.6, L - .6)); p.copy(U(gx + ux * k - uz * .9, .5, gz + uz * k + ux * .9)); };   /* [S178] 超近特寫：鏡頭一路貼在領頭雞前方 1.2～2.6 m、離地 .5，拍牠開心跑向花 */ const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; return V3.set(g.x, .38, g.z); if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
+    if (best) { follow(best.g.position.x, -best.g.position.z); dist = 2.6; camH = .8; dur = 7000; pf = p => { const g = best.g.position, gx = g.x, gz = -g.z, dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.2, Math.min(2.6, L - .6)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); };   /* [S180] 鏡頭離地由 .5 抬到 .8，避免被草擋住 */ /* [S178] 超近特寫：鏡頭一路貼在領頭雞前方 1.2～2.6 m、離地 .5，拍牠開心跑向花 */ const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; return V3.set(g.x, .42, g.z); if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
     else { dist = 7.5; camH = 1.7; dur = 8000; }
   } else if (cat === 'mush') {
-    const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); lf = () => { const q = pos(), f = fl3(), dx = q[0] - wx, dz = -q[1] - (-wz), L = Math.hypot(dx, dz) || 1, m = Math.min(L * .5, 6); return new THREE.Vector3(f.x + dx / L * m, .7, f.z + dz / L * m); }; }
+    const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }; const p0 = pos(); follow(p0[0], p0[1]); dist = 2.8; camH = .8; dur = 7500; pf = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
     const t = T[0]; if (t) { cx = t.x; cz = t.z; } dist = 7; camH = 1.7; dur = 6500;   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
     lf = () => { const f = FISH.list.find(q => q.cue), g = f && f.g; return g ? new THREE.Vector3(g.position.x, g.position.y + .5, g.position.z) : U(cx, .6, cz); };
@@ -2371,7 +2371,7 @@ function evShotTry() {
     if (okS) { shot = { p: pk0.p, l: pk0.l, lf, until: now + dur, r: 4 }; evShotNext = now + dur + 3000; EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {} return; }
   }   /* [S149] 山事件：只准小角度偏移（±25°）、不拿「射線被山本身擋住」當理由換邊，鏡頭才會停在山臉正前方 */
   const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz), po); if (!pk) return;
-  shot = { p: pk.p, l: pk.l, lf, pf, until: now + dur, r: cat === 'chick' ? 10 : 4 }; evShotNext = now + dur + 3000;
+  shot = { p: pk.p, l: pk.l, lf, pf, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 10 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
 setInterval(() => { try { evShotTry(); if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
@@ -3096,12 +3096,19 @@ function npcPosFrame(now) {   /* [S15] 把居民頭上的畫面位置回報給�
   const wp = new THREE.Vector3(); (n.pal ? n.obj : n.m).getWorldPosition(wp); wp.y += .4; wp.project(cam); const W = innerWidth, H = innerHeight;
   post({ tunein: 'npcPos', id: nearId, x: (wp.x * .5 + .5) * W, y: (-wp.y * .5 + .5) * H, w: W, h: H, ok: wp.z < 1 ? 1 : 0 });
 }
-const QM = { s: null, tex: null };
-function qmTex() { if (QM.tex) return QM.tex; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fillStyle = '#FFF6D8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#3B3B3B'; g.stroke(); g.fillStyle = '#2B2B2B'; g.font = '800 78px ' + (typeof NT_FONT !== 'undefined' ? NT_FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('？', 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; QM.tex = t; return t; }
-function qmFrame(now) {   /* [S176] 靠近能說話的居民／Blip／實驗一號：頭上浮出「？」（輕輕上下浮動），走遠就收起 */
-  if (!scene) return; if (!QM.s) { QM.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: qmTex(), transparent: true, depthTest: false, depthWrite: false, fog: false })); QM.s.renderOrder = 13; QM.s.visible = false; scene.add(QM.s); }
-  const n = nearId ? (NPCS.find(x => x.id === nearId) || palOf(nearId)) : null, o = n && (n.pal ? n.obj : (n.obj || n.m)); if (!o || TK.on) { QM.s.visible = false; return; }
-  const wp = new THREE.Vector3(); o.getWorldPosition(wp); QM.s.position.set(wp.x, wp.y + (n.h || 3.2) * .5 + 1.6 + Math.sin(now * .004) * .18, wp.z); QM.s.scale.setScalar(1.15); QM.s.visible = true;
+const QM = { m: new WeakMap(), list: [], last: 0 };
+function qmEntry(n) {   /* [S180] Blip／實驗一號頭上的「？」：跟花店老闆同一顆（mark），掛在角色身上、依各自頭頂高度擺放 */
+  const o = n.obj; if (!o) return null; let e = QM.m.get(o); if (e) return e;
+  e = { obj: o, m: mark.clone(), mShown: false, mT: 0 }; e.m.visible = false; o.updateMatrixWorld(true);
+  let bx = 0, by = 3.2;
+  try { const bb = new THREE.Box3(); o.traverse(c => { if (c.isMesh && c.geometry && c.geometry.type !== 'CircleGeometry') bb.expandByObject(c, true); });
+    if (!bb.isEmpty() && isFinite(bb.max.y) && bb.max.y - bb.min.y < 12) { const top = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2); o.worldToLocal(top); bx = Math.abs(top.x) < .5 ? top.x : 0; by = top.y + .85; } } catch (er) {}
+  e.m.position.set(bx, by - .4, 0); o.add(e.m); QM.m.set(o, e); QM.list.push(e); return e;
+}
+function qmFrame(now) {   /* [S180] 靠近能說話的 Blip／實驗一號：頭上浮出跟花店老闆一樣的「？」，走遠或對話中就收起 */
+  if (!scene) return; const dt = Math.min(.1, (now - (QM.last || now)) / 1000); QM.last = now;
+  const n = nearId ? palOf(nearId) : null, want = n && n.obj && !TK.on ? qmEntry(n) : null;
+  QM.list.forEach(e => { e.m.visible = e === want && e.obj.visible !== false; if (e.m.visible) mkFrame(e, now, dt); else e.mShown = false; });
 }
 function checkNear() {
   let best = null, bd = 1e9;
