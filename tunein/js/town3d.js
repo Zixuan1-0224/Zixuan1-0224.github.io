@@ -1569,12 +1569,8 @@ function spotIcon(k) {
 /* [S77u] 收下聲音 → 事件就在這個聲音點發生（k → 事件種類；鳥沒有事件）；與 Unity SoundSpotView→TownReactions.SpotEvent 同規則 */
 const SPOT_EV = { clock: 'morse', drop: 'bubble', frog: 'bubble', chick: 'heart', chime: 'ring', bell: 'ring', odd4: 'ring', wind: 'leaf', down4: 'ripple', owl: 'fly', cricket: 'fly', fire: 'ember' };
 const SPOT_MTN = { wind: 1, bell: 1, down4: 1, owl: 1, down2: 1, down3: 1, odd2: 1, sea: 1 }, SPOT_FISH = { drop: 1, frog: 1, down5: 1, odd1: 1, odd3: 1, odd4: 1 }, SPOT_CHICK = { cricket: 1, chick: 1, chime: 1, down1: 1 }, SPOT_MUSH = { odd5: 1, clock: 1, fire: 1 };   /* [S98] 全部聲音都歸到三個既有事件：魚跳／山唱歌／小雞公雞開心 */
-function spotEvent(o) {
+function spotEvent(o) {   /* [S186] 她說「種完花才發生事件」：收下聲音點時不再觸發山唱歌／魚跳／小雞／蘑菇的事件（切鏡頭、引誘、提示牌），只在聲音點冒一下小特效；事件一律由「種下聲音花」(townReact／mountainSing) 觸發 */
   const k = o.sp.k, ek = SPOT_EV[k]; if (ek) { try { evFx(ek, o.x, o.z); } catch (e) {} }
-  if (SPOT_MTN[k]) { try { mountainSing(o.x, o.z); } catch (e) {} }
-  else if (SPOT_FISH[k]) { try { townReact('fish', o.x, o.z, rxFind('fish', o.x, o.z).inr.length > 0); } catch (e) {} }   /* [S149] 自己收到聲音 → 魚跳切鏡頭＋提示 */
-  else if (SPOT_CHICK[k]) { try { townReact('chick', o.x, o.z, rxFind('chick', o.x, o.z).inr.length > 0); } catch (e) {} }
-  else if (SPOT_MUSH[k]) { try { townReact('mush', o.x, o.z, false); } catch (e) {} }
 }
 function buildSpots(L) {
   SPOT.L = L; const C = SPOT.cfg; if (!C || !C.spots) return; const rnd = spotRng(C.seed || 1), COL = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 };
