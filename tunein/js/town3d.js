@@ -597,8 +597,26 @@ const ANIMPROPS = [];
 const MSING = [];
 function mountainSing(wx, wz) {
   const c = MSING.map(q => ({ q, d: Math.hypot(wx - q.x, wz - q.z) - q.r })).filter(o => o.d < 25).sort((a, b) => a.d - b.d).slice(0, 3);
-  c.forEach((o, i) => setTimeout(() => { try { const q = o.q; q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); } catch (e) {} }, i * 1000));
+  c.forEach((o, i) => setTimeout(() => { try { const q = o.q; q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); mountainFx(q); } catch (e) {} }, i * 1000));
   return c.length;
+}
+function mountainFx(q) {   /* [S192] 山唱歌特效：音符和亮粉沿著山身一圈一圈螺旋往上飄（圍著整座山），山臉後面一團暖色光暈跟著呼吸；不再是山腳一個小小的圈 */
+  const h = q.h || 12, R = Math.max(2, q.r), T = 3.8, t0 = performance.now() / 1000, rr = Math.random, ps = [], by = (q.y0 || 0) * 0 + 0;
+  const mk = (tex, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, fog: false, opacity: 0 })); sp.renderOrder = 12; sp.visible = false; if (o.add) sp.material.blending = THREE.AdditiveBlending; if (o.col) sp.material.color.set(o.col); scene.add(sp); const p = Object.assign({ sp }, o); ps.push(p); return p; };
+  const NS = Math.max(.9, Math.min(2.6, h * .1)), CO = ['#FFFFFF', '#FFE7A8', '#FFC9D6', '#D6DBFF'];
+  for (let i = 0; i < 18; i++) mk(i % 3 === 2 ? 'ic14' : 'ic13', { a: i / 18 * 6.283 + rr() * .4, r: R * (.72 + rr() * .32), d: i * .13 + rr() * .1, L: 2.3 + rr() * .7, s: NS * (.8 + rr() * .45), col: CO[i % 4] });
+  for (let i = 0; i < 14; i++) mk('ic00', { a: rr() * 6.283, r: R * (.6 + rr() * .5), d: rr() * 1.6, L: 1.6 + rr() * .8, s: NS * (.35 + rr() * .3), col: CO[(i + 1) % 4], tw: 1 });
+  mk('glow', { add: true, col: '#FFD3E0', d: 0, L: T, s: h * 1.4, glow: 1 }); mk('glow', { add: true, col: '#FFF1CE', d: .3, L: T - .5, s: h * .8, glow: 2 });
+  (function tick() {
+    const t = performance.now() / 1000 - t0; let any = false;
+    for (const p of ps) {
+      const k = (t - p.d) / p.L; if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true; const sn = Math.sin(Math.min(1, k) * Math.PI);
+      if (p.glow) { p.sp.position.set(q.x + (q.fx || 0) * R * .25, h * (p.glow === 1 ? .62 : .74), -(q.z + (q.fz || 0) * R * .25)); p.sp.scale.setScalar(p.s * (.8 + .2 * Math.sin(t * 5 + p.glow))); p.sp.material.opacity = sn * (p.glow === 1 ? .55 : .5); continue; }
+      const an = p.a + k * 2.6, rad = p.r * (1 + .12 * k); p.sp.position.set(q.x + Math.cos(an) * rad, h * (.1 + .8 * k) + Math.sin(k * 9 + p.a) * .3, -(q.z + Math.sin(an) * rad));
+      p.sp.scale.setScalar(p.s * (p.tw ? .6 + .4 * Math.sin(t * 8 + p.a * 3) : 1) * (.55 + .45 * sn)); p.sp.material.opacity = Math.min(1, sn * 1.6); p.sp.material.rotation = Math.sin(k * 6 + p.a) * .25;
+    }
+    if (any) requestAnimationFrame(tick); else ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); });
+  })();
 }
 function placeAnimProp(k, rows, gh) {
   const base = M[k].scene, bb = modelBox(k).b, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, by = bb.min.y;
@@ -691,7 +709,7 @@ function placeMountains(list) {
     o.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.castShadow = true; } }); scene.add(o);
     { const an = (M['mountain' + m[0]].animations || []).filter(a => a.duration > .05), cl = an.find(a => /idle/i.test(a.name)) || an[0];   /* [S42] 山有動畫（Idle）：原地循環；山離得遠，距離放寬到 170 公尺 */
       if (cl) { const mx = new THREE.AnimationMixer(o), ac = mx.clipAction(cl); ac.play(); ac.time = Math.random() * cl.duration; ANIMPROPS.push({ mixer: mx, g: o, d2: 170 * 170 });
-        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10], h: m[9], fx: Math.sin(-m[4] * Math.PI / 180 + Math.PI), fz: -Math.cos(-m[4] * Math.PI / 180 + Math.PI) });   /* [S137] fx,fz＝山臉朝向（Unity 座標），事件鏡頭從臉的正前方拍 */ mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
+        const sc = an.find(a => /sing/i.test(a.name)); if (sc) { const sa = mx.clipAction(sc); sa.setLoop(THREE.LoopRepeat, 2); sa.clampWhenFinished = false; MSING.push({ mx, idle: ac, sing: sa, x: m[6], z: m[7], r: m[10], h: m[9], y0: m[8], fx: Math.sin(-m[4] * Math.PI / 180 + Math.PI), fz: -Math.cos(-m[4] * Math.PI / 180 + Math.PI) });   /* [S137] fx,fz＝山臉朝向（Unity 座標），事件鏡頭從臉的正前方拍 */ mx.addEventListener('finished', ev => { if (ev.action === sa) { ac.reset().play(); ac.crossFadeFrom(sa, .4, false); } }); } } }
     colliders.push({ x: m[6], z: m[7], r: m[10] });
   });
 }
@@ -2313,7 +2331,7 @@ function rxBeam(wx, wz, tx, tz, d0, cat, ty) {   /* [S188] ty＝目標高度（�
   (function tick() {
     const t = performance.now() / 1000 - t0;
     ps.forEach((sp, i) => { const k = (t - i * .07) / dur; if (k >= 1 || k <= 0) { sp.visible = false; return; } sp.visible = true; const e = k * k * (3 - 2 * k); sp.position.set(A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e + Math.sin(e * Math.PI) * arc, A.z + (B.z - A.z) * e); const s = .75 * (1 - .35 * k); sp.scale.set(s, s, 1); sp.material.opacity = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1; sp.material.rotation = k * 5; });
-    if (!hit && t > dur * .85) { hit = true; try { evFx({ mtn: 'ring', fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz); } catch (e) {}
+    if (!hit && t > dur * .85) { hit = true; try { if (cat !== 'mtn') evFx({ fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz); } catch (e) {}
       if (cat === 'chick') { setTimeout(() => { try { evFx('appear', tx, tz); } catch (e) {} }, 700); setTimeout(() => { try { evFx('ring', tx, tz); } catch (e) {} }, 1900); } }   /* [S79j] 小雞：愛心（預告）→ 到達時小鳥降落那種大星星爆開 → 音符飄起（Unity 同順序：heart／arrive／notes） */
     if (t < dur + N * .07 + .1) requestAnimationFrame(tick); else ps.forEach(sp => { scene.remove(sp); sp.material.dispose(); });
   })();
@@ -2759,7 +2777,7 @@ function actSpawn(r) {
   return o;
 }
 async function actPoll() {
-  if (ACT.busy || document.hidden || PAUSED || !due('ac', 200)) return; ACT.busy = true;
+  if (ACT.busy || document.hidden || PAUSED || !due('ac', 200 * Math.min(PK, 1.5) / PK)) return; ACT.busy = true;   /* [S192] 人多時伺服器會叫手機放慢（PK 最高 3）；小雞、蘑菇的位置最多放慢到 0.3 秒，不然補間會斷斷續續 */
   try {
     let j = null; try { j = await api('/actors'); } catch (e) {} const now = performance.now();   /* [S89] 伺服器連不上時也要放備援的實驗一號 */
     const age = j && j.n && j.ut ? Math.max(0, Math.min(1200, j.n - j.ut)) : 0, tS = now - age; ACT.tS = tS;   /* [S187] 資料在伺服器放了多久＝age；快照時間扣掉它，才是 Unity 真正的時間，不受網路抖動影響 */
@@ -2896,8 +2914,20 @@ function blipFrame(dt) {
   const u = BLIP.obj.userData; if (u.mixer) { setAnim(BLIP.obj, BLIP.mvCur ? 'walk' : 'idle'); u.mixer.update(dt); }
 }
 let RES = null;
+const PERFQ = /[?&]perf=1/.test(location.search), FAKE_N = Math.min(150, +((location.search.match(/[?&]fake=(\d+)/) || [])[1]) || 0), FK = [];
+function fakePlayers(nw) {   /* [S192] 壓力測試：網址加 ?fake=人數 → 在這支手機的小鎮裡多放 N 個隨機走動的假玩家（只在自己畫面，不送伺服器），看畫面會不會卡 */
+  const HX = ['#FFB5C1', '#BFE8D2', '#FFD3A8', '#D6DBFF', '#FFE7A8', '#CFF1EE'];
+  while (FK.length < FAKE_N) { const i = FK.length; FK.push({ pid: 'fk' + i, x: 40 + Math.random() * 240, y: 40 + Math.random() * 200, a: Math.random() * 6.283, t: nw }); }
+  return FK.map((f, i) => { const dt = Math.min(2, (nw - f.t) / 1000); f.t = nw; f.a += (Math.random() - .5) * 1.2; f.x = Math.max(20, Math.min(300, f.x + Math.cos(f.a) * 3 * dt)); f.y = Math.max(20, Math.min(270, f.y + Math.sin(f.a) * 3 * dt)); return { pid: f.pid, name: 'F' + i, col: 'flower', hex: HX[i % HX.length], x: f.x, y: f.y, at: nw - 20000 }; });
+}
+const PERF = { js: 0, r: 0, el: null };
+function perfShow() {
+  if (!PERFQ) return; if (!PERF.el) { const e = document.createElement('pre'); e.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#9FFFB5;font:11px/1.35 monospace;pointer-events:none;white-space:pre'; document.body.appendChild(e); PERF.el = e; }
+  const i = renderer.info, n = Object.keys(others).length; PERF.el.textContent = 'fps ' + (QG.fps || '-') + '  畫質lv ' + QG.lv + '  鎖幀 ' + (LOCK.on ? 1 : 0) + '\nJS ' + PERF.js.toFixed(1) + 'ms  繪製 ' + PERF.r.toFixed(1) + 'ms\ncalls ' + i.render.calls + '  tris ' + (i.render.triangles / 1000).toFixed(0) + 'k\ngeo ' + i.memory.geometries + '  tex ' + i.memory.textures + '\n玩家 ' + n + (FAKE_N ? '(假 ' + FAKE_N + ')' : '') + '  角色 ' + ACT.map.size + '  特效 ' + EVT.list.length + '  PK ' + PK;
+}
+if (PERFQ) setInterval(() => { try { perfShow(); } catch (e) {} }, 500);
 function applyState(j) {
-  if (!j || !me) return; if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
+  if (!j || !me) return; if (FAKE_N) { j = Object.assign({}, j); j.players = (j.players || []).concat(fakePlayers(Date.now() + (SRVOFF || 0))); } if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
   try { if (j.garden) ACT.gd = j.garden; } catch (e) {}   /* [S77z16] 熱鬧度給實驗一號用 */
   try { if (Array.isArray(j.unlock)) { if (!j.unlock.length && UNL.size && j.round !== applyState._r) UNL.clear(); j.unlock.forEach(k => UNL.add(k)); applyState._r = j.round; } } catch (e) {}
@@ -3254,7 +3284,7 @@ function frameBody(now) {
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
   { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || mv || !sun.shadow.map || (fr % SH.n) === 0; }
-  try { tagsFrame(); } catch (e) {} renderer.render(scene, cam); try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
+  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; renderer.render(scene, cam); PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 
