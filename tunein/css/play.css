@@ -2964,3 +2964,11 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 
 /* [S180] 對話斷句：整句一組、置中，行數不同時兩行長度盡量平均 */
 .bub.small .st,.dlg .st{text-wrap:balance}
+
+/* [S183] 對話字級統一：所有對話內文（居民／Blip／花店老闆／教學對話）一律 20px、行高 1.6，不再依畫面高度忽大忽小；選項 20px、確認鈕 18px */
+:root{--dlg-fs:20px}
+.dlg-bub,.dlg-bub .st,.dlg-bub .cl,.bub.small,.bub.small .st,.bub.small .cl,#s-teach .tbub .tq2,#s-teach .tbub .tl,#s-teach .tbub .tl span{font-size:var(--dlg-fs) !important;line-height:1.6 !important}
+.dlg .dlg-opt,.dlg-opt{font-size:var(--dlg-fs) !important;line-height:1.3 !important}
+.dlg-go,.dlg-skip{font-size:18px !important}
+/* 事件說明條放在畫面下緣（位置由 JS 依 #uFrame 計算），確保不蓋到上方控制 */
+.evcap{top:auto}

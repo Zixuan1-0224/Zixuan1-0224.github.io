@@ -759,7 +759,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'evcam') return; if (!d.on) { evcHide(); return; }   /* [S153] 事件鏡頭：切過去時說明「發生了什麼」，並讓玩家能點一下回到自己 */
     evcHide(); const el = document.createElement('div'); el.className = 'evcap'; el.setAttribute('role', 'status');
     el.innerHTML = '<i aria-hidden="true">♪</i><span><b>' + (EVT[d.cat] || '你的聲音有回應了！') + '</b><small>點一下回來</small></span>';
-    document.body.appendChild(el); EVC.el = el; const fl = document.createElement('div'); fl.className = 'evflash'; document.body.appendChild(fl); setTimeout(() => { try { fl.remove(); } catch (x) {} }, 400);
+    document.body.appendChild(el); EVC.el = el;
+    try { const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = 'auto'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 14) + 'px'; el.style.maxWidth = (r.width - 24) + 'px'; } } catch (x) {}   /* [S183] 事件說明條改放小鎮畫面下緣：原本在上方，會蓋住右上的記事本／地圖鈕與聲音計數 */
+    const fl = document.createElement('div'); fl.className = 'evflash'; document.body.appendChild(fl); setTimeout(() => { try { fl.remove(); } catch (x) {} }, 400);
     el.addEventListener('click', () => { evcHide(); try { sfx.tap(); } catch (x) {} toTown({ tunein: 'evskip' }); }); vib(18); });
   function netSocial(mm, list) {   // 別人向我打招呼 → 提示；雙方都打過招呼 → 成為朋友
     NET.gseen = NET.gseen || {};
