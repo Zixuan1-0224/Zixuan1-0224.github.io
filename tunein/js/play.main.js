@@ -1745,7 +1745,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=330&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=331&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2653,7 +2653,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (z) {
       const cs = (z.c || []).map(q => ({ c: S(q), r: q[2] })), band = z.cat === 'fish' && (d.river || []).length ? '<polyline points="' + pl(d.river) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"' : '', bw = Math.round(2 * z.rg);
       cs.forEach(o => { const dx = me[0] - o.c[0], dy = me[1] - o.c[1], dl = Math.hypot(dx, dy) || 1, k = Math.min(dl, o.r * .6) / dl, px = o.c[0] + dx * k, py = o.c[1] + dy * k, dd = Math.hypot(px - me[0], py - me[1]); if (!tgt || dd < tgt.d) tgt = { x: px, y: py, d: dd }; });
-      if (z.cat === 'fish') (d.river || []).forEach(q => { const c = S(q), dd = Math.hypot(c[0] - me[0], c[1] - me[1]); if (!tgt || dd < tgt.d) tgt = { x: c[0], y: c[1], d: dd }; });
+      if (z.cat === 'fish') (d.river || []).concat(d.ponds || []).forEach(q => { const c = S(q), dd = Math.hypot(c[0] - me[0], c[1] - me[1]); if (!tgt || dd < tgt.d) tgt = { x: c[0], y: c[1], d: dd }; });
     }
     /* 只顯示「種哪裡」：圓形圖標（白底珊瑚框、裡面是該聲音的小圖），中心＝地點；你＝黑點＋朝向扇形 */
     const ICO = { mtn: '<path d="M-9 6L-3 -6L1 0L4 -4L9 6Z"/>', fish: '<ellipse cx="-1.5" rx="6.5" ry="4.2"/><path d="M4 0L9 -4.5V4.5Z"/>', chick: '<circle cy="1" r="6.4"/><path d="M5 -.5L10 1L5 2.6Z"/>', mush: '<path d="M-8.5 1.2A8.5 8.5 0 0 1 8.5 1.2Z"/><rect x="-2.6" y="1" width="5.2" height="6.4" rx="2.2"/>' };
@@ -2667,7 +2667,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 0L' + (Math.sin(a0) * R).toFixed(1) + ' ' + (-Math.cos(a0) * R).toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + (Math.sin(a1) * R).toFixed(1) + ' ' + (-Math.cos(a1) * R).toFixed(1) + 'Z" fill="rgba(17,17,17,.2)"/></g></g>';
     g += '<g transform="translate(' + me[0] + ' ' + me[1] + ')"><circle r="17" fill="rgba(255,255,255,.55)"/><g transform="rotate(' + (yaw * 180 / Math.PI).toFixed(0) + ')"><path d="M0 -21L15 15L0 8L-15 15Z" fill="#111" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/></g></g>';   /* [S176] 自己＝黑色導航箭頭（白外框＋白色底圈），箭頭尖端直接指向面向方向，不再用圖釘＋「你」 */
     /* [S188] 所有「種了有反應」的地方一次標出來（山、河、小雞、蘑菇）：小圓章＋圖例；選了種子時，那一類畫大一點，其他類淡一點 */
-    if (!z || !z.cat) { const PZ = d.pz || {}, NM = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }; let pg = '';
+    if (!z || !z.cat) { const PZ = d.pz || {}, NM = { mtn: '山邊', fish: '水邊', chick: '小雞旁', mush: '蘑菇旁' }; let pg = '';
       ['mtn', 'fish', 'chick', 'mush'].forEach(c => (PZ[c] || []).forEach(q => { const p = S(q), big = 1, k = .8; pg += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')" opacity="' + (big ? 1 : .6) + '"><circle r="' + (21 * k).toFixed(1) + '" fill="#fff" stroke="#E24A66" stroke-width="3.2"/><g fill="#E24A66" transform="scale(' + (1.35 * k).toFixed(2) + ')">' + ICO[c] + '</g></g>'; }));
       let lx = 8; ['mtn', 'fish', 'chick', 'mush'].forEach(c => { const w = NM[c].length * 14 + 40; pg += '<g transform="translate(' + (lx + 12) + ' 372)"><circle r="12" fill="#fff" stroke="#E24A66" stroke-width="2.4"/><g fill="#E24A66" transform="scale(.82)">' + ICO[c] + '</g></g><text x="' + (lx + 30) + '" y="378" font-size="14" font-weight="800" fill="#111">' + NM[c] + '</text>'; lx += w + 8; });
       g = pg + g; }
