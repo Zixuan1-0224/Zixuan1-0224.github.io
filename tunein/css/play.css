@@ -2991,3 +2991,10 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 
 /* [S190] 載入畫面的開聲音提醒 */
 .sdx-snd{margin:20px 0 0;max-width:300px;text-align:center;font-size:15px;line-height:1.5;font-weight:700;color:#4A4A4A}
+
+/* [S198] 地圖滿版：不畫外框、不要圓角與陰影（底圖水面直接鋪滿） */
+.mo-w{border:0 !important;border-radius:0 !important;box-shadow:none !important}
+.sdx-mo .sdx-tmc{max-width:min(440px,100%);padding:0 0 14px;overflow:hidden;gap:8px}
+.sdx-mo .mo-h{width:100%;box-sizing:border-box;padding:14px 16px 0;display:flex;justify-content:space-between;align-items:center}
+.sdx-mo .mo-w{width:100%}
+.sdx-mo .mo-t{padding:0 16px}

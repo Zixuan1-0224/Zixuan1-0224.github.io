@@ -859,9 +859,9 @@ function cueFireAt(x, z, maxD) {
   const f = FISH.list.find(q => q.cue); if (!f || f.cuing || !WATER.on) return false; const R = WATER.river; let bd = 1e9, bi = 0, bu = 0, bl = 4, tx = 0, tz = 1, cx0 = 0, cz0 = 0;
   for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz);
     if (d < bd) { bd = d; bi = i; bu = u; bl = Math.sqrt(l2); tx = abx / bl; tz = abz / bl; cx0 = cx; cz0 = cz; } }
-  if (bd > (maxD || 28)) return false;
-  const hw = Math.max(.5, R[bi][2] + (R[bi + 1][2] - R[bi][2]) * bu), L = (x - cx0) * (-tz) + (z - cz0) * tx;   /* 目標點相對河中線的橫向位置，換算成魚的 off（魚橫向 = hw*.5*w） */
-  f.off = Math.max(-1.3, Math.min(1.3, L / (hw * .5))); { const Lc = Math.max(-hw * .6, Math.min(hw * .6, L)); FISH.jx = cx0 + (-tz) * Lc; FISH.jz = cz0 + tx * Lc; FISH.jt = performance.now(); }   /* [S190] 記下魚要跳的位置：事件鏡頭以這裡為中心（魚的模型這一幀還在舊位置，不能直接拿來用） */ f.i = Math.max(1.5, Math.min(R.length - 2.6, bi + bu - (FSH.JD / 2) / bl)); f.dir = 1; f.yaw = undefined;
+  const hw = Math.max(.5, R[bi][2] + (R[bi + 1][2] - R[bi][2]) * bu); if (bd - hw > (maxD || 28)) return false;   /* [S198] 離「河岸」幾公尺內（原本從河中線算） */
+  const L = (x - cx0) * (-tz) + (z - cz0) * tx;   /* 目標點相對河中線的橫向位置，換算成魚的 off（魚橫向 = hw*.5*w） */
+  f.off = Math.max(-1.3, Math.min(1.3, L / (hw * .5))); { const Lc = Math.max(-hw * .6, Math.min(hw * .6, L)); FISH.jx = cx0 + (-tz) * Lc; FISH.jz = cz0 + tx * Lc; FISH.jt = performance.now(); FISH.jtx = tx; FISH.jtz = tz; FISH.pj = null; }   /* [S190] 記下魚要跳的位置：事件鏡頭以這裡為中心（魚的模型這一幀還在舊位置，不能直接拿來用） */ f.i = Math.max(1.5, Math.min(R.length - 2.6, bi + bu - (FSH.JD / 2) / bl)); f.dir = 1; f.yaw = undefined;
   { const i00 = f.i; let okj = !fishJumpBlocked(f); for (const sh of [-1, 1, -2, 2, -3, 3, -4, 4, -6, 6]) { if (okj) break; const ni = Math.max(1.5, Math.min(R.length - 2.6, i00 + sh * 1.2 / bl)); if (!fishJumpBlocked(f, ni, f.dir)) { f.i = ni; okj = true; } } if (!okj) { f.i = i00; return false; } }   /* [S153] 目標在橋旁：把起跳點挪開，挪不開就不跳 */
   f.jc = 0; f.ex = false; f.en = false; f.rt = -1; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } f.cuing = true; return true;
 }
@@ -896,7 +896,7 @@ function pondFishInit() {
 /* [S92] 池塘魚照 Unity FishSwim（swimSpeed 1.0、travel 3～6 m、turnSpeed 80°/s、離岸 1.5 m）：隨機挑水裡的目標→慢慢轉彎游過去，轉得越大游得越慢，不再繞圈 */
 function pondFishCue(wx, wz) {   /* [S196] 池塘邊種花：離花最近的池塘魚跳一下（和河裡的魚一樣事件鏡頭拍牠） */
   if (!PONDF.on || !PONDF.list.length) return false; let b = null, bd = 1e9; PONDF.list.forEach(f => { const d = Math.hypot(f.x - wx, f.z - wz); if (d < bd) { bd = d; b = f; } }); if (!b || b.jmp) return false;
-  b.jmp = { t0: performance.now(), dur: 1200 }; FISH.pj = b; FISH.jx = b.x; FISH.jz = b.z; FISH.jt = performance.now(); pokeFx(new THREE.Vector3(b.x, b.wy + .15, -b.z), 'mush', false); return true;
+  b.jmp = { t0: performance.now(), dur: 1200 }; FISH.pj = b; FISH.jx = b.x; FISH.jz = b.z; FISH.jt = performance.now(); FISH.jtx = Math.sin(b.h); FISH.jtz = Math.cos(b.h); pokeFx(new THREE.Vector3(b.x, b.wy + .15, -b.z), 'mush', false); return true;
 }
 function pondFishFrame(dt, now) {
   if (!PONDF.on) { pondFishInit(); return; }
@@ -2318,11 +2318,11 @@ function rxCat(tr) {
   if (/火堆/.test(tr)) return 'mush';
   return null;
 }
-const RX_RANGE = { mtn: 25, fish: 9, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
+const RX_RANGE = { mtn: 25, fish: 10, chick: 60, mush: 40 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
 function rxFind(cat, x, z) {   /* x,z＝Unity 座標；回傳依距離排序的目標 */
   const items = [];
   if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r), q }); });
-  else if (cat === 'fish') { if (WATER.on && WATER.river && WATER.river.length > 1) { const R = WATER.river; let bd = 1e9, bx = 0, bz = 0; for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; bx = cx; bz = cz; } } items.push({ x: bx, z: bz, d: bd }); } WATER.ponds.forEach(pp => { const dx = x - pp.x, dz = z - pp.z, dd = Math.hypot(dx, dz); let a = Math.atan2(dz, dx); if (a < 0) a += Math.PI * 2; const f0 = a / (Math.PI * 2) * 64, i0 = Math.floor(f0) % 64, i1 = (i0 + 1) % 64, r = pp.r[i0] + (pp.r[i1] - pp.r[i0]) * (f0 - Math.floor(f0)); items.push(dd < r ? { x, z, d: 0, pond: pp } : { x: pp.x + Math.cos(a) * r, z: pp.z + Math.sin(a) * r, d: dd - r, pond: pp }); }); }   /* [S196] 魚事件：河邊或池塘邊（池塘裡也有魚），離水 9 公尺內才算 */
+  else if (cat === 'fish') { if (WATER.on && WATER.river && WATER.river.length > 1) { const R = WATER.river; let bd = 1e9, bx = 0, bz = 0, bi0 = 0, bu0 = 0; for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; bx = cx; bz = cz; bi0 = i; bu0 = u; } } const hw0 = R[bi0][2] + (R[bi0 + 1][2] - R[bi0][2]) * bu0; items.push({ x: bx, z: bz, d: Math.max(0, bd - hw0) }); }   /* [S198] 距離改從「河岸」算（原本從河中線算，寬河的岸邊反而被判太遠） */ WATER.ponds.forEach(pp => { if (!PONDF.on || !PONDF.list.length || PONDF.list[0].pd !== pp) return; const dx = x - pp.x, dz = z - pp.z, dd = Math.hypot(dx, dz); let a = Math.atan2(dz, dx); if (a < 0) a += Math.PI * 2; const f0 = a / (Math.PI * 2) * 64, i0 = Math.floor(f0) % 64, i1 = (i0 + 1) % 64, r = pp.r[i0] + (pp.r[i1] - pp.r[i0]) * (f0 - Math.floor(f0)); items.push(dd < r ? { x, z, d: 0, pond: pp } : { x: pp.x + Math.cos(a) * r, z: pp.z + Math.sin(a) * r, d: dd - r, pond: pp }); }); }   /* [S196] 魚事件：河邊或池塘邊（池塘裡也有魚），離水 9 公尺內才算 */
   else if (cat === 'chick') { ACT.map.forEach(o => { if (o.k === 'chick' || o.k === 'rooster') { const px = o.g.position.x, pz = -o.g.position.z; items.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z) }); } }); if (!items.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') items.push({ x: t[1], z: t[3], d: Math.hypot(t[1] - x, t[3] - z) }); }); }
   else if (cat === 'mush') MUSH.items.forEach(a => { if (a.hide) return; const st = MUSH.act.get(a), px = st ? st.x : a.t[1], pz = st ? st.z : a.t[3]; items.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z), a }); });
   items.sort((p, q) => p.d - q.d); const R0 = RX_RANGE[cat] || 0;
@@ -2394,7 +2394,7 @@ function evShotTry() {
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return sm(st ? st.x : a.t[1], st ? st.z : a.t[3]); }; const p0 = pos(); follow(p0[0], p0[1]); dist = 4.0; camH = .9; dur = 9000; pf0 = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
-    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(me.x - cx, me.z - cz); } dist = fj ? 6 : 7; camH = fj ? 1.3 : 1.7; dur = 6500;   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(FISH.jtx || 0, FISH.jtz || 1); } dist = fj ? 5.2 : 7; camH = fj ? 1.0 : 1.7; dur = 6500;   /* [S198] 鏡頭放在魚「前進方向的正前方」：魚迎面跳向鏡頭 */   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
     lf = () => U(cx, .55, cz);   /* [S197] 魚事件鏡頭位置、視線都固定在跳起來的地點（不追著跳動的魚，畫面才穩） */
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
@@ -3285,7 +3285,7 @@ function charCull() {
     else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
   }
 }
-window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
+window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl, react: (c, x, z, m) => townReact(c, x, z, m), get shot() { return shot; }, camPos, camLook, MUSH, ACT, FISH, MSING, WATER, PONDF, rxFind };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 const DTS = { v: 0 };
 const LOCK = { on: false, at: 0 };   /* [S97] 幀率鎖定：實測約 38 fps 且忽快忽慢（隔 1～2 幀才換一張），不如固定每 2 個螢幕幀畫一張（30 fps、間隔一致），看起來順很多 */
