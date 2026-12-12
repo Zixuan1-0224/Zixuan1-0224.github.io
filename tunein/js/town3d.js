@@ -2377,7 +2377,8 @@ function evShotTry() {
   shot = { p: pk.p, l: pk.l, lf, pf, t0: now, until: now + dur, r: (cat === 'chick' || cat === 'mush') ? 10 : 4 }; evShotNext = now + dur + 3000;
   EVC.shot = shot; EVC.cat = cat; try { post({ tunein: 'evcam', on: 1, cat, ms: dur }); } catch (e) {}   /* [S153] 通知手機：現在鏡頭被事件接管（顯示說明＋可點一下回到自己） */
 }
-setInterval(() => { try { evShotTry(); if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
+setInterval(() => { try { evShotTry(); if (EVC.shot && TK.on && shot === EVC.shot) shot = null;   /* [S185] 開始跟居民對話時，事件鏡頭立刻結束（原本鏡頭繼續跑，對話卡蓋掉半個畫面） */
+  if (EVC.shot && (shot !== EVC.shot || performance.now() > EVC.shot.until)) { EVC.shot = null; post({ tunein: 'evcam', on: 0 }); } } catch (e) {} }, 250);
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'evskip' && EVC.shot) { if (shot === EVC.shot) shot = null; EVC.shot = null; evShotNext = 0; post({ tunein: 'evcam', on: 0 }); } });   /* [S153] 玩家點「回到自己」→ 立刻結束事件鏡頭 */
 function townReact(cat, wx, wz, mine) {
   const R = rxFind(cat, wx, wz), near = me && Math.hypot(wx - me.x, wz - me.z) < 45; if (!mine && !near) return;
@@ -2703,13 +2704,19 @@ function mushRow(r, now) {
   if (!best) return; let st = MUSH.act.get(best);
   if (!st) { st = { x: best.t[1], y: best.t[2], z: best.t[3], ry: best.t[4] }; MUSH.act.set(best, st); }
   st.tx = r[2]; st.ty = r[3]; st.tz = r[4]; st.tr = r[5]; st.seen = now;
+  { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { sn.push({ t: now, x: r[2], y: r[3], z: r[4], r: r[5] }); if (sn.length > 6) sn.shift(); } }   /* [S185] 蘑菇也用快照補間 */
 }
 function mushFrame(dt, now) {
-  if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 10), d = MUSH.tmpD, mm = MUSH.tmpM;
+  if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 24), d = MUSH.tmpD, mm = MUSH.tmpM, rt = now - ACT.dl;
   MUSH.act.forEach((st, a) => {
     if (st.lure) { const L = st.lure; if (now < L.until) { st.tx = L.tx; st.tz = L.tz; st.ty = a.t[2] + .28 * Math.abs(Math.sin(now / 170 + L.i * 1.3)); st.tr = Math.atan2(L.tx - st.x, L.tz - st.z) * 180 / Math.PI; st.seen = now; } else st.lure = null; }   /* [S87] 種蘑菇電報：圍到花旁邊跳 */
-    const lost = now - st.seen > 1500, tx = lost ? a.t[1] : st.tx, ty = lost ? a.t[2] : st.ty, tz = lost ? a.t[3] : st.tz;
-    let dr = (lost ? a.t[4] : st.tr) - st.ry; dr = ((dr + 540) % 360) - 180;
+    const lost = now - st.seen > 1500; let tx = lost ? a.t[1] : st.tx, ty = lost ? a.t[2] : st.ty, tz = lost ? a.t[3] : st.tz, trg = lost ? a.t[4] : st.tr;
+    if (!lost && !st.lure && st.sn && st.sn.length) { const sn = st.sn; let kk = sn.length - 1;   /* [S185] 蘑菇位置落後 0.43 秒、在兩筆之間補間；移動中用本地的蹦跳（Unity 的跳高每 0.4 秒才取樣一次，補間會把跳的高度抹平） */
+      if (rt >= sn[kk].t) { const L = sn[kk]; tx = L.x; ty = L.y; tz = L.z; trg = L.r; }
+      else if (rt <= sn[0].t) { const L = sn[0]; tx = L.x; ty = L.y; tz = L.z; trg = L.r; }
+      else { while (kk > 0 && sn[kk - 1].t > rt) kk--; const A = sn[kk - 1], B = sn[kk], u = (rt - A.t) / Math.max(1, B.t - A.t); let q = B.r - A.r; q = ((q + 540) % 360) - 180; tx = A.x + (B.x - A.x) * u; ty = A.y + (B.y - A.y) * u; tz = A.z + (B.z - A.z) * u; trg = A.r + q * u; }
+      const L2 = sn[sn.length - 1], P2 = sn[sn.length - 2]; if (P2 && L2.t > P2.t && now - L2.t < 700 && Math.hypot(L2.x - P2.x, L2.z - P2.z) / (L2.t - P2.t) * 1000 > .5) ty = a.t[2] + .24 * Math.abs(Math.sin(now / 150 + (a.ii || 0) * 1.7)); }
+    let dr = trg - st.ry; dr = ((dr + 540) % 360) - 180;
     st.x += (tx - st.x) * k; st.y += (ty - st.y) * k; st.z += (tz - st.z) * k; st.ry += dr * k;
     const done = lost && Math.hypot(st.x - tx, st.z - tz) < .01 && Math.abs(dr) < 1;
     if (done) { st.x = a.t[1]; st.y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; }
@@ -2718,7 +2725,7 @@ function mushFrame(dt, now) {
     if (done) MUSH.act.delete(a);
   });
 }
-const ACT = { map: new Map(), busy: false, lam: {}, gd: null };   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
+const ACT = { map: new Map(), busy: false, lam: {}, gd: null, dl: 430 };   /* [S185] dl＝角色顯示延遲（毫秒）：Unity 位置每 0.4 秒才來一筆，改成「落後一筆」在兩筆之間補間，走路才會連續 */   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
 const ACT_MAT = { rooster: { 'Material.001': 'tex', 'Material.002': [.2, .12, .11], 'Material.003': [.94, .78, .35], 'Material.004': [.93, .45, .42] }, chick: { 'Material.004': [.93, .45, .42], 'Material.005': 'tex', 'Material.007': [.2, .12, .11] } };   /* 身體＝貼圖；眼睛深褐、嘴黃、雞冠紅 */
 /* [S76] 走動角色的材質整理（只做一次）：FBX2glTF 轉出來每個材質都是同一個粉紅，身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照。固定擺放的雞（placeAnimProp）也要先走這一步，不然共用模型先被換掉，走動的雞就全粉紅 */
 function actPrep(k) {
@@ -2761,7 +2768,9 @@ async function actPoll() {
     else if (nU < 7) { const tmp = []; expLocal(tmp, now); tmp.filter(t => !rowsU.some(r => r[0] === 'exp1' && Math.hypot(r[2] - t[2], r[4] - t[4]) < 8)).slice(0, 10 - nU).forEach(t => rows.push(t)); }   /* [S97] Unity 只回報 1～3 隻時，網頁補到 6 隻（補的避開 Unity 那幾隻 8 公尺內），兩邊都看得到好幾隻 */   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
-      o.seen = now; const p = U(r[2], r[3], r[4]); if (o.pt && now - o.pt > 150 && now - o.pt < 1500 && r[7]) { const kv = 1000 / (now - o.pt); o.vx = (p.x - o.tx) * kv; o.vz = (p.z - o.tz) * kv; const sv = Math.hypot(o.vx, o.vz); if (sv > 14) { o.vx *= 14 / sv; o.vz *= 14 / sv; } } else { o.vx = 0; o.vz = 0; } o.pt = now; o.tx = p.x;   /* [S178] 估速度往前推算 */ o.ty = p.y; o.tz = p.z; o.tr = Math.PI - r[5] * Math.PI / 180; o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
+      o.seen = now; const p = U(r[2], r[3], r[4]), trN = Math.PI - r[5] * Math.PI / 180; const sn = o.sn || (o.sn = []), ls = sn[sn.length - 1];
+      if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; sn.push({ t: now, x: p.x, y: p.y, z: p.z, r: trN }); if (sn.length > 6) sn.shift(); }   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
+      o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
   ACT.busy = false;
@@ -2778,21 +2787,26 @@ const EXP_HOMES = [[22, 0], [-11, 19.1], [-21.8, -2.9], [-5.7, -21.2], [18.3, -2
    Unity Exp1Wander 同規則（速度／躲避／集合點） */
 function expTier() { const g = ACT.gd, loud = g ? +g.loud || 0 : 0, lv = g ? +g.lv || 0 : 0; return lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0; }
 const EXP_SPD = [1.0, 1.5, 2.1, 2.6], EXP_PARTY = [22, 0];
+function expSlot(e, i, n, sc) {   /* [S185] 派對站位：圈＝平均分開的角度、內外兩圈交錯（半徑 6／7.6 公尺）；四散＝各自家附近 1.2～3.4 公尺 */
+  if (sc) { const a = i * 2.399 + 1, r = 1.2 + (i % 3) * 1.1; return [e.hx + Math.cos(a) * r, e.hz + Math.sin(a) * r]; }
+  const a = i / Math.max(1, n) * 6.283 + .4, R = 6 + (i % 2) * 1.6; return [EXP_PARTY[0] + Math.cos(a) * R, EXP_PARTY[1] + Math.sin(a) * R];
+}
 function expLocal(rows, now) {
   if (!M.exp1 || !M.exp1.scene) return;
   if (!EXPL.list) EXPL.list = EXP_HOMES.map((h, i) => ({ id: 'w' + i, hx: h[0], hz: h[1], x: h[0], z: h[1], tx: h[0], tz: h[1], ry: Math.random() * 360, wait: i * 1.3, mv: 0 }));
   const dt = EXPL.t ? Math.min(1, (now - EXPL.t) / 1000) : .4; EXPL.t = now;
   const tier = expTier(); EXPL.tier = tier;
   let px = 1e9, pz = 1e9; if (me && me.obj) { px = me.obj.position.x; pz = -me.obj.position.z; }   /* Three→Unity z 取負 */
-  EXPL.list.forEach(e => {
+  const pm = tier === 3 ? (Math.floor(now / 20000) % 3 === 2 ? 'sc' : 'ring') : '', NN = EXPL.list.length;   /* [S185] 好熱鬧：每 60 秒裡 40 秒「圍著花店站成一圈跳舞」、20 秒「四散各自在家附近跳舞」，不再全部擠到同一點 */
+  EXPL.list.forEach((e, idx) => {
     const dp = Math.hypot(px - e.x, pz - e.z);
-    if (e.tier !== tier) { e.tier = tier; if (tier === 3) { const a0 = Math.random() * 6.283, r0 = 2 + Math.random() * 4; e.tx = EXP_PARTY[0] + Math.cos(a0) * r0; e.tz = EXP_PARTY[1] + Math.sin(a0) * r0; e.wait = Math.random() * 2.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
+    if (e.tier !== tier || e.pm !== pm) { e.tier = tier; e.pm = pm; if (tier === 3) { const sl = expSlot(e, idx, NN, pm === 'sc'); e.tx = sl[0]; e.tz = sl[1]; e.wait = Math.random() * 1.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
     if (tier === 0 && dp < 5) { const dx = e.x - px, dz = e.z - pz, d = Math.max(.1, Math.hypot(dx, dz)); e.tx = e.x + dx / d * 6; e.tz = e.z + dz / d * 6; e.wait = 0; }   /* 膽小：躲開玩家 */
     if (e.wait > 0) { e.wait -= dt; e.mv = 0; if (tier === 1 && dp < 7) e.ry = Math.atan2(px - e.x, pz - e.z) * 180 / Math.PI; }   /* 好奇：停下來看玩家 */
     else { const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
       if (d < .4) { e.wait = (tier === 3 ? .5 : 2) + Math.random() * (tier >= 2 ? 3 : 5); e.mv = 0;
         const a = Math.random() * 6.283;
-        if (tier === 3) { const r = 2 + Math.random() * 4; e.tx = EXP_PARTY[0] + Math.cos(a) * r; e.tz = EXP_PARTY[1] + Math.sin(a) * r; }   /* 派對：往中心集合 */
+        if (tier === 3) { if (pm === 'ring') { e.ry = Math.atan2(EXP_PARTY[0] - e.x, EXP_PARTY[1] - e.z) * 180 / Math.PI; e.wait = 2; } else { const r = 1 + Math.random() * 2.2; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; e.wait = 1.5 + Math.random() * 2; } }   /* [S185] 派對：圈上面朝花店原地跳／四散時在自己家附近換位置跳 */
         else { const r = (tier === 0 ? 1.5 : 2) + Math.random() * (tier === 2 ? 11 : tier === 1 ? 8 : 4); e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; } }
       else { const st = Math.min(d, EXP_SPD[tier] * .75 * dt * 1.5); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
     rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]);
@@ -2818,7 +2832,17 @@ function actFrame(dt) {
   ACT.map.forEach(o => { const g = o.g; const exA = o.vx || o.vz ? Math.min(.55, (performance.now() - (o.pt || 0)) / 1000) : 0;
     if (o.exp && o.init && TK.on && TK.id === 'exp1' && TK.g === g && me) { o.mv = 0; o.vx = 0; o.vz = 0; o.tx = g.position.x; o.tz = g.position.z; o.tr = Math.PI - Math.atan2(me.x - g.position.x, me.z + g.position.z); }   /* [S135] 跟實驗一號對話：停下腳步、轉身面向玩家（Unity 回報的位置／朝向在對話中不採用） */
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
-    else { g.position.x += (o.tx + (o.vx || 0) * exA - g.position.x) * t; g.position.y += (o.ty - g.position.y) * t; g.position.z += (o.tz + (o.vz || 0) * exA - g.position.z) * t;   /* [S178] 小雞／公雞／實驗一號：位置每 0.4 秒才更新一次，原本只用指數追＝一頓一頓；現在沿著估計速度往前推，走路變連續 */ let d = o.tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t; }   /* [S79f] 修：S77z17 插入碰撞圓那行時把這個 else 接到 if (o.col) 後面了，有碰撞圓的角色（小雞、公雞、實驗一號全部）永遠不走這段 → 網頁上整隻站在第一次出現的位置不動；改回接在 !o.init 後面 */
+    else { const frz = o.exp && TK.on && TK.id === 'exp1' && TK.g === g && me, px0 = g.position.x, pz0 = g.position.z;
+      let tx = o.tx, ty = o.ty, tz = o.tz, tr = o.tr; const sn = o.sn;
+      if (frz) { o.cu = 1; tx = px0; tz = pz0; }
+      else if (sn && sn.length) { const rt = performance.now() - ACT.dl; let k = sn.length - 1;
+        if (rt >= sn[k].t) { const L = sn[k], P = sn[k - 1]; tx = L.x; ty = L.y; tz = L.z; tr = L.r; if (P && L.t > P.t && o.mvU && rt - L.t < 600) { const kv = 1000 / (L.t - P.t), ex = Math.min(.25, (rt - L.t) / 1000); if (Math.hypot(L.x - P.x, L.z - P.z) * kv < 14) { tx += (L.x - P.x) * kv * ex; tz += (L.z - P.z) * kv * ex; } } }
+        else if (rt <= sn[0].t) { tx = sn[0].x; ty = sn[0].y; tz = sn[0].z; tr = sn[0].r; }
+        else { while (k > 0 && sn[k - 1].t > rt) k--; const A = sn[k - 1], B = sn[k], u = (rt - A.t) / Math.max(1, B.t - A.t); let dr0 = B.r - A.r; dr0 = Math.atan2(Math.sin(dr0), Math.cos(dr0)); tx = A.x + (B.x - A.x) * u; ty = A.y + (B.y - A.y) * u; tz = A.z + (B.z - A.z) * u; tr = A.r + dr0 * u; } }   /* [S185] 小雞／公雞／實驗一號：落後 0.43 秒，在最近兩筆 Unity 位置之間線性補間（取代 S178 的「往前推算」：推算在對方轉彎／停下時會彈回）；沒新資料時最多再往前 0.25 秒 */
+      const dx = tx - px0, dz = tz - pz0, dd = Math.hypot(dx, dz);
+      if (dd > 30) { g.position.x = tx; g.position.z = tz; o.cu = 0; } else if (dd > 1e-4) { const st = Math.min(dd, dd * (1 - Math.exp(-dt * 28)), (o.cu ? 5 : 16) * dt); g.position.x += dx / dd * st; g.position.z += dz / dd * st; if (o.cu && dd < .3) o.cu = 0; }
+      g.position.y += (ty - g.position.y) * t; let d = tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t;
+      { const sp = Math.hypot(g.position.x - px0, g.position.z - pz0) / Math.max(dt, .001); o.spd = (o.spd || 0) + (sp - (o.spd || 0)) * Math.min(1, dt * 6); if (!frz) o.mv = o.spd > .5 ? 1 : o.spd < .2 ? 0 : o.mv; } }   /* [S185] 走／停的動畫依「實際畫面上有沒有在動」切換，不再用 Unity 的旗標（它比畫面早 0.4 秒，會變成還沒動就先踏步） */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
@@ -2945,10 +2969,13 @@ const OWNER_INTRO = [
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
 let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0, gt: [] };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0, gt: Array.isArray(d.gt) ? d.gt : [] }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
-function cutTxt(text, mx) {   /* [S80b] 她要求：對話一定要完整一句才換下一句。只在「。！？」整句結束處換頁（連同後面的」』）），逗號絕不切；太短（<6 字）的句子併回前一句，長句交給對話卡自動換行／縮字 */
-  const s = String(text || '').trim(); if (!s) return [''];
-  const sen = s.split(/(?<=[。！？!?][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = [];
-  sen.forEach(x => { if (out.length && out[out.length - 1].length < 6) out[out.length - 1] += x; else out.push(x); });
+function cutTxt(text, mx) {   /* [S185] 對話分頁：只在「。！？」整句結束處換頁；一頁最多兩句（合計 ≤ 30 字）；單句超過 42 字才在逗號處分成幾頁（每頁 ≤ 24 字），太短的尾巴併回前一頁 */
+  const GOAL = 30, HARD = 42, s = String(text || '').trim(); if (!s) return [''];
+  const sen = s.split(/(?<=[。！？!?][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = []; let cur = '';
+  sen.forEach(x => {
+    if (x.length > HARD) { if (cur) { out.push(cur); cur = ''; } const parts = []; let c2 = ''; x.split(/(?<=[，、；：,;])/).forEach(y => { if (c2 && (c2 + y).length > 24) { parts.push(c2); c2 = y; } else c2 += y; }); if (c2) parts.push(c2); if (parts.length > 1 && parts[parts.length - 1].length < 6) { parts[parts.length - 2] += parts.pop(); } parts.forEach(q => out.push(q)); return; }
+    if (cur && (cur + x).length > GOAL) { out.push(cur); cur = x; } else cur += x; });
+  if (cur) out.push(cur);
   return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
 }
 function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 22).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
@@ -3154,7 +3181,7 @@ function charCull() {
   for (const ch of scene.children) {
     let sk = ch.userData.__sk; if (sk === undefined) { sk = false; ch.traverse(o => { if (o.isSkinnedMesh) sk = true; }); ch.userData.__sk = sk; }
     if (!sk || ch === me.obj || (BLIP && ch === BLIP.obj)) continue;   /* [S11] Blip 自己有顯示／隱藏邏輯（applyBlip），不在這裡剔除，否則每 0.25 秒被叫出來又被藏起來＝閃爍 */
-    const R = (ch.userData.__exp ? 48 : ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z);   /* [S89c] 實驗一號 48m 外不畫 */
+    const R = (ch.userData.__exp ? 48 : ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.min(Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z), Math.hypot(ch.position.x - cam.position.x, ch.position.z - cam.position.z));   /* [S185] 離玩家遠、但在鏡頭附近的角色也要畫：事件鏡頭跟著小雞／公雞跑到玩家 52 公尺外時，原本牠們被當成「太遠」藏起來，畫面只剩空草地 */ /* [S89c] 實驗一號 48m 外不畫 */
     if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__cul = true; } }
     else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
   }

@@ -2976,3 +2976,10 @@ body:has(#sheet:not([hidden])) #uq{display:none !important}
 /* [S184] 對比補強（WCAG 1.4.3 ≥4.5:1）：探測器開啟底色 #1E8484→#1A7B7B（白字 4.48→5.04）；名字旁「你」不透明度 .6→.75（約 4.4→7:1） */
 body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{background:#1A7B7B !important}
 #t3hud .t3p em{opacity:.75}
+
+/* ═════ [S185] 對話「繼續」鈕：實驗一號／Blip 的對話沒有定義 --c，按鈕底色退回黑色、文字也是深色＝看不見；補上各自的顏色，並讓沒定義的一律退回粉色 ═════ */
+.dlg.l-exp1{--c:var(--av-exp1,#FFD3A8)}
+.dlg.l-blip{--c:var(--av-blip,#BFE8D2)}
+.dlg .dlg-go{background:var(--c,#FFDBDB) !important;color:#1F1F1F !important}
+.dlg .dlg-go.alt{background:transparent !important}
+.dlg-bub .qt{white-space:nowrap}

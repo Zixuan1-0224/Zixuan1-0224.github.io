@@ -115,7 +115,9 @@
       if (/^[公秒個次步聲朵]/.test(t) && out.length && /\d$/.test(out[out.length - 1])) { out[out.length - 1] += t; continue; }
       out.push(pend + t); pend = '';
     }
-    if (pend) out.push(pend); return out;
+    if (pend) out.push(pend);
+    const mg = []; for (let i = 0; i < out.length; i++) { const t = out[i]; if (/^[「『]/.test(t) && !/[」』]/.test(t)) { let j = i, c = t; while (j + 1 < out.length && j - i < 6 && !/[」』]/.test(out[j])) { j++; c += out[j]; } if (/[」』]/.test(out[j]) && c.length <= 14) { mg.push(c); i = j; continue; } } mg.push(t); }   /* [S185] 「引號裡的詞」整段當一塊，不在引號中間換行（原本「花瓣／的甜蜜共鳴」被拆成兩行） */
+    return mg;
   }
   function phHtml(s) { const tk = phTokens(s); if (!tk) return PHE(s); return tk.map(t => /^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>').join(''); }
   const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.sdx-res,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small';
@@ -137,10 +139,13 @@
       sn.forEach(t => { acc += t; if (len(acc) >= 5) { mg.push(acc); acc = ''; } }); if (acc) { if (mg.length) mg[mg.length - 1] += acc; else mg.push(acc); } if (mg.length) { sn.length = 0; mg.forEach(x => sn.push(x)); } }
     return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?]+[，、；：,;。！？!?]*/g) || [t]).map(x => '<span class="cl">' + phHtml(x) + '</span>').join('') + '</span>').join('');
   }
-  function cutTxt(text, mx) {   /* [S89] 斷句：只在「。！？」整句結束處換頁，絕不在句子中間（逗號）硬切；一頁 1～2 句，兩句合起來太長就各一頁。長句交給 CSS 平均換行 */
-    const GOAL = 30, s = String(text || '').trim(); if (!s) return [''];
+  function cutTxt(text, mx) {   /* [S185] 對話分頁：只在「。！？」整句結束處換頁；一頁最多兩句（合計 ≤ 30 字）；單句超過 42 字才在逗號處分成幾頁（每頁 ≤ 24 字），太短的尾巴併回前一頁 */
+    const GOAL = 30, HARD = 42, s = String(text || '').trim(); if (!s) return [''];
     const sen = s.split(/(?<=[。！？!?][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = []; let cur = '';
-    sen.forEach(x => { if (cur && (cur + x).length > GOAL) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur);
+    sen.forEach(x => {
+      if (x.length > HARD) { if (cur) { out.push(cur); cur = ''; } const parts = []; let c2 = ''; x.split(/(?<=[，、；：,;])/).forEach(y => { if (c2 && (c2 + y).length > 24) { parts.push(c2); c2 = y; } else c2 += y; }); if (c2) parts.push(c2); if (parts.length > 1 && parts[parts.length - 1].length < 6) { parts[parts.length - 2] += parts.pop(); } parts.forEach(q => out.push(q)); return; }
+      if (cur && (cur + x).length > GOAL) { out.push(cur); cur = x; } else cur += x; });
+    if (cur) out.push(cur);
     return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
   }
   function toast(t, k, ms) {
@@ -756,11 +761,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const EVT = { mtn: '山唱歌了！', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇跳過來了！' };
   const EVC = { el: null };
   function evcHide() { const e = EVC.el; if (!e) return; EVC.el = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 260); }
+  function evcPlace() {   /* [S185] 事件說明條：貼在小鎮畫面下緣；下面有「跟○○聊聊」列時放到它的上面，不再蓋住（原本兩個疊在一起） */
+    const el = EVC.el; if (!el || !el.isConnected) return; const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) return;
+    let bot = innerHeight - r.bottom + 14; const tk = $('#t3talk'); if (tk && !tk.hidden) { const q = tk.getBoundingClientRect(); if (q.height > 0 && q.top < r.bottom && q.bottom > r.top) bot = Math.max(bot, innerHeight - q.top + 10); }
+    el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = 'auto'; el.style.bottom = Math.max(8, Math.round(bot)) + 'px'; el.style.maxWidth = (r.width - 24) + 'px';
+  }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'evcam') return; if (!d.on) { evcHide(); return; }   /* [S153] 事件鏡頭：切過去時說明「發生了什麼」，並讓玩家能點一下回到自己 */
     evcHide(); const el = document.createElement('div'); el.className = 'evcap'; el.setAttribute('role', 'status');
     el.innerHTML = '<i aria-hidden="true">♪</i><span><b>' + (EVT[d.cat] || '你的聲音有回應了！') + '</b><small>點一下回來</small></span>';
     document.body.appendChild(el); EVC.el = el;
-    try { const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = 'auto'; el.style.bottom = Math.max(8, innerHeight - r.bottom + 14) + 'px'; el.style.maxWidth = (r.width - 24) + 'px'; } } catch (x) {}   /* [S183] 事件說明條改放小鎮畫面下緣：原本在上方，會蓋住右上的記事本／地圖鈕與聲音計數 */
+    try { evcPlace(); } catch (x) {}   /* [S185] 位置改由 evcPlace 算（會閃開下方的「聊聊」列） */ /* [S183] 事件說明條改放小鎮畫面下緣：原本在上方，會蓋住右上的記事本／地圖鈕與聲音計數 */
     const fl = document.createElement('div'); fl.className = 'evflash'; document.body.appendChild(fl); setTimeout(() => { try { fl.remove(); } catch (x) {} }, 400);
     el.addEventListener('click', () => { evcHide(); try { sfx.tap(); } catch (x) {} toTown({ tunein: 'evskip' }); }); vib(18); });
   function netSocial(mm, list) {   // 別人向我打招呼 → 提示；雙方都打過招呼 → 成為朋友
@@ -1638,7 +1648,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; { const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null; uq.style.top = ((dq && dq.top > r.top + 100 ? dq.top : r.bottom) - 44) + 'px'; } uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
-  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['#tnCard,.sdx-tn', 95], ['.sdx-pf', 92], ['#toast', 90], ['.gdchip', 58], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
+  const UIP = [['#sheet.dlgmode #sheetBody', 100], ['.evcap', 75], ['#tnCard,.sdx-tn', 95], ['.sdx-pf', 92], ['#toast', 90], ['.gdchip', 58], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
   function uiGuard() {
     /* [S149] 只在「該藏／不該藏」改變時才切換 .ovh（原本每 500ms 先拿掉再加回，淡出轉場被一直重播＝狂閃） */
     const items = [], all = [];
@@ -1647,7 +1657,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     items.forEach(it => { const hit = kept.some(k => k.p > it.p && it.r.left < k.r.right - 3 && it.r.right > k.r.left + 3 && it.r.top < k.r.bottom - 3 && it.r.bottom > k.r.top + 3); if (hit) hide.add(it.el); else kept.push(it); });
     all.forEach(el => { const want = hide.has(el), has = el.classList.contains('ovh'); if (want !== has) el.classList.toggle('ovh', want); });
   }
-  setInterval(() => { try { cdRender(); placeHud(); uiGuard(); if (typeof TN !== 'undefined' && TN.on && tnEl && !tnEl.hidden) placeOv(tnEl); } catch (e) {} }, 500);   /* [S180] 調音中版面若變動（方向鍵收起、網址列伸縮），面板跟著重新貼到畫面下方 */
+  setInterval(() => { try { cdRender(); placeHud(); evcPlace(); uiGuard(); if (typeof TN !== 'undefined' && TN.on && tnEl && !tnEl.hidden) placeOv(tnEl); } catch (e) {} }, 500);   /* [S180] 調音中版面若變動（方向鍵收起、網址列伸縮），面板跟著重新貼到畫面下方 */
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
   function resSync(rs) { S.rs = rs; let ch = false; rs.forEach(r => { if (r.done && MAIN.includes(r.id) && !S.woke[r.id]) { S.woke[r.id] = '聽到了'; ch = true; } }); if (ch) { try { renderGuide(); renderMap(); } catch (e) {} } }
   const NET = { on: false, api: '', pid: '', lastPoll: 0, lastPost: 0, px: -99, py: -99, joined: false, others: {} };
@@ -1734,7 +1744,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=320&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=321&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1797,7 +1807,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function topClear(r, t) { try { const g = $('#guide'); if (g && !g.hidden) { const gr = g.getBoundingClientRect(); if (gr.width > 0 && gr.height > 0 && gr.bottom > r.top && gr.top < r.top + 200 && gr.bottom + 10 > t) t = gr.bottom + 10; } } catch (e) {} return t; }
   function placeTop(el) {   // 提示條放在 3D 畫面上方（名字與倒數時間的下面），不壓到底部的說話按鈕
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
-    if (r && r.width > 40) { const nl = Math.round(r.left + r.width / 2), nt = Math.round(topClear(r, r.top + 56)); if (Math.abs(nl - (el._l || 0)) > 2) { el._l = nl; el.style.left = nl + 'px'; } if (Math.abs(nt - (el._t || 0)) > 3) { el._t = nt; el.style.top = nt + 'px'; } el.style.bottom = 'auto'; el.style.width = 'auto'; el.style.maxWidth = (r.width - 136) + 'px'; }   /* [P94] 提示統一放在上方同一個位置，寬度隨文字（原本 deton 時掉到畫面中間） */
+    if (r && r.width > 40) { const nt = Math.round(topClear(r, r.top + 56)); let lim = r.right - 12; document.querySelectorAll('.tkb').forEach(b => { const q = b.getBoundingClientRect(); if (q.width > 4 && q.left > r.left + r.width * .35 && q.top < nt + 52 && q.bottom > nt - 4) lim = Math.min(lim, q.left - 10); }); const L0 = r.left + 12, PW = Math.max(160, lim - L0), nl = Math.round(L0 + PW / 2);   /* [S185] 提示膠囊只用「右上記事本／地圖鈕」左邊的空間，不再蓋到那兩顆鈕 */ if (Math.abs(nl - (el._l || 0)) > 2) { el._l = nl; el.style.left = nl + 'px'; } if (Math.abs(nt - (el._t || 0)) > 3) { el._t = nt; el.style.top = nt + 'px'; } el.style.bottom = 'auto'; el.style.width = 'auto'; el.style.maxWidth = PW + 'px'; }   /* [P94] 提示統一放在上方同一個位置，寬度隨文字（原本 deton 時掉到畫面中間） */
     else { el.style.left = '50%'; el.style.top = '150px'; el.style.bottom = 'auto'; el.style.width = 'min(88vw,330px)'; }
   }
   let spotHintEl = null, hintTm = 0;
@@ -1979,7 +1989,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function npcPages(text) { return cutTxt(text, 22); }   /* [P111/S15] 長句拆段 */
   function npcSay(who, text, tag) {   // NPC 說話卡：名字、一個氣泡（分段）、一顆按鈕（下一句／好）
-    if (TN.on || S.talkOn) return; const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
+    if (TN.on || S.talkOn) return; if (typeof EVC !== 'undefined' && EVC.el && (npcSay.w = (npcSay.w || 0) + 1) < 30) { setTimeout(() => npcSay(who, text, tag), 700); return; } npcSay.w = 0;   /* [S185] 事件鏡頭播放中先不開對話卡（對話卡蓋住半個畫面，事件說明條又疊在上面），等鏡頭結束再開，最多等 20 秒 */
+    const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
     const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nbDlg(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
