@@ -600,20 +600,24 @@ function mountainSing(wx, wz) {
   c.forEach((o, i) => setTimeout(() => { try { const q = o.q; q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); mountainFx(q); } catch (e) {} }, i * 1000));
   return c.length;
 }
-function mountainFx(q) {   /* [S192] 山唱歌特效：音符和亮粉沿著山身一圈一圈螺旋往上飄（圍著整座山），山臉後面一團暖色光暈跟著呼吸；不再是山腳一個小小的圈 */
-  const h = q.h || 12, R = Math.max(2, q.r), T = 3.8, t0 = performance.now() / 1000, rr = Math.random, ps = [], by = (q.y0 || 0) * 0 + 0;
+function mountainFx(q) {   /* [S193] 山唱歌特效（可愛華麗版）：彩色音符＋愛心沿山身螺旋上升、亮晶晶星星閃爍、山臉三層粉／薄荷／奶油光暈一圈圈擴散、頂端星星收尾 */
+  const h = q.h || 12, R = Math.max(2, q.r), T = 4.6, t0 = performance.now() / 1000, rr = Math.random, ps = [];
   const mk = (tex, o) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, fog: false, opacity: 0 })); sp.renderOrder = 12; sp.visible = false; if (o.add) sp.material.blending = THREE.AdditiveBlending; if (o.col) sp.material.color.set(o.col); scene.add(sp); const p = Object.assign({ sp }, o); ps.push(p); return p; };
-  const NS = Math.max(.9, Math.min(2.6, h * .1)), CO = ['#FFFFFF', '#FFE7A8', '#FFC9D6', '#D6DBFF'];
-  for (let i = 0; i < 18; i++) mk(i % 3 === 2 ? 'ic14' : 'ic13', { a: i / 18 * 6.283 + rr() * .4, r: R * (.72 + rr() * .32), d: i * .13 + rr() * .1, L: 2.3 + rr() * .7, s: NS * (.8 + rr() * .45), col: CO[i % 4] });
-  for (let i = 0; i < 14; i++) mk('ic00', { a: rr() * 6.283, r: R * (.6 + rr() * .5), d: rr() * 1.6, L: 1.6 + rr() * .8, s: NS * (.35 + rr() * .3), col: CO[(i + 1) % 4], tw: 1 });
-  mk('glow', { add: true, col: '#FFD3E0', d: 0, L: T, s: h * 1.4, glow: 1 }); mk('glow', { add: true, col: '#FFF1CE', d: .3, L: T - .5, s: h * .8, glow: 2 });
+  const NS = Math.max(1.1, Math.min(3, h * .12)), PAS = ['#FFB5C8', '#FFE08A', '#B8F0DA', '#CBB8FF', '#FFFFFF'], NT = ['note0', 'note1', 'note2', 'ic13'];
+  for (let i = 0; i < 26; i++) mk(NT[i % 4], { a: i / 26 * 6.283 * 2 + rr() * .4, r: R * (.7 + rr() * .4), d: i * .1 + rr() * .1, L: 2.6 + rr() * .8, s: NS * (.85 + rr() * .5), bob: 1 });
+  for (let i = 0; i < 10; i++) mk('heart', { a: rr() * 6.283, r: R * (.55 + rr() * .5), d: .3 + i * .2, L: 2.2 + rr() * .6, s: NS * (.5 + rr() * .3), col: i % 2 ? '#FF9CBF' : '#FFC9D9', bob: 1 });
+  for (let i = 0; i < 24; i++) mk('ic00', { a: rr() * 6.283, r: R * (.5 + rr() * .7), d: rr() * 2.4, L: 1.4 + rr() * .9, s: NS * (.4 + rr() * .45), col: PAS[i % 5], tw: 1 });
+  [['#FFB5D6', 0], ['#BDF2DD', .5], ['#FFF0B8', 1]].forEach((c, i) => mk('glow', { add: true, col: c[0], d: c[1], L: 2.6, s: h * 1.5, pulse: 1, ph: i }));
+  mk('glow', { add: true, col: '#FFF6D8', d: 0, L: T, s: h * .8, glow: 1 }); mk('ic00', { col: '#FFF3B8', d: 2.4, L: 1.9, s: h * .5, top: 1 });
   (function tick() {
     const t = performance.now() / 1000 - t0; let any = false;
     for (const p of ps) {
       const k = (t - p.d) / p.L; if (k >= 1) { p.sp.visible = false; continue; } any = true; if (k <= 0) continue; p.sp.visible = true; const sn = Math.sin(Math.min(1, k) * Math.PI);
-      if (p.glow) { p.sp.position.set(q.x + (q.fx || 0) * R * .25, h * (p.glow === 1 ? .62 : .74), -(q.z + (q.fz || 0) * R * .25)); p.sp.scale.setScalar(p.s * (.8 + .2 * Math.sin(t * 5 + p.glow))); p.sp.material.opacity = sn * (p.glow === 1 ? .55 : .5); continue; }
-      const an = p.a + k * 2.6, rad = p.r * (1 + .12 * k); p.sp.position.set(q.x + Math.cos(an) * rad, h * (.1 + .8 * k) + Math.sin(k * 9 + p.a) * .3, -(q.z + Math.sin(an) * rad));
-      p.sp.scale.setScalar(p.s * (p.tw ? .6 + .4 * Math.sin(t * 8 + p.a * 3) : 1) * (.55 + .45 * sn)); p.sp.material.opacity = Math.min(1, sn * 1.6); p.sp.material.rotation = Math.sin(k * 6 + p.a) * .25;
+      if (p.pulse) { p.sp.position.set(q.x + (q.fx || 0) * R * .25, h * .66, -(q.z + (q.fz || 0) * R * .25)); p.sp.scale.setScalar(p.s * (.3 + k * 1.1)); p.sp.material.opacity = (1 - k) * .55; continue; }
+      if (p.glow) { p.sp.position.set(q.x + (q.fx || 0) * R * .25, h * .7, -(q.z + (q.fz || 0) * R * .25)); p.sp.scale.setScalar(p.s * (.85 + .15 * Math.sin(t * 6))); p.sp.material.opacity = sn * .5; continue; }
+      if (p.top) { p.sp.position.set(q.x, h * 1.12, -q.z); p.sp.scale.setScalar(p.s * (.4 + sn * .8)); p.sp.material.opacity = sn; p.sp.material.rotation = k * 3; continue; }
+      const an = p.a + k * 2.8, rad = p.r * (1 + .15 * k); p.sp.position.set(q.x + Math.cos(an) * rad, h * (.08 + .85 * k) + (p.bob ? Math.sin(t * 7 + p.a * 2) * .45 : 0), -(q.z + Math.sin(an) * rad));
+      p.sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 9 + p.a * 3)) : 1 + (p.bob ? .12 * Math.sin(t * 8 + p.a) : 0)) * (.55 + .45 * sn)); p.sp.material.opacity = Math.min(1, sn * 1.6); p.sp.material.rotation = p.tw ? t * 2 : Math.sin(k * 6 + p.a) * .3;
     }
     if (any) requestAnimationFrame(tick); else ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); });
   })();
@@ -2808,7 +2812,7 @@ function expTier() { const g = ACT.gd, loud = g ? +g.loud || 0 : 0, lv = g ? +g.
 const EXP_SPD = [1.0, 1.5, 2.1, 2.6], EXP_PARTY = [22, 0];
 function expSlot(e, i, n, sc) {   /* [S185] 派對站位：圈＝平均分開的角度、內外兩圈交錯（半徑 6／7.6 公尺）；四散＝各自家附近 1.2～3.4 公尺 */
   if (sc) { const a = i * 2.399 + 1, r = 1.2 + (i % 3) * 1.1; return [e.hx + Math.cos(a) * r, e.hz + Math.sin(a) * r]; }
-  const a = i / Math.max(1, n) * 6.283 + .4, R = 6 + (i % 2) * 1.6; return [EXP_PARTY[0] + Math.cos(a) * R, EXP_PARTY[1] + Math.sin(a) * R];
+  const a = i / 4 * 6.283 + .4, R = 4.6; return [EXP_PARTY[0] + Math.cos(a) * R, EXP_PARTY[1] + Math.sin(a) * R];   /* [S193] 只有 4 隻圍圈（半徑 4.6），其他的散在各自的家 */
 }
 function expLocal(rows, now) {
   if (!M.exp1 || !M.exp1.scene) return;
@@ -2816,8 +2820,9 @@ function expLocal(rows, now) {
   const dt = EXPL.t ? Math.min(1, (now - EXPL.t) / 1000) : .4; EXPL.t = now;
   const tier = expTier(); EXPL.tier = tier;
   let px = 1e9, pz = 1e9; if (me && me.obj) { px = me.obj.position.x; pz = -me.obj.position.z; }   /* Three→Unity z 取負 */
-  const pm = tier === 3 ? (Math.floor(now / 20000) % 3 === 2 ? 'sc' : 'ring') : '', NN = EXPL.list.length;   /* [S185] 好熱鬧：每 60 秒裡 40 秒「圍著花店站成一圈跳舞」、20 秒「四散各自在家附近跳舞」，不再全部擠到同一點 */
+  const NN = EXPL.list.length;   /* [S185] 好熱鬧：每 60 秒裡 40 秒「圍著花店站成一圈跳舞」、20 秒「四散各自在家附近跳舞」，不再全部擠到同一點 */
   EXPL.list.forEach((e, idx) => {
+    const pm = tier === 3 ? (idx < 4 ? 'ring' : 'sc') : '';   /* [S193] 好熱鬧：前 4 隻圍著花店圈圈跳舞、其餘散落各處各自跳 */
     const dp = Math.hypot(px - e.x, pz - e.z);
     if (e.tier !== tier || e.pm !== pm) { e.tier = tier; e.pm = pm; if (tier === 3) { const sl = expSlot(e, idx, NN, pm === 'sc'); e.tx = sl[0]; e.tz = sl[1]; e.wait = Math.random() * 1.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
     if (tier === 0 && dp < 5) { const dx = e.x - px, dz = e.z - pz, d = Math.max(.1, Math.hypot(dx, dz)); e.tx = e.x + dx / d * 6; e.tz = e.z + dz / d * 6; e.wait = 0; }   /* 膽小：躲開玩家 */
@@ -2923,7 +2928,7 @@ function fakePlayers(nw) {   /* [S192] 壓力測試：網址加 ?fake=人數 →
 const PERF = { js: 0, r: 0, el: null };
 function perfShow() {
   if (!PERFQ) return; if (!PERF.el) { const e = document.createElement('pre'); e.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.7);color:#9FFFB5;font:11px/1.35 monospace;pointer-events:none;white-space:pre'; document.body.appendChild(e); PERF.el = e; }
-  const i = renderer.info, n = Object.keys(others).length; PERF.el.textContent = 'fps ' + (QG.fps || '-') + '  畫質lv ' + QG.lv + '  鎖幀 ' + (LOCK.on ? 1 : 0) + '\nJS ' + PERF.js.toFixed(1) + 'ms  繪製 ' + PERF.r.toFixed(1) + 'ms\ncalls ' + i.render.calls + '  tris ' + (i.render.triangles / 1000).toFixed(0) + 'k\ngeo ' + i.memory.geometries + '  tex ' + i.memory.textures + '\n玩家 ' + n + (FAKE_N ? '(假 ' + FAKE_N + ')' : '') + '  角色 ' + ACT.map.size + '  特效 ' + EVT.list.length + '  PK ' + PK;
+  const i = renderer.info, n = Object.keys(others).length; PERF.el.textContent = 'fps ' + (QG.fps || '-') + '  畫質lv ' + QG.lv + '  鎖幀 ' + (LOCK.on ? 1 : 0) + '\nJS ' + PERF.js.toFixed(1) + 'ms  繪製 ' + PERF.r.toFixed(1) + 'ms\ncalls ' + i.render.calls + '  tris ' + (i.render.triangles / 1000).toFixed(0) + 'k\ngeo ' + i.memory.geometries + '  tex ' + i.memory.textures + '\n玩家 ' + n + (FAKE_N ? '(假 ' + FAKE_N + ')' : '') + '  角色 ' + ACT.map.size + '  特效 ' + EVT.list.length + '  PK ' + PK + '\n場景物件 ' + scene.children.length + '  跑了 ' + Math.round(performance.now() / 60000) + ' 分' + (performance.memory ? '  堆 ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '');   /* [S193] 加場景物件數與時間：看「玩越久越卡」時哪個數字越長越多 */
 }
 if (PERFQ) setInterval(() => { try { perfShow(); } catch (e) {} }, 500);
 function applyState(j) {
