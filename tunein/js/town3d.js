@@ -1675,6 +1675,16 @@ let SPOTTUNE = false;   /* [S199] 正在「讓聲音變清楚」＝已經抓住�
 const SHY_MAX = 1;   /* [S77z10] 只躲一次：以前最多 3 次，玩家追著跳來跳去、重複調頻，不知道為什麼 */
 /* [S77y] 回報「這個聲音點被我的探測器偵測到了」給伺服器：大螢幕（Unity）只畫被偵測到的點 */
 const seenPost = (o, on) => { try { api('/spotseen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, pid: PID, on: on ? 1 : 0 }) }); } catch (e) {} };
+/* [S203] 聲音點接近判斷改良：①「走得到」＝玩家到聲音點的直線上沒有水（橋除外）、沒有大型建築／牆；隔著河、牆的不算靠近、也不會逃  ②逃跑距離 6.5→4.6 m、要朝它走滿 0.25 秒才逃（路過不算）  ③靠近／離開要持續一小段時間才切換（不閃）  ④它在跳走的 1.1 秒內保持原狀態 */
+const FLEE_D = 4.6, REACH_BOX = 1.5;
+function spotReach(ox, oz) {
+  const dx = ox - me.x, dz = oz - me.z, d = Math.hypot(dx, dz); if (d < 1.2) return true;
+  const n = Math.ceil(d / .5);
+  for (let i = 1; i < n; i++) { const t = i / n, x = me.x + dx * t, z = me.z + dz * t;
+    if (waterBlocked(x, z)) return false;
+    for (const b of boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && Math.min(b.x1 - b.x0, b.z1 - b.z0) > REACH_BOX) return false; }
+  return true;
+}
 function spotHop(o, now) {
   const C = SPOT.cfg || {}, maxR = C.maxR || 75; let ax = o.x - me.x, az = o.z - me.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
   for (let i = 0; i < 16; i++) {
@@ -1701,7 +1711,9 @@ function spotFrame(now) {
       o.orb.material.opacity = 1; const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
       o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; if (o.glow) o.glow.material.opacity = .4 * (1 - t); return; }
     const headOn = DET.on && me.moving && SM.f > .2 && d > .01 && ((o.x - me.x) * Math.sin(me.yaw) + (o.z - me.z) * Math.cos(me.yaw)) / d > .82;   /* [S77z9] 「正面衝過來」＝朝著它走、且它在正前方約 35° 內。（以前用「跑」判斷，但探測器開著時不能跑，所以永遠不會逃） */
-    if (show && !o.hop && !o.got && !SPOTTUNE && headOn && d < 6.5 && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
+    if (d < R + 2.6) { if (now - (o.rchT || 0) > 120) { o.rchT = now; o.rch = spotReach(o.x, o.z); } } else o.rch = true;   /* [S203] 走得到嗎（每 0.12 秒算一次，只算近的） */
+    o.hoT = headOn ? (o.hoT || now) : 0; const headOk = headOn && now - o.hoT > 250;   /* [S203] 朝它走滿 0.25 秒才算「衝過來」 */
+    if (show && !o.hop && !o.got && !SPOTTUNE && headOk && o.rch !== false && d < FLEE_D && (o.flee || 0) < SHY_MAX && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
     if (!o.shown) { o.shown = true; o.t0 = now; if (now - (o.fxAt || 0) > 9000) { o.fxAt = now; try { evFx('appear', o.x, o.z); } catch (e) {} } } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
     const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
@@ -1731,11 +1743,14 @@ function spotFrame(now) {
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
     o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .75; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .5;
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
-    if (show && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
+    if (show && !o.hop && o.rch !== false && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
-  const nid = DET.on && best ? best.id : ''; if (nid !== SPOT.nid) { SPOT.nid = nid; post({ tunein: 'spotNear', on: !!nid, id: nid, type: best ? best.type : '', k: best ? best.k : '' }); }
+  { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
+    if (holdHop || want === SPOT.nid) SPOT.pend = null;
+    else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
+    else { const P = SPOT.pend; if (!P || P.id !== want) SPOT.pend = { id: want, t: now }; else if (now - P.t >= (want ? 150 : 450)) { SPOT.pend = null; SPOT.nid = want; post({ tunein: 'spotNear', on: !!want, id: want, type: best ? best.type : '', k: best ? best.k : '' }); } } }   /* [S203] 靠近要站穩 0.15 秒、離開要超過 0.45 秒才切換；它跳走的 1.1 秒內不變 */
 }
-window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, get me() { return me; } };
+window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, spotReach, boxes, get SM() { return SM; }, get me() { return me; } };
 function sndSend() {
   const l = [];
   for (const k in plantObjs) { const q = plantObjs[k], key = sndKey(q.p.tr); if (!key || (q.p.pub === 0 && q.p.pid !== PID)) continue; const [wx, wz] = mapToWorld(q.p.x, q.p.y), d = Math.hypot(wx - me.x, wz - me.z), g = Math.pow(Math.max(0, 1 - d / 45), 2); if (g > .02) l.push({ id: +k, k: key, g: +g.toFixed(2), d }); }
@@ -2791,7 +2806,7 @@ function mushFrame(dt, now) {
     if (done) MUSH.act.delete(a);
   });
 }
-const ACT = { map: new Map(), busy: false, lam: {}, gd: null, dl: 300 };   /* [S185] dl＝角色顯示延遲（毫秒）：Unity 位置每 0.4 秒才來一筆，改成「落後一筆」在兩筆之間補間，走路才會連續 */   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
+const ACT = { map: new Map(), busy: false, lam: {}, gd: null, dl: 450 };   /* [S185] dl＝角色顯示延遲（毫秒）：Unity 位置每 0.4 秒才來一筆，改成「落後一筆」在兩筆之間補間，走路才會連續 */   /* [S77z16] gd＝小鎮熱鬧度（/state 的 garden），實驗一號依它變心情 */
 const ACT_MAT = { rooster: { 'Material.001': 'tex', 'Material.002': [.2, .12, .11], 'Material.003': [.94, .78, .35], 'Material.004': [.93, .45, .42] }, chick: { 'Material.004': [.93, .45, .42], 'Material.005': 'tex', 'Material.007': [.2, .12, .11] } };   /* 身體＝貼圖；眼睛深褐、嘴黃、雞冠紅 */
 /* [S76] 走動角色的材質整理（只做一次）：FBX2glTF 轉出來每個材質都是同一個粉紅，身體貼圖、其他部位用 Unity 材質的純色；以材質名稱對照。固定擺放的雞（placeAnimProp）也要先走這一步，不然共用模型先被換掉，走動的雞就全粉紅 */
 function actPrep(k) {
@@ -2880,7 +2895,7 @@ function expLocal(rows, now) {
     rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]);
   });
 }
-setInterval(actPoll, 400);
+setInterval(actPoll, 200);   /* [S202] 以前 0.4 秒才取一次位置、卻只落後 0.3 秒＝一半的畫面沒有下一筆可補間，小雞走走停停像一格一格；改 0.2 秒取一次、落後 0.45 秒（伺服器叫手機放慢時也還有緩衝） */
 /* [S77z16] 實驗一號跟著小鎮熱鬧度變心情（和 Unity Exp1Wander.TownReact 同規則）：
    <18 靜悄悄＝原本；18–31 慢慢熱鬧；32–44 熱鬧起來＝每隻到自己門檻（20～44）就變開心（開心走路／待機）並笑一下；≥45(lv2) 好熱鬧＝全部開心、各自錯開後歡呼，之後每 25～50 秒偶爾再歡呼；熱鬧度歸零回到原樣 */
 function expMood(o, dt) {
