@@ -600,37 +600,47 @@ function mountainSing(wx, wz) {
   c.forEach((o, i) => setTimeout(() => { try { const q = o.q; q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); mountainFx(q); } catch (e) {} }, i * 1000));
   return c.length;
 }
-function mountainFx(q) {   /* [S197] 山唱歌特效改成「常駐」：觸發後留 14 秒以上，每 0.4 秒一拍；其他玩家也種下就升級（最多 6 級）——音符更多、加愛心、加星星、加彩色光暈環，越來越華麗 */
-  const now = performance.now() / 1000, ex = q.fxs;
-  if (ex && now < ex.end) { ex.lv = Math.min(6, ex.lv + 1); ex.end = Math.max(ex.end, now + 12 + 3 * ex.lv); return; }
-  const h = q.h || 12, R = Math.max(2, q.r), BT = .4, rr = Math.random, NS = Math.max(1.3, Math.min(3.4, h * .13));   /* [S199] 音符縮小（原 h*.24 太大遮住山） */
-  const F = q.fxs = { lv: 1, end: now + 14, t0: now, beat: 0, ps: [], pool: [] };
-  const PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8', '#FFF2E9'], HOT = ['#EF5350', '#F48FB1', '#FFF59D', '#B2EBF2'], NT = ['note0', 'note1', 'note2', 'ic13', 'ic14'], BC = ['#F8BBD0', '#B2EBF2', '#FFF59D', '#B9CAE8'];
+const MGRP = { F: null };
+function mountainFx(q) {   /* [S204] 山唱歌特效重做：① 整個山群一起唱——山群裡每座山頭都有自己的光圈與繞山飛的音符，並依山在群裡的位置錯開時間，形成一道「合唱波」從山群一端掃到另一端 ② 音符每座山同時只有約 2 顆（原本單座山每拍 3～8 顆）③ 柔光一唱一和 ④ 其他玩家也種就升級：多音符、加愛心、加小星屑、山頂加星 */
+  const now = performance.now() / 1000, ex = MGRP.F;
+  if (ex && now < ex.end) { if (now - ex.up > 2.5) { ex.up = now; ex.lv = Math.min(6, ex.lv + 1); } ex.end = Math.max(ex.end, now + 12 + 2 * ex.lv); return; }
+  const cl = MSING.filter(m => Math.hypot(m.x - q.x, m.z - q.z) < 80); if (!cl.length) cl.push(q);
+  let gx = 0, gz = 0; cl.forEach(m => { gx += m.x; gz += m.z; }); gx /= cl.length; gz /= cl.length;
+  let sxx = 0, szz = 0, sxz = 0; cl.forEach(m => { const dx = m.x - gx, dz = m.z - gz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; });
+  const TH = .5 * Math.atan2(2 * sxz, sxx - szz), cT = Math.cos(TH), sT = Math.sin(TH);   /* 山群長軸方向：合唱波沿這條軸掃過 */
+  let u0 = 1e9, u1 = -1e9; cl.forEach(m => { m.u = (m.x - gx) * cT + (m.z - gz) * sT; u0 = Math.min(u0, m.u); u1 = Math.max(u1, m.u); });
+  const BT = .8, WAVE = .9, rr = Math.random, NT = ['note0', 'note1', 'note2'], PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8'];
+  const F = MGRP.F = { lv: 1, end: now + 16, t0: now, up: now, beat: 0, ps: [], pool: [] };
   const get = (tex, col, add) => { let sp = F.pool.pop(); if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 })); sp.renderOrder = 12; scene.add(sp); } sp.material.map = evTex(tex); sp.material.color.set(col || '#ffffff'); sp.material.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; sp.visible = true; return sp; };
-  const add = (tex, o) => { if (F.ps.length > 70) return; o.sp = get(tex, o.col, o.add); o.t = performance.now() / 1000; F.ps.push(o); };
+  const add = (tex, o) => { if (F.ps.length > 60) return; o.sp = get(tex, o.col, o.add); F.ps.push(o); };
   const spawn = i => {
-    const lv = F.lv, pc = lv >= 3 ? HOT : PAS;
-    add('glow', { add: 1, col: BC[i % 4], L: 1.0, s: h * (.9 + lv * .08), pulse: 1 });   /* 每拍一圈光暈 */
-    for (let k = 0; k < 2 + lv; k++) add(NT[(i + k) % 5], { a: rr() * 6.283, r: R * (.6 + rr() * .5), y0: h * (.05 + rr() * .3), L: 1.6 + rr() * .6, s: NS * (.95 + rr() * .6), col: pc[k % pc.length] === HOT[0] ? '#ffffff' : '#ffffff', bob: 1, rise: h * (.5 + rr() * .5) });
-    if (lv >= 2) for (let k = 0; k < 1 + (lv >> 1); k++) add('heart', { a: rr() * 6.283, r: R * (.5 + rr() * .5), y0: h * .1, L: 1.8, s: NS * (.8 + rr() * .4), col: k % 2 ? '#FF9E9C' : '#FFFFFF', bob: 1, rise: h * .8 });
-    if (lv >= 3) for (let k = 0; k < lv; k++) add('ic00', { a: rr() * 6.283, r: R * (.4 + rr() * .7), y0: h * rr() * .5, L: 1.2 + rr() * .6, s: NS * (.6 + rr() * .5), col: pc[k % pc.length], tw: 1, rise: h * .5 });
-    if (lv >= 4 && i % 2 === 0) add('ic00', { a: 0, r: 0, y0: h * 1.0, L: 1.4, s: h * .24, col: '#FFF59D', top: 1, rise: 0 });
+    const lv = F.lv, t = performance.now() / 1000;
+    cl.forEach((m, j) => {
+      const h = m.h || 12, R = Math.max(2, m.r || 3), dl = (u1 > u0 ? (m.u - u0) / (u1 - u0) : 0) * WAVE, on = lv >= 3 || (i + j) % 2 === 0, ns = Math.max(1.6, Math.min(3.4, h * .14)), dir = j % 2 ? -1 : 1;
+      const base = { m, t: t + dl, a0: rr() * 6.283, dir };
+      if (on) add(NT[(i + j) % 3], Object.assign({ L: 2.8, s: ns * (.9 + rr() * .3), rise: h * .45, bob: 1 }, base));
+      if ((i + j) % 2 === 0) add('glow', Object.assign({ add: 1, col: PAS[(i + j) % 4], L: 1.8, s: h * 1.2, halo: 1 }, base));   /* 一唱一和：隔座山輪流浮起柔光 */
+      if (lv >= 2 && (i + j) % 3 === 0) add('heart', Object.assign({ L: 2.6, s: ns * .75, col: '#FF9E9C', rise: h * .5, bob: 1 }, base));
+      if (lv >= 3) add('ic00', Object.assign({ L: 1.5, s: ns * .35, col: PAS[(j + i) % 4], tw: 1, rise: h * .3 }, base));
+      if (lv >= 4 && (i + j) % 2 === 0) add('ic00', Object.assign({ L: 1.6, s: h * .12, col: '#FFF59D', top: 1 }, base));
+    });
   };
   (function tick() {
     const t = performance.now() / 1000;
     while (t < F.end && t >= F.t0 + F.beat * BT) spawn(F.beat++);
-    const bp = ((t - F.t0) % BT) / BT, pop = 1 + .35 * Math.exp(-bp * 6), cx = q.x, cz = q.z;
     for (let i = F.ps.length - 1; i >= 0; i--) {
-      const p = F.ps[i], k = (t - p.t) / p.L, sp = p.sp;
+      const p = F.ps[i], k = (t - p.t) / p.L, sp = p.sp, m = p.m, h = m.h || 12;
       if (k >= 1) { sp.visible = false; sp.material.opacity = 0; F.pool.push(sp); F.ps.splice(i, 1); continue; }
+      if (k < 0) { sp.material.opacity = 0; continue; }
       const sn = Math.sin(k * Math.PI);
-      if (p.pulse) { sp.position.set(q.x, h * .66, -q.z); sp.scale.setScalar(p.s * (.25 + k * 1.1)); sp.material.opacity = (1 - k) * .2; continue; }   /* [S199] 光暈減亮（原 .75 太刺眼） */
-      if (p.top) { sp.position.set(q.x, h * 1.12, -q.z); sp.scale.setScalar(p.s * (.4 + sn * .9)); sp.material.opacity = sn * .6; sp.material.rotation = k * 4; continue; }
-      const an = p.a + k * 3.2, rad = p.r * (1 + .18 * k); sp.position.set(q.x + Math.cos(an) * rad, p.y0 + p.rise * k + (p.bob ? Math.sin(t * 11 + p.a * 2) * .55 : 0), -(q.z + Math.sin(an) * rad));
-      sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 12 + p.a * 3)) : pop) * (.55 + .45 * sn)); sp.material.opacity = Math.min(.85, sn * 1.6); sp.material.rotation = p.tw ? t * 3 : Math.sin(k * 7 + p.a) * .35;
+      if (p.halo) { sp.position.set(m.x, h * .68, -m.z); sp.scale.setScalar(p.s * (.5 + k * .6)); sp.material.opacity = sn * .17; continue; }
+      if (p.top) { sp.position.set(m.x, h * 1.1, -m.z); sp.scale.setScalar(p.s * (.4 + sn * .9)); sp.material.opacity = sn * .6; sp.material.rotation = k * 3; continue; }
+      const a = p.a0 + p.dir * 1.1 * k * 3, rad = Math.max(2, m.r || 3) * 1.15 + 1.5;
+      sp.position.set(m.x + Math.cos(a) * rad, h * .22 + p.rise * k + (p.bob ? Math.sin(t * 5 + p.a0 * 2) * .5 : 0), -(m.z + Math.sin(a) * rad));
+      sp.scale.setScalar(p.s * (p.tw ? .5 + .5 * Math.abs(Math.sin(t * 10 + p.a0 * 3)) : 1) * (.55 + .45 * sn)); sp.material.opacity = Math.min(.85, sn * 1.6); sp.material.rotation = p.tw ? t * 2 : Math.sin(k * 5 + p.a0) * .3;
     }
-    try { if (q.sing && !q.sing.isRunning() && t < F.end - 1) { q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); } } catch (e) {}   /* 特效還在時山繼續唱 */
-    if (t < F.end || F.ps.length) requestAnimationFrame(tick); else { F.pool.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); q.fxs = null; }
+    try { if (q.sing && !q.sing.isRunning() && t < F.end - 1) { q.sing.reset().play(); q.sing.crossFadeFrom(q.idle, .3, false); } } catch (e) {}
+    if (t < F.end || F.ps.length) requestAnimationFrame(tick); else { F.pool.forEach(sp => { scene.remove(sp); sp.material.dispose(); }); MGRP.F = null; }
   })();
 }
 function placeAnimProp(k, rows, gh) {
