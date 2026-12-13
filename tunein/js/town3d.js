@@ -1290,16 +1290,28 @@ function detTick(u, want) {
   else if (u.det === 'happy' && now >= u.detEnd) u.det = null;
   if (u.det && want !== 'idle') u.det = null;   /* 開始走動就收起探測器動作 */
 }
-function detKeep(g, on) {   /* [S207] 探測器開著就一直拿在手上：走路／待機動畫會把 Detector 縮成 0，這裡在動畫更新後把它擺回「拿著」的位置；關掉或沒電就不動，交回動畫（縮成 0＝收起） */
+const DF = { piv: null, k: 0, pos: new THREE.Vector3(), yaw: 0, pulse: 0, init: false, t: new THREE.Vector3(), sc: new THREE.Vector3() };
+function detFly(g, on, dt, now) {   /* [S208] 探測器像小精靈一樣自己飄在 Ping 旁邊、跟著 Ping 往前飛：拆下骨頭上的探測器，放進場景當跟隨物，用彈簧追著 Ping（走動時領先一點、有慣性落後感），上下浮動、傾向前進方向；開啟時從 Ping 身上彈出來，關掉／沒電縮回去 */
   const u = g && g.userData; if (!u || !u.acts || !u.acts.dhold) return;
-  if (u.detN === undefined) {
-    u.detN = null; g.traverse(o => { if (!u.detN && o.name === 'Detector' && !o.isMesh) u.detN = o; });
-    u.detH = {}; const cl = M.ping && M.ping.animations.find(a => /detector_hold/i.test(a.name));
-    if (cl) cl.tracks.forEach(t => { const m = /^Detector\.(position|quaternion|scale)$/.exec(t.name); if (m) u.detH[m[1]] = Array.prototype.slice.call(t.values, 0, m[1] === 'quaternion' ? 4 : 3); });
+  if (DF.piv === null) {
+    let bone = null; g.traverse(o => { if (!bone && o.name === 'Detector' && !o.isMesh) bone = o; });
+    if (!bone || !bone.children.length) { DF.piv = false; return; }
+    DF.piv = new THREE.Group(); DF.piv.visible = false; scene.add(DF.piv);
+    bone.children.slice().forEach(c => DF.piv.add(c));
   }
-  const h = u.detH; if (!on || !u.detN || !h || !h.position || !h.quaternion || !h.scale) return;
-  if (u.cur === 'dhold' || u.cur === 'dturn' || u.cur === 'dhappy') return;
-  u.detN.position.fromArray(h.position); u.detN.quaternion.fromArray(h.quaternion); u.detN.scale.fromArray(h.scale);
+  if (!DF.piv) return;
+  const P = DF.piv, tgt = on && g.visible ? 1 : 0; DF.k += (tgt - DF.k) * (1 - Math.exp(-dt * (tgt ? 7 : 11)));
+  if (DF.k < .015 && !tgt) { P.visible = false; DF.init = false; return; }
+  const bn = u.detB || (u.detB = g.getObjectByName('Bone.002')); let S = 1; if (bn) { bn.getWorldScale(DF.sc); S = Math.max(.05, DF.sc.y); }
+  const ry = g.rotation.y, sy = Math.sin(ry), cy = Math.cos(ry), mv = !!(me && me.moving), lead = mv ? 1.1 : 0, side = -1.6, up = 1.55 + Math.sin(now / 430) * .16 + (mv ? Math.sin(now / 150) * .05 : 0), fw = .9 + lead;
+  DF.t.set(g.position.x + (side * cy + fw * sy) * S, g.position.y + up * S, g.position.z + (-side * sy + fw * cy) * S);
+  if (!DF.init) { DF.init = true; DF.pos.set(g.position.x, g.position.y + 1.1 * S, g.position.z); }
+  const kk = 1 - Math.exp(-dt * (mv ? 4.2 : 6)); DF.pos.x += (DF.t.x - DF.pos.x) * kk; DF.pos.y += (DF.t.y - DF.pos.y) * kk; DF.pos.z += (DF.t.z - DF.pos.z) * kk;
+  let dy = ry - DF.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); DF.yaw += dy * (1 - Math.exp(-dt * 7));
+  if (DF.pulse > 0) DF.pulse = Math.max(0, DF.pulse - dt / 1.4);
+  const pl = DF.pulse, e = DF.k, pop = e < 1 ? 1 + Math.sin(e * Math.PI) * .22 : 1;
+  P.position.copy(DF.pos); P.rotation.set((mv ? .28 : 0) + Math.sin(now / 520) * .05, DF.yaw + (pl > 0 ? (1 - pl) * Math.PI * 4 : 0), Math.sin(now / 610) * .09);
+  P.scale.setScalar(S * Math.min(1, e * 1.05) * pop * (1 + .35 * Math.sin(pl * Math.PI))); P.visible = true;
 }
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
@@ -1700,7 +1712,7 @@ function townFxFrame(now, dt) {
 function spotTake(id) {
   const o = spotGet(id); if (!o || o.got) return; o.hop = null; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
   try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
-  try { detAnim(me && me.obj, 'found'); } catch (e) {}   /* [S205] 收下聲音：Ping 轉一圈→開心 */
+  try { detAnim(me && me.obj, 'found'); } catch (e) {} DF.pulse = 1;   /* [S205] 收下聲音：Ping 轉一圈→開心 */
   try { spotEvent(o); } catch (e) {}   /* [S77u] 事件從聲音點發生 */
   try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
@@ -1782,7 +1794,6 @@ function spotFrame(now) {
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
     if (show && !o.hop && o.rch !== false && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
-  try { const g0 = me && me.obj; if (DET.on && !me.moving) { if (!DET.stl) DET.stl = now; if (now - DET.stl > 250) detAnim(g0, 'hold'); } else { DET.stl = 0; if (!DET.on) detAnim(g0, 'end'); } } catch (e) {}   /* [S206] 開著探測器、站著不動就拿出探測器（不必等靠近聲音點）；走動或關掉就收起 */
   { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
     if (holdHop || want === SPOT.nid) SPOT.pend = null;
     else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); try { detAnim(me && me.obj, 'end'); } catch (e) {} }
@@ -3397,7 +3408,7 @@ function frameBody(now) {
     me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
     { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
-    me.obj.userData.mixer.update(dt); try { detKeep(me.obj, DET.on); } catch (e) {}
+    me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {}
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
