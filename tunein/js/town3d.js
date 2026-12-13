@@ -463,7 +463,7 @@ function lambertize(root, texKey, tex, pcol) {
     const stick = texKey === 'ping' && o.name === 'Vert007';   /* [S12] 頭上的天線桿：固定白色，不吃玩家色 */
     const hat = texKey === 'ping' && (/Ping_Pink/.test(old.name || '') || stick);   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
     if (hat) map = null;
-    const det = texKey === 'ping' && o.name === 'Detector'; if (det) map = T.detector || null;   /* [S205] Ping 手上的獨立探測器（Unity Detector_Toon）：自己的貼圖，不吃玩家色 */
+    const det = texKey === 'ping' && /^Detector/.test(o.name); if (det) map = T.detector || null;   /* [S205] Ping 手上的獨立探測器（Unity Detector_Toon）：自己的貼圖，不吃玩家色 */
     const Pk = /^(island|lotus|cattail)/.test(texKey) ? P_HOUSE : null;   /* [S79e] 池塘模型用跟房子一樣的卡通明暗（原本荷葉／香蒲落到 P_BLOSSOM，島是自動登記的 P_HOUSE） */
     const P = Pk && !hat ? Pk : hat ? P_PINGHAT : texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = det ? C(1, 1, 1) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
@@ -1289,6 +1289,17 @@ function detTick(u, want) {
   if (u.det === 'turn' && now >= u.detT) { if (A.dhappy) { A.dhappy.reset().play(); A.dhappy.crossFadeFrom(A.dturn, .1, false); u.cur = 'dhappy'; u.det = 'happy'; u.detEnd = now + 2000; } else u.det = null; }
   else if (u.det === 'happy' && now >= u.detEnd) u.det = null;
   if (u.det && want !== 'idle') u.det = null;   /* 開始走動就收起探測器動作 */
+}
+function detKeep(g, on) {   /* [S207] 探測器開著就一直拿在手上：走路／待機動畫會把 Detector 縮成 0，這裡在動畫更新後把它擺回「拿著」的位置；關掉或沒電就不動，交回動畫（縮成 0＝收起） */
+  const u = g && g.userData; if (!u || !u.acts || !u.acts.dhold) return;
+  if (u.detN === undefined) {
+    u.detN = null; g.traverse(o => { if (!u.detN && o.name === 'Detector' && !o.isMesh) u.detN = o; });
+    u.detH = {}; const cl = M.ping && M.ping.animations.find(a => /detector_hold/i.test(a.name));
+    if (cl) cl.tracks.forEach(t => { const m = /^Detector\.(position|quaternion|scale)$/.exec(t.name); if (m) u.detH[m[1]] = Array.prototype.slice.call(t.values, 0, m[1] === 'quaternion' ? 4 : 3); });
+  }
+  const h = u.detH; if (!on || !u.detN || !h || !h.position || !h.quaternion || !h.scale) return;
+  if (u.cur === 'dhold' || u.cur === 'dturn' || u.cur === 'dhappy') return;
+  u.detN.position.fromArray(h.position); u.detN.quaternion.fromArray(h.quaternion); u.detN.scale.fromArray(h.scale);
 }
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
@@ -3386,7 +3397,7 @@ function frameBody(now) {
     me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
     { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
-    me.obj.userData.mixer.update(dt);
+    me.obj.userData.mixer.update(dt); try { detKeep(me.obj, DET.on); } catch (e) {}
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
