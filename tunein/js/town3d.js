@@ -463,13 +463,13 @@ function lambertize(root, texKey, tex, pcol) {
     const stick = texKey === 'ping' && o.name === 'Vert007';   /* [S12] 頭上的天線桿：固定白色，不吃玩家色 */
     const hat = texKey === 'ping' && (/Ping_Pink/.test(old.name || '') || stick);   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
     if (hat) map = null;
-    const eye = texKey === 'ping' && o.name === 'Cube'; if (eye) map = null;   /* [S210] 眼珠：跟著玩家色變色（深一階的玩家色），不走 Tone Shader（會被洗成跟身體一樣淺而看不見） */
+    const eye = texKey === 'ping' && (o.name === 'Cube' || o.name === 'Cube012' || o.name === 'HappyEye');   /* [S214] 眉毛(Cube012)、開心眼(HappyEye) 跟眼珠一樣：深一階的玩家色 */ if (eye) map = null;   /* [S210] 眼珠：跟著玩家色變色（深一階的玩家色），不走 Tone Shader（會被洗成跟身體一樣淺而看不見） */
     const det = texKey === 'ping' && /^Detector/.test(o.name); if (det) map = T.detector || null;   /* [S205] Ping 手上的獨立探測器（Unity Detector_Toon）：自己的貼圖，不吃玩家色 */
     const Pk = /^(island|lotus|cattail)/.test(texKey) ? P_HOUSE : null;   /* [S79e] 池塘模型用跟房子一樣的卡通明暗（原本荷葉／香蒲落到 P_BLOSSOM，島是自動登記的 P_HOUSE） */
     const P = Pk && !hat ? Pk : hat || det || eye ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = det ? C(1, 1, 1) : eye ? (pcol || PCOL_DEF).clone().multiplyScalar(.5) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
-    if (det) { o.renderOrder = 30; o.onBeforeRender = r => { if (!r.getRenderTarget()) r.clearDepth(); }; }   /* [S211/S213] 探測器不被 Ping 身體擋住：畫它之前先清深度，但自己內部仍照深度排（S211 直接關深度測試，內側面會蓋過外側面，正反面看起來是反的） */
+    if (det) { m.side = THREE.FrontSide; m.depthTest = false; m.depthWrite = false; o.renderOrder = 30; }   /* [S214] 探測器不被身體擋住：只畫正面、不測深度也不寫深度（S213 的清深度會讓草／影子蓋到 Ping 身上） */
     if (hat || det) m.userData.fixed = true; if (eye) m.userData.eye = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
   });
