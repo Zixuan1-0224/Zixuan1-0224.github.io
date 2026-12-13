@@ -463,12 +463,13 @@ function lambertize(root, texKey, tex, pcol) {
     const stick = texKey === 'ping' && o.name === 'Vert007';   /* [S12] 頭上的天線桿：固定白色，不吃玩家色 */
     const hat = texKey === 'ping' && (/Ping_Pink/.test(old.name || '') || stick);   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
     if (hat) map = null;
+    const eye = texKey === 'ping' && o.name === 'Cube'; if (eye) map = null;   /* [S210] 眼珠（黑色橢圓）：固定深色、不吃玩家色／Tone Shader（原本會被洗成粉色而看不見） */
     const det = texKey === 'ping' && /^Detector/.test(o.name); if (det) map = T.detector || null;   /* [S205] Ping 手上的獨立探測器（Unity Detector_Toon）：自己的貼圖，不吃玩家色 */
     const Pk = /^(island|lotus|cattail)/.test(texKey) ? P_HOUSE : null;   /* [S79e] 池塘模型用跟房子一樣的卡通明暗（原本荷葉／香蒲落到 P_BLOSSOM，島是自動登記的 P_HOUSE） */
-    const P = Pk && !hat ? Pk : hat || det ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
-    const base = det ? C(1, 1, 1) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
+    const P = Pk && !hat ? Pk : hat || det || eye ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
+    const base = det ? C(1, 1, 1) : eye ? (old.color ? old.color.clone() : C(.05, .045, .04)) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
-    if (hat || det) m.userData.fixed = true;
+    if (hat || det || eye) m.userData.fixed = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
   });
 }
