@@ -1251,7 +1251,7 @@ function actor(name, pcol) {
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   inner.add(root); inner.scale.setScalar(MODELS[name].s); inner.rotation.y = FACE[name]; g.add(inner);
   const mixer = new THREE.AnimationMixer(root), acts = {}, RW = name === 'rowan' ? { faces: {} } : null;
-  M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } const k = name === 'ping' && /detector_hold/i.test(a.name) ? 'dhold' : name === 'ping' && /detector_turn/i.test(a.name) ? 'dturn' : name === 'ping' && /detector_happy/i.test(a.name) ? 'dhappy' : /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump' || k === 'dturn') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
+  M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } if (name === 'ping') { const isD = /detector_(fly|float|stow)/i.test(a.name), keep = a.tracks.filter(t => isD ? /^Detector\./.test(t.name) : !/^Detector\./.test(t.name)); if (keep.length !== a.tracks.length) a.tracks = keep; } /* [S209] 探測器飛行是獨立圖層：只動 Detector 骨頭，身體動作不碰它 */ const k = name === 'ping' && /detector_fly/i.test(a.name) ? 'dfly' : name === 'ping' && /detector_float/i.test(a.name) ? 'dflo' : name === 'ping' && /detector_stow/i.test(a.name) ? 'dstow' : name === 'ping' && /detector_hold/i.test(a.name) ? 'dhold' : name === 'ping' && /detector_turn/i.test(a.name) ? 'dturn' : name === 'ping' && /detector_happy/i.test(a.name) ? 'dhappy' : /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump' || k === 'dturn' || k === 'dfly' || k === 'dstow') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
   const first = acts.idle || acts.clip; if (first) first.play();
   g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '', rw: RW, mw: name === 'mouse' };
   return g;
@@ -1290,28 +1290,16 @@ function detTick(u, want) {
   else if (u.det === 'happy' && now >= u.detEnd) u.det = null;
   if (u.det && want !== 'idle') u.det = null;   /* 開始走動就收起探測器動作 */
 }
-const DF = { piv: null, k: 0, pos: new THREE.Vector3(), yaw: 0, pulse: 0, init: false, t: new THREE.Vector3(), sc: new THREE.Vector3() };
-function detFly(g, on, dt, now) {   /* [S208] 探測器像小精靈一樣自己飄在 Ping 旁邊、跟著 Ping 往前飛：拆下骨頭上的探測器，放進場景當跟隨物，用彈簧追著 Ping（走動時領先一點、有慣性落後感），上下浮動、傾向前進方向；開啟時從 Ping 身上彈出來，關掉／沒電縮回去 */
-  const u = g && g.userData; if (!u || !u.acts || !u.acts.dhold) return;
-  if (DF.piv === null) {
-    let bone = null; g.traverse(o => { if (!bone && o.name === 'Detector' && !o.isMesh) bone = o; });
-    if (!bone || !bone.children.length) { DF.piv = false; return; }
-    DF.piv = new THREE.Group(); DF.piv.visible = false; scene.add(DF.piv);
-    bone.children.slice().forEach(c => DF.piv.add(c));
-  }
-  if (!DF.piv) return;
-  const P = DF.piv, tgt = on && g.visible ? 1 : 0; DF.k += (tgt - DF.k) * (1 - Math.exp(-dt * (tgt ? 7 : 11)));
-  if (DF.k < .015 && !tgt) { P.visible = false; DF.init = false; return; }
-  const bn = u.detB || (u.detB = g.getObjectByName('Bone.002')); let S = 1; if (bn) { bn.getWorldScale(DF.sc); S = Math.max(.05, DF.sc.y); }
-  const ry = g.rotation.y, sy = Math.sin(ry), cy = Math.cos(ry), mv = !!(me && me.moving), lead = mv ? 1.1 : 0, side = -1.6, up = 1.55 + Math.sin(now / 430) * .16 + (mv ? Math.sin(now / 150) * .05 : 0), fw = .9 + lead;
-  DF.t.set(g.position.x + (side * cy + fw * sy) * S, g.position.y + up * S, g.position.z + (-side * sy + fw * cy) * S);
-  if (!DF.init) { DF.init = true; DF.pos.set(g.position.x, g.position.y + 1.1 * S, g.position.z); }
-  const kk = 1 - Math.exp(-dt * (mv ? 4.2 : 6)); DF.pos.x += (DF.t.x - DF.pos.x) * kk; DF.pos.y += (DF.t.y - DF.pos.y) * kk; DF.pos.z += (DF.t.z - DF.pos.z) * kk;
-  let dy = ry - DF.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); DF.yaw += dy * (1 - Math.exp(-dt * 7));
-  if (DF.pulse > 0) DF.pulse = Math.max(0, DF.pulse - dt / 1.4);
-  const pl = DF.pulse, e = DF.k, pop = e < 1 ? 1 + Math.sin(e * Math.PI) * .22 : 1;
-  P.position.copy(DF.pos); P.rotation.set((mv ? .28 : 0) + Math.sin(now / 520) * .05, DF.yaw + (pl > 0 ? (1 - pl) * Math.PI * 4 : 0), Math.sin(now / 610) * .09);
-  P.scale.setScalar(S * Math.min(1, e * 1.05) * pop * (1 + .35 * Math.sin(pl * Math.PI))); P.visible = true;
+const DF = { pulse: 0 };
+function detFly(g, on, dt, now) {   /* [S209] 探測器由後往前飛（Blender 的 Detector_Fly→Detector_Float 有節奏地往前飛，關掉／沒電播 Detector_Stow 飛回背後縮掉）。跟 Unity 的 Detector 圖層一模一樣的動作檔 */
+  const u = g && g.userData; if (!u || !u.acts || !u.acts.dfly || !u.acts.dflo || !u.acts.dstow) return;
+  if (u.dN === undefined) { u.dN = null; g.traverse(o => { if (!u.dN && o.name === 'Detector' && !o.isMesh) u.dN = o; }); u.dS = 0; if (u.dN) u.dN.visible = false; }
+  if (!u.dN) return;
+  const A = u.acts, t = performance.now(), want = !!on && g.visible;
+  if (want && (u.dS === 0 || u.dS === 3)) { A.dstow.stop(); A.dflo.stop(); u.dN.visible = true; A.dfly.reset().play(); u.dS = 1; u.dT = t + A.dfly.getClip().duration * 1000; }
+  else if (want && u.dS === 1 && t >= u.dT) { A.dflo.reset().play(); A.dflo.crossFadeFrom(A.dfly, .12, false); u.dS = 2; }
+  else if (!want && (u.dS === 1 || u.dS === 2)) { A.dfly.stop(); A.dflo.stop(); A.dstow.reset().play(); u.dS = 3; u.dT = t + A.dstow.getClip().duration * 1000; }
+  else if (!want && u.dS === 3 && t >= u.dT) { A.dstow.stop(); u.dN.visible = false; u.dS = 0; }
 }
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
