@@ -909,7 +909,7 @@ function pondFishInit() {
 /* [S92] 池塘魚照 Unity FishSwim（swimSpeed 1.0、travel 3～6 m、turnSpeed 80°/s、離岸 1.5 m）：隨機挑水裡的目標→慢慢轉彎游過去，轉得越大游得越慢，不再繞圈 */
 function pondFishCue(wx, wz) {   /* [S196] 池塘邊種花：離花最近的池塘魚跳一下（和河裡的魚一樣事件鏡頭拍牠） */
   if (!PONDF.on || !PONDF.list.length) return false; let b = null, bd = 1e9; PONDF.list.forEach(f => { const d = Math.hypot(f.x - wx, f.z - wz); if (d < bd) { bd = d; b = f; } }); if (!b || b.jmp) return false;
-  b.jmp = { t0: performance.now(), dur: 1200 }; FISH.pj = b; FISH.jx = b.x; FISH.jz = b.z; FISH.jt = performance.now(); FISH.jtx = Math.sin(b.h); FISH.jtz = Math.cos(b.h); pokeFx(new THREE.Vector3(b.x, b.wy + .15, -b.z), 'mush', false); return true;
+  b.jmp = { t0: performance.now(), dur: 1500, ex: false, en: false }; FISH.pj = b; FISH.jx = b.x; FISH.jz = b.z; FISH.jt = performance.now(); FISH.jtx = Math.sin(b.h); FISH.jtz = Math.cos(b.h); pokeFx(new THREE.Vector3(b.x, b.wy + .15, -b.z), 'mush', false); return true;
 }
 function pondFishFrame(dt, now) {
   if (!PONDF.on) { pondFishInit(); return; }
@@ -923,7 +923,9 @@ function pondFishFrame(dt, now) {
     f.h += Math.max(-tr, Math.min(tr, df)); const sp = 1.0 * (1 - .7 * Math.min(1, ad / (Math.PI / 2))), dx = Math.sin(f.h), dz = Math.cos(f.h), nx = f.x + dx * sp * dt, nz = f.z + dz * sp * dt;
     if (ok(f, nx + dx * .8, nz + dz * .8)) { f.x = nx; f.z = nz; } else f.tg = null;
     let yy = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012, pit = 0;
-    if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj >= 1) { f.jmp = null; pokeFx(new THREE.Vector3(f.x, f.wy + .15, -f.z), 'mush', false); } else { yy = f.wy + 1.2 * 4 * kj * (1 - kj) - .1; pit = (kj - .5) * 1.4; } }   /* [S196] 池塘魚被提示：跳出水面一圈再落下 */
+    if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj >= 1) { f.jmp = null; } else { yy = f.wy + 1.7 * 4 * kj * (1 - kj) - .15; pit = (kj - .5) * 1.4;
+      if (!f.jmp.ex && kj >= .14) { f.jmp.ex = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, .6); } catch (e) {} }   /* [S212] 衝出水面：水花＋噗通（原本池塘魚跳起來沒有水花也沒有聲音，看起來像沒跳） */
+      if (!f.jmp.en && kj >= .86) { f.jmp.en = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, 1); } catch (e) {} } } }   /* [S196] 池塘魚被提示：跳出水面一圈再落下 */
     f.g.position.set(f.x, yy, -f.z); f.g.rotation.set(pit, Math.atan2(dx, -dz), 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
 }
