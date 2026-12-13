@@ -465,7 +465,7 @@ function lambertize(root, texKey, tex, pcol) {
     if (hat) map = null;
     const det = texKey === 'ping' && /^Detector/.test(o.name); if (det) map = T.detector || null;   /* [S205] Ping 手上的獨立探測器（Unity Detector_Toon）：自己的貼圖，不吃玩家色 */
     const Pk = /^(island|lotus|cattail)/.test(texKey) ? P_HOUSE : null;   /* [S79e] 池塘模型用跟房子一樣的卡通明暗（原本荷葉／香蒲落到 P_BLOSSOM，島是自動登記的 P_HOUSE） */
-    const P = Pk && !hat ? Pk : hat ? P_PINGHAT : texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
+    const P = Pk && !hat ? Pk : hat || det ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = det ? C(1, 1, 1) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
     if (hat || det) m.userData.fixed = true;
@@ -1291,15 +1291,39 @@ function detTick(u, want) {
   if (u.det && want !== 'idle') u.det = null;   /* 開始走動就收起探測器動作 */
 }
 const DF = { pulse: 0 };
+/* [S210] 探測器出現／收起的粒子：柔和小泡泡，從探測器位置往外飄散淡出 */
+const DT_V = new THREE.Vector3();
+const DP = { list: [], pool: null, tex: null, last: 0 };
+function dpInit() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.85)'); gr.addColorStop(.75, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  DP.tex = new THREE.CanvasTexture(c); DP.tex.colorSpace = THREE.SRGBColorSpace; DP.pool = [];
+  const cols = [0xffffff, 0xffd1e3, 0xcfe8ff, 0xfff2b8, 0xe6d5ff];
+  for (let i = 0; i < 48; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: DP.tex, color: cols[i % cols.length], transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.renderOrder = 20; scene.add(s); DP.pool.push({ s, v: new THREE.Vector3(), age: 0, life: 1, sz: .3, on: false }); }
+}
+function dpBurst(pos, n, spd, up) {
+  if (!DP.pool) dpInit();
+  for (let k = 0; k < n; k++) { const p = DP.pool.find(q => !q.on); if (!p) break; const a = Math.random() * Math.PI * 2, r = (.35 + Math.random() * .65) * spd;
+    p.on = true; p.age = 0; p.life = .7 + Math.random() * .5; p.sz = .16 + Math.random() * .2; p.v.set(Math.cos(a) * r, up * (.4 + Math.random() * .8), Math.sin(a) * r);
+    p.s.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .15, (Math.random() - .5) * .15, (Math.random() - .5) * .15)); p.s.visible = true; }
+}
+function dpTick(dt) {
+  if (!DP.pool) return;
+  for (const p of DP.pool) { if (!p.on) continue; p.age += dt; const t = p.age / p.life; if (t >= 1) { p.on = false; p.s.visible = false; continue; }
+    p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - Math.min(1, dt * 1.8)); p.v.y += dt * .35;
+    p.s.material.opacity = (t < .15 ? t / .15 : 1 - (t - .15) / .85) * .9; p.s.scale.setScalar(p.sz * (.6 + .6 * Math.sin(Math.min(1, t * 1.6) * Math.PI * .5)) * (1 - t * .35)); }
+}
 function detFly(g, on, dt, now) {   /* [S209] 探測器由後往前飛（Blender 的 Detector_Fly→Detector_Float 有節奏地往前飛，關掉／沒電播 Detector_Stow 飛回背後縮掉）。跟 Unity 的 Detector 圖層一模一樣的動作檔 */
+  dpTick(dt);
   const u = g && g.userData; if (!u || !u.acts || !u.acts.dfly || !u.acts.dflo || !u.acts.dstow) return;
   if (u.dN === undefined) { u.dN = null; g.traverse(o => { if (!u.dN && o.name === 'Detector' && !o.isMesh) u.dN = o; }); u.dS = 0; if (u.dN) u.dN.visible = false; }
   if (!u.dN) return;
   const A = u.acts, t = performance.now(), want = !!on && g.visible;
-  if (want && (u.dS === 0 || u.dS === 3)) { A.dstow.stop(); A.dflo.stop(); u.dN.visible = true; A.dfly.reset().play(); u.dS = 1; u.dT = t + A.dfly.getClip().duration * 1000; }
+  if (want && (u.dS === 0 || u.dS === 3)) { A.dstow.stop(); A.dflo.stop(); u.dN.visible = true; A.dfly.reset().play(); u.dS = 1; u.dP = 0; g.updateMatrixWorld(true); u.dN.getWorldPosition(DT_V); dpBurst(DT_V, 14, 1.1, .9); u.dT = t + A.dfly.getClip().duration * 1000; }
+  else if (want && u.dS === 1 && t < u.dT) { u.dP = (u.dP || 0) + dt; if (u.dP > .05) { u.dP = 0; u.dN.getWorldPosition(DT_V); dpBurst(DT_V, 2, .35, .35); } }   /* 飛出來的路上留一串泡泡 */
   else if (want && u.dS === 1 && t >= u.dT) { A.dflo.reset().play(); A.dflo.crossFadeFrom(A.dfly, .12, false); u.dS = 2; }
   else if (!want && (u.dS === 1 || u.dS === 2)) { A.dfly.stop(); A.dflo.stop(); A.dstow.reset().play(); u.dS = 3; u.dT = t + A.dstow.getClip().duration * 1000; }
-  else if (!want && u.dS === 3 && t >= u.dT) { A.dstow.stop(); u.dN.visible = false; u.dS = 0; }
+  else if (!want && u.dS === 3 && t >= u.dT) { u.dN.getWorldPosition(DT_V); dpBurst(DT_V, 8, .7, .5); A.dstow.stop(); u.dN.visible = false; u.dS = 0; }
 }
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
