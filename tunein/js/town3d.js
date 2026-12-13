@@ -1771,6 +1771,7 @@ function spotFrame(now) {
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
     if (show && !o.hop && o.rch !== false && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
+  try { const g0 = me && me.obj; if (DET.on && !me.moving) { if (!DET.stl) DET.stl = now; if (now - DET.stl > 250) detAnim(g0, 'hold'); } else { DET.stl = 0; if (!DET.on) detAnim(g0, 'end'); } } catch (e) {}   /* [S206] 開著探測器、站著不動就拿出探測器（不必等靠近聲音點）；走動或關掉就收起 */
   { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
     if (holdHop || want === SPOT.nid) SPOT.pend = null;
     else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); try { detAnim(me && me.obj, 'end'); } catch (e) {} }
