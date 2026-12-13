@@ -3005,3 +3005,16 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .frnew .ico svg{width:28px;height:28px;color:var(--ink)}
 .frt{display:grid;gap:2px;text-align:left;min-width:0}.frt b{font:800 18px var(--font-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frt span{font-size:14px;color:#555}
 .frb{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-top:10px}.frb .btn{min-height:48px;width:100%}
+
+/* [S201] 離線頁 */
+.offl{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:24px;background:rgba(244,246,250,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.offl[hidden]{display:none}
+.offc{width:100%;max-width:340px;box-sizing:border-box;display:grid;justify-items:center;gap:12px;padding:28px 22px 22px;border-radius:28px;background:#fff;box-shadow:0 12px 32px rgba(17,17,17,.14);text-align:center}
+.offi{width:68px;height:68px;border-radius:50%;background:#E9EBFE;color:var(--ink);display:grid;place-items:center}
+.offc h2{margin:0;font:800 26px var(--font-body);color:var(--ink);letter-spacing:.04em}
+.offp{margin:0;font-size:16px;line-height:1.6;color:#444}
+.offs{margin:0;font-size:14px;color:#6a6a6a}
+.offs i{font-style:normal;animation:offDot 1.2s infinite both}.offs i:nth-child(2){animation-delay:.2s}.offs i:nth-child(3){animation-delay:.4s}
+@keyframes offDot{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.offc .btn{width:100%;min-height:48px;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.offs i{animation:none}}

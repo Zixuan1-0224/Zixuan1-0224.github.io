@@ -2381,7 +2381,21 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     el.hidden = !h;
   }
   /* 連線狀態：沒連上時切換列照樣顯示（Unity 那格變淡、寫「未連線」），並一直自動重試 */
+  /* [S201] 離線頁：手機沒網路、或連上過小鎮後又斷線，蓋一張「離線中」頁面，回來會自動消失（不擋住本機進度，圖鑑照樣保留） */
+  function offShow() {
+    const show = !navigator.onLine || (NET.was && !NET.on); let el = $('#offline');
+    if (!show) { if (el) el.hidden = true; return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'offline'; el.className = 'offl'; el.setAttribute('role', 'alert'); el.setAttribute('aria-live', 'assertive');
+      el.innerHTML = '<div class="offc"><span class="offi" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a15 15 0 0 1 4-2.6M21.5 9a15 15 0 0 0-9.5-3.6M5.6 12.4A10 10 0 0 1 9 10.6M18.4 12.4a10 10 0 0 0-3-1.8M8.7 15.7a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><path d="M3 3l18 18"/></svg></span><h2>離線中</h2><p class="offp">手機暫時連不上小鎮。<br>網路回來後會自動重新連線。</p><p class="offs" id="offS">重新連線中<i>．</i><i>．</i><i>．</i></p><button type="button" class="btn btn-ink" id="offB">立即重試</button></div>';
+      document.body.appendChild(el); $('#offB').addEventListener('click', () => { const sb = $('#offS'); if (sb) sb.textContent = '重新連線中…'; NET.fail = 0; try { netRetry(); } catch (x) {} });
+    }
+    el.hidden = false;
+  }
+  window.addEventListener('offline', () => { try { offShow(); } catch (x) {} });
+  window.addEventListener('online', () => { try { offShow(); netRetry(); } catch (x) {} });
   function netUi() {   // 連上伺服器就只看 Unity 畫面；沒連上才用示範用的 2D 地圖
+    try { offShow(); } catch (x) {}
     const vn = $('#vnote'); if (vn) vn.hidden = NET.on || S.screen !== 'explore';
     if (NET.on) NET.was = true; if (NET.on && S.started && S.screen === 'explore') uSet(1); else if (!NET.on && U.m && !NET.was) uSet(0);
   }
