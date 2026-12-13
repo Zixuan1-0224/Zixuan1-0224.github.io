@@ -469,6 +469,7 @@ function lambertize(root, texKey, tex, pcol) {
     const P = Pk && !hat ? Pk : hat || det || eye ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = det ? C(1, 1, 1) : eye ? (pcol || PCOL_DEF).clone().multiplyScalar(.5) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
+    if (det) { m.depthTest = false; o.renderOrder = 30; }   /* [S211] 探測器永遠畫在最上面：鏡頭在 Ping 背後時它在身體前方，會被身體／其他東西擋住 */
     if (hat || det) m.userData.fixed = true; if (eye) m.userData.eye = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
   });
@@ -1292,6 +1293,18 @@ function detTick(u, want) {
   if (u.det && want !== 'idle') u.det = null;   /* 開始走動就收起探測器動作 */
 }
 const DF = { pulse: 0 };
+/* [S211] 偶爾轉過來面向鏡頭做動作：站著不動一陣子後，Ping 會慢慢轉向鏡頭、做「找到」的轉身＋開心動作（讓玩家看見正面、也看見探測器），結束再轉回去；一走動立刻取消 */
+const FR = { st: 0, t0: 0, next: 0, k: 0 };
+function frontFrame(dt, now) {
+  if (!me || !me.obj || !me.obj.userData || !me.obj.userData.acts) return;
+  const idle = !me.moving && !(typeof TK !== 'undefined' && TK.on) && !(typeof TUT !== 'undefined' && TUT.on) && me.obj.visible && !(me.lockUntil && now < me.lockUntil);
+  if (!FR.next) FR.next = now + 8000;
+  if (FR.st === 0) { if (!idle) FR.next = Math.max(FR.next, now + 6000); else if (now >= FR.next) { FR.st = 1; FR.t0 = now; try { detAnim(me.obj, 'found'); } catch (e) {} } }
+  else if (FR.st === 1) { if (!idle || now - FR.t0 > 3400) { FR.st = 2; FR.t0 = now; } }
+  else if (now - FR.t0 > 700) { FR.st = 0; FR.next = now + 10000 + Math.random() * 10000; }
+  FR.k += ((FR.st === 1 ? 1 : 0) - FR.k) * (1 - Math.exp(-dt * 5));
+  if (FR.k > .003) { const p = me.obj.position, want = Math.atan2(cam.position.x - p.x, cam.position.z - p.z), cur = me.obj.rotation.y, df = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)); me.obj.rotation.y = cur + df * FR.k; }
+}
 /* [S210] 探測器出現／收起的粒子：柔和小泡泡，從探測器位置往外飄散淡出 */
 const DT_V = new THREE.Vector3();
 const DP = { list: [], pool: null, tex: null, last: 0 };
@@ -3416,7 +3429,7 @@ function frameBody(now) {
   if (me && (me.lockUntil > now || RIT.on || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
-  me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * (1 - Math.exp(-dt * 24));   /* [S77] 貼地平滑改成跟幀率無關 */ me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw;   // Three 的 z 取負：朝向 (sin, -cos)
+  me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * (1 - Math.exp(-dt * 24));   /* [S77] 貼地平滑改成跟幀率無關 */ me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw; try { frontFrame(dt, now); } catch (e) {}   // Three 的 z 取負：朝向 (sin, -cos)
   if (me.obj.userData.mixer) {
     me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
