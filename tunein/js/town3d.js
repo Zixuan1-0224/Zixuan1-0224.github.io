@@ -469,7 +469,7 @@ function lambertize(root, texKey, tex, pcol) {
     const P = Pk && !hat ? Pk : hat || det || eye ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = det ? C(1, 1, 1) : eye ? (pcol || PCOL_DEF).clone().multiplyScalar(.5) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
-    if (det) { m.depthTest = false; o.renderOrder = 30; }   /* [S211] 探測器永遠畫在最上面：鏡頭在 Ping 背後時它在身體前方，會被身體／其他東西擋住 */
+    if (det) { o.renderOrder = 30; o.onBeforeRender = r => { if (!r.getRenderTarget()) r.clearDepth(); }; }   /* [S211/S213] 探測器不被 Ping 身體擋住：畫它之前先清深度，但自己內部仍照深度排（S211 直接關深度測試，內側面會蓋過外側面，正反面看起來是反的） */
     if (hat || det) m.userData.fixed = true; if (eye) m.userData.eye = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
   });
