@@ -402,7 +402,7 @@ const MODELS = {
   bridge: { s: 1 }, home1: { s: 1 }, home2: { s: 1 }, mush1: { s: 1 }, mush2: { s: 1 },   // 房子、蘑菇：大小依 town_layout.json 的 props 外框高度決定
   mountain0: { s: 1 }, mountain1: { s: 1 }, mountain2: { s: 1 }   // 山：大小由 town_layout.json 的外框高度決定（見 placeMountains）
 };
-const TEXS = { bridge: ['bridge'], ping: ['ping_base'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], frog: ['frog', 'frogrod'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
+const TEXS = { bridge: ['bridge'], ping: ['ping_base', 'detector'], blip: ['blip'], mouse: ['mouse'], rowan: ['rowan'], frog: ['frog', 'frogrod'], flower: ['flower'], conifer: ['conifer'], tree: ['tree', 'treeleaf'], bush: ["bush"], bird1: ['bird1'], bird2: ['bird2'], shop: ['shop'], cheese: ['cheese'], home1: ['home1'], home2: ['home2'], mush1: ['mush1'], mush2: ['mush2'], mountain0: ['mountain0'], mountain1: ['mountain1'], mountain2: ['mountain2'], raw: ['ping_tone', 'ping_mask'] };   // raw＝資料圖（深淺圖、染色遮罩），不做色彩轉換
 /* [S42] 村子房子的顏色變體貼圖（Unity BuildVillage 的 Variants）：tex_home1_butter.webp… 款式 home1／home2 各 5 色，紅色＝原貼圖 */
 const HCOLS = ['butter', 'coral', 'mint', 'rose', 'sky'];
 ['home1', 'home2'].forEach(k => HCOLS.forEach(c => { TEXS[k].push(k + '_' + c); }));
@@ -463,11 +463,12 @@ function lambertize(root, texKey, tex, pcol) {
     const stick = texKey === 'ping' && o.name === 'Vert007';   /* [S12] 頭上的天線桿：固定白色，不吃玩家色 */
     const hat = texKey === 'ping' && (/Ping_Pink/.test(old.name || '') || stick);   /* Unity：貝雷帽用 Ping_Pink.mat（固定粉紅 #FF6E82，不吃玩家色、不用貼圖） */
     if (hat) map = null;
+    const det = texKey === 'ping' && o.name === 'Detector'; if (det) map = T.detector || null;   /* [S205] Ping 手上的獨立探測器（Unity Detector_Toon）：自己的貼圖，不吃玩家色 */
     const Pk = /^(island|lotus|cattail)/.test(texKey) ? P_HOUSE : null;   /* [S79e] 池塘模型用跟房子一樣的卡通明暗（原本荷葉／香蒲落到 P_BLOSSOM，島是自動登記的 P_HOUSE） */
     const P = Pk && !hat ? Pk : hat ? P_PINGHAT : texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
-    const base = stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
+    const base = det ? C(1, 1, 1) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
-    if (hat) m.userData.fixed = true;
+    if (hat || det) m.userData.fixed = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
   });
 }
@@ -1250,7 +1251,7 @@ function actor(name, pcol) {
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   inner.add(root); inner.scale.setScalar(MODELS[name].s); inner.rotation.y = FACE[name]; g.add(inner);
   const mixer = new THREE.AnimationMixer(root), acts = {}, RW = name === 'rowan' ? { faces: {} } : null;
-  M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } const k = /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
+  M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } const k = name === 'ping' && /detector_hold/i.test(a.name) ? 'dhold' : name === 'ping' && /detector_turn/i.test(a.name) ? 'dturn' : name === 'ping' && /detector_happy/i.test(a.name) ? 'dhappy' : /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump' || k === 'dturn') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
   const first = acts.idle || acts.clip; if (first) first.play();
   g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '', rw: RW, mw: name === 'mouse' };
   return g;
@@ -1276,8 +1277,22 @@ function rowanFrame(n, now, dt) {
   if (u.rwFace !== face && F[face]) { const a = F[face], b = F[u.rwFace]; a.reset().play(); if (b) a.crossFadeFrom(b, .25, false); u.rwFace = face; }
 }
 window.__rowanHappy = () => { const n = NPCS.find(x => x.kind === 'rowan'); if (n && n.obj && n.obj.userData.acts.wave) { n.lastWave = performance.now(); n.waveUntil = n.lastWave + n.obj.userData.acts.wave.getClip().duration * 1000; } };
+/* [S205] Ping 探測器動作（同 Unity PingAnimDriver／Detector.DetAnim）：靠近聲音點、調頻面板打開＝Detector_Hold（舉起來聽，循環）；收下聲音＝Detector_Turn（轉一圈）→ Detector_Happy（開心，撐 2 秒）；開始走動、離開聲音點就收回待機 */
+function detAnim(g, kind) {
+  const u = g && g.userData; if (!u || !u.acts || !u.acts.dhold) return; const A = u.acts, now = performance.now(), pv = A[u.cur];
+  if (kind === 'hold') { if (u.det) return; if (u.jumpEnd && now < u.jumpEnd) return; A.dhold.reset().play(); if (pv) A.dhold.crossFadeFrom(pv, .15, false); u.cur = 'dhold'; u.det = 'hold'; }
+  else if (kind === 'found') { if (!A.dturn || u.det === 'turn' || u.det === 'happy') return; A.dturn.reset().play(); if (pv && pv !== A.dturn) A.dturn.crossFadeFrom(pv, .1, false); u.cur = 'dturn'; u.det = 'turn'; u.detT = now + A.dturn.getClip().duration * 980; }
+  else if (kind === 'end') { if (u.det === 'hold') u.det = null; }   /* 找到之後的轉身／開心演完才收 */
+}
+function detTick(u, want) {
+  const A = u.acts, now = performance.now();
+  if (u.det === 'turn' && now >= u.detT) { if (A.dhappy) { A.dhappy.reset().play(); A.dhappy.crossFadeFrom(A.dturn, .1, false); u.cur = 'dhappy'; u.det = 'happy'; u.detEnd = now + 2000; } else u.det = null; }
+  else if (u.det === 'happy' && now >= u.detEnd) u.det = null;
+  if (u.det && want !== 'idle') u.det = null;   /* 開始走動就收起探測器動作 */
+}
 function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   const u = g.userData; if (!u.acts) return; if (want === 'run' && !u.acts.run) want = 'walk';
+  if (u.det) { detTick(u, want); if (u.det) return; }
   if (u.jumpEnd && performance.now() < u.jumpEnd) return;   /* [S53c] 開心跳播放中不被走路／待機蓋掉 */
   if (!u.acts[want] || u.cur === want) return;
   const a = u.acts[want], b = u.acts[u.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .2, false); u.cur = want;
@@ -1674,6 +1689,7 @@ function townFxFrame(now, dt) {
 function spotTake(id) {
   const o = spotGet(id); if (!o || o.got) return; o.hop = null; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
   try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
+  try { detAnim(me && me.obj, 'found'); } catch (e) {}   /* [S205] 收下聲音：Ping 轉一圈→開心 */
   try { spotEvent(o); } catch (e) {}   /* [S77u] 事件從聲音點發生 */
   try { cueFireAt(o.x, o.z); } catch (e) {}   /* [S14] 收到聲音：提示魚在附近河面跳一下慶祝 */   /* [P113] 收到聲音：小鎮整個反應 */
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
@@ -1757,8 +1773,8 @@ function spotFrame(now) {
   });
   { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
     if (holdHop || want === SPOT.nid) SPOT.pend = null;
-    else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
-    else { const P = SPOT.pend; if (!P || P.id !== want) SPOT.pend = { id: want, t: now }; else if (now - P.t >= (want ? 150 : 450)) { SPOT.pend = null; SPOT.nid = want; post({ tunein: 'spotNear', on: !!want, id: want, type: best ? best.type : '', k: best ? best.k : '' }); } } }   /* [S203] 靠近要站穩 0.15 秒、離開要超過 0.45 秒才切換；它跳走的 1.1 秒內不變 */
+    else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); try { detAnim(me && me.obj, 'end'); } catch (e) {} }
+    else { const P = SPOT.pend; if (!P || P.id !== want) SPOT.pend = { id: want, t: now }; else if (now - P.t >= (want ? 150 : 450)) { SPOT.pend = null; SPOT.nid = want; post({ tunein: 'spotNear', on: !!want, id: want, type: best ? best.type : '', k: best ? best.k : '' }); try { detAnim(me && me.obj, want ? 'hold' : 'end'); } catch (e) {} } } }   /* [S203] 靠近要站穩 0.15 秒、離開要超過 0.45 秒才切換；它跳走的 1.1 秒內不變 */
 }
 window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, spotReach, boxes, get SM() { return SM; }, get me() { return me; } };
 function sndSend() {
