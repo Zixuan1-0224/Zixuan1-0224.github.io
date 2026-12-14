@@ -1382,6 +1382,19 @@ function detFace(g, dt) {
   _dt.copy(par.matrixWorld).invert(); _dm.premultiply(_dt);
   _dm.decompose(m.position, m.quaternion, m.scale);
 }
+/* [S217] 往前移動的特效（同 Unity PingMoveTrail）：Ping 往前走／跑時，探測器與 Ping 背後留下一串柔和小泡泡；停下、後退不冒；離鏡頭 40 公尺外不冒。TRL.on=false 全關 */
+const TRL = { on: true };
+function detTrail(g, speed, dt) {
+  const u = g && g.userData; if (!TRL.on || !u || speed < .6 || !g.visible || typeof cam === 'undefined' || g.position.distanceToSquared(cam.position) > 1600) return;
+  u.tr = (u.tr || 0) + (8 + 14 * Math.min(1, Math.max(0, (speed - 1) / 3))) * dt;
+  if (u.tr < 1) return; u.tr = Math.min(u.tr, 3);
+  const sc = g.scale.x || 1, f = DT_V2.set(0, 0, 1); if (u.dF) f.copy(u.dF); f.transformDirection(g.matrixWorld); f.y = 0; f.normalize();
+  while (u.tr >= 1) {
+    u.tr -= 1; g.getWorldPosition(DT_V); DT_V.y += .55 * sc; DT_V.addScaledVector(f, -.35 * sc); dpBurst(DT_V, 1, .08, .25);
+    if (u.dN && u.dN.visible) { u.dN.getWorldPosition(DT_V); DT_V.addScaledVector(f, -.12 * sc); dpBurst(DT_V, 1, .08, .25); }
+  }
+}
+const DT_V2 = new THREE.Vector3();
 function detFly(g, on, dt, now) {   /* [S209] 探測器由後往前飛（Blender 的 Detector_Fly→Detector_Float 有節奏地往前飛，關掉／沒電播 Detector_Stow 飛回背後縮掉）。跟 Unity 的 Detector 圖層一模一樣的動作檔 */
   dpTick(dt);
   const u = g && g.userData; if (!u || !u.acts || !u.acts.dfly || !u.acts.dflo || !u.acts.dstow) return;
@@ -3489,7 +3502,7 @@ function frameBody(now) {
     me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
     { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
-    me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {} try { detFace(me.obj, dt); } catch (e) {}
+    me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {} try { detFace(me.obj, dt); } catch (e) {} try { if (me.moving && SM.f > .2) detTrail(me.obj, CFG.walkSpeed * Math.min(1.7, SM.f), dt); } catch (e) {}
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
@@ -3497,7 +3510,7 @@ function frameBody(now) {
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} }
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} }
   }
   stepSfx(now);
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
