@@ -159,7 +159,7 @@ function dustFrame(now) {
 /* ═════════ [S9] 腳步白煙（Unity PingFootDust 的網頁版）═════════
    走路／原地轉身時，在腳後方留一團白煙：先脹大、再縮小、慢慢往上飄、淡出。參數照 Unity：每秒約 4 次、一次 1–2 團、25% 機率跳過、
    大小 0.4–1.0 m、壽命 1–1.5 秒、4 種煙團造型（越下面越帶一點藍灰）。一個 Points＝1 次繪製，自己和別的玩家共用。要改外觀→改 PF_CFG */
-const PF_CFG = { perSec: 3, skip: .25, size: [.18, .42], life: [.8, 1.2],   /* [S77z20] 腳後白煙：太大太白像塊狀（她說很醜）→ 變小、變淡 */ rise: .2, drift: .15, behind: .7, spread: .45, minSpeed: .3, turnDeg: 10 };
+const PF_CFG = { perSec: 4, skip: .25, size: [.4, 1.0], life: [1, 1.5],   /* [S218] 照 Unity PingFootDust 參數（每秒4次、0.4–1.0m、壽命1–1.5s、不透明白）；S77z20 的小／淡版：size [.18,.42]、perSec 3、life [.8,1.2]、透明度.38 */   /* [S77z20] 腳後白煙：太大太白像塊狀（她說很醜）→ 變小、變淡 */ rise: .2, drift: .15, behind: .7, spread: .45, minSpeed: .3, turnDeg: 10 };
 const PF = { n: 72, k: 0, pts: null, off: false, tr: new WeakMap() };
 const PF_SHAPES = [[[-.35, -.10, .50], [.30, .10, .55]], [[-.40, 0, .40], [.10, .15, .55], [.45, -.20, .35]], [[0, .10, .60], [.50, -.25, .35]], [[-.45, -.15, .38], [0, 0, .50], [.40, .20, .40]]];
 function puffInit() {
@@ -176,10 +176,10 @@ function puffInit() {
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uMap: { value: tex }, uSc: { value: 800 } },
     vertexShader: `attribute vec4 aux; uniform float uSc; varying vec4 vX;
       void main(){ float l = aux.x; vec4 mv = viewMatrix*modelMatrix*vec4(position,1.); float sc = l < .2 ? mix(.6,1.,l/.2) : mix(1.,.25,(l-.2)/.8);
-        gl_PointSize = l >= 1. ? 0. : clamp(aux.y*sc*uSc/max(-mv.z,.5), 0., 120.); gl_Position = projectionMatrix*mv; vX = vec4(l, aux.z, aux.w, 0.); }`,
+        gl_PointSize = l >= 1. ? 0. : clamp(aux.y*sc*uSc/max(-mv.z,.5), 0., 480.); gl_Position = projectionMatrix*mv; vX = vec4(l, aux.z, aux.w, 0.); }`,
     fragmentShader: `uniform sampler2D uMap; varying vec4 vX;
       void main(){ vec2 p = gl_PointCoord - .5; float c = cos(vX.y), s = sin(vX.y); p = vec2(c*p.x - s*p.y, s*p.x + c*p.y) + .5; if (p.x < .02 || p.x > .98 || p.y < .02 || p.y > .98) discard;
-        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .38*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb, a); }` });
+        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .95*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb, a); }` });
   PF.pts = new THREE.Points(g, m); PF.pts.frustumCulled = false; PF.pts.renderOrder = 6; scene.add(PF.pts);
 }
 const pfR = (a, b) => a + Math.random() * (b - a);
@@ -1730,7 +1730,14 @@ function spotRelocate(o, now) {
   if (SPOT.nid === o.sp.id) SPOT.nid = '';
   spotPost(o, false);
 }
-function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
+/* [S218] 聲音點「噗」地消散：一圈柔光環＋一把往外飄開的小光點（被別人收走、關探測器、換聽法時，不再瞬間消失） */
+function spotPoof(o) {
+  if (!o || o.got || !o.g.visible || !(o.vis > .08) || typeof mkFxSprite !== 'function') return; const now = performance.now(), p = o.g.position.clone(); p.y += 1.2;
+  const base = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 }[o.sp.type] || 0xFFE59A, cols = [0xFFFFFF, base, 0xFFFFFF, 0xFFE7A8];
+  const r = mkFxSprite(MKFX.ring, base, 1.5); Object.assign(r.userData, { t: now, life: 650, ring: true, p0: p.clone() });
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + Math.random() * .6, v = .7 + Math.random() * .9, s = mkFxSprite(MKFX.soft, cols[i % 4], .26 + Math.random() * .22); Object.assign(s.userData, { t: now, life: 650 + Math.random() * 350, p0: p.clone(), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + Math.random() * .8, gr: .5 }); }
+}
+function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; try { spotPoof(o); } catch (e) {} o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
 /* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
 const SPOT_ICO_REV = 7;   /* 換圖時＋1，避免手機吃到舊快取 */
 const SPOT_ICO = {}, SPOT_ICO_MAP = { down4: 'sea', odd4: 'odd' };
@@ -1916,7 +1923,7 @@ function sndSend() {
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
-addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOT.list.forEach(o => { o.hop = null; }); } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
+addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOT.list.forEach(o => { o.hop = null; }); } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
