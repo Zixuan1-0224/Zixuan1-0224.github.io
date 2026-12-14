@@ -3248,3 +3248,17 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 @keyframes skTw{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.55) rotate(28deg);opacity:.55}}
 @keyframes twk{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.55) rotate(30deg);opacity:.6}}
 @keyframes spk{0%,100%{transform:scale(1) translate(0,0)}50%{transform:scale(1.22) translate(2px,-2px)}}
+
+
+/* [S242] 首頁：N 旁加「!」（跟字母同樣會落下、點了有音）；星星更大、更飽和、閃爍時不會淡到看不見；點點網底加深 */
+#jp1::after{background:radial-gradient(#C9B8EE 1.5px,transparent 1.8px) 0 0/11px 11px;opacity:.85}
+@keyframes skTw{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.72) rotate(24deg);opacity:.8}}
+@keyframes twk{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.7) rotate(26deg);opacity:.75}}
+.logo .bang{transform-box:fill-box;transform-origin:50% 100%}
+
+
+/* [S243] 首頁：「!」改參考圖風格（天藍身＋粉描邊＋粉色網點陰影，沒有眼睛）；背景裝飾改五角星、圓環、小圓點、短線 */
+@media (prefers-reduced-motion:no-preference){
+  .sky .rg{animation:rgF var(--t,3s) ease-in-out infinite alternate;animation-delay:var(--d,0s)}
+}
+@keyframes rgF{0%{transform:translateY(0)}100%{transform:translateY(-5px)}}
