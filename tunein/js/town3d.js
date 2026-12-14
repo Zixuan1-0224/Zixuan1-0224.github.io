@@ -2744,6 +2744,7 @@ function mapPosts(full) {
   { const CL = (pts, cell, n) => { const m = new Map(); pts.forEach(p => { const k = Math.round(p[0] / cell) + ',' + Math.round(p[1] / cell), e = m.get(k) || { x: 0, z: 0, n: 0 }; e.x += p[0]; e.z += p[1]; e.n++; m.set(k, e); }); return [...m.values()].sort((a, b) => b.n - a.n).slice(0, n).map(e => S2(e.x / e.n, e.z / e.n)); };
     const ch = []; ACT.map.forEach(q => { if (q.k === 'chick' || q.k === 'rooster') ch.push([q.g.position.x, -q.g.position.z]); }); if (!ch.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') ch.push([t[1], t[3]]); });
     const R = WATER.on && WATER.river ? WATER.river : [], fs = []; if (R.length > 1) { fs.push(S2(R[Math.floor(R.length / 3)][0], R[Math.floor(R.length / 3)][1])); fs.push(S2(R[Math.floor(R.length * 2 / 3)][0], R[Math.floor(R.length * 2 / 3)][1])); }
+    try { if (WATER.on && PONDF.on && PONDF.list.length) WATER.ponds.forEach(pp => { if (PONDF.list[0].pd === pp) fs.push(S2(pp.x, pp.z)); }); } catch (e) {}   /* [S253] 池塘裡有魚的池塘也是種花地點（rxFind 本來就算），地圖要標出來 */
     o.pz = { mtn: CL(MSING.map(q => [q.x, q.z]), 70, 2), fish: fs, chick: CL(ch, 60, 1), mush: CL(MUSH.items.filter(a => !a.hide).map(a => [a.t[1], a.t[3]]), 55, 3) }; }   /* [S190] 地圖標示簡化：山 2、河 2、小雞 1、蘑菇 3 個大致區域（原本山一團、蘑菇一堆，太雜） */
   const sk = MAPS.sel || RX.sel;
   if (sk) {
