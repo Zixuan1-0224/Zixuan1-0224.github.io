@@ -3036,3 +3036,135 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 #s-settle #lvAgain{order:1}
 #s-settle #lvHome{order:2;min-height:44px;background:transparent;border:0;box-shadow:none;color:inherit;opacity:.65;font-size:15px;text-decoration:underline;text-underline-offset:4px}
 #s-settle #lvHome[hidden]{display:none}
+
+/* [S222] Playful Digital 風：紫紺墨色＋粉／藍／綠點綴，半色調網點與星星。字體沿用圓體（源泉圓體＋粉圓，已是繁中字最全的圓體） */
+:root{
+  --ink:#2A2350;                         /* 紫紺系深色（取色近似，非官方色碼）：取代純黑，文字／描邊用 */
+  --muted:rgba(42,35,80,.78);
+  --line:rgba(42,35,80,.12);
+  --pop-pink:#FF8FB8; --pop-blue:#7CB4FF; --pop-green:#8FE3B0; --pop-wisteria:#C0C7FB;
+}
+#s-settle{isolation:isolate}
+#s-settle::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(circle at 1.5px 1.5px, rgba(255,143,184,.38) 1.4px, transparent 1.8px) 0 0/12px 12px,
+    var(--paper);
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 22%,transparent 46%,transparent 70%,#000 100%);
+          mask-image:linear-gradient(180deg,#000 0,#000 22%,transparent 46%,transparent 70%,#000 100%)}
+#s-settle::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7z' fill='none' stroke='%237CB4FF' stroke-width='1.8' stroke-linejoin='round' stroke-dasharray='1 3.2' stroke-linecap='round'/%3E%3C/svg%3E") 8% 7%/34px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7z' fill='%23FFE27A' stroke='%232A2350' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 90% 11%/22px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%238FE3B0' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") 84% 88%/20px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7z' fill='none' stroke='%23FF8FB8' stroke-width='1.8' stroke-linejoin='round' stroke-dasharray='1 3.2' stroke-linecap='round'/%3E%3C/svg%3E") 7% 90%/28px no-repeat}
+#s-settle .fin-h{border:2px solid var(--ink);box-shadow:4px 4px 0 var(--pop-pink);background:#fff}
+#s-settle .st-n b{color:var(--ink);font-family:var(--font-display);font-weight:900;font-size:56px;line-height:1;
+  -webkit-text-stroke:0;text-shadow:3px 3px 0 var(--pop-blue)}
+#s-settle .st-n span{color:var(--muted);font-weight:700}
+#s-settle .st-bar{border:2px solid var(--ink);background:#fff;border-radius:99px;overflow:hidden}
+#s-settle .st-bar i{background:repeating-linear-gradient(135deg,var(--pop-pink) 0 8px,#FFB5D0 8px 16px)}
+#s-settle .st-ic{border:2px solid var(--ink);box-shadow:2px 3px 0 var(--ink);color:var(--ink)}
+#s-settle .st-ic:nth-child(3n+1){--c:var(--pop-pink) !important}
+#s-settle .st-ic:nth-child(3n+2){--c:var(--pop-blue) !important}
+#s-settle .st-ic:nth-child(3n){--c:var(--pop-green) !important}
+#s-settle .st-left{color:var(--muted);font-weight:700}
+#s-settle #lvAgain{background:var(--ink);color:#fff;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--pop-pink);border-radius:18px;font-family:var(--font-display);font-weight:900;letter-spacing:.04em}
+#s-settle #lvAgain:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--pop-pink)}
+#s-settle #lvHome{color:var(--ink);opacity:.7}
+@media (prefers-reduced-motion:reduce){#s-settle #lvAgain:active{transform:none}}
+/* [S222b] 被舊規則蓋住的地方加強 */
+#s-settle .foot #lvAgain,#s-settle #lvAgain.btn{background:var(--ink) !important;color:#fff !important;border:2px solid var(--ink) !important;box-shadow:4px 4px 0 var(--pop-pink) !important}
+#s-settle .foot #lvHome,#s-settle #lvHome.btn{background:transparent !important;box-shadow:none !important;border:0 !important;color:var(--ink) !important}
+#s-settle .st-n b{color:var(--ink) !important}
+#s-settle{--ink:#2A2350}
+
+/* [S224] 結算頁輕盈版＋星星浮動背景（圖案取自她的小圖案表：四角閃光、圓角星星、泡泡） */
+#s-settle{--ink:#4B4585;--sky:#8ED8F5;--lemon:#FFF3A3;--bubble:#F9C4E6;--btn:#7C74D8}
+#s-settle::before{background:linear-gradient(180deg,#DDF3FC 0%,#EAF6FD 45%,#FFF9D6 100%) !important;-webkit-mask-image:none !important;mask-image:none !important}
+#s-settle::after{content:none !important}
+#s-settle .st-fx{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+#s-settle .fx{position:absolute;width:30px;height:30px;fill:var(--f,#FFF3A3);stroke:#7C86DE;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;overflow:visible;opacity:.9;animation:fxFloat var(--d,7s) ease-in-out var(--l,0s) infinite alternate,fxTwk var(--t,3.2s) ease-in-out var(--l,0s) infinite}
+#s-settle .fx1{left:8%;top:6%;--f:#FFF3A3;--d:7s}
+#s-settle .fx2{left:78%;top:9%;width:24px;height:24px;--f:#D9D4FF;--d:8s;--l:-2s}
+#s-settle .fx3{left:90%;top:30%;width:18px;height:18px;--f:#E6F7FF;--d:6s;--l:-1s}
+#s-settle .fx4{left:4%;top:34%;width:20px;height:20px;--f:#FFD3EE;--d:9s;--l:-3s}
+#s-settle .fx5{left:16%;top:56%;width:26px;height:26px;--f:#FFF3A3;--d:7.5s;--l:-4s}
+#s-settle .fx6{left:86%;top:58%;width:34px;height:34px;--f:#FFF3A3;--d:8.5s;--l:-2.5s}
+#s-settle .fx7{left:70%;top:76%;width:22px;height:22px;--f:#E6F7FF;--d:6.5s;--l:-1.5s}
+#s-settle .fx8{left:6%;top:82%;width:30px;height:30px;--f:#D9D4FF;--d:9s;--l:-5s}
+#s-settle .fx9{left:44%;top:3%;width:16px;height:16px;--f:#FFD3EE;--d:5.5s;--l:-3.5s}
+#s-settle .fx10{left:64%;top:3%;width:20px;height:20px;--f:#FFF3A3;--d:7s;--l:-.5s}
+#s-settle .fx11{left:30%;top:92%;width:18px;height:18px;--f:#FFFFFF;--d:6s;--l:-2s}
+#s-settle .fx12{left:93%;top:84%;width:16px;height:16px;--f:#FFD3EE;--d:8s;--l:-4.5s}
+@keyframes fxFloat{from{transform:translate(0,0) rotate(-8deg)}to{transform:translate(6px,-16px) rotate(10deg)}}
+@keyframes fxTwk{0%,100%{opacity:.95}50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){#s-settle .fx{animation:none}}
+/* 卡片／圖示／按鈕：無深色粗框、柔影 */
+#s-settle .fin-h{border:0 !important;background:#fff !important;border-radius:26px !important;box-shadow:0 6px 18px rgba(90,120,170,.16) !important;margin-left:9px !important;margin-right:9px !important}
+#s-settle .st-n b{color:var(--ink) !important;text-shadow:2px 2px 0 var(--bubble) !important}
+#s-settle .st-n span,#s-settle .st-left{color:var(--ink) !important;opacity:.75}
+#s-settle .st-bar{border:0 !important;background:rgba(255,255,255,.9) !important;height:12px !important;box-shadow:inset 0 1px 3px rgba(90,120,170,.18)}
+#s-settle .st-bar i{background:repeating-linear-gradient(135deg,var(--sky) 0 8px,#B5E6F8 8px 16px) !important}
+#s-settle .st-ic{border:3px solid #fff !important;box-shadow:0 4px 10px rgba(90,120,170,.2) !important;color:var(--ink) !important}
+#s-settle .st-ic:nth-child(3n+1){--c:var(--bubble) !important}
+#s-settle .st-ic:nth-child(3n+2){--c:var(--sky) !important}
+#s-settle .st-ic:nth-child(3n){--c:var(--lemon) !important}
+#s-settle .foot #lvAgain,#s-settle #lvAgain.btn{background:var(--btn) !important;color:#fff !important;border:0 !important;border-radius:20px !important;box-shadow:0 6px 0 #B9B3F0 !important;width:calc(100% - 18px) !important;margin:6px 9px 10px !important}
+#s-settle .foot #lvAgain:active{transform:translateY(4px);box-shadow:0 2px 0 #B9B3F0 !important}
+#s-settle .foot #lvHome,#s-settle #lvHome.btn{background:transparent !important;box-shadow:none !important;border:0 !important;color:var(--ink) !important;opacity:.75}
+
+/* [S225] 結算頁背景：奶油白紙質感＋柔和色塊＋半色調網點＋淡綠波浪線（參考：紙質貼紙海報、粉彩漸層貼紙） */
+#s-settle::before{background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+  radial-gradient(60% 34% at 92% 14%, rgba(255,194,226,.55), transparent 70%),
+  radial-gradient(70% 38% at 6% 66%, rgba(206,201,255,.50), transparent 70%),
+  radial-gradient(60% 30% at 88% 96%, rgba(190,232,250,.55), transparent 70%),
+  #FBF7EC !important}
+#s-settle::after{content:"" !important;position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 2px 2px, rgba(255,128,180,.55) 1.6px, transparent 2.2px) 0 0/10px 10px;
+  -webkit-mask-image:radial-gradient(circle at 100% 0,#000 0,transparent 42%);mask-image:radial-gradient(circle at 100% 0,#000 0,transparent 42%)}
+#s-settle .st-fx::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 2px 2px, rgba(110,160,235,.55) 1.6px, transparent 2.2px) 0 0/10px 10px;
+  -webkit-mask-image:radial-gradient(circle at 0 100%,#000 0,transparent 40%);mask-image:radial-gradient(circle at 0 100%,#000 0,transparent 40%)}
+#s-settle .st-fx::after{content:"";position:absolute;inset:0;opacity:.9;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' preserveAspectRatio='none'%3E%3Cpath d='M-30 250 C 90 140 300 170 285 300 S 90 420 160 300 S 330 190 430 330' fill='none' stroke='%23C9EEB0' stroke-width='3.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M430 560 C 300 470 150 560 230 660 S 380 700 250 780' fill='none' stroke='%23FFD3EA' stroke-width='3.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+
+/* [S225] 奶油白底＋貼紙風：白描邊貼紙形狀、柔和色塊、局部網點、手繪綠線圈（參考 BUBBLE／粉藍貼紙海報）；形狀全取自她的小圖案表 */
+#s-settle::before{background:#FFF8EC !important}
+#s-settle .st-fx .bl{position:absolute;display:block;filter:blur(.3px);opacity:.85;animation:blDrift 14s ease-in-out infinite alternate}
+#s-settle .bl1{left:-12%;top:-4%;width:62%;height:30%;background:linear-gradient(135deg,#FFD0E6,#FFE5D0);border-radius:58% 42% 55% 45%/50% 60% 40% 50%}
+#s-settle .bl2{right:-16%;top:46%;width:60%;height:26%;background:linear-gradient(135deg,#CBEAFB,#E4D9FF);border-radius:45% 55% 40% 60%/55% 45% 55% 45%;animation-duration:17s;animation-delay:-4s}
+#s-settle .bl3{left:-10%;bottom:-6%;width:70%;height:24%;background:linear-gradient(135deg,#FFF1A8,#FFE0C2);border-radius:55% 45% 60% 40%/45% 55% 45% 55%;animation-duration:19s;animation-delay:-8s}
+#s-settle .st-fx .ht{position:absolute;display:block;pointer-events:none}
+#s-settle .ht1{right:-4%;top:6%;width:48%;height:24%;background:radial-gradient(circle,#FF9FCB 1.6px,transparent 2.1px) 0 0/10px 10px;-webkit-mask-image:radial-gradient(closest-side,#000 25%,transparent 100%);mask-image:radial-gradient(closest-side,#000 25%,transparent 100%);opacity:.55}
+#s-settle .ht2{left:-6%;top:58%;width:46%;height:22%;background:radial-gradient(circle,#7CC6F0 1.6px,transparent 2.1px) 0 0/10px 10px;-webkit-mask-image:radial-gradient(closest-side,#000 25%,transparent 100%);mask-image:radial-gradient(closest-side,#000 25%,transparent 100%);opacity:.5}
+#s-settle .st-fx .lp{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#C6F0B5;stroke-width:3.5;stroke-linecap:round;opacity:.9;animation:lpDrift 12s ease-in-out infinite alternate}
+#s-settle .fx{stroke:#fff;stroke-width:5;paint-order:stroke fill;stroke-linejoin:round;filter:drop-shadow(0 3px 5px rgba(120,100,160,.22));opacity:1;width:34px;height:34px}
+#s-settle .fx2,#s-settle .fx5,#s-settle .fx10{width:30px;height:30px}
+#s-settle .fx3,#s-settle .fx12{width:24px;height:24px;--f:#BFE4FA}
+#s-settle .fx4,#s-settle .fx8{--f:#FFB4DA}
+#s-settle .fx7{--f:#FFE56E;width:28px;height:28px}
+#s-settle .fx6{width:44px;height:44px}
+#s-settle .fx11{--f:#E3F4FF}
+@keyframes blDrift{from{transform:translate(0,0) rotate(0)}to{transform:translate(10px,-12px) rotate(4deg)}}
+@keyframes lpDrift{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){#s-settle .bl,#s-settle .lp{animation:none}}
+/* [S225b] 再收淡一點，避免雜亂 */
+#s-settle .st-fx .bl{opacity:.55}
+#s-settle .ht1{opacity:.32}#s-settle .ht2{opacity:.3}
+#s-settle .st-fx .lp{stroke-width:2.5;opacity:.65}
+#s-settle .fx11{left:12%;top:72%}
+/* [S226] 背景大幅精簡：只留 5 顆貼紙＋右上一小片淡網點，其餘全拿掉 */
+#s-settle .st-fx .bl,#s-settle .st-fx .lp,#s-settle .ht2{display:none !important}
+#s-settle .fx3,#s-settle .fx4,#s-settle .fx7,#s-settle .fx9,#s-settle .fx10,#s-settle .fx11,#s-settle .fx12{display:none !important}
+#s-settle .ht1{opacity:.28}
+#s-settle .fx1{left:9%;top:7%}
+#s-settle .fx2{left:80%;top:10%}
+#s-settle .fx5{left:7%;top:66%}
+#s-settle .fx6{left:84%;top:62%}
+#s-settle .fx8{left:76%;top:90%}
+/* [S226b] 關掉另一份 [S225] 背景（紙質雜訊／色塊／粉藍網點／綠粉線圈），底只留純奶油白 */
+#s-settle::before{background:#FFF8EC !important}
+#s-settle::after{content:none !important;display:none !important}
+#s-settle .st-fx::before,#s-settle .st-fx::after{content:none !important;display:none !important}
+#s-settle .fx8{left:6%;top:86%}
