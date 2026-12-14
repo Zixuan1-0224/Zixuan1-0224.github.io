@@ -1386,7 +1386,7 @@ function detFace(g, dt) {
   _dm.decompose(m.position, m.quaternion, m.scale);
 }
 /* [S217] 往前移動的特效（同 Unity PingMoveTrail）：Ping 往前走／跑時，探測器與 Ping 背後留下一串柔和小泡泡；停下、後退不冒；離鏡頭 40 公尺外不冒。TRL.on=false 全關 */
-const TRL = { on: true };
+const TRL = { on: false };   /* [S221] 她說跑步時的彩色粒子不好看 → 關掉（要開改 true；Unity 同步 PingMoveTrail.allowTrail=false） */
 function detTrail(g, speed, dt) {
   const u = g && g.userData; if (!TRL.on || !u || speed < .6 || !g.visible || typeof cam === 'undefined' || g.position.distanceToSquared(cam.position) > 1600) return;
   u.tr = (u.tr || 0) + (8 + 14 * Math.min(1, Math.max(0, (speed - 1) / 3))) * dt;
