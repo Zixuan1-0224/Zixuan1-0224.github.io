@@ -1333,7 +1333,7 @@ function dpTick(dt) {
     p.s.material.opacity = (t < .15 ? t / .15 : 1 - (t - .15) / .85) * .9; p.s.scale.setScalar(p.sz * (.6 + .6 * Math.sin(Math.min(1, t * 1.6) * Math.PI * .5)) * (1 - t * .35)); }
 }
 /* [S215] 探測器放大＋舉高＋螢幕自動轉向（同 Unity PingDetectorTweak）：黑色螢幕平常朝 Ping 前方，找到（轉身／開心）時轉向鏡頭；改 DETK 的數字調整 */
-const DETK = { scale: 1.8, raise: 0.17, camWhenFound: true, trim: 0 };
+const DETK = { scale: 1.8, raise: 0.17, side: 0.16, camWhenFound: true, trim: 0 };   /* [S228] side＝往 Ping 右手邊移（從背後看＝畫面右邊），避免被身體擋住；同 Unity PingDetectorTweak.side */
 const _dq = new THREE.Vector3(), _dc = new THREE.Vector3(), _dm = new THREE.Matrix4(), _dr = new THREE.Matrix4(), _dt = new THREE.Matrix4(), _dt2 = new THREE.Matrix4();
 function detFace(g, dt) {
   const u = g && g.userData; if (!u) return;
@@ -1380,7 +1380,8 @@ function detFace(g, dt) {
     }
   }
   _dc.copy(u.dC).applyMatrix4(m.matrixWorld);
-  _dt.makeTranslation(-_dc.x, -_dc.y, -_dc.z); _dr.makeRotationY(th); _dt2.makeTranslation(_dc.x, _dc.y + DETK.raise, _dc.z);
+  _dq.copy(u.dF).transformDirection(g.matrixWorld); _dq.y = 0; const rl = Math.hypot(_dq.x, _dq.z) || 1, rx = -_dq.z / rl * DETK.side, rz = _dq.x / rl * DETK.side;   /* [S228] Ping 的右手邊（前方×上） */
+  _dt.makeTranslation(-_dc.x, -_dc.y, -_dc.z); _dr.makeRotationY(th); _dt2.makeTranslation(_dc.x + rx, _dc.y + DETK.raise, _dc.z + rz);
   _dm.copy(_dt2).multiply(_dr).multiply(_dt).multiply(m.matrixWorld);
   _dt.copy(par.matrixWorld).invert(); _dm.premultiply(_dt);
   _dm.decompose(m.position, m.quaternion, m.scale);
