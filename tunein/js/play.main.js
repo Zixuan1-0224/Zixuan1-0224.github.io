@@ -3006,10 +3006,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!T3) return;
     const f = $('#uFrame'), ex = $('#s-explore'); if (!f || !ex) return;
     const cv = document.createElement('div'); cv.id = 'sdxBoot'; cv.setAttribute('role', 'status'); cv.setAttribute('aria-live', 'polite');
-    cv.innerHTML = '<div class="sdx-in">' + BLIP_FLAT('sdx-ic') + '<div class="sdx-t" id="sdxT">Blip 正在布置小鎮…</div><div class="sdx-bar" aria-hidden="true"><i id="sdxB"></i></div><p class="sdx-snd">記得開啟手機的聲音喔！</p></div>';   /* [S190] 載入時提醒開聲音 */
+    cv.innerHTML = '<div class="sdx-in">' + BLIP_FLAT('sdx-ic') + '<div class="sdx-tw"><div class="sdx-t" id="sdxT">Blip 正在布置小鎮…</div><p class="sdx-snd">記得開啟手機的聲音喔！</p></div><div class="sdx-bar" aria-hidden="true"><i id="sdxB"></i></div></div>';   /* [S190] 載入時提醒開聲音 */
     document.body.appendChild(cv);
-    let done = false;
-    const fin = () => { if (done) return; done = true; ex.classList.remove('sdx-pre'); if (!U.m) f.hidden = true; cv.classList.add('sdx-off'); setTimeout(() => { try { cv.remove(); } catch (e) {} }, 500); };
+    let done = false, altT = 0;
+    /* [S252] 同一個文字位置輪流顯示「準備中」與「記得開啟手機的聲音」（淡入淡出交替），整塊置中，不再各佔一行 */
+    const alt = on => { if (done) return; cv.classList.toggle('sdx-alt', on); altT = setTimeout(() => alt(!on), on ? 2400 : 3200); }; altT = setTimeout(() => alt(true), 3200);
+    const fin = () => { if (done) return; done = true; clearTimeout(altT); ex.classList.remove('sdx-pre'); if (!U.m) f.hidden = true; cv.classList.add('sdx-off'); setTimeout(() => { try { cv.remove(); } catch (e) {} }, 500); };
     ex.classList.add('sdx-pre'); f.hidden = false; uLoad(f);
     window.addEventListener('message', e => {
       const d = e.data; if (!d || done) return;

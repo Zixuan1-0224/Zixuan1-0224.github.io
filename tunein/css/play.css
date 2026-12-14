@@ -3286,3 +3286,13 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 
 /* [S250] iOS／Android 排版檢查：①高度單位一律用 svh（小視窗高度）——網址列伸縮時版面不會跳動 ②小螢幕（高 ≤640）分頁點與按鈕至少留 8px，不貼在一起 */
 @media (max-height:640px){#jp1 .join-bottom{gap:8px}}
+
+/* [S252] 載入畫面：文字位置共用（準備中／開聲音提醒輪流淡入淡出），整塊垂直水平置中 */
+#sdxBoot .sdx-in{gap:20px}
+#sdxBoot .sdx-tw{display:grid;place-items:center;min-height:28px;width:min(86vw,320px)}
+#sdxBoot .sdx-t,#sdxBoot .sdx-snd{grid-area:1/1;margin:0;max-width:none;font:700 18px/1.5 var(--font-body);text-align:center;transition:opacity .4s ease}
+#sdxBoot .sdx-t{color:var(--ink);opacity:1}
+#sdxBoot .sdx-snd{color:var(--ink);opacity:0}
+#sdxBoot.sdx-alt .sdx-t{opacity:0}
+#sdxBoot.sdx-alt .sdx-snd{opacity:1}
+@media (prefers-reduced-motion:reduce){#sdxBoot .sdx-t,#sdxBoot .sdx-snd{transition:none}}
