@@ -3178,3 +3178,8 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 :root{--dlg-fs:clamp(17px,4.9vw,19px)}
 #s-listen #lText{font-size:clamp(22px,3.4dvh,28px) !important}
 #s-teach .tpg .tq{font-size:28px}
+
+
+/* [S229] 開場標準字：用她的 TUNE IN 標準字圖（logo_tunein.webp，透明底）取代 h1 文字；h1 仍保留 alt 給讀屏 */
+.hero .hero-logo{display:block;width:min(88%,340px);height:auto;margin:0 auto}
+@media (orientation:landscape) and (max-height:600px){#jp1 .hero .hero-logo{width:min(100%,260px);margin:0}}
