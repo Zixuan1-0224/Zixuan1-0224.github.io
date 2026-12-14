@@ -3019,18 +3019,20 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .offc .btn{width:100%;min-height:48px;margin-top:4px}
 @media (prefers-reduced-motion:reduce){.offs i{animation:none}}
 
-/* ═════ [S219] 結果頁＝圖鑑版（沿用 .bk-p／.bk-g／.bk-t／.bk-d，深色底上改字色、可捲動） ═════ */
-#s-settle .inner{overflow-y:auto;justify-content:flex-start;-webkit-overflow-scrolling:touch}
-#s-settle #stTiles{display:block !important;width:100%;text-align:left}
-#s-settle #stTiles>*{width:100%;box-sizing:border-box}
-#s-settle .bk-p{margin:6px 2px 12px}
-#s-settle .bk-p b{color:#fff}
-#s-settle .bk-bar{background:rgba(255,255,255,.2)}
-#s-settle .bk-t{background:rgba(255,255,255,.9);min-height:86px;padding:10px 4px 8px;box-shadow:0 3px 0 rgba(17,17,17,.22)}
-#s-settle .bk-t i{width:46px;height:46px}
-#s-settle .bk-t.off{background:transparent !important;border:2px dashed rgba(255,255,255,.4);color:rgba(255,255,255,.7);box-shadow:none}
-#s-settle .bk-t.off b{opacity:.8}
-#s-settle .bk-t.sel{background:#fff;outline:2px solid #F0B5B5}
-#s-settle .bk-d{margin:12px 0 8px;min-height:64px}
-#s-settle .st-meta{display:flex;justify-content:center;gap:22px;margin:6px 0 0;font-size:16px;color:rgba(255,255,255,.85)}
-#s-settle .st-meta b{font-size:20px;color:#fff}
+/* ═════ [S220] 結果頁精簡版：數字＋進度條＋找到的圖示＋還有幾個 ═════ */
+#s-settle .inner{overflow-y:auto;justify-content:center;-webkit-overflow-scrolling:touch}
+#s-settle .fin{flex:none;align-content:center;gap:14px}
+#s-settle #stTiles{display:block !important;width:100%;text-align:center}
+#s-settle .st-n{display:flex;align-items:baseline;justify-content:center;gap:4px;color:#1F1F1F}
+#s-settle .st-n b{font-size:56px;line-height:1;font-family:var(--font-display);font-weight:800}
+#s-settle .st-n span{font-size:18px;color:rgba(17,17,17,.6)}
+#s-settle .st-bar{height:10px;margin:12px auto 18px;max-width:280px;background:rgba(17,17,17,.12)}
+#s-settle .st-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:300px;margin:0 auto}
+#s-settle .st-ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--c,#F3AAB1);color:#1F1F1F;box-shadow:0 3px 0 rgba(17,17,17,.2)}
+#s-settle .st-left{margin:16px 0 0;font-size:16px;color:rgba(17,17,17,.65)}
+#s-settle .st-bar{display:block;width:min(280px,80%);flex:none}
+
+/* [S221] 回到主頁：次要按鈕，放在「再玩一次」下方，安靜不搶戲 */
+#s-settle #lvAgain{order:1}
+#s-settle #lvHome{order:2;min-height:44px;background:transparent;border:0;box-shadow:none;color:inherit;opacity:.65;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+#s-settle #lvHome[hidden]{display:none}

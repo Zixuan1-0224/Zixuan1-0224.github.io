@@ -1379,14 +1379,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const left = Math.max(0, N7 - a), dot = SPL.map((x, i) => ({ x, i, on: !!bk[x.id] })).sort((p, q) => (q.on - p.on) || (p.i - q.i)).map(({ x, i }) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return on ? '<span class="rs2-d on" style="--c:' + PC[i % 3] + '" role="img" aria-label="' + x.name + '">' + bkSvg(x.k, 1, 24) + '</span>' : '<span class="rs2-d ' + (off ? 'off' : 'no') + '" role="img" aria-label="' + (off ? '今天休息' : '還沒找到') + '"></span>'; }).join('');
     /* [S10] 結果頁「一塊一塊」：①身分卡（頭像＋名字＋稱號，在 #s-settle 的 .fin-h）②成績列＝左大環卡＋右兩張數字卡 ③收藏卡（圖示格＋還有幾個）④底部主按鈕 */
     const bnS = (ic, n, l) => '<section class="bn-c bn-st"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></section>';
-    /* [S219] 結果頁改成圖鑑版：進度條＋3 欄圖示格（找到的上色、沒找到的虛線？）＋點一格看說明（同聲音圖鑑），底下一行種下／合奏層 */
-    { const gf = giftGet(), sel0 = SPL.findIndex(x => bk[x.id]); let sel = sel0;
-      const tiles = SPL.map((x, i) => { const on = !!bk[x.id], gift = !on && !!gf[x.id], off = !on && !gift && spotIsOff(x.id), ic = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (on || gift ? (BKI[x.k] || BKI.bird) : off ? '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>' : '<path d="M9.5 9a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 1.8M12 17h.01"/>') + '</svg>';
-        return '<button type="button" class="bk-t' + (on ? ' on' : '') + (gift ? ' gift' : '') + (off ? ' off' : '') + (i === sel ? ' sel' : '') + '" data-i="' + i + '" style="--c:' + PC[i % 3] + '" aria-label="' + (on ? x.name : '還沒找到') + '"><i>' + ic + '</i><b>' + (on ? x.name.replace(/的/g, '') : gift ? '朋友給的' : off ? '今天沒有' : '？？？') + '</b></button>'; }).join('');
-      $('#stTiles').innerHTML = '<div class="bk-p"><div class="bk-bar"><i style="width:' + Math.round(a / Math.max(1, SPL.length) * 100) + '%"></i></div><b>' + a + '／' + SPL.length + '</b></div><div class="bk-g">' + tiles + '</div><div class="bk-d" id="stDet" aria-live="polite"></div><p class="st-meta"><span>種下 <b>' + S.planted.length + '</b></span><span>合奏層 <b>' + lay + '</b>／12</span></p>';
-      const det = () => { const x = SPL[sel], d = $('#stDet'); if (!d) return; if (!x) { d.innerHTML = '<b>小鎮還等著你</b><span>下次再來，一起找聲音吧。</span>'; return; } const on = !!bk[x.id], gift = !on && !!gf[x.id], off = !on && !gift && spotIsOff(x.id);
-        d.innerHTML = '<b>' + (on ? x.name : gift ? gf[x.id] + '給的「' + x.name + '」' : off ? '今天沒有這個聲音' : '還沒找到') + '</b><span>' + (off ? '<em>' + x.name + '</em>' + (x.condText || '') : (x.npc ? '<em>' + x.npc + '</em>' : '') + (on ? x.egg : x.clue)) + '</span>'; $$('#stTiles .bk-t').forEach((e, i) => e.classList.toggle('sel', i === sel)); };
-      $$('#stTiles .bk-t').forEach(e => e.addEventListener('click', () => { sel = +e.getAttribute('data-i'); det(); try { sfx.tap(); } catch (x) {} })); det(); }
+    /* [S220] 結果頁再精簡：只留「找到幾個＋進度條」「找到的聲音圖示（沒找到的不顯示）」「還有幾個」三件事 */
+    { const ic = x => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (BKI[x.k] || BKI.bird) + '</svg>';
+      const got = SPL.map((x, i) => ({ x, i })).filter(o => bk[o.x.id]).map(o => '<span class="st-ic" style="--c:' + PC[o.i % 3] + '" role="img" aria-label="' + o.x.name + '">' + ic(o.x) + '</span>').join('');
+      $('#stTiles').innerHTML = '<div class="st-n"><b>' + a + '</b><span>／' + SPL.length + ' 個聲音</span></div><div class="bk-bar st-bar"><i style="width:' + Math.round(a / Math.max(1, SPL.length) * 100) + '%"></i></div>' + (got ? '<div class="st-row">' + got + '</div>' : '') + '<p class="st-left">' + (SPL.length - a > 0 ? '還有 ' + (SPL.length - a) + ' 個等你找' : '全部找到了') + '</p>'; }
     /* [P129] 結算頁合併成一頁並個人化：頭像（玩家色）＋名字＋稱號＋進度＋圖示牆＋專屬一句 */
     const fr = FR.filter((f, i) => S.friends[i]).length, nm = (typeof pnameNow === 'function' && pnameNow()) || '你', hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     const cnt = {}; S.planted.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; }); const topP = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0];
@@ -1404,7 +1400,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const pr = $('#stProg'); pr.hidden = !!lv; pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
     NetLeave();   // 看結果時 Ping 先離場；再玩一次才重新加入
     const goSettle = () => {
-      show('settle'); if (a >= 4) sfx.wake();
+      show('settle'); if (a >= 4) sfx.wake(); { const hb = $('#lvHome'); if (hb) hb.hidden = !!lv; }
       clearInterval(S.settleTimer); clearInterval(S.leaveTimer); if (lv) { const lb0 = $('#lvAgain'); if (lb0) lb0.textContent = '回到開頭'; return; } let lt = Math.round(SETTLE_MS / 1000) + LEAVE_AUTO; const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次（' + lt + '）';
       S.leaveTimer = setInterval(() => { if (S.screen !== 'settle') { clearInterval(S.leaveTimer); return; } lt--; if (lb) lb.textContent = '再玩一次（' + Math.max(lt, 0) + '）'; if (lt <= 0) { clearInterval(S.leaveTimer); playAgain(); } }, 1000);
     };
@@ -3109,6 +3105,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   $('#btnBack').addEventListener('click', () => show('explore'));
   $('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) closeSheet(); });
   $('#lvAgain').addEventListener('click', playAgain);
+  { const hb = $('#lvHome'); if (hb) hb.addEventListener('click', () => { clearInterval(S.leaveTimer); clearInterval(S.settleTimer); try { sfx.tap(); } catch (e) {} try { sndClearAll('home'); } catch (x) {} try { NetLeave(); NET.pid = ''; NET.joined = false; sessionStorage.removeItem('tunein.pid'); localStorage.removeItem('tunein.sess'); } catch (x) {} location.href = location.pathname; }); }   /* [S221] 回到主頁：離場、清掉本輪編號，整頁重新載入回到最開頭（再玩一次＝直接回選 Ping 頁） */
   $('#lLeave').addEventListener('click', () => { if (L.busy) return; stopLive(); S.pend = null; show('explore'); });
   $('#btnDone').addEventListener('click', () => { if (S.pend) keepCard(); else confirmLive(); });
   { const b = $('#btnDone'); b.addEventListener('contextmenu', e => e.preventDefault()); }   // 11/14：改回「靠近→安靜→變清楚→收」，不再按住錄音
