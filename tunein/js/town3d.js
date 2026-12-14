@@ -1333,7 +1333,7 @@ function dpTick(dt) {
     p.s.material.opacity = (t < .15 ? t / .15 : 1 - (t - .15) / .85) * .9; p.s.scale.setScalar(p.sz * (.6 + .6 * Math.sin(Math.min(1, t * 1.6) * Math.PI * .5)) * (1 - t * .35)); }
 }
 /* [S215] 探測器放大＋舉高＋螢幕自動轉向（同 Unity PingDetectorTweak）：黑色螢幕平常朝 Ping 前方，找到（轉身／開心）時轉向鏡頭；改 DETK 的數字調整 */
-const DETK = { scale: 1.4, raise: 0.13, camWhenFound: true, trim: 0 };
+const DETK = { scale: 1.8, raise: 0.17, camWhenFound: true, trim: 0 };
 const _dq = new THREE.Vector3(), _dc = new THREE.Vector3(), _dm = new THREE.Matrix4(), _dr = new THREE.Matrix4(), _dt = new THREE.Matrix4(), _dt2 = new THREE.Matrix4();
 function detFace(g, dt) {
   const u = g && g.userData; if (!u) return;
