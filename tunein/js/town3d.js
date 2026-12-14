@@ -2580,7 +2580,7 @@ function evShotTry() {
       const p0 = getPos(); let ux = wx - p0[0], uz = wz - p0[1]; const L0 = Math.hypot(ux, uz); if (L0 > 1.5) { ux /= L0; uz /= L0; } else { ux = me.x - wx; uz = me.z - wz; const l2 = Math.hypot(ux, uz); if (l2 > .5) { ux /= l2; uz /= l2; } else { ux = 0; uz = 1; } }
       const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v);
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
-        if (la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
+        if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
         let dd = tt < 4.5 ? 7 + (3.2 - 7) * ez(tt / 4.5) : 3.2 + (5.8 - 3.2) * ez(Math.min(1, (tt - 4.5) / 3.5));
         let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd *= .8; x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, ch, z)); };
       lf = () => { const q = getPos(); return U(q[0], .45, q[1]); };
@@ -2619,7 +2619,7 @@ function townReact(cat, wx, wz, mine) {
     if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
-  if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
+  if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞開心跳！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
   if (mine) post({ tunein: 'react', cat, ok, text: lines.join('，') });
 }
 /* [S80g] 只能種在草地：不在小路、水裡、橋上 */
@@ -2631,7 +2631,7 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會出現聲音特效，也會加入小鎮合奏。' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
-  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會跑來', mush: '蘑菇會跳過來' }[cat]) };
+  if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會開心跳', mush: '蘑菇會跳過來' }[cat]) };
   return { ok: 0, site: SITE, text: '這裡' + ({ mtn: '離山太遠了，山聽不到這個聲音。', fish: '離河太遠了，魚聽不到這個聲音。', chick: '離小雞太遠了，牠聽不到這個聲音。', mush: '離蘑菇太遠了，牠們聽不到這個聲音。' }[cat]) };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, g: h.g === 0 ? 0 : 1, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);

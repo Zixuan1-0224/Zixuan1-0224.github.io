@@ -222,7 +222,7 @@
   }
   /* [S79k] 小鎮事件回報（山唱歌／魚跳／小雞／蘑菇）：玩家手機一定要明確看到「事件發生了」。原本只有世界裡一張小字牌，鏡頭又可能因冷卻／對話沒切 → 看不出來。
      種對地方（ok）＝頂部彩色圓點橫幅＋震動＋提示音；種不到（!ok）＝黃色提示，內容含「最近的目標在哪個方向、幾公尺」。只有自己種的花才會收到（town3d 的 react 訊息） */
-  const EVB = { mtn: ['lilac', 'bell', '山聽到了，唱起歌了！'], fish: ['river', 'water', '魚聽到了，跳起來了！'], chick: ['flower', 'ping', '小雞聽到了，跑過來了！'], mush: ['market', 'sprite', '蘑菇收到電報，跳過來了！'] };
+  const EVB = { mtn: ['lilac', 'bell', '山聽到了，唱起歌了！'], fish: ['river', 'water', '魚聽到了，跳起來了！'], chick: ['flower', 'ping', '小雞聽到了，開心跳起來！'], mush: ['market', 'sprite', '蘑菇收到電報，跳過來了！'] };
   function evBanner(d) {
     const e = EVB[d.cat]; if (!e) return;
     if (!d.ok) { if (d.text) toast(String(d.text), 'warn', 3400); return; }
@@ -758,7 +758,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     GR.t2 = setTimeout(() => { const f1 = GR.el === e ? GR.exp : null; grHide(key); if (f1) f1(); }, o.ms || 30000);
   }
   function grShow(q) { const f = FR[frIdx(q.pid)]; bnShow(q.pid, { col: f.col, title: pName(q) + '在打招呼！', sub: '點一下，聽聽他的聲音', btn: '回應', tap: () => greetPid(q.pid), mel: melPid(q.pid) }); }
-  const EVT = { mtn: '山唱歌了！', fish: '魚跳起來了！', chick: '小雞來了！', mush: '蘑菇跳過來了！' };
+  const EVT = { mtn: '山唱歌了！', fish: '魚跳起來了！', chick: '小雞開心跳！', mush: '蘑菇跳過來了！' };
   const EVC = { el: null };
   function evcHide() { const e = EVC.el; if (!e) return; EVC.el = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 260); }
   function evcPlace() {   /* [S185] 事件說明條：貼在小鎮畫面下緣；下面有「跟○○聊聊」列時放到它的上面，不再蓋住（原本兩個疊在一起） */
@@ -1746,7 +1746,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=359&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=360&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
