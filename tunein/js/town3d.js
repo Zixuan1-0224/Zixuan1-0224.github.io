@@ -1303,6 +1303,13 @@ const FR = { st: 0, t0: 0, next: 0, k: 0 };
 function frontFrame(dt, now) {
   if (!me || !me.obj || !me.obj.userData || !me.obj.userData.acts) return;
   const idle = !me.moving && !(typeof TK !== 'undefined' && TK.on) && !(typeof TUT !== 'undefined' && TUT.on) && me.obj.visible && !(me.lockUntil && now < me.lockUntil);
+  /* [S249] 正在「讓聲音變清楚」：專心面向聲音點，不轉向鏡頭、不做別的動作 */
+  if (typeof SPOTTUNE !== 'undefined' && SPOTTUNE) {
+    FR.st = 0; FR.k = 0; FR.next = now + 6000;
+    if (!me.moving) { const sp = (SPOT.list || []).find(q => q.sp && q.sp.id === SPOT.nid && !q.got) || (SPOT.list || []).filter(q => q.g && q.g.visible && !q.got).sort((m, n) => Math.hypot(m.x - me.x, m.z - me.z) - Math.hypot(n.x - me.x, n.z - me.z))[0];
+      if (sp) { const ty = Math.atan2(sp.x - me.x, sp.z - me.z); let dy = ty - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); me.yaw += dy * Math.min(1, dt * 8); me.obj.rotation.y = Math.PI - me.yaw; } }
+    return;
+  }
   if (!FR.next) FR.next = now + 8000;
   if (FR.st === 0) { if (!idle) FR.next = Math.max(FR.next, now + 6000); else if (now >= FR.next) { FR.st = 1; FR.t0 = now; try { detAnim(me.obj, 'found'); } catch (e) {} } }
   else if (FR.st === 1) { if (!idle || now - FR.t0 > 3400) { FR.st = 2; FR.t0 = now; } }
