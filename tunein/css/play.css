@@ -3168,3 +3168,7 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 #s-settle::after{content:none !important;display:none !important}
 #s-settle .st-fx::before,#s-settle .st-fx::after{content:none !important;display:none !important}
 #s-settle .fx8{left:6%;top:86%}
+
+/* [S219] 全站斷句保底：標點不跑到行首（line-break:strict）、單字不被拆開、短句平均分行不留孤字（balance）。只用最低優先度，已經各自指定過的元素不受影響 */
+:where(body, body *){line-break:strict;word-break:normal;overflow-wrap:break-word}
+:where(p,span,b,em,i,small,strong,label,li,h1,h2,h3,h4,div,button,figcaption){text-wrap:balance}

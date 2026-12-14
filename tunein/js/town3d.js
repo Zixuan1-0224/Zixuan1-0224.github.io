@@ -1183,7 +1183,7 @@ function plantAnnounce(g, sz, p, col) {
 function bubLines(t, per, maxL) {
   t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t) return [];
   const sents = t.match(/[^。！？!?～…]+[。！？!?～…]*/g) || [t], out = [];
-  const wrap = x => { const r = []; while (x.length > per) { let cut = -1; for (let i = Math.min(per, x.length - 1); i >= Math.ceil(per * .5); i--) if ('，、,；;'.includes(x[i - 1])) { cut = i; break; } if (cut < 0) cut = per; r.push(x.slice(0, cut)); x = x.slice(cut); } if (x) r.push(x); return r; };
+  const NOHEAD = '，。、！？；：,.!?;:）)」』…～', wrap = x => { const r = []; while (x.length > per) { const n = Math.ceil(x.length / per), tg = Math.ceil(x.length / n); let cut = -1; for (let d = 0; d <= 3 && cut < 0; d++) for (const i of [tg + d, tg - d]) if (i > 1 && i < x.length && '，、,；;'.includes(x[i - 1])) { cut = i; break; } if (cut < 0) { cut = Math.min(per, tg); const bad = i => i < x.length && (NOHEAD.includes(x[i]) || '的地得了著過嗎呢吧啊喔啦呀們'.includes(x[i]) || x[i] === x[i - 1]); for (const d of [0, -1, 1, -2, 2]) { const i = Math.min(per + 1, tg + d); if (i > 1 && !bad(i)) { cut = i; break; } } } while (cut < x.length && cut < per + 2 && NOHEAD.includes(x[cut])) cut++;   /* [S220] 沒有逗號時：避免切在「慢|慢」疊字中間、避免下一行以「的地了著嗎吧」等助詞開頭，往前後各找 2 字 */ r.push(x.slice(0, cut)); x = x.slice(cut); } if (x) r.push(x); return r; };   /* [S219] 先算要幾行、每行平均長度；盡量在逗號斷；下一行不以標點開頭；不留一兩個字的孤行 */
   for (const se of sents) { const ls = wrap(se.trim()); if (out.length + ls.length > maxL) { if (!out.length) out.push(...ls.slice(0, maxL)); break; } out.push(...ls); }
   return out;
 }
