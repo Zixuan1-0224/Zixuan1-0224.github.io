@@ -1751,7 +1751,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=372&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=375&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -3095,7 +3095,19 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   })();
   /* 全域按鈕回饋：按下就有「啵」一聲＋幾顆小泡泡（方向鍵不加，避免連按太吵） */
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button, .btn, .tkb, .dk, [role="button"]'); if (!b || b.disabled || b.closest('#dpad')) return; try { ensureAudio(); sfx.pop(); burst(e.clientX, e.clientY, 6, 46); } catch (err) {} }, { passive: true });
-  $('#btnNext').addEventListener('click', () => { S.introDone = true; joinPage(3); });   /* [S80f] 先到「選顏色、取名字」提示頁，再進選 Ping 頁 */
+  $('#btnNext').addEventListener('click', () => { S.introDone = true; joinPage(3); });
+  /* [S239] 開場標準字：點每個字響一個音（C 大調五聲音階往上）並彈一下；用 Web Animations 疊在進場動畫上，不會重播掉落 */
+  (function () {
+    const lg = document.querySelector('#jp1 .logo'); if (!lg) return;
+    const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+    lg.addEventListener('pointerdown', e => {
+      const t = e.target.closest && e.target.closest('.lt,.bl'); if (!t) return;
+      const bl = t.classList.contains('bl'), i = bl ? (+t.getAttribute('data-n') || 0) : (+t.style.getPropertyValue('--i') || 0);
+      try { ensureAudio(); pluck(bl ? [1318.5, 1568, 1760][i % 3] : NOTES[i % 6], bl ? .14 : .2, bl ? .6 : .8, 0); } catch (err) {}   /* [S240] 泡泡怪音更高、更輕 */
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      try { t.animate([{ transform: 'translateY(0) scale(1,1)' }, { transform: 'translateY(-16px) scale(.92,1.1)' }, { transform: 'translateY(0) scale(1.1,.88)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); } catch (err) {}
+    });
+  })();   /* [S80f] 先到「選顏色、取名字」提示頁，再進選 Ping 頁 */
   $('#btnHint').addEventListener('click', () => joinPage(2));
   $('#btnPrevH').addEventListener('click', () => joinPage(1));
   $('#btnPrev').addEventListener('click', () => joinPage(3));
