@@ -1854,8 +1854,8 @@ function spotFrame(now) {
     if (!show && o.vis <= 0) { o.g.visible = false; o.shown = false; return; }
     o.g.visible = true;
     if (tk) {   /* [T21c] 收下的瞬間：小精靈縮成一顆金黃色種子，往上飄、消失（種子進口袋） */
-      o.orb.material.opacity = 1; const t = (now - o.tk) / 1500, sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
-      o.orb.material.color.lerp(new THREE.Color(0xE8C47A), .2); o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; if (o.glow) o.glow.material.opacity = .4 * (1 - t); return; }
+      const t = (now - o.tk) / 1500; o.orb.material.opacity = 1 - Math.pow(Math.max(0, (t - .4) / .6), 1.5); const sp2 = o.g.userData.spr; sp2.scale.setScalar(1.45 * (1 - t * .72)); sp2.position.y = 1.2 + t * 1.8 + Math.sin(t * 22) * .05; o.g.userData.eyes.visible = t < .2;
+      o.orb.material.color.lerp(new THREE.Color(0xFFFFFF), .25);   /* [S217] 原本染成深金黃(E8C47A)很髒 → 回到球原本的淡色，邊飄邊淡出 */ o.halo.material.opacity = .22 * (1 - t); o.ring.material.opacity = 0; o.ring2.material.opacity = 0; if (o.glow) o.glow.material.opacity = .4 * (1 - t); return; }
     const headOn = DET.on && me.moving && SM.f > .2 && d > .01 && ((o.x - me.x) * Math.sin(me.yaw) + (o.z - me.z) * Math.cos(me.yaw)) / d > .82;   /* [S77z9] 「正面衝過來」＝朝著它走、且它在正前方約 35° 內。（以前用「跑」判斷，但探測器開著時不能跑，所以永遠不會逃） */
     if (d < R + 2.6) { if (now - (o.rchT || 0) > 120) { o.rchT = now; o.rch = spotReach(o.x, o.z); } } else o.rch = true;   /* [S203] 走得到嗎（每 0.12 秒算一次，只算近的） */
     o.hoT = headOn ? (o.hoT || now) : 0; const headOk = headOn && now - o.hoT > 250;   /* [S203] 朝它走滿 0.25 秒才算「衝過來」 */
