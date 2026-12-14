@@ -1746,7 +1746,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=351&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=352&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -1948,6 +1948,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const el = document.createElement('div'); el.className = 'sdx-res'; el.setAttribute('role', 'status');
       el.innerHTML = '<div class="rs-st">' + S(0) + S(1) + S(2) + '</div><b>' + escH(sp.name) + '</b><span>' + ['', '收下了', '收得很漂亮', '完美！一次就清楚'][stars] + '</span><em>圖鑑 ' + got + '／' + L.length + '　星星 ' + sum + (TNC.combo > 1 ? '　連續 ' + TNC.combo + ' 個' : '') + '</em>';
       document.body.appendChild(el); placeOv(el); el.style.bottom = (parseFloat(el.style.bottom) || 150) + 'px';
+      try { const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null, pb = [].slice.call(document.querySelectorAll('button')).find(b => /種花/.test(b.textContent) && b.offsetParent); if (r && pb) { const rowT = pb.getBoundingClientRect().top - 10; if (rowT > r.bottom + 60) { el.style.top = 'auto'; el.style.bottom = (innerHeight - rowT) + 'px'; } } } catch (e) {}   /* [S216] 結算卡放到 3D 畫面下方（探測器／種花按鈕列上面），不再蓋住 Ping 的動作 */
       for (let i = 0; i < stars; i++) dtTone(880 + i * 220, 880 + i * 220, .07, .2, .12 + i * .16);
       const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }; el.addEventListener('click', kill); setTimeout(kill, 2800);
     } catch (e) {}

@@ -2820,7 +2820,8 @@ const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬�
 function step(dt) {
   if (typeof TK !== 'undefined' && TK.on) { me.moving = false; SM.f = SM.t = 0; return; }
   const [kf, kt] = keyCtl(), f0 = ctl.fwd || kf, t0 = ctl.turn || kt, ks = 1 - Math.exp(-Math.min(dt, .1) * 16), ksR = 1 - Math.exp(-Math.min(dt, .1) * 6);   /* [S89e] ksR：走→跑的加速放慢（約 0.35 秒），瞬間加到 1.7 倍會讓鏡頭追不上、動畫跟不上＝頓 */
-  SM.f += (f0 - SM.f) * (f0 > 1.05 && f0 > SM.f ? ksR : ks); SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
+  SM.tgt = f0;
+  if (f0 > 1.05 && SM.f > .05 && SM.f < f0) SM.f = f0; else if (f0 > .05 && f0 <= 1.05 && SM.f > 1.05) SM.f = f0; else SM.f += (f0 - SM.f) * (f0 > 1.05 && f0 > SM.f ? ksR : ks);   /* [S216] 走↔跑立刻切換：已經在走時按跑＝直接到跑速、跑中放掉跑＝直接回走速（原本要約 0.35 秒慢慢加速／減速） */ SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
   const f = SM.f, t = SM.t;
   me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt;
   const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0;
@@ -3502,7 +3503,7 @@ function frameBody(now) {
   step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
   me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * (1 - Math.exp(-dt * 24));   /* [S77] 貼地平滑改成跟幀率無關 */ me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw; try { frontFrame(dt, now); } catch (e) {}   // Three 的 z 取負：朝向 (sin, -cos)
   if (me.obj.userData.mixer) {
-    me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
+    me.run = (SM.tgt || 0) > 1.05 && SM.f > .05;   /* [S216] 看「按的是跑還是走」，不再等平滑後的數值過門檻（會慢半拍） */   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
     { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
     me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {} try { detFace(me.obj, dt); } catch (e) {} try { if (me.moving && SM.f > .2) detTrail(me.obj, CFG.walkSpeed * Math.min(1.7, SM.f), dt); } catch (e) {}
