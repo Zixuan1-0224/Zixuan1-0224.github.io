@@ -1036,10 +1036,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function endBeat() {
     if (S.ended || S.ending) return; S.ending = true; try { sndClearAll('end'); } catch (x) {}
     try { if (ENS.out && AC) { ENS.out.gain.cancelScheduledValues(AC.currentTime); ENS.out.gain.setTargetAtTime(0.0001, AC.currentTime, .5); } } catch (x) {}
-    let o = $('#endBeat'); const all = (S.spGoal | 0) > 0 && (S.spFound | 0) >= S.spGoal;
-    if (!o) { document.body.insertAdjacentHTML('beforeend', '<div id="endBeat" class="endbeat" role="status" aria-live="polite"><div class="eb-rings" aria-hidden="true"><i></i><i></i><i></i></div><div class="eb-card"><b class="eb-t" aria-label="' + (all ? '找齊了' : '時間到') + '">' + (all ? '找齊了' : '時間到').split('').map((c, i) => '<i style="--d:' + (i * .18) + 's">' + c + '</i>').join('') + '</b><span class="eb-sub">' + (all ? '你找到小鎮裡的所有聲音了！' : '時間到了，小鎮又慢慢安靜下來。') + '</span><div class="eb-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>'); o = $('#endBeat'); }
-    o.classList.remove('out'); requestAnimationFrame(() => o.classList.add('on'));
-    clearTimeout(S.endTm); S.endTm = setTimeout(() => { S.ending = false; try { openSettle(); } catch (x) {} setTimeout(() => { const e = $('#endBeat'); if (e) { e.classList.add('out'); e.classList.remove('on'); setTimeout(() => e.remove(), 600); } }, 250); }, 2400);
+    /* [S216] 她說「時間到的畫面可以拿掉」：不再蓋「時間到／找齊了」那層，合奏淡出後直接進結算頁 */
+    clearTimeout(S.endTm); S.endTm = setTimeout(() => { S.ending = false; try { openSettle(); } catch (x) {} const e = $('#endBeat'); if (e) e.remove(); }, 450);
   }
 
   /* ═════════ [P13] 收聲音 ═════════ */
