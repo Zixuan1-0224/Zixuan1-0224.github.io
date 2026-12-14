@@ -2234,7 +2234,7 @@ function appearFx(now) {
 /* ═════════ [S166] 聲音交換儀式（場景演出）：手機端 XS 流程每進一步就送 xsRit 過來。
    face＝兩人面對面定住 → count＝頭上各浮一顆聲音泡泡、一起上下浮動 → swap＝泡泡飛到對方頭上 → after＝頭上留一個 ♪ 約 3 秒 → 解除。
    安全：任何一方離開 14 公尺、對方消失、或 40 秒沒收到新訊息（手機斷線）就自動解除。 ═════════ */
-const RIT = { on: false, ph: '', pid: '', t0: 0, last: 0, goAt: 0, cm: '#FDDB88', ct: '#C0C7FB', bm: null, bt: null, swapAt: 0, afterAt: 0, flip: false };
+const RIT = { on: false, ph: '', pid: '', t0: 0, last: 0, goAt: 0, cm: '#FDDB88', ct: '#ABE1FB', bm: null, bt: null, swapAt: 0, afterAt: 0, flip: false };
 function ritTex(col, ch) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   const gr = g.createRadialGradient(46, 42, 6, 64, 64, 58); gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(.35, col); gr.addColorStop(1, col);

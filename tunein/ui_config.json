@@ -9,7 +9,7 @@
   },
   "css": {
     "_說明": "網頁配色、字體、字級。key 就是 CSS 變數名稱，例如 --rose 粉、--ink 文字色",
-    "--rose": "#FFB5C1", "--lilac": "#B7E1D1", "--blue": "#A9D3FF", "--lemon": "#FFE59A",
+    "--rose": "#F8B3D0", "--lilac": "#ABE1FB", "--blue": "#ABE1FB", "--lemon": "#FCF3C6",
     "--ink": "#111111", "--paper": "#F7F3EF",
     "--u-h": "20px", "--u-b": "16px", "--u-s": "14px"
   },
