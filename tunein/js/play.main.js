@@ -1,5 +1,25 @@
 (function () {
   'use strict';
+  /* [S251] 柔化總輸出：所有接到喇叭（destination）的聲音——合成音效、背景音樂、小鎮音樂、腳步聲——一律先經過一條「舒適鏈」：
+     3.2kHz 小凹（最刺耳的存在感頻段 −3dB）→ 5kHz 以上高頻架（−6dB）→ 9kHz 低通 → 軟壓限（防爆音、不突然大聲）。
+     不改個別音量；想更柔改 CMF 的數字（gain 越負越柔、lp 越低越悶）。離線分析用的 OfflineAudioContext 不套用。 */
+  try {
+    const AN = window.AudioNode, CMF = { pk: -3, hs: -6, lp: 9000 };
+    if (AN && !AN.prototype.__cmf) {
+      AN.prototype.__cmf = true; const oc = AN.prototype.connect, od = AN.prototype.disconnect, M = new WeakMap(), OFF = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const chain = ctx => {
+        let m = M.get(ctx); if (m) return m;
+        const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 3200; pk.Q.value = .8; pk.gain.value = CMF.pk;
+        const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 5000; hs.gain.value = CMF.hs;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = CMF.lp; lp.Q.value = .5;
+        const cp = ctx.createDynamicsCompressor(); cp.threshold.value = -9; cp.knee.value = 12; cp.ratio.value = 5; cp.attack.value = .004; cp.release.value = .2;
+        oc.call(pk, hs); oc.call(hs, lp); oc.call(lp, cp); oc.call(cp, ctx.destination); M.set(ctx, pk); return pk;
+      };
+      const map = (self, d) => { try { if (d && d.context && d === d.context.destination && self.context === d.context && !(OFF && d.context instanceof OFF)) return chain(d.context); } catch (e) {} return d; };
+      AN.prototype.connect = function (d) { const a = Array.prototype.slice.call(arguments); a[0] = map(this, d); return oc.apply(this, a); };
+      AN.prototype.disconnect = function (d) { const a = Array.prototype.slice.call(arguments); if (a.length) a[0] = map(this, d); return od.apply(this, a); };
+    }
+  } catch (e) {}
   /* ╔══════════════════════════════════════════════════════════════════════╗
    ║ 【目錄｜手機頁邏輯 play.main.js】想改什麼 → 搜尋下面「」裡的字，直接跳到那一區 ║
    ╠══════════════════════════════════════════════════════════════════════╣
