@@ -438,8 +438,11 @@ async function registerAutoKinds() {
 async function loadModels() {
   await registerAutoKinds();
   const names = Object.keys(MODELS).filter(k => !LATE.includes(k)), texs = [].concat(...Object.entries(TEXS).filter(([k]) => !LATE.includes(k)).map(e => e[1])); let n = 0; const tot = names.length + texs.length;
-  const tick = () => { n++; const p = Math.round(n / tot * 100); document.getElementById('bi').style.width = p + '%'; document.getElementById('lt').textContent = 'Blip 正在布置小鎮… ' + p + '%'; parent.postMessage({ tunein: 'prog', p: Math.min(95, p) }, '*'); };
-  await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''))).then(g => { M[k] = g; }).catch(e => { console.warn('model', k, e); }).then(tick)
+  /* [S215] 進度條改按「下載的位元組數」前進（原本要整個模型載完才算一格，慢網路會停在 0% 很久像當掉）：模型佔 85%、貼圖佔 15%，另外再用「完成個數」當下限 */
+  const EST = 17.5e6, prog = {}; let done = 0, last = -1;
+  const upd = () => { let l = 0; for (const k in prog) l += prog[k]; const p = Math.max(0, Math.min(n >= tot ? 100 : 99, Math.round(Math.max(Math.min(.85, l / EST * .85) + .15 * (n - done) / Math.max(1, texs.length), n / tot) * 100))); if (p === last) return; last = p; document.getElementById('bi').style.width = p + '%'; document.getElementById('lt').textContent = 'Blip 正在布置小鎮… ' + p + '%'; parent.postMessage({ tunein: 'prog', p: Math.min(95, p) }, '*'); };
+  const tick = () => { n++; upd(); };
+  await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''), e => { prog[k] = e.loaded || 0; upd(); })).then(g => { M[k] = g; done++; }).catch(e => { console.warn('model', k, e); }).then(tick)
     ).concat(texs.map(k => loadTex(k).then(t => { T[k] = t; }).then(tick))));
   const miss = names.filter(k => !M[k]).concat(texs.filter(k => !T[k]));
   if (miss.length) {   /* 重試後還是缺：整頁自動重新載入一次（已存好的檔案會直接用），再不行才用備用造型 */
