@@ -469,7 +469,7 @@ function lambertize(root, texKey, tex, pcol) {
     const P = Pk && !hat ? Pk : hat || det || eye ? P_PINGHAT :   /* [S210] 探測器自己的貼圖：不能走 Ping 的染色 Shader（會把貼圖洗成玩家色），改用不染色的 P_PINGHAT */ texKey === 'tree' ? (/Leaf/i.test(old.name || '') ? P_LEAF : P_TRUNK) : (PBY[texKey] || P_BLOSSOM);
     const base = det ? C(1, 1, 1) : eye ? (pcol || PCOL_DEF).clone().multiplyScalar(.5) : stick ? C(.97, .96, .94) : hat ? C(1, .431, .508) : texKey === 'ping' ? (pcol || PCOL_DEF) : P.tint ? P.tint : (map ? new THREE.Color(1, 1, 1) : (old.color && old.name !== 'Ping_Mat' ? old.color : new THREE.Color(FALLBACK[texKey] || '#DDDDDD')));
     const m = unityMat(P, { map, color: base, vertexColors: hasVC && !map, side: old.side, alphaTest: old.alphaTest || 0, transparent: old.transparent });
-    if (det) { m.side = THREE.FrontSide; m.depthTest = false; m.depthWrite = false; o.renderOrder = 30; }   /* [S214] 探測器不被身體擋住：只畫正面、不測深度也不寫深度（S213 的清深度會讓草／影子蓋到 Ping 身上） */
+    if (det) { m.side = THREE.FrontSide; m.depthTest = true; m.depthWrite = true; o.renderOrder = 30; }   /* [S215] 自己要測深度：關掉測深度時正面／背面互相蓋、螢幕被粉色背板蓋住（貼圖不完整） */   /* [S214] 探測器不被身體擋住：只畫正面、不測深度也不寫深度（S213 的清深度會讓草／影子蓋到 Ping 身上） */
     if (hat || det) m.userData.fixed = true; if (eye) m.userData.eye = true;
     o.material = m; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
   });
@@ -1328,6 +1328,59 @@ function dpTick(dt) {
   for (const p of DP.pool) { if (!p.on) continue; p.age += dt; const t = p.age / p.life; if (t >= 1) { p.on = false; p.s.visible = false; continue; }
     p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - Math.min(1, dt * 1.8)); p.v.y += dt * .35;
     p.s.material.opacity = (t < .15 ? t / .15 : 1 - (t - .15) / .85) * .9; p.s.scale.setScalar(p.sz * (.6 + .6 * Math.sin(Math.min(1, t * 1.6) * Math.PI * .5)) * (1 - t * .35)); }
+}
+/* [S215] 探測器放大＋舉高＋螢幕自動轉向（同 Unity PingDetectorTweak）：黑色螢幕平常朝 Ping 前方，找到（轉身／開心）時轉向鏡頭；改 DETK 的數字調整 */
+const DETK = { scale: 1.4, raise: 0.13, camWhenFound: true, trim: 0 };
+const _dq = new THREE.Vector3(), _dc = new THREE.Vector3(), _dm = new THREE.Matrix4(), _dr = new THREE.Matrix4(), _dt = new THREE.Matrix4(), _dt2 = new THREE.Matrix4();
+function detFace(g, dt) {
+  const u = g && g.userData; if (!u) return;
+  if (u.dM === undefined) {
+    u.dM = null; g.traverse(o => { if (!u.dM && o.isMesh && /^DetectorMesh/.test(o.name)) u.dM = o; });
+    if (u.dM) {
+      const m = u.dM, geo = m.geometry; u.dB = { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() }; u.dW = 0;
+      geo.computeBoundingBox(); u.dC = geo.boundingBox.getCenter(new THREE.Vector3());
+      const pos = geo.attributes.position, uv = geo.attributes.uv, ix = geo.index, acc = new THREE.Vector3(); let n = 0;
+      if (pos && uv) {
+        const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), cr = new THREE.Vector3(), tri = ix ? ix.count / 3 : pos.count / 3;
+        for (let t = 0; t < tri; t++) {
+          const i0 = ix ? ix.getX(t * 3) : t * 3, i1 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, i2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+          const cu = (uv.getX(i0) + uv.getX(i1) + uv.getX(i2)) / 3, cv = (uv.getY(i0) + uv.getY(i1) + uv.getY(i2)) / 3;
+          if (cu < .195 || cu > .37 || cv < .01 || cv > .16) continue;   /* 貼圖上黑色螢幕那塊（glTF 的 v 由上往下） */
+          a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1); c.fromBufferAttribute(pos, i2);
+          cr.crossVectors(b.sub(a), c.sub(a)); acc.add(cr); n++;
+        }
+      }
+      u.dNL = n > 20 && acc.lengthSq() > 1e-12 ? acc.normalize() : null;
+      /* Ping 的正面：眼珠（Cube）在 Ping 自己座標裡偏哪邊 */
+      g.updateMatrixWorld(true); let eye = null; g.traverse(o => { if (!eye && o.isMesh && o.name === 'Cube') eye = o; });
+      u.dF = new THREE.Vector3(0, 0, 1);
+      if (eye) { eye.geometry.computeBoundingBox(); const e = eye.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(eye.matrixWorld); g.worldToLocal(e); e.y = 0; if (e.lengthSq() > .0004) u.dF.copy(e.normalize()); }
+    }
+  }
+  const m = u.dM; if (!m) return;
+  m.position.copy(u.dB.p); m.quaternion.copy(u.dB.q); m.scale.copy(u.dB.s).multiplyScalar(DETK.scale);
+  const par = m.parent; if (!par) return;
+  par.updateWorldMatrix(true, false);
+  if (Math.abs(par.matrixWorld.determinant()) < 1e-9 || !m.visible) return;   /* 探測器收起來（骨頭縮成 0）不處理 */
+  m.updateWorldMatrix(false, false);
+  let th = 0;
+  if (u.dNL) {
+    _dq.copy(u.dNL).transformDirection(m.matrixWorld); _dq.y = 0;
+    if (_dq.lengthSq() > .04) {
+      const found = DETK.camWhenFound && (u.det === 'turn' || u.det === 'happy');
+      u.dW = (u.dW || 0) + ((found ? 1 : 0) - (u.dW || 0)) * (1 - Math.exp(-dt * 4));
+      const a0 = Math.atan2(_dq.x, _dq.z), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
+      _dc.copy(u.dF).transformDirection(g.matrixWorld); _dc.y = 0;
+      let tf = wrap(Math.atan2(_dc.x, _dc.z) - a0);
+      if (u.dW > .001 && typeof cam !== 'undefined') { _dc.copy(u.dC).applyMatrix4(m.matrixWorld); const dx = cam.position.x - _dc.x, dz = cam.position.z - _dc.z; if (dx * dx + dz * dz > 1e-4) tf += wrap(wrap(Math.atan2(dx, dz) - a0) - tf) * u.dW; }
+      th = tf + DETK.trim * Math.PI / 180;
+    }
+  }
+  _dc.copy(u.dC).applyMatrix4(m.matrixWorld);
+  _dt.makeTranslation(-_dc.x, -_dc.y, -_dc.z); _dr.makeRotationY(th); _dt2.makeTranslation(_dc.x, _dc.y + DETK.raise, _dc.z);
+  _dm.copy(_dt2).multiply(_dr).multiply(_dt).multiply(m.matrixWorld);
+  _dt.copy(par.matrixWorld).invert(); _dm.premultiply(_dt);
+  _dm.decompose(m.position, m.quaternion, m.scale);
 }
 function detFly(g, on, dt, now) {   /* [S209] 探測器由後往前飛（Blender 的 Detector_Fly→Detector_Float 有節奏地往前飛，關掉／沒電播 Detector_Stow 飛回背後縮掉）。跟 Unity 的 Detector 圖層一模一樣的動作檔 */
   dpTick(dt);
@@ -3436,7 +3489,7 @@ function frameBody(now) {
     me.run = SM.f > (me.run ? 1.15 : 1.35);   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
     { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
-    me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {}
+    me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {} try { detFace(me.obj, dt); } catch (e) {}
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
@@ -3444,7 +3497,7 @@ function frameBody(now) {
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); }
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} }
   }
   stepSfx(now);
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
