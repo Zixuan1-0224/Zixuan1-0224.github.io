@@ -137,7 +137,12 @@
     const sn = s.match(/[^。！？!?]+(?:[。！？!?]+[」』）)]*)?/g) || [s];   /* [S125] 先分句、再分子句：整句放得下就整句一行，放不下才在逗號處換行 */
     { const mg = [], len = t => t.replace(/[。！？!?，、；：,;」』）)\s]/g, '').length; let acc = '';   /* [S180] 太短的句子（「對！」「好喔。」）不單獨佔一行：併到下一句，最後一句太短就併回前一句 */
       sn.forEach(t => { acc += t; if (len(acc) >= 5) { mg.push(acc); acc = ''; } }); if (acc) { if (mg.length) mg[mg.length - 1] += acc; else mg.push(acc); } if (mg.length) { sn.length = 0; mg.forEach(x => sn.push(x)); } }
-    return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?]+[，、；：,;。！？!?]*/g) || [t]).map(x => '<span class="cl">' + phHtml(x) + '</span>').join('') + '</span>').join('');
+    const cutCl = x => {   /* [S227] 太長的子句（>11 字）先在合適處切成兩塊：不切在疊字中間（低低、輕輕）、不讓「的了著」等助詞落在行首；兩塊放得下就同一行，放不下才在這裡換行 */
+      if (/[{<&]/.test(x)) return [x]; const L = x.replace(/[，、；：,;。！？!?」』）)]/g, '').length; if (L <= 11) return [x];
+      const mid = x.length / 2, bad = /[的地得了著過嗎呢吧啊喔啦呀們，、；：。！？]/; let best = -1, bs = 1e9;
+      for (let i = 3; i <= x.length - 3; i++) { if (x[i - 1] === x[i]) continue; if (bad.test(x[i])) continue; const after = /[的地得了著過，、；：]/.test(x[i - 1]) ? -2 : 0, sc = Math.abs(i - mid) + after; if (sc < bs) { bs = sc; best = i; } }
+      return best > 0 ? [x.slice(0, best), x.slice(best)] : [x]; };
+    return sn.map(t => '<span class="st">' + (t.match(/[^，、；：,;。！？!?]+[，、；：,;。！？!?]*/g) || [t]).map(x => cutCl(x).map(y => '<span class="cl">' + phHtml(y) + '</span>').join('')).join('') + '</span>').join('');
   }
   function cutTxt(text, mx) {   /* [S185] 對話分頁：只在「。！？」整句結束處換頁；一頁最多兩句（合計 ≤ 30 字）；單句超過 42 字才在逗號處分成幾頁（每頁 ≤ 24 字），太短的尾巴併回前一頁 */
     const GOAL = 30, HARD = 42, s = String(text || '').trim(); if (!s) return [''];
@@ -1746,7 +1751,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=362&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=363&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
