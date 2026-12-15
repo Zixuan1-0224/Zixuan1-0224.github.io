@@ -2410,13 +2410,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 連線狀態：沒連上時切換列照樣顯示（Unity 那格變淡、寫「未連線」），並一直自動重試 */
   /* [S201] 離線頁：手機沒網路、或連上過小鎮後又斷線，蓋一張「離線中」頁面，回來會自動消失（不擋住本機進度，圖鑑照樣保留） */
   function offShow() {
-    const show = !navigator.onLine || (NET.was && !NET.on); let el = $('#offline');
+    /* [S254] 待機畫面：伺服器沒開（或還在確認連線）時一律蓋上不透明的待機畫面，不讓玩家看到後面最早的開場頁；已連上的玩家中途斷線也用同一張，連上就自動消失。網址加 ?demo=1 可略過（開發用的單機示範） */
+    const demo = /[?&]demo=1\b/.test(location.search), off = !navigator.onLine, st = off ? 'net' : !NET.probed ? 'wait' : NET.was ? 'lost' : 'down', show = !demo && (off || !NET.on); let el = $('#offline');
     if (!show) { if (el) el.hidden = true; return; }
     if (!el) {
-      el = document.createElement('div'); el.id = 'offline'; el.className = 'offl'; el.setAttribute('role', 'alert'); el.setAttribute('aria-live', 'assertive');
-      el.innerHTML = '<div class="offc"><span class="offi" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a15 15 0 0 1 4-2.6M21.5 9a15 15 0 0 0-9.5-3.6M5.6 12.4A10 10 0 0 1 9 10.6M18.4 12.4a10 10 0 0 0-3-1.8M8.7 15.7a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><path d="M3 3l18 18"/></svg></span><h2>離線中</h2><p class="offp">手機暫時連不上小鎮。<br>網路回來後會自動重新連線。</p><p class="offs" id="offS">重新連線中<i>．</i><i>．</i><i>．</i></p><button type="button" class="btn btn-ink" id="offB">立即重試</button></div>';
+      el = document.createElement('div'); el.id = 'offline'; el.className = 'offl'; el.setAttribute('role', 'alert'); el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="offc">' + BLIP_FLAT('offb') + '<h2 id="offH"></h2><p class="offp" id="offP"></p><p class="offs" id="offS">重新連線中<i>．</i><i>．</i><i>．</i></p><button type="button" class="btn btn-ink" id="offB">立即重試</button></div>';
       document.body.appendChild(el); $('#offB').addEventListener('click', () => { const sb = $('#offS'); if (sb) sb.textContent = '重新連線中…'; NET.fail = 0; try { netRetry(); } catch (x) {} });
     }
+    const T = { wait: ['連線中…', ''], down: ['小鎮待機中', '還沒開放。<br>開放後會自動進入。'], lost: ['連線中斷', '暫時連不上小鎮。<br>恢復後會自動回來。'], net: ['沒有網路', '請確認手機網路。<br>連上後會自動重試。'] }[st];
+    $('#offH').textContent = T[0]; $('#offP').innerHTML = T[1]; $('#offP').hidden = !T[1]; $('#offB').hidden = st === 'wait'; $('#offS').hidden = st === 'wait';
     el.hidden = false;
   }
   window.addEventListener('offline', () => { try { offShow(); } catch (x) {} });
@@ -2948,7 +2951,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 存檔放在畫面閒下來時、每 10 秒一次；收聲音（錄音運算中）和切到背景時不存，避免主執行緒被打斷而卡 */
   setInterval(() => { if (S.screen === 'listen' || document.hidden || !S.started) return; (window.requestIdleCallback ? window.requestIdleCallback(sessSave, { timeout: 3000 }) : setTimeout(sessSave, 60)); }, 10000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sessSave(); });
-  netProbe().then(ok => { NET.on = ok; netUi(); });
+  try { offShow(); } catch (x) {}   /* [S254] 一開頁就先蓋待機畫面（確認連線中），連上才放行 */
+  netProbe().then(ok => { NET.on = ok; NET.probed = true; netUi(); });
   sessRestore().then(() => document.documentElement.classList.remove('resuming'), () => document.documentElement.classList.remove('resuming')); setTimeout(() => document.documentElement.classList.remove('resuming'), 8000);
   setInterval(netTick, 350);
   window.addEventListener('pagehide', () => { sessSave(); if (NET.on && NET.joined && (S.ended || !S.started || S.roundEnd - Date.now() <= 0)) {   /* 回合內意外跳出：不通知離開，Ping 留著 60 秒等他回來；回合結束才真的離開 */ try { navigator.sendBeacon(NET.api + '/leave', JSON.stringify({ pid: NET.pid })); } catch (e) {} } });

@@ -3296,3 +3296,11 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 #sdxBoot.sdx-alt .sdx-t{opacity:0}
 #sdxBoot.sdx-alt .sdx-snd{opacity:1}
 @media (prefers-reduced-motion:reduce){#sdxBoot .sdx-t,#sdxBoot .sdx-snd{transition:none}}
+
+/* [S254] 待機畫面：不透明奶油底（不透出後面的舊畫面）、Blip 輕輕上下浮動、文字置中；卡片改成無框無陰影 */
+.offl{background:var(--paper,#F6F3EE);backdrop-filter:none;-webkit-backdrop-filter:none;z-index:100000}
+.offc{background:transparent;box-shadow:none;padding:24px 16px;max-width:320px;gap:14px}
+.offc .offb{height:112px;width:auto;object-fit:contain;animation:sdxBob 1.6s ease-in-out infinite}
+.offc .offp[hidden],.offc .offs[hidden],.offc .btn[hidden]{display:none}
+.offc .btn{width:auto;min-width:160px;padding:0 24px}
+@media (prefers-reduced-motion:reduce){.offc .offb{animation:none}}
