@@ -3188,7 +3188,7 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 /* [S237] 開場頁：標準字 TUNE／IN 兩行，Blip 睡在 IN 左邊並排，配色回到柔和色系 */
 #jp1 .join-top{gap:0;justify-content:center;padding:0}
 #jp1 .hero{margin:0;line-height:0}
-#jp1 .hero .logo{display:block;width:min(100%,380px);height:auto;max-height:52svh;margin:0 auto;overflow:visible}
+#jp1 .hero .logo{display:block;width:min(78%,290px);height:auto;max-height:38svh;margin:0 auto;overflow:visible}
 #jp1 .scene .zz{fill:#F27AAE;opacity:.9;font-size:17px}
 #jp1 .join-bottom .dots i{background:rgba(22,23,27,.22)}
 #jp1 .join-bottom .dots i.on{background:#16171B}
