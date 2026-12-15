@@ -3304,3 +3304,11 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .offc .offp[hidden],.offc .offs[hidden],.offc .btn[hidden]{display:none}
 .offc .btn{width:auto;min-width:160px;padding:0 24px}
 @media (prefers-reduced-motion:reduce){.offc .offb{animation:none}}
+
+/* [S255] 載入畫面兩行字切換：改成「先淡出、再淡入」，不再兩行同時半透明疊在一起；進場帶一點點上浮 */
+#sdxBoot .sdx-t,#sdxBoot .sdx-snd{transition:opacity .3s ease,transform .3s ease;will-change:opacity,transform}
+#sdxBoot .sdx-t{transition-delay:.3s;transform:none}
+#sdxBoot .sdx-snd{transition-delay:0s;transform:translateY(6px)}
+#sdxBoot.sdx-alt .sdx-t{transition-delay:0s;transform:translateY(-6px)}
+#sdxBoot.sdx-alt .sdx-snd{transition-delay:.3s;transform:none}
+@media (prefers-reduced-motion:reduce){#sdxBoot .sdx-t,#sdxBoot .sdx-snd{transition:none;transform:none!important}}
