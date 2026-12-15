@@ -1737,7 +1737,8 @@ function spotAnchor(hab, L, rnd) {
 const spotPost = (o, first) => { try { api('/spot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, x: +o.x.toFixed(1), z: +o.z.toFixed(1), k: o.sp.k, type: o.sp.type, first: !!first }) }); } catch (e) {} };
 function spotAdopt(list) {   /* P71：以伺服器的位置為準，所有手機和 Unity 看到同一批聲音點 */
   if (!list || !SPOT.list.length) return; const now = performance.now();
-  list.forEach(s => { const o = spotGet(s.id); if (!o || (TUT.on && o.sp.id === TUT.id)) return; if (Math.hypot(o.x - s.x, o.z - s.z) > .8) { o.x = s.x; o.z = s.z; o.g.position.copy(U(s.x, 0, s.z)); o.shown = false; o.born = now; o.life = spotLife(); if (SPOT.nid === o.sp.id) SPOT.nid = ''; } });
+  list.forEach(s => { const o = spotGet(s.id); if (!o || (TUT.on && o.sp.id === TUT.id)) return; if (o.hop || SPOTTUNE || SPOT.nid === o.sp.id || (SPOT.pend && SPOT.pend.id === o.sp.id) || now < (o.fleeAt || 0) + 3000) return;   /* [S279] 剛逃跑（或正靠近／調頻）的點不聽伺服器的舊座標：不然逃完又被拉回原位、狀態被清掉，看起來就是判定亂掉 */
+  if (Math.hypot(o.x - s.x, o.z - s.z) > .8) { o.x = s.x; o.z = s.z; o.g.position.copy(U(s.x, 0, s.z)); o.shown = false; o.born = now; o.life = spotLife(); if (SPOT.nid === o.sp.id) SPOT.nid = ''; } });
 }
 function spotLife() { const l = (SPOT.cfg && SPOT.cfg.life) || [150, 240]; return (l[0] + Math.random() * (l[1] - l[0])) * 1000; }
 function spotRelocate(o, now) {
@@ -1873,6 +1874,7 @@ function spotHop(o, now) {
   const C = SPOT.cfg || {}, maxR = C.maxR || 75; let ax = o.x - me.x, az = o.z - me.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
   for (let i = 0; i < 16; i++) {
     const ang = (Math.random() - .5) * (i < 9 ? 1.4 : 3.6), c = Math.cos(ang), sn = Math.sin(ang), dx = ax * c - az * sn, dz = ax * sn + az * c, dist = ((o.flee || 0) >= 1 ? 3.5 : 6) + Math.random() * 4, x = o.x + dx * dist, z = o.z + dz * dist;
+    const dpl = Math.hypot(x - me.x, z - me.z); if (dpl < FLEE_D + 2.4 || dpl > 12) continue;   /* [S279] 落點離玩家 7～12 m：不會逃到旁邊就又「靠近」，也不會逃出探測範圍(14 m)消失 */
     if (!(inTown(o.sp, x, z, maxR) && spotFree(x, z) && !waterBlocked(x, z) && spotReach(x, z))) continue;   /* [S274] 逃到的地方玩家一定要走得到（隔河／牆就不跳），否則靠近了也收不到 */
     o.hop = { x0: o.x, z0: o.z, t0: now, dur: 1600 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1600; o.shown = true; o.t0 = now - 800;
     try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); return true; }
@@ -1927,7 +1929,7 @@ function spotFrame(now) {
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
     o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .75; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .5;
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
-    if (show && !o.hop && o.rch !== false && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
+    if (show && !o.hop && (o.rch !== false || SPOT.nid === o.sp.id) && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
   { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
     if (holdHop || want === SPOT.nid) SPOT.pend = null;
@@ -1954,7 +1956,7 @@ function sndSend() {
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
-addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOT.list.forEach(o => { o.hop = null; }); } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
+addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOT.list.forEach(o => { if (o.hop) { o.hop = null; try { o.g.position.copy(U(o.x, 0, o.z)); o.trail.forEach(q => { q.visible = false; }); } catch (e) {} } });   /* [S279] 中斷逃跑時，畫面位置對齊判定位置 */ } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
