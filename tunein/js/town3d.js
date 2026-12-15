@@ -3066,7 +3066,7 @@ function actSpawn(r) {
   g.visible = false; scene.add(g);
   const o = { k, g, gh: mb.s.y || 1, tx: 0, ty: 0, tz: 0, tr: 0, mv: 0, seen: 0, init: false, mixer: null, acts: {}, cur: '' };
   /* [S77z17] 會跑來跑去的角色（實驗一號、小雞、公雞…任何新增的款式）自動有碰撞框：圓形跟著角色走，Ping 不會穿過去；角色被收掉時一起移除 */
-  o.fp = Math.max(mb.s.x, mb.s.z) * .5; o.col = { x: 0, z: 0, r: 0 }; colliders.push(o.col);
+  o.fp = Math.max(mb.s.x, mb.s.z) * .5; o.col = { x: 0, z: 0, r: 0, act: 1 }; colliders.push(o.col);
   const clips = (M[k].animations || []).filter(a => a.duration > .05);
   if (k === 'exp1' && clips.length) {   /* [S77z16] 實驗一號：照動畫名稱分好（走／開心走／待機／開心待機／笑／歡呼），依熱鬧度切換，和 Unity Exp1Wander 同規則 */
     o.mixer = new THREE.AnimationMixer(root); o.exp = true; try { o.g.userData.__exp = true; } catch (e) {} o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
@@ -3132,7 +3132,9 @@ function expLocal(rows, now) {
         const a = Math.random() * 6.283;
         if (tier === 3) { if (pm === 'ring') { e.ry = Math.atan2(EXP_PARTY[0] - e.x, EXP_PARTY[1] - e.z) * 180 / Math.PI; e.wait = 2; } else { const r = 1 + Math.random() * 2.2; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; e.wait = 1.5 + Math.random() * 2; } }   /* [S185] 派對：圈上面朝花店原地跳／四散時在自己家附近換位置跳 */
         else { const r = (tier === 0 ? 1.5 : 2) + Math.random() * (tier === 2 ? 11 : tier === 1 ? 8 : 4); e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; } }
-      else { const st = Math.min(d, EXP_SPD[tier] * .75 * dt * 1.5); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
+      else { const st = Math.min(d, EXP_SPD[tier] * .75 * dt * 1.5), nx = e.x + dx / d * st, nz = e.z + dz / d * st;
+        if (!blipOpen(nx, nz, .5) && blipOpen(e.x, e.z, .5)) { for (let k = 0; k < 8; k++) { const a2 = Math.random() * 6.283, r2 = 2 + Math.random() * 4, ux = e.x + Math.cos(a2) * r2, uz = e.z + Math.sin(a2) * r2; if (blipSegOpen(e.x, e.z, ux, uz, .5)) { e.tx = ux; e.tz = uz; break; } } e.mv = 0; e.wait = .4; }   /* [S310] 前面有樹／建築／石頭／水：停一下、換一個走得到的目標，不穿過去 */
+        else { e.x = nx; e.z = nz; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } } }
     rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]);
   });
 }
@@ -3150,6 +3152,19 @@ function expMood(o, dt) {
   if (now > o.once) { const want = (o.mv ? (o.happy ? 'walkH' : 'walk') : (o.happy ? 'idleH' : 'idle')), w2 = A[want] ? want : (o.mv && A.walk ? 'walk' : 'idle'); if (w2 !== o.cur) play(w2); }
   { const d2 = o.g.position.distanceToSquared(cam.position);   /* [S89c] 遠處降頻：<20m 每幀、20～45m 每 3 幀一次、更遠不更新（6 隻同時出現手機會掉幀） */
     if (d2 < 400) { o.mixer.update(dt); o.acc = 0; } else if (d2 < 2025) { o.acc = (o.acc || 0) + dt; if ((o.lf = (o.lf || 0) + 1) % 3 === 0) { o.mixer.update(o.acc); o.acc = 0; } } }
+}
+/* [S310] 實驗一號不穿過其他模型：每幀把牠推出樹／石頭／建築／路燈／居民／種下的花的碰撞範圍（Unity 回報的位置若穿進去，畫面上也會貼著邊緣滑過去）；別的角色（act）不算，免得互相推擠 */
+function exOut(g) {
+  const r = .5; let nx = g.position.x, nz = -g.position.z; const x0 = nx, z0 = nz;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const c of colliders) { if (c.act || !(c.r > 0)) continue; const dx = nx - c.x, dz = nz - c.z, rr = c.r + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = c.x + dx / d * rr; nz = c.z + dz / d * rr; } }
+    for (const bx of boxes) {
+      const cx = Math.max(bx.x0, Math.min(bx.x1, nx)), cz = Math.max(bx.z0, Math.min(bx.z1, nz)), dx = nx - cx, dz = nz - cz, d2 = dx * dx + dz * dz;
+      if (d2 > 1e-8) { if (d2 < r * r) { const d = Math.sqrt(d2); nx = cx + dx / d * r; nz = cz + dz / d * r; } }
+      else { const l = nx - bx.x0, rt = bx.x1 - nx, bo = nz - bx.z0, to = bx.z1 - nz, m = Math.min(l, rt, bo, to); if (m === l) nx = bx.x0 - r; else if (m === rt) nx = bx.x1 + r; else if (m === bo) nz = bx.z0 - r; else nz = bx.z1 + r; }
+    }
+  }
+  if (nx !== x0 || nz !== z0) { g.position.x = nx; g.position.z = -nz; }
 }
 function actFrame(dt) {
   const t = 1 - Math.exp(-dt * 12);
@@ -3169,6 +3184,7 @@ function actFrame(dt) {
       g.position.y += (ty - g.position.y) * t; let d = tr - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * t;
       { const sp = Math.hypot(g.position.x - px0, g.position.z - pz0) / Math.max(dt, .001); o.spd = (o.spd || 0) + (sp - (o.spd || 0)) * Math.min(1, dt * 6); if (!frz) o.mv = o.spd > .5 ? 1 : o.spd < .2 ? 0 : o.mv; } }   /* [S185] 走／停的動畫依「實際畫面上有沒有在動」切換，不再用 Unity 的旗標（它比畫面早 0.4 秒，會變成還沒動就先踏步） */
     if (o.hopT) { const a = (performance.now() - o.hopT) / 1000, rt = g.children[0]; if (rt) { if (o.ry0 === undefined) o.ry0 = rt.position.y; if (a < 1) rt.position.y = o.ry0 + Math.abs(Math.sin(a * Math.PI * (o.hopBig ? 3 : 2))) * (o.hopBig ? .65 : .45) * (1 - a) / Math.max(.2, g.scale.x); else { rt.position.y = o.ry0; o.hopT = 0; } } }   /* [S195] 被戳／被走過：蹦一下（只動模型本體，不影響 Unity 同步來的位置） */
+    if (o.exp && o.init && !(TK.on && TK.id === 'exp1' && TK.g === g)) { try { exOut(g); } catch (e) {} }   /* [S310] 實驗一號不穿模 */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
@@ -3366,16 +3382,16 @@ function dirLine(id) {
 function palList() {
   const o = []; if (!CTX.gt || !CTX.gt.length || typeof me === 'undefined' || !me) return o;
   try { if (BLIP && BLIP.init && BLIP.obj.visible) o.push({ id: 'blip', name: 'Blip', pal: 1, x: BLIP.x, z: BLIP.z, obj: BLIP.obj }); } catch (e) {}
-  try { let b = null, bd = 1e9; ACT.map.forEach(a => { if (!a.exp || !a.g.visible) return; const x = a.g.position.x, z = -a.g.position.z, d = Math.hypot(x - me.x, z - me.z); if (d < bd) { bd = d; b = { id: 'exp1', name: '實驗一號', pal: 1, x, z, obj: a.g }; } }); if (b) o.push(b); } catch (e) {}
+  try { let b = null, bd = 1e9; ACT.map.forEach(a => { if (!a.exp || !a.g.visible) return; const x = a.g.position.x, z = -a.g.position.z, d = Math.hypot(x - me.x, z - me.z); if (d < bd) { bd = d; b = { id: 'exp1', name: 'EX1', pal: 1, x, z, obj: a.g }; } }); if (b) o.push(b); } catch (e) {}
   return o;
 }
 function palOf(id) { return palList().find(x => x.id === id) || null; }
 function palLines(id) {
-  const g = CTX.gt || [], k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, s = g[(k - 1) % g.length]; if (!s) return [(id === 'blip' ? 'Blip' : '實驗一號') + '：先去收一個聲音吧。'];
+  const g = CTX.gt || [], k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, s = g[(k - 1) % g.length]; if (!s) return [(id === 'blip' ? 'Blip' : 'EX1') + '：先去收一個聲音吧。'];
   const nm = s[0], bub = s[1], egg = s[2];
   if (id === 'blip') return ['Blip：你把「' + nm + '」調清楚了！'].concat(egg ? ['Blip：' + egg] : []).concat(k === 1 && g.length < 3 ? ['Blip：多收集幾個聲音，小鎮就會更熱鬧喔！'] : []);
   const EO = ['嗶！你剛剛收的「' + nm + '」，我也有聽到耶！', '欸，是「' + nm + '」！我好喜歡這個聲音。', '「' + nm + '」聽起來好舒服，可以再讓我聽一次嗎？'];   /* [S149] 實驗一號改日常口吻，不說「味道」 */
-  return ['實驗一號：' + EO[(k - 1) % EO.length]].concat(bub ? ['實驗一號：' + bub] : []).concat(g.length >= 3 && k % 3 === 0 ? ['實驗一號：你收了好多聲音耶，好厲害！'] : []);
+  return ['EX1：' + EO[(k - 1) % EO.length]].concat(bub ? ['EX1：' + bub] : []).concat(g.length >= 3 && k % 3 === 0 ? ['EX1：你收了好多聲音耶，好厲害！'] : []);
 }
 function visitLines(id) {
   const k = TK.cnt[id] = (TK.cnt[id] || 0) + 1, w = NPC_WHO[id] || NPC_WHO.flower, nm = w[1];
