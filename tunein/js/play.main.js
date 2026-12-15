@@ -2749,7 +2749,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S291] 「跳過教學」改成正式按鈕：放在下方「新手教學」卡片右側（原本是提示框下的底線小字）。玩過的人才看得到（S113：第一次進來一定要走完） */
   let sbEl = null;
   function tutSkipBtn(i) {
-    const g = $('#guide'), gr = g && !g.hidden ? g.getBoundingClientRect() : null, show = !!gr && gr.width > 60 && gr.height > 20 && i >= 1 && i <= 5 && !(i === 4 && TN.on) && !tutFirst() && tutActive();
+    const g = $('#guide'), gr = g && !g.hidden ? g.getBoundingClientRect() : null, show = !!gr && gr.width > 60 && gr.height > 20 && i >= 1 && i <= 5 && !(i === 4 && TN.on) && tutActive();   /* [S294] 第一次玩的人也看得到（按下去還會先確認） */
     if (!show) { if (sbEl) sbEl.hidden = true; return; }
     if (!sbEl) { sbEl = document.createElement('button'); sbEl.type = 'button'; sbEl.className = 'sdx-skb'; sbEl.textContent = '跳過教學'; sbEl.setAttribute('aria-label', '跳過教學'); sbEl.hidden = true; document.body.appendChild(sbEl); sbEl.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} tutSkipAsk(); }); }
     sbEl.hidden = false; const w = sbEl.offsetWidth || 92; sbEl.style.left = Math.round(gr.right - 10 - w) + 'px'; sbEl.style.top = Math.round(gr.top + gr.height / 2) + 'px';
@@ -2757,7 +2757,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S288] 教學中途跳過：玩過的人才看得到；按下去先問一次（誤觸代價高），確認才跳 */
   let skEl = null;
   function tutSkipAsk() {
-    if (tutFirst() || !tutActive()) return;
+    if (!tutActive()) return;
     if (!skEl) {
       skEl = document.createElement('div'); skEl.className = 'sdx-tm sdx-sk'; skEl.setAttribute('role', 'dialog'); skEl.setAttribute('aria-modal', 'true'); skEl.hidden = true;
       skEl.innerHTML = '<div class="sdx-tmc"><h3 class="sdx-tmh">跳過教學？</h3><p class="sdx-tmp">跳過後，直接開始探索。</p><button type="button" class="btn btn-ink btn-block" data-k="no">繼續教學</button><button type="button" class="btn-text sdx-tms" data-k="yes">跳過</button></div>';
@@ -2809,7 +2809,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const n = seedsGet().length; if (n > 0) S.tutHad = true;
       if (S.tutHad && !S.tutPl && !TN.on && n === 0) { S.tutPl = true; TUTO.plAt = Date.now(); }   // 收過種子、口袋又空了＝種下去了
       let i = tutIdx();
-      if (i === 1 && CTL.fwd > 0) { TUTO.mvT += .3; if (TUTO.mvT >= 2) { S.tutMv = true; i = tutIdx(); } }
+      if ((i === 1 || (i === 0 && S.tutOwn)) && CTL.fwd > 0) { TUTO.mvT += .3; if (TUTO.mvT >= 2) { S.tutMv = true; i = tutIdx(); } }   /* [S294] 走去找老闆時已經走過了，聽完老闆直接教探測器，不再重教一次「走走看」 */
       document.body.setAttribute('data-tut', String(i));
       { const bd = $('#btnDet'); if (bd) bd.classList.toggle('sdx-wait', i < 2); }   /* [S290] 前兩步探測器還不能開：按鈕變淡，別讓新手以為能按 */
       tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutSkipBtn(i); tutKeys(i === 1 || (i === 0 && !!S.tutOwn && !document.body.classList.contains('talking') && !CINE.on));   /* [S53b] 轉身／前進後退標籤只在「走走看」那步顯示，不再殘留在找老闆與對話畫面 */ ownMark(i === 0 && !!S.tutOwn); birdMark(i === 5 && !CINE.on); renderGuide(); placeTalk(); splTick(i);
