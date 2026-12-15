@@ -3334,3 +3334,10 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 
 /* [S286] 教學說明：把 .sdx-cop 顯示回來（先前只留標題，玩家看不懂要做什麼）；多行、置中、字不要太粗 */
 .sdx-co .sdx-cop{display:block !important;white-space:pre-line;font-size:14px !important;line-height:1.5 !important;font-weight:600;color:#3a3a3a}
+
+/* [S288] 教學提示下方的「跳過教學」：小字、淡色、觸控區 44px；不佔膠囊高度 */
+.sdx-co{overflow:visible}
+.sdx-cs{position:absolute;top:100%;left:50%;transform:translateX(-50%);pointer-events:auto;min-height:44px;padding:0 18px;border:0;background:transparent;font:600 13px/1 var(--font-body,inherit);color:#6b6b6b;text-decoration:underline;text-underline-offset:4px;white-space:nowrap;cursor:pointer}
+.sdx-cs[hidden]{display:none}
+.sdx-cs:active{opacity:.6}
+.sdx-sk .sdx-tms{display:block;margin:6px auto 0}

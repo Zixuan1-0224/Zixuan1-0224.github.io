@@ -1735,7 +1735,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   async function netTick() {
     if (!NET.on || !NET.joined || !S.started) return; const now = Date.now(), p = netPos();
-    if (uMode !== 1 && !NET.sync && (Math.abs(p[0] - NET.px) > 1 || Math.abs(p[1] - NET.py) > 1 || now - NET.lastPost > 5000) && now - NET.lastPost > 300 * (NET.pk || 1)) { NET.px = p[0]; NET.py = p[1]; NET.lastPost = now; netPost('/move', { pid: NET.pid, x: p[0], y: p[1] }); }
+    if (uMode !== 1 && !NET.sync && (Math.abs(p[0] - NET.px) > 1 || Math.abs(p[1] - NET.py) > 1 || now - NET.lastPost > 5000) && now - NET.lastPost > 300 * (NET.pk || 1)) { NET.px = p[0]; NET.py = p[1]; NET.lastPost = now; netPost('/move', { pid: NET.pid, x: p[0], y: p[1], dt: (function () { try { return DETS.on ? 1 : 0; } catch (e) { return 0; } })() }); }
     if (now - NET.lastPoll < 800 * (NET.pk || 1) || NET.busy) return;   /* [S60] 0.5→0.8 秒 */ NET.lastPoll = now; NET.busy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3000);
     try {
@@ -1774,7 +1774,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=406&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=407&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2464,7 +2464,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const holding = CTL.fwd !== 0 || CTL.turn !== 0; if (sg === CTL.sig && nw - (CTL.ls || 0) < (holding ? 200 : 600) * (NET.pk || 1)) return; const chg = sg !== CTL.sig; CTL.sig = sg; CTL.ls = nw;   // 沒在按鍵就 0.6 秒才報一次，兩支手機同時連時伺服器不被塞滿
     if (CTL.busy && !chg) { CTL.again = true; return; }   // 按鍵有變就馬上送（不排隊）；只有心跳才等上一個回來
     CTL.busy = true; CTL.again = false; clearTimeout(CTL.bt); CTL.bt = setTimeout(() => { CTL.busy = false; }, 700);   // 請求卡住也不會永遠鎖死
-    netPost('/input', { q: (CTL.q = (CTL.q || 0) + 1), pid: NET.pid, fwd: CTL.fwd, turn: CTL.turn, lk: CTL.lk, cf: CTL.cf, bk: CTL.bk, mode: 1 }).then(() => { CTL.busy = false; if (CTL.again && uMode === 1) ctlSend(); });
+    netPost('/input', { q: (CTL.q = (CTL.q || 0) + 1), pid: NET.pid, fwd: CTL.fwd, turn: CTL.turn, lk: CTL.lk, cf: CTL.cf, bk: CTL.bk, mode: 1, dt: (function () { try { return DETS.on ? 1 : 0; } catch (e) { return 0; } })() }).then(() => { CTL.busy = false; if (CTL.again && uMode === 1) ctlSend(); });
   }
   function ctlStart() { clearInterval(CTL.hb); CTL.held = {}; ctlCalc(); ctlSend(); CTL.hb = setInterval(ctlSend, 250); }
   function ctlHold(k, on) {
@@ -2746,10 +2746,29 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!klEl) { klEl = ['轉身', '前進／後退'].map(t => { const e = document.createElement('div'); e.className = 'sdx-kl'; e.textContent = t; e.hidden = true; document.body.appendChild(e); return e; }); }
     gs.forEach((g, k) => { const r = g.getBoundingClientRect(), e = klEl[k]; if (!e || r.width < 20) { if (e) e.hidden = true; return; } e.style.left = (r.left + r.width / 2) + 'px'; e.style.top = (r.top - 12) + 'px'; e.hidden = false; });
   }
+  /* [S288] 教學中途跳過：玩過的人才看得到；按下去先問一次（誤觸代價高），確認才跳 */
+  let skEl = null;
+  function tutSkipAsk() {
+    if (tutFirst() || !tutActive()) return;
+    if (!skEl) {
+      skEl = document.createElement('div'); skEl.className = 'sdx-tm sdx-sk'; skEl.setAttribute('role', 'dialog'); skEl.setAttribute('aria-modal', 'true'); skEl.hidden = true;
+      skEl.innerHTML = '<div class="sdx-tmc"><h3 class="sdx-tmh">跳過教學？</h3><p class="sdx-tmp">跳過後，直接開始探索。</p><button type="button" class="btn btn-ink btn-block" data-k="no">繼續教學</button><button type="button" class="btn-text sdx-tms" data-k="yes">跳過</button></div>';
+      document.body.appendChild(skEl);
+      skEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; try { sfx.tap(); } catch (x) {} skEl.hidden = true; if (b.getAttribute('data-k') === 'yes') tutSkipDo(); });
+    }
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { skEl.style.left = r.left + 'px'; skEl.style.top = r.top + 'px'; skEl.style.width = r.width + 'px'; skEl.style.height = r.height + 'px'; }
+    skEl.hidden = false;
+  }
+  function tutSkipDo() {
+    S.tutHi = S.tutMv = S.tutHad = S.tutPl = true; S.tutDone = true; S.tutDoneAt = Date.now(); tutMark();
+    try { if (NET.on) netPost('/tutdone', { pid: NET.pid }); } catch (x) {} try { toTown({ tunein: 'tut', on: false }); } catch (x) {}
+    try { if (TN.on) tnClose(); } catch (x) {} toast('已跳過教學，開始探索吧', 'ok', 2800); try { sessSave(); } catch (x) {} tmN = null; tutTick();
+  }
   function tutCoach(i) {
     const near3 = i === 3 && DETS.on && !!DETS.near, show = (i >= 1 && i <= 5 && !(i === 4 && TN.on));   /* [S286] 步驟 3 也顯示說明（靠近後換成 TUT_NEAR） */   /* 說明放在 Ping 上方的小提示；上方任務卡只留步驟進度 */
     if (!show) { if (coEl) coEl.hidden = true; coN = null; return; }
-    if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span>'; document.body.appendChild(coEl); }
+    if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span><button type="button" class="sdx-cs" aria-label="跳過教學">跳過教學</button>'; document.body.appendChild(coEl); coEl.querySelector('.sdx-cs').addEventListener('click', () => { try { sfx.tap(); } catch (x) {} tutSkipAsk(); }); }
+    { const cs = coEl.querySelector('.sdx-cs'); if (cs) cs.hidden = tutFirst(); }   /* [S288] 玩過的人才有「跳過教學」（第一次進來一定要走完，S113 的規則不變） */
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
     if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }

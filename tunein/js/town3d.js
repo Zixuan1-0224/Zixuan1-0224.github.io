@@ -2942,11 +2942,12 @@ async function api(path, opt) {
 }
 /* [S72] 多人防護：伺服器在 /state 的 pk 欄位回報「建議輪詢倍率」（人多或伺服器忙時 1→3），所有輪詢間隔乘上它；人少時 pk＝1，和以前完全一樣 */
 let PK = 1; const DUE = {}; function due(k, base) { const n = performance.now(); if (n - (DUE[k] || 0) < base * PK - 40) return false; DUE[k] = n; return true; }
-let lastPost = 0, inflight = false;
+let lastPost = 0, inflight = false, lastDt = 0;
 function postMove(now) {
-  if (!PID || inflight || now - lastPost < 250 * PK) return; lastPost = now; inflight = true;
+  const dtNow = DET.on ? 1 : 0;   /* [S289] 探測器開關一變就馬上送，別人那邊才會立刻收放 */
+  if (!PID || inflight || (now - lastPost < 250 * PK && dtNow === lastDt)) return; lastPost = now; lastDt = dtNow; inflight = true;
   const [mx, my] = worldToMap(me.x, me.z);
-  api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1) }) }).finally(() => { inflight = false; });
+  api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1), dt: dtNow }) }).finally(() => { inflight = false; });
 }
 
 /* [S3/S71] 聲音花共用幾何（S71 起＝喇叭花）：key＝尺寸；body＝彎莖＋兩片心形葉（頂點色），bell＝漏斗花冠（頂點色＝深淺，乘上玩家色），wave＝聲波圈，ring＝腳下光環。花冠獨立一個 mesh，播放時才能一張一合 */
@@ -3253,7 +3254,7 @@ function applyState(j) {
       else if (!p.at) { o.wait = true; o.obj.visible = false; }               // 這位玩家的手機還沒準備好：先不顯示
       else otherAppear(o, p.at);
     } else if (o.wait && p.at) { o.wait = false; o.obj.visible = true; otherAppear(o, p.at); }
-    setTag(o.obj, p.name); o.hex = p.hex || ''; o.nm = p.name || ''; o.tx = wx; o.tz = wz; o.seen = performance.now();
+    setTag(o.obj, p.name); o.dt = p.dt ? 1 : 0; o.hex = p.hex || ''; o.nm = p.name || ''; o.tx = wx; o.tz = wz; o.seen = performance.now();
   });
   const live = new Set((j.players || []).filter(p => p.pid !== PID).map(p => p.pid)); Object.keys(others).forEach(k => { if (!live.has(k)) { scene.remove(others[k].obj); delete others[k]; } });
   // 種下的聲音花
@@ -3608,7 +3609,7 @@ function frameBody(now) {
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} }
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
   }
   stepSfx(now);
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
