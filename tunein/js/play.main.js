@@ -175,7 +175,8 @@
   }
   function toast(t, k, ms, force) {
     if (typeof CINE !== 'undefined' && CINE.on) { setTimeout(() => toast(t, k, ms, force), 600); return; }
-    const el = $('#toast'); k = k || (/成功|✓|醒了|收到|朋友|換到/.test(t) ? 'ok' : /沒有|不能|還沒|先|太/.test(t) ? 'warn' : 'info');
+    let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); el.hidden = true; document.body.appendChild(el); }   /* [S300] 保險：元素不在就補一個 */
+    k = k || (/成功|✓|醒了|收到|朋友|換到/.test(t) ? 'ok' : /沒有|不能|還沒|先|太/.test(t) ? 'warn' : 'info');
     if (document.body.classList.contains('tut') && k === 'info' && !force) return;   /* 教學中不插入一般通知 */
     el.className = 'toast ' + k; el.innerHTML = '<i class="ti">' + (k === 'ok' ? '✓' : k === 'warn' ? '!' : '♪') + '</i><span></span>'; el.lastChild.innerHTML = nb(t); el.hidden = true; void el.offsetWidth; el.hidden = false;
     try { if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [30, 40, 30] : k === 'warn' ? [70] : [15]); } catch (e) {}
@@ -184,7 +185,7 @@
   }
   const CLOSE = '<button class="icon-btn" data-close type="button" aria-label="關閉"><svg aria-hidden="true"><use href="#i-x"/></svg></button>';
   function openSheet(h) { $('#sheetBody').innerHTML = h; $('#sheet').hidden = false; $$('#sheetBody [data-close]').forEach(b => b.addEventListener('click', closeSheet)); }
-  function closeSheet() { $('#sheet').hidden = true; try { $('#sheet').classList.remove('dlgmode'); document.body.classList.remove('talking'); } catch (x) {} S.cur = null; if (window.__tuneStop) window.__tuneStop(); if (S.talkOn) { S.talkOn = false; try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkStop' }, '*'); } catch (x) {} } }   // 對話中按 X／點外面＝結束對話
+  function closeSheet() { $('#sheet').hidden = true; try { $('#sheet').classList.remove('dlgmode', 'xsmode'); document.body.classList.remove('talking'); } catch (x) {} S.cur = null; if (window.__tuneStop) window.__tuneStop(); if (S.talkOn) { S.talkOn = false; try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkStop' }, '*'); } catch (x) {} } }   // 對話中按 X／點外面＝結束對話
 
   /* ═════════ [P03] 回饋音（錄音時不出聲，避免被收進去） ═════════ */
   let AC = null;
@@ -819,18 +820,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     });
   }
   function openFriend() { toast('連上後，走近玩家交換聲音'); }
-  function openSoundSwapDirect(pid) {   /* 舊的單向直接送（儀式沒人回應時的備案） */
+  function openSoundSwapDirect(pid) {   /* 舊的單向直接送（儀式沒人回應時的備案）：同樣是底部小卡，橫排挑一個 */
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
     if (swapDist(pid) > SW_FAR) { swapFarShow(pid); return; }
-    const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(x => b[x.id]), nm = pName(q);
-    const head = '<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">選一個送他</p></div>' + CLOSE + '</div>';
-    if (!mine.length) { openSheet(head + '<div class="bub small">還沒有聲音，先去找一個</div>'); return; }
-    openSheet(head + '<p class="cap">點一個，就送給' + nm + '</p>' + mine.map(x => '<button class="btn btn-soft btn-block" type="button" data-sw="' + x.id + '">♪ ' + x.name + '</button>').join(''));
-    $$('#sheetBody [data-sw]').forEach(bt => bt.addEventListener('click', async () => {
-      const id = bt.getAttribute('data-sw'), sp = L.find(x => x.id === id); if (NET.swapBusy) return; NET.swapBusy = 1; $$('#sheetBody [data-sw]').forEach(x => { x.disabled = true; }); bt.textContent = '送出中…';
+    const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(x => b[x.id]), nm = pName(q), en = escH(nm);
+    if (!mine.length) { xsSheet(xsHead('還沒有聲音可以送', '先去找一個聲音') + '<div class="xsa"><button class="btn btn-soft" type="button" data-close>好</button></div>'); return; }
+    xsSheet('<div class="xsp"><div class="xsh row"><b>送一個聲音給' + en + '</b><button class="xsx" type="button" data-close>不送了</button></div><div class="xs-grid" role="group" aria-label="選一個聲音">' + xsChips(L, mine) + '</div></div>');
+    $$('#sheetBody [data-xp]').forEach(bt => bt.addEventListener('click', async () => {
+      const id = bt.getAttribute('data-xp'), sp = L.find(x => x.id === id); if (NET.swapBusy) return; NET.swapBusy = 1; $$('#sheetBody [data-xp]').forEach(x => { x.disabled = true; }); try { ensureAudio(); sfx.tap(); } catch (e) {}
       const j = await netPost('/swap', { pid: NET.pid, to: pid, id }); NET.swapBusy = 0;
-      if (j && j.ok) { try { ensureAudio(); sfx.got(); } catch (e) {} S.marks = (S.marks || 0) + 1; toast('已把「' + (sp ? sp.name : '') + '」送給' + nm, 'ok', 3200); openSheet(head + '<div class="bub small">送出去了！' + nm + '聽得到它了。</div><p class="murmur">交流記號 +1</p><button class="btn btn-soft btn-block" type="button" data-close>好</button>'); }
-      else { $$('#sheetBody [data-sw]').forEach(x => { x.disabled = false; }); bt.textContent = '♪ ' + (sp ? sp.name : ''); toast(j && j.far ? '再靠近一點，就能送出聲音了。' : '聲音沒有送出去，再試一次吧。', 'warn'); }
+      if (j && j.ok) { try { ensureAudio(); sfx.got(); navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} S.marks = (S.marks || 0) + 1; xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(sp)), '♪') + '</div>' + xsHead('送出去了！', en + '聽得到「' + (sp ? sp.name : '') + '」了', '交流記號 +1') + '</div><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>'); xsFx(false); }
+      else { $$('#sheetBody [data-xp]').forEach(x => { x.disabled = false; }); if (j && j.far) swapFarShow(pid); else toast('聲音沒有送出去，再試一次吧。', 'warn'); }
     }));
   }
 
@@ -839,6 +839,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const XS = { sid: '', view: '', pid: '', tm: 0, cd: 0, shown: {}, inviteAt: 0 };
   const XCOL = ['#FDDB88', '#8CCBEF', '#ABE1FB', '#F8B3D0', '#8CCBEF', '#FCD0DF'];
   const xBub = (i, t, cls) => '<span class="xs-bub' + (cls ? ' ' + cls : '') + '" style="--c:' + XCOL[i % XCOL.length] + '">' + t + '</span>';
+  /* [S300] 交換聲音整段改成「底部小卡」：沿用對話卡的 dlgmode（不壓暗、不蓋住小鎮，面對面演出看得到），每一步高度壓在一張小卡內 */
+  function xsSheet(h) { const sh = $('#sheet'); $('#sheetBody').innerHTML = '<div class="xsc">' + h + '</div>'; sh.hidden = false; sh.classList.add('dlgmode', 'xsmode'); document.body.classList.add('talking'); $$('#sheetBody [data-close]').forEach(b => b.addEventListener('click', closeSheet)); }
+  const xsHead = (t, sub, mk) => '<div class="xsh"><b>' + t + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + (mk ? '<em class="xsmk">' + mk + '</em>' : '') + '</div>';
+  const xsDots = '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+  const xsChips = (L, mine) => mine.map(o => { const i = Math.max(0, L.indexOf(o)); return '<button type="button" class="xs-pick" data-xp="' + o.id + '" aria-pressed="false">' + xBub(i, '♪') + '<span>' + o.name + '</span></button>'; }).join('');
+  function xsFx(big) {   /* 交換成功的粒子：中央＋左右兩團彩色圓點、一圈擴散、再飄幾個音符（減少動態時只留圓點） */
+    const w = innerWidth, y = innerHeight * .4, RM = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+    try { burst(w * .5, y, big ? 38 : 20, big ? 170 : 120); fxEl('ring', 'flower', w * .5, y); if (big) { setTimeout(() => burst(w * .28, y + 14, 16, 110), 150); setTimeout(() => burst(w * .72, y + 14, 16, 110), 260); } } catch (e) {}
+    if (RM) return; const host = $('#fx'); if (!host) return;
+    for (let i = 0; i < (big ? 12 : 6); i++) { const n = document.createElement('i'); n.className = 'xsnote'; n.textContent = i % 2 ? '♪' : '♫'; n.style.left = (w * .5 + (Math.random() - .5) * w * .66).toFixed(0) + 'px'; n.style.top = (y + Math.random() * 46).toFixed(0) + 'px'; n.style.setProperty('--c', XCOL[i % XCOL.length]); n.style.animationDelay = (i * 70) + 'ms'; host.appendChild(n); setTimeout(() => n.remove(), 2000); }
+  }
   function xsRit(o) { try { toTown(Object.assign({ tunein: 'xsRit' }, o)); } catch (e) {} }   /* [S166] 場景演出（面對面定住／泡泡浮動／飛到對方頭上） */
   function xsReset() { xsRit({ st: 'off' }); clearTimeout(XS.tm); clearInterval(XS.cd); XS.sid = ''; XS.view = ''; XS.pid = ''; XS.sel = ''; XS.locked = 0; }   /* [S285] 「準備好了」鎖定沒歸零 → 第二次起點不動聲音 */
   /* [S299] 按下「交換聲音」的當下，先用手機上已有的位置量距離：太遠就立刻提示（按鈕抖一下＋清單最上面一行說明），不等伺服器回覆。
@@ -863,42 +874,44 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!j || !j.ok) { toast(j && j.busy ? '對方現在正在進行其他操作，等一下再試試看。' : '連線失敗了，請再試一次。', 'warn'); return; }
     xsReset(); XS.sid = j.sid; XS.pid = pid; XS.view = 'wait'; NET.lastPoll = 0;
     const nm = pName(q);
-    openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">已經邀請了</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row">' + xBub(0, '♪', 'pulse') + '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + xBub(1, '?', 'q') + '</div><p class="xs-t">等' + nm + '回應…</p><button class="btn btn-soft btn-block" type="button" id="xsCancel">先不要</button><button class="btn btn-ink btn-block" type="button" id="xsDirect" hidden>他沒回應，直接送一個聲音</button></div>');
+    const en = escH(nm);
+    xsSheet('<div class="xsr"><div class="xs-row">' + xBub(0, '♪', 'pulse') + xsDots + xBub(1, '?', 'q') + '</div>' + xsHead('等' + en + '回應…', '邀請已經送出', '') + '</div><div class="xsa"><button class="btn btn-soft" type="button" id="xsCancel">先不要</button><button class="btn btn-ink" type="button" id="xsDirect" hidden>直接送聲音</button></div>');
     $('#xsCancel').addEventListener('click', () => { netPost('/xcancel', { pid: NET.pid, sid: XS.sid }); xsReset(); closeSheet(); });
     $('#xsDirect').addEventListener('click', () => { netPost('/xcancel', { pid: NET.pid, sid: XS.sid }); xsReset(); openSoundSwapDirect(pid); });
-    XS.tm = setTimeout(() => { const d = $('#xsDirect'); if (d && XS.view === 'wait') d.hidden = false; }, 8000);
+    XS.tm = setTimeout(() => { const d = $('#xsDirect'); if (d && XS.view === 'wait') { d.hidden = false; const sp = $('#sheetBody .xsh span'); if (sp) sp.textContent = '對方好像還在忙'; } }, 8000);
   }
   function xsPickView(x, nm) {
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(o => b[o.id]);
     XS.view = 'pick'; XS.sel = ''; XS.locked = 0; xsRit({ st: 'face', pid: XS.pid });
-    openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">你們各選一個聲音，就能互相交換。</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-grid" role="group" aria-label="選一個聲音">' + mine.map((o, i) => '<button type="button" class="xs-pick" data-xp="' + o.id + '" aria-pressed="false">' + xBub(i, '♪') + '<span>' + o.name + '</span></button>').join('') + '</div><p class="xs-t" id="xsSt">點一下可以先聽聲音，選好後按「準備好了」。</p><button class="btn btn-ink btn-block" type="button" id="xsReady" disabled>準備好了</button></div>');
+    xsSheet('<div class="xsp"><div class="xsh row"><b>選一個聲音交換</b><button class="xsx" type="button" id="xsQuit">不換了</button></div><div class="xs-grid" role="group" aria-label="選一個聲音">' + xsChips(L, mine) + '</div><p class="xs-t" id="xsSt">點一下可以先聽，再按「準備好了」。</p><button class="btn btn-ink btn-block" type="button" id="xsReady" disabled>準備好了</button></div>');
+    $('#xsQuit').addEventListener('click', () => { netPost('/xcancel', { pid: NET.pid, sid: XS.sid }); xsReset(); closeSheet(); });   /* [S300] 原本沒有退出：按 ✕ 只關面板、伺服器場次還開著 */
     $$('#sheetBody [data-xp]').forEach(bt => bt.addEventListener('click', () => {
       if (XS.locked) return; const id = bt.getAttribute('data-xp'), sp = L.find(o => o.id === id); XS.sel = id;
       $$('#sheetBody [data-xp]').forEach(o => o.setAttribute('aria-pressed', o === bt ? 'true' : 'false')); try { ensureAudio(); sfx.tap(); if (sp) cuePlay(sp.k); } catch (e) {}
       const r = $('#xsReady'); if (r) r.disabled = false;
     }));
     $('#xsReady').addEventListener('click', async () => {
-      if (!XS.sel || XS.locked) return; XS.locked = 1; $('#xsReady').disabled = true; $('#xsReady').textContent = '等' + nm + '…'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = true; });
-      const j = await netPost('/xready', { pid: NET.pid, sid: XS.sid, id: XS.sel }); NET.lastPoll = 0; if (!j || !j.ok) { XS.locked = 0; $('#xsReady').disabled = false; $('#xsReady').textContent = '準備好了'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = false; }); toast('連線失敗了，請再試一次。', 'warn'); }
+      if (!XS.sel || XS.locked) return; XS.locked = 1; $('#xsReady').disabled = true; $('#xsReady').textContent = '等' + nm + '…'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = true; }); const qt = $('#xsQuit'); if (qt) qt.hidden = true;
+      const j = await netPost('/xready', { pid: NET.pid, sid: XS.sid, id: XS.sel }); NET.lastPoll = 0; if (!j || !j.ok) { XS.locked = 0; $('#xsReady').disabled = false; $('#xsReady').textContent = '準備好了'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = false; }); if (qt) qt.hidden = false; toast('連線失敗了，請再試一次。', 'warn'); }
     });
   }
   function xsCount(x, nm, off) {
     XS.view = 'count'; const L = ((CODEX.cfg && CODEX.cfg.spots) || []), amA = x.a === NET.pid, myId = amA ? x.ia : x.ib, thId = amA ? x.ib : x.ia, mySp = L.find(o => o.id === myId), thSp = L.find(o => o.id === thId), goLocal = x.goAt - off;
     const mi = Math.max(0, L.indexOf(mySp)), ti = Math.max(1, L.indexOf(thSp)); xsRit({ st: 'count', pid: XS.pid, cm: XCOL[mi % XCOL.length], ct: XCOL[ti % XCOL.length], goIn: Math.max(0, goLocal - Date.now()) });
-    openSheet('<div class="sh-h"><span></span><div><h2>一起交換</h2><p class="cap">跟' + nm + '</p></div></div><div class="xs"><div class="xs-row" id="xsRow">' + xBub(mi, '♪', 'mine') + '<b class="xs-n" id="xsN" aria-live="polite">3</b>' + xBub(ti, '?', 'q theirs') + '</div><p class="xs-t">你送出「' + (mySp ? mySp.name : '') + '」</p></div>');
+    xsSheet('<div class="xsr"><div class="xs-row" id="xsRow">' + xBub(mi, '♪', 'mine') + '<b class="xs-n" id="xsN" aria-live="polite">3</b>' + xBub(ti, '?', 'q theirs') + '</div>' + xsHead('一起交換', '你送出「' + (mySp ? mySp.name : '') + '」') + '</div>');
     let last = -1; clearInterval(XS.cd);
     XS.cd = setInterval(() => {
       const ms = goLocal - Date.now(), n = Math.max(0, Math.ceil(ms / 1000)), el = $('#xsN'); if (!el) { clearInterval(XS.cd); return; }
-      if (n !== last && n > 0) { last = n; el.textContent = String(n); el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); try { ensureAudio(); tone(NF[Math.min(2, 3 - Math.min(3, n))], 'triangle', .1, .22); navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
+      if (n !== last && n > 0) { last = n; el.textContent = String(n); el.classList.remove('xs-tk'); void el.offsetWidth; el.classList.add('xs-tk');   /* [S300] 原本 class 叫 tick，撞到跑馬提示條 .tick（絕對定位的白長條）→ 倒數數字看不到 */ try { ensureAudio(); tone(NF[Math.min(2, 3 - Math.min(3, n))], 'triangle', .1, .22); navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
       if (ms <= 0) { clearInterval(XS.cd); xsReveal(x, nm, mySp, thSp); }
     }, 60);
   }
   function xsReveal(x, nm, mySp, thSp) {
-    XS.view = 'rev'; xsRit({ st: 'swap', pid: XS.pid }); const row = $('#xsRow'); if (row) row.classList.add('swap'); try { ensureAudio(); sfx.got(); navigator.vibrate && navigator.vibrate([30, 40, 30]); burst(innerWidth / 2, innerHeight * .45, 34, 140); } catch (e) {}
+    XS.view = 'rev'; xsRit({ st: 'swap', pid: XS.pid }); const row = $('#xsRow'); if (row) row.classList.add('swap'); try { ensureAudio(); sfx.got(); navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} xsFx(true);
     setTimeout(() => {
       const own = thSp ? !!bookGet()[thSp.id] : true; if (thSp && !own) giftAdd(thSp.id, nm); try { if (thSp) cuePlay(thSp.k); } catch (e) {} S.marks = (S.marks || 0) + 1; try { renderMap(); } catch (e) {}
-      const L = ((CODEX.cfg && CODEX.cfg.spots) || []);
-      openSheet('<div class="sh-h"><span></span><div><h2>交換成功！</h2><p class="cap">你和' + nm + '</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div><div class="bub small">' + nm + '送你「' + (thSp ? thSp.name : '') + '」' + (own ? '，你收過了，謝謝！' : '。' + (thSp && thSp.clue ? thSp.clue : '')) + '</div><p class="murmur">' + (own ? '' : '找到這個聲音後，才會正式收進圖鑑。　') + '交流記號 +1</p><button class="btn btn-ink btn-block" type="button" data-close>' + (own ? '好' : '我去找') + '</button></div>');
+      const L = ((CODEX.cfg && CODEX.cfg.spots) || []), en = escH(nm);
+      xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div>' + xsHead('交換成功！', en + '送你「' + (thSp ? thSp.name : '') + '」', '交流記號 +1') + '</div><p class="xs-t">' + (own ? '你收過這個聲音了，謝謝！' : ((thSp && thSp.clue ? thSp.clue + ' ' : '') + '找到後才會收進圖鑑。')) + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>' + (own ? '好' : '我去找') + '</button></div>');
       XS.shown[x.id] = 'done'; setTimeout(xsReset, 400);
     }, 1100);
   }
@@ -913,7 +926,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (px.st === 'invite' && px.b === NET.pid) {
       if (XS.shown[px.id]) return; XS.shown[px.id] = 'invite'; xsReset(); XS.sid = px.id; XS.view = 'invite'; XS.pid = other;
       const showInv = () => {
-        openSheet('<div class="sh-h"><span></span><div><h2>' + nm + '想和你交換聲音！</h2><p class="cap">我們各選一個，互相交換吧。</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row">' + xBub(0, '♪', 'pulse') + '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + xBub(1, '♪', 'pulse') + '</div><button class="btn btn-ink btn-block" type="button" id="xsYes">好啊</button><button class="btn btn-soft btn-block" type="button" id="xsNo">下次</button></div>');
+        xsSheet('<div class="xsr"><div class="xs-row">' + xBub(0, '♪', 'pulse') + xsDots + xBub(1, '♪', 'pulse') + '</div>' + xsHead(escH(nm) + '想和你交換聲音', '我們各選一個聲音') + '</div><div class="xsa"><button class="btn btn-ink" type="button" id="xsYes">好啊</button><button class="btn btn-soft" type="button" id="xsNo">下次</button></div>');
         $('#xsYes').addEventListener('click', async () => { const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(o => b[o.id]).length) { toast('你還沒有聲音，先去找一個吧。', 'warn'); netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); return; } await netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: true }); NET.lastPoll = 0; });
         $('#xsNo').addEventListener('click', () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); });
       };
@@ -933,7 +946,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const sp = spotOf(w.id); if (!sp) return; const own = !!bookGet()[w.id], fq = (NET.list || []).find(x => x.pid === w.from), fn = fq ? pName(fq) : (w.fn || '另一位玩家');
     if (!own) giftAdd(w.id, fn);
     try { ensureAudio(); cuePlay(sp.k); } catch (e) {}
-    openSheet('<div class="sh-h"><span></span><div><h2>' + fn + '送你一個聲音</h2><p class="cap">♪ ' + sp.name + '</p></div>' + CLOSE + '</div><div class="bub small">' + (own ? '你收過這個聲音了，謝謝！' : (sp.clue || '')) + '</div>' + (own ? '' : '<p class="murmur">找到這個聲音後，才會正式收進圖鑑。</p>') + '<button class="btn btn-ink btn-block" type="button" data-close>' + (own ? '好' : '我去找') + '</button>');
+    xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, ((CODEX.cfg && CODEX.cfg.spots) || []).indexOf(sp)), '♪') + '</div>' + xsHead(escH(fn) + '送你一個聲音', '♪ ' + sp.name) + '</div><p class="xs-t">' + (own ? '你收過這個聲音了，謝謝！' : ((sp.clue ? sp.clue + ' ' : '') + '找到後才會收進圖鑑。')) + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>' + (own ? '好' : '我去找') + '</button></div>'); xsFx(false);
   }
   function bookAdd(id) { try { const b = bookGet(); b[id] = 1; localStorage.setItem('tunein.book', JSON.stringify(b)); } catch (e) {} }
   const BKI = {   /* [P124] 圖鑑小圖示（每個聲音一個簡單的線條圖，24×24） */
@@ -1554,7 +1567,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { localStorage.removeItem('tunein.book'); localStorage.removeItem('tunein.gift'); localStorage.removeItem('tunein.log'); } catch (x) {}
     try { ENS.tier = 0; ENS.nextB = 0; ENS.nextQ = 0; PLF.done = true; clearTimeout(PLF.tm); if (PLF.el) PLF.el.hidden = true; } catch (x) {}
     try { closeSheet(); clearInterval(S.settleTimer); clearInterval(S.leaveTimer); } catch (x) {}
-    try { document.querySelectorAll('.toast').forEach(e => e.remove()); } catch (x) {}
+    try { document.querySelectorAll('.toast').forEach(e => { e.hidden = true; }); } catch (x) {}   /* [S300] 原本 remove() 會把唯一的 #toast 整個刪掉 → 新一輪開始後所有提示條都報錯、再也不會出現；改成只隱藏 */
     try { localStorage.removeItem('tunein.seeds'); } catch (x) {}
     try { localStorage.removeItem('tunein.sess'); } catch (x) {}
     try { const fr = $('#uFrame'); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ tunein: 'reset' }, '*'); } catch (x) {}
