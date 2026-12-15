@@ -91,6 +91,7 @@ vec3 uGrade(vec3 c){
   g = uSoftLight(g, mix(vec3(.5), vec3(1.,.925,.80), t));   /* [P124] 暖色回到中間值（不藍也不黃） */   /* [P121] 暖色疊光減半，去黃霧 */
   g = g*vec3(.75,.75,.76) + vec3(.145,.15,.15);   /* [P121] 黑位與斜率改中性（原本藍色最低＝整體偏黃霧） */   /* [P117] 黑位 .20→.15（暗處更深、畫面不起霧，貼近 Unity 乾淨感），斜率補回維持中間亮度 */   /* [P82] 對齊 Unity 實測：草(150,195,118)／路(223,208,153) */
   g = g*vec3(.86,.83,.79) + vec3(-.02,.012,.01); { float lg = dot(g, vec3(.2126,.7152,.0722)); g = mix(vec3(lg), g, .84); }   /* [S12] 整體飽和度 −16%（她覺得太飽和；要更鮮豔調高、最大 1.0＝原本） */ { float gw = clamp((g.g - max(g.r, g.b))*5., 0., 1.); g = mix(g, g*vec3(1.04,.985,1.0) + vec3(.045,.03,.022), gw); { float lg2 = dot(g, vec3(.2126,.7152,.0722)); g += (1. - smoothstep(.35, .65, lg2)) * gw * vec3(.185,.04,.03); } { float rr = max(g.r, .01), sat2 = (g.r - g.b)/rr; float pw = smoothstep(.15,.19,sat2) * (1. - smoothstep(.30,.36,sat2)) * step(g.b + .03, g.g) * smoothstep(.55,.70,g.g) * (1. - gw); g = mix(g, g*vec3(1.07,1.04,.96), pw); } { float ym = smoothstep(.12,.22, min(g.r,g.g) - g.b) * smoothstep(.80,.88,g.g) * (1. - gw); g *= mix(vec3(1.), vec3(.985,.92,1.), ym); float kw = smoothstep(.06,.12, g.r - g.g) * smoothstep(0.,.05, g.b - g.g); g *= mix(vec3(1.), vec3(1.08,1.09,1.03), kw); } }   /* [S93] 照 Unity 實際畫面量色校正（12 點、同畫面大小）：①亮處草地紅綠藍係數 1.08/1.0/1.06→1.04/.985/1.0 ②深綠（陰影、樹葉）墊高紅 +.185 綠 +.04 藍 +.03（網頁 (41,134,81)→Unity (79,144,88)）③淡黃褐（道路）×(1.07,1.04,.96) ④亮奶油色去綠偏 ⑤粉紅×(1.08,1.09,1.03) */   /* [P91] 只有「綠色為主」的像素（草地）才墊高紅藍；天空、山、路不再被染成淡紫 */   /* [P89] 草地實測：網頁 (102,170,77)／飽和.57 vs Unity (154,187,127)／.36 → 降飽和、墊高紅藍 */   /* [P85/P88] 手機實拍比對（含光暈）：網頁整體偏亮偏白，RGB 平均比 Unity 高 R+32／G+14／B+30、飽和 .26 vs .34 → 墊高量拿掉、飽和 1.18、光暈 .32→.18 */
+  g *= mix(vec3(1.), vec3(.88,.945,.855), clamp((g.g - max(g.r, g.b))*5., 0., 1.));   /* [S258] 草地對齊 Unity 截圖：網頁草(164,193,133)偏淡偏黃 → Unity(145,185,119)；只動偏綠的顏色，小路、天空不變（後面對比會放大約 1.28 倍，所以先調一點） */
   g = (g - .58)*mix(1.28, 1.2, uNight) + mix(.56, .58, uNight);
   g = mix(g, g*vec3(.77,.89,1.22) + vec3(.004,.008,.03), uNight);   /* [S106] 手機實測草地 (55,104,91) 比 Unity (40,80,80) 綠 → 少綠多藍 */   /* [S104] 夜晚：整體偏青綠（照 Unity 截圖），不再橄欖灰 */
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
@@ -711,12 +712,12 @@ function placeStatic(name, ux, uy, uz, yaw3) { const b = placeStatic0(name, ux, 
 function placeStatic0(name, ux, uy, uz, yaw3) {
   const o = M[name].scene; lambertize(o, name, T[name]); o.scale.setScalar(MODELS[name].s); o.rotation.y = yaw3; o.position.copy(U(ux, uy, uz)); o.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } }); scene.add(o); o.updateMatrixWorld(true);
   if (name === 'shop' || name === 'cheese') { const tb2 = new THREE.Box3(), sz2 = new THREE.Vector3(); o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb2.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb2.getSize(sz2);
-    if (tb2.min.y > 1.2 || tb2.max.y < .7 || (sz2.x > 20 && sz2.z > 20) || sz2.x * sz2.z < .25) return; SOLIDS.push(m); }); }   // 與花店碰撞框同樣的篩選：只收站在地上的實體，地板／高處裝飾不收
+    if (tb2.min.y > 1.2 || tb2.max.y < .3 || tb2.max.y - tb2.min.y < .2 || (tb2.max.y < .45 && sz2.x * sz2.z > 4) || (sz2.x > 20 && sz2.z > 20) || sz2.x * sz2.z < .06) return; SOLIDS.push(m);   /* [S258] 矮的箱子、花盆也要擋（原本高度 .7 以下全不收）；薄片（地板、地毯）和大片低平面仍不收 */ }); }   // 與花店碰撞框同樣的篩選：只收站在地上的實體，地板／高處裝飾不收
   const b = new THREE.Box3().setFromObject(o);
   if (name === 'shop') {   // 花店：整棟外框太大（把店裡面也擋掉了）→ 只擋「站在地上的實體」：牆、櫃檯、箱子；高處的架子、地板、小裝飾不擋
     const tb = new THREE.Box3(), sz = new THREE.Vector3(); let n = 0;
     o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb.getSize(sz);
-      if (tb.min.y > 1.2 || tb.max.y < .7 || (sz.x > 20 && sz.z > 20) || sz.x * sz.z < .25) return;   // 太高／太矮（地板）／整片大地板／太小
+      if (tb.min.y > 1.2 || tb.max.y < .3 || tb.max.y - tb.min.y < .2 || (tb.max.y < .45 && sz.x * sz.z > 4) || (sz.x > 20 && sz.z > 20) || sz.x * sz.z < .06) return;   // 太高／太矮（地板）／整片大地板／太小
       boxes.push({ x0: tb.min.x - .1, x1: tb.max.x + .1, z0: -tb.max.z - .1, z1: -tb.min.z + .1 }); n++; });
     if (n) return b;
   }
