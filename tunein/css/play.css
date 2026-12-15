@@ -3320,3 +3320,9 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .offl.offw .offc{opacity:0}
 .offc #offBw{display:contents}
 @media (prefers-reduced-motion:reduce){.offl,.offc{transition:none}}
+
+/* [S261] 種花回饋卡：整張一行（種下「名字」＋合奏 +1），不再把標題擠成多行；放在右上圖鑑／地圖鈕下方 */
+.sdx-pf{width:max-content !important;max-width:calc(100vw - 24px) !important}
+.sdx-pf .pf-h,.sdx-pf .pf-h *{white-space:nowrap !important;text-wrap:nowrap}
+.sdx-pf .pf-h b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sdx-pf .pf-h em,.sdx-pf .pf-h span,.sdx-pf .pf-h i{flex:none}

@@ -2860,7 +2860,7 @@ function step(dt) {
       if (!rayBlocked(me.x, me.z, nx, me.z)) nz = me.z; else if (!rayBlocked(me.x, me.z, me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }
     if (WATER.on && waterBlocked(nx, nz)) { if (!waterBlocked(nx, me.z)) nz = me.z; else if (!waterBlocked(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }   // 不能走進水裡（橋上可以）
     me.x = Math.max(-HALF, Math.min(HALF, nx)); me.z = Math.max(-HALF, Math.min(HALF, nz));
-    if (TUT.on) { const dx = me.x - TUT.cx, dz = me.z - TUT.cz, dd = Math.hypot(dx, dz); if (dd > TUT.R + 8) { TUT.cx = me.x; TUT.cz = me.z; } else if (dd > TUT.R) { me.x = TUT.cx + dx / dd * TUT.R; me.z = TUT.cz + dz / dd * TUT.R; const t = performance.now(); if (t - TUT.edgeT > 4000) { TUT.edgeT = t; post({ tunein: 'tutEdge' }); } } }   // 教學中不走太遠
+    if (TUT.on) { const dx = me.x - TUT.cx, dz = me.z - TUT.cz, dd = Math.hypot(dx, dz); if (dd > TUT.R + 8) { TUT.cx = me.x; TUT.cz = me.z; } else if (dd > TUT.R) { me.x = TUT.cx + dx / dd * TUT.R; me.z = TUT.cz + dz / dd * TUT.R; const t = performance.now(); if (t - TUT.edgeT > 3000) { TUT.edgeT = t; post({ tunein: 'tutEdge', hard: 1 }); } } else if (dd > TUT.R - 7 && me.moving) { const t = performance.now(); if (t - TUT.edgeT > 5000) { TUT.edgeT = t; post({ tunein: 'tutEdge', near: 1 }); } } }   // 教學中不走太遠；[S261] 快到邊界先提醒一次，撞到邊界再提醒
   }
   me.moving = !!sp;
 }
