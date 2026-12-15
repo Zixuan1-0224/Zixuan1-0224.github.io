@@ -2507,7 +2507,7 @@ function rxCat(tr) {
   if (/火堆/.test(tr)) return 'mush';
   return null;
 }
-const RX_RANGE = { mtn: 25, fish: 10, chick: 12, mush: 40 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
+const RX_RANGE = { mtn: 25, fish: 10, chick: 16, mush: 40 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
 function rxFind(cat, x, z) {   /* x,z＝Unity 座標；回傳依距離排序的目標 */
   const items = [];
   if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r), q }); });
@@ -2602,11 +2602,11 @@ function evShotTry() {
       const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v);
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
         if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
-        let dd = tt < 4.5 ? 7 + (3.2 - 7) * ez(tt / 4.5) : 3.2 + (5.8 - 3.2) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = ch;
+        let dd = tt < 4.5 ? 11 + (6.5 - 11) * ez(tt / 4.5) : 6.5 + (9 - 6.5) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = cat === 'mush' ? 1.5 : ch;   /* [S273] 蘑菇鏡頭拉遠（原 7→3.2→5.8 m、離地 .95 會貼進蘑菇傘穿模）：11→6.5→9 m、離地 1.5 */
         if (cat === 'chick') { const bb = Math.max(8, 6 + GRPR * 2.2); dd = tt < 4.5 ? bb + 3 - 3 * ez(tt / 4.5) : bb + 2.5 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2 + GRPR * .3; }   /* [S265] 小雞：至少 8 m、整群入鏡 */
-        let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd *= .9; x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
+        let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd = Math.max(cat === 'mush' ? 6 : 3, dd * .9); x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
       lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .6 : .45, q[1]); };
-      cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 11 : 7; camH = cat === 'chick' ? 2.2 : ch; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
+      cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 11 : 10; camH = cat === 'chick' ? 2.2 : 1.5; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
     } else {   /* 找不到動物：退回「花的側面、看向花」的固定鏡頭 */
       let ux = wx - me.x, uz = wz - me.z; const L = Math.hypot(ux, uz); if (L > .8) { ux /= L; uz /= L; } else { ux = Math.sin(me.yaw); uz = Math.cos(me.yaw); }
       cx = wx; cz = wz; dist = cat === 'chick' ? 8 : 5.2; camH = cat === 'chick' ? 2.2 : 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null; lf = () => U(wx, .55, wz); lookH = .55;
