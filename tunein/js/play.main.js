@@ -1684,7 +1684,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     all.forEach(el => { const want = hide.has(el), has = el.classList.contains('ovh'); if (want !== has) el.classList.toggle('ovh', want); });
   }
   setInterval(() => { try { cdRender(); placeHud(); evcPlace(); uiGuard(); if (typeof TN !== 'undefined' && TN.on && tnEl && !tnEl.hidden) placeOv(tnEl); } catch (e) {} }, 500);   /* [S180] 調音中版面若變動（方向鍵收起、網址列伸縮），面板跟著重新貼到畫面下方 */
-  try { new MutationObserver(() => { try { uiGuard(); } catch (e) {} }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['hidden', 'class'] }); } catch (e) {}   /* [S188] 圖鑑／對話面板一開就立刻收起底下的提示，不等 0.5 秒 */
+  try { new MutationObserver(() => { try { uiGuard(); } catch (e) {} }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['hidden', 'class'] }); } catch (e) {}
+  /* [S259] 任何提示、對話、面板、事件字幕一出現（hidden／class 改變）就在下一格畫面內重新排版面優先順序：原本只靠 0.5 秒一次的檢查，低優先的東西會先「閃出來」過半秒才被藏起來；這裡用 MutationObserver 即時處理，最快 60 ms 一次（不看 style／文字，避免打字時一直重算） */
+  try { let pend = false, last = 0; const run = () => { pend = false; last = performance.now(); try { uiGuard(); } catch (e) {} };
+    new MutationObserver(() => { if (pend) return; pend = true; setTimeout(() => requestAnimationFrame(run), Math.max(0, 60 - (performance.now() - last))); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); } catch (e) {}   /* [S188] 圖鑑／對話面板一開就立刻收起底下的提示，不等 0.5 秒 */
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
   function resSync(rs) { S.rs = rs; let ch = false; rs.forEach(r => { if (r.done && MAIN.includes(r.id) && !S.woke[r.id]) { S.woke[r.id] = '聽到了'; ch = true; } }); if (ch) { try { renderGuide(); renderMap(); } catch (e) {} } }
   const NET = { on: false, api: '', pid: '', lastPoll: 0, lastPost: 0, px: -99, py: -99, joined: false, others: {} };
