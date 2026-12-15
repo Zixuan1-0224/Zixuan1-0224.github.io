@@ -828,7 +828,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const XCOL = ['#FDDB88', '#8CCBEF', '#ABE1FB', '#F8B3D0', '#8CCBEF', '#FCD0DF'];
   const xBub = (i, t, cls) => '<span class="xs-bub' + (cls ? ' ' + cls : '') + '" style="--c:' + XCOL[i % XCOL.length] + '">' + t + '</span>';
   function xsRit(o) { try { toTown(Object.assign({ tunein: 'xsRit' }, o)); } catch (e) {} }   /* [S166] 場景演出（面對面定住／泡泡浮動／飛到對方頭上） */
-  function xsReset() { xsRit({ st: 'off' }); clearTimeout(XS.tm); clearInterval(XS.cd); XS.sid = ''; XS.view = ''; XS.pid = ''; XS.sel = ''; }
+  function xsReset() { xsRit({ st: 'off' }); clearTimeout(XS.tm); clearInterval(XS.cd); XS.sid = ''; XS.view = ''; XS.pid = ''; XS.sel = ''; XS.locked = 0; }   /* [S285] 「準備好了」鎖定沒歸零 → 第二次起點不動聲音 */
   async function openSoundSwap(pid) {
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(x => b[x.id]).length) { openSoundSwapDirect(pid); return; }
@@ -843,7 +843,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function xsPickView(x, nm) {
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(o => b[o.id]);
-    XS.view = 'pick'; XS.sel = ''; xsRit({ st: 'face', pid: XS.pid });
+    XS.view = 'pick'; XS.sel = ''; XS.locked = 0; xsRit({ st: 'face', pid: XS.pid });
     openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">你們各選一個聲音，就能互相交換。</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-grid" role="group" aria-label="選一個聲音">' + mine.map((o, i) => '<button type="button" class="xs-pick" data-xp="' + o.id + '" aria-pressed="false">' + xBub(i, '♪') + '<span>' + o.name + '</span></button>').join('') + '</div><p class="xs-t" id="xsSt">點一下可以先聽聲音，選好後按「準備好了」。</p><button class="btn btn-ink btn-block" type="button" id="xsReady" disabled>準備好了</button></div>');
     $$('#sheetBody [data-xp]').forEach(bt => bt.addEventListener('click', () => {
       if (XS.locked) return; const id = bt.getAttribute('data-xp'), sp = L.find(o => o.id === id); XS.sel = id;
