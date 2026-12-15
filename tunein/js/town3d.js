@@ -908,7 +908,7 @@ function pondIn(p, x, z, m) {   /* [S92] 點是否在池塘內、離岸至少 m�
 function pondFishInit() {
   if (PONDF.on || !FISH.list.length || !WATER.ponds.length) return; const pd = WATER.ponds.reduce((a, b) => Math.hypot(a.x + 83.67, a.z - 25.14) < Math.hypot(b.x + 83.67, b.z - 25.14) ? a : b); if (Math.hypot(pd.x + 83.67, pd.z - 25.14) > 40) return; PONDF.on = true;
   const src = FISH.list.filter(f => !f.cue), r0 = Math.max(...pd.r) * .45;
-  for (let k = 0; k < 3; k++) { const b = src[k % src.length]; if (!b) break; const g = b.g.clone(true); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); const a = k * 2.1;
+  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = b.g.clone(true); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); const a = k * 2.1;
     PONDF.list.push({ g, pd, x: pd.x + Math.cos(a) * r0, z: pd.z + Math.sin(a) * r0, h: a + Math.PI / 2, tg: null, ph: k * 1.7, wy: b.wy }); }
 }
 /* [S92] 池塘魚照 Unity FishSwim（swimSpeed 1.0、travel 3～6 m、turnSpeed 80°/s、離岸 1.5 m）：隨機挑水裡的目標→慢慢轉彎游過去，轉得越大游得越慢，不再繞圈 */
