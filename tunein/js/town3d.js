@@ -2618,10 +2618,10 @@ function evShotTry() {
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
         if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
         let dd = tt < 4.5 ? 11 + (6.5 - 11) * ez(tt / 4.5) : 6.5 + (9 - 6.5) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = cat === 'mush' ? 1.5 : ch;   /* [S273] 蘑菇鏡頭拉遠（原 7→3.2→5.8 m、離地 .95 會貼進蘑菇傘穿模）：11→6.5→9 m、離地 1.5 */
-        if (cat === 'chick') { const bb = Math.max(8, 6 + GRPR * 2.2); dd = tt < 4.5 ? bb + 3 - 3 * ez(tt / 4.5) : bb + 2.5 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2 + GRPR * .3; }   /* [S265] 小雞：至少 8 m、整群入鏡 */
+        if (cat === 'chick') { const bb = Math.max(5.2, 3.4 + GRPR * 1.5); dd = tt < 4.5 ? bb + 2.4 - 2.4 * ez(tt / 4.5) : bb + 1.2 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2.3 + GRPR * .15; }   /* [S292] 小雞改特寫：整群約 4～5 m 寬，原本鏡頭 9～15 m 遠（被樹擋再縮），小雞只佔畫面一小塊 → 約 5～8 m、從略遠推近，再微微拉開，高度 2.3 俯拍避開前景草 */
         let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd = Math.max(cat === 'mush' ? 6 : 3, dd * .9); x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
-      lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .6 : .45, q[1]); };
-      cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 11 : 10; camH = cat === 'chick' ? 2.2 : 1.5; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
+      lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .5 : .45, q[1]); };
+      cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 7.6 : 10; camH = cat === 'chick' ? 2.4 : 1.5; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
     } else {   /* 找不到動物：退回「花的側面、看向花」的固定鏡頭 */
       let ux = wx - me.x, uz = wz - me.z; const L = Math.hypot(ux, uz); if (L > .8) { ux /= L; uz /= L; } else { ux = Math.sin(me.yaw); uz = Math.cos(me.yaw); }
       cx = wx; cz = wz; dist = cat === 'chick' ? 8 : 5.2; camH = cat === 'chick' ? 2.2 : 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null; lf = () => U(wx, .55, wz); lookH = .55;
@@ -3541,22 +3541,30 @@ const SHADOW_EVERY = /[?&]sh=1(&|$)/.test(location.search);
 const SH = { k: '', n: (location.search.match(/[?&]sh=(\d+)/) || [])[1] | 0 || 4 };   /* [S110] 陰影更新間隔（?sh=數字 可調，預設 4；?sh=1 每幀） */
 const QG = { on: !/[?&]q=0/.test(location.search), t0: 0, n: 0, lv: 0, warm: 0, prev: 0 };
 function qGov(now, dt) {
-  if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; }   // 切分頁／暫停回來的那一幀不算
+  if (!QG.on || document.hidden) return; const rd = QG.prev ? now - QG.prev : 0; QG.prev = now; if (rd > 400 || rd <= 0) { QG.t0 = 0; QG.n = 0; return; } QG.play = (QG.play || 0) + rd;   // 切分頁／暫停回來的那一幀不算；[S292] 累計實際遊玩毫秒
   if (++QG.warm < 45) return;   // [S9] 前 45 張（載入、編譯 shader）不算（原 90）
   QG.n++; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 1500) return;   // [S9] 每 1.5 秒量一次，用「真實」幀間隔（原本用被截斷的 dt，量不出真正多卡）
   const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps);
   if (LOCK.on && fps < 27 && !LOCK.fail) { LOCK.on = false; LOCK.fail = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 0 }); return; }   /* [S106] 鎖了還跑不到 27 fps＝鎖幀反而讓節奏忽 33／66 ms → 解除，改用降畫質 */
   if (!LOCK.on && !LOCK.fail && fps < 50 && fps >= 33 && !/[?&]lock=0/.test(location.search)) { LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }   /* [S97] 先鎖 30 fps，下一輪再看夠不夠 */
+  if (IS_TOUCH && !/[?&]heat=0/.test(location.search)) {   /* [S292] 手機玩到後段發燙卡住：量測時畫面物件數、貼圖、記憶體都不增長，問題是「同樣的重量連續畫很久」→ 手機過熱降頻。不等卡了才降，改依累計遊玩時間主動減載：4 分鐘起鎖 30 fps（少畫一半）、7 分鐘起畫質 lv2（陰影圖縮小、關光暈）、12 分鐘起 lv4（遠草、遠角色少畫） */
+    const pm = (QG.play || 0) / 60000;
+    if (pm >= 4 && !QG.heatL && !LOCK.on && !LOCK.fail && !/[?&]lock=0/.test(location.search)) { QG.heatL = 1; LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }
+    const want = pm >= 12 ? 4 : pm >= 7 ? 2 : 0;
+    if (QG.lv < want) { while (QG.lv < want) { QG.lv++; qgStep(QG.lv); } resize(); post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, heat: 1 }); return; }
+  }
   if (fps >= (LOCK.on ? 27 : 36) || QG.lv >= 6) return;
-  QG.lv++;
-  if (QG.lv === 1) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  else if (QG.lv === 2) { BLOOM.on = false; if (glowCv) glowCv.style.display = 'none'; }
-  else if (QG.lv === 3) { renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5)); }
-  else if (QG.lv === 4) { GSHOW = 34; CHAR_K = .7; }   /* [S9] 還是卡＝畫得太多東西（不是解析度）：草只畫 34 公尺內、遠處角色提早不畫 */
-  else if (QG.lv === 5) { GSHOW = 26; CHAR_K = .5; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25)); }
-  else if (QG.lv === 6) { GSHOW = 20; renderer.setPixelRatio(1); }
+  QG.lv++; qgStep(QG.lv);
   resize();
   post({ tunein: 'perf', lv: QG.lv, fps: QG.fps });
+}
+function qgStep(lv) {
+  if (lv === 1) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  else if (lv === 2) { BLOOM.on = false; if (glowCv) glowCv.style.display = 'none'; }
+  else if (lv === 3) { renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5)); }
+  else if (lv === 4) { GSHOW = 34; CHAR_K = .7; }   /* [S9] 還是卡＝畫得太多東西（不是解析度）：草只畫 34 公尺內、遠處角色提早不畫 */
+  else if (lv === 5) { GSHOW = 26; CHAR_K = .5; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25)); }
+  else if (lv === 6) { GSHOW = 20; renderer.setPixelRatio(1); }
 }
 /* [S9] 遠處的角色（居民、青蛙、魚、其他玩家）整組不畫：角色骨架網格不做視錐剔除，160 個網格每幀全畫（影片卡頓的主因之一）。只收回「我們自己藏起來的」，不動別處設的 visible */
 let CHAR_K = IS_TOUCH ? .85 : 1;
