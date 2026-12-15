@@ -3344,3 +3344,10 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 
 /* [S290] 教學前兩步：探測器還不能開，按鈕變淡（仍可點，點了會有提示） */
 #btnDet.sdx-wait{opacity:.5;filter:saturate(.3)}
+
+/* [S291] 跳過教學：正式按鈕（細框、圓角、48px 以內觸控區），貼在下方「新手教學」卡片右側 */
+.sdx-skb{position:fixed;z-index:82;transform:translateY(-50%);min-height:44px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1.5px solid rgba(17,17,17,.14);background:#FCFCFC;color:#1F1F1F;font-family:inherit;font-size:14px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sdx-skb[hidden]{display:none}
+.sdx-skb:active{background:#F1EFEC}
+body:has(#sheet:not([hidden])) .sdx-skb,body:has(.sdx-tm:not([hidden])) .sdx-skb{display:none !important}
+body.cine .sdx-skb{opacity:0 !important;pointer-events:none}

@@ -39,6 +39,7 @@ const CFG = {
   camLookAhead: 3.5,     // 鏡頭看向 Ping 前方幾公尺
   talkRange: 5,          // 走到離居民幾公尺內，出現「和 X 說話」
   blipR: .6,            // Blip 碰撞半徑（走動時擋住你）
+  blipPing: .95,        // [S291] Blip 和 Ping 之間的分隔半徑（加上 Ping 的 .5＝中心距離 1.45 公尺；原本 1.1 兩個模型會互相穿進去）
   nameTagY: 2.55,        // Ping 名字牌高度
   blipBubbleY: 4.1,      // Blip 說話泡泡高度
   bubbleChars: 10,       // Blip 泡泡每行幾個字
@@ -2763,7 +2764,7 @@ function blipPush(b) {
       if (d2 > 1e-8) { if (d2 < r * r) { const d = Math.sqrt(d2); nx = cx + dx / d * r; nz = cz + dz / d * r; } }
       else { const l = nx - bx.x0, rt = bx.x1 - nx, bo = nz - bx.z0, to = bx.z1 - nz, m = Math.min(l, rt, bo, to); if (m === l) nx = bx.x0 - r; else if (m === rt) nx = bx.x1 + r; else if (m === bo) nz = bx.z0 - r; else nz = bx.z1 + r; }
     }
-    if (me) { const dx = nx - me.x, dz = nz - me.z, rr = PR + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = me.x + dx / d * rr; nz = me.z + dz / d * rr; } }
+    if (me) { const dx = nx - me.x, dz = nz - me.z, rr = PR + CFG.blipPing, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = me.x + dx / d * rr; nz = me.z + dz / d * rr; } }
   }
   if (WATER.on && waterBlocked(nx, nz) && !waterBlocked(b.x, b.z)) { nx = b.x; nz = b.z; }
   b.x = nx; b.z = nz;
@@ -2910,11 +2911,13 @@ function step(dt) {
   const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0;
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
-    const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipR }] : [];
-    try { if (GD.on && GD.gb && GD.gb.obj && GD.gb.obj.visible !== false) dyn.push({ x: GD.gb.x, z: GD.gb.z, r: CFG.blipR }); } catch (e) {}   /* [S280] 網頁自己的帶路 Blip 也有碰撞框 */
+    const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipPing }] : [];
+    try { if (GD.on && GD.gb && GD.gb.obj && GD.gb.obj.visible !== false) dyn.push({ x: GD.gb.x, z: GD.gb.z, r: CFG.blipPing }); } catch (e) {}   /* [S280] 網頁自己的帶路 Blip 也有碰撞框 */
     NPCS.forEach(n => { if (n.obj && n.obj.visible !== false && n.x != null) dyn.push({ x: n.x, z: n.z, r: n.kind === 'rowan' ? .75 : .6 }); });   /* [S135] 花店老闆、奶奶也擋路，不能穿過去 */
     for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .5 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
     try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (!o.got && !o.lost && !o.hop && o.g && o.g.visible && (o.vis || 0) > .3) dyn.push({ x: o.x, z: o.z, r: .6 }); }); } catch (e) {}   /* [S242] 聲音點是實體的小球，Ping 不能穿過去（顯示中、還沒收、沒在逃跑時才擋；收集靠近 3.5 公尺就能調頻，不受影響） */
+    { const sx = me.x, sz = me.z, mdx = nx - sx, mdz = nz - sz, ml = Math.hypot(mdx, mdz);   /* [S291] 一步走很遠（掉幀或跑步）會直接跳過 Blip／居民／別人：先做掃掠檢查，撞到圓的表面就停在表面並沿著邊滑 */
+      if (ml > .2) for (const c of dyn) { const rr = c.r + PR, fx = sx - c.x, fz = sz - c.z, c0 = fx * fx + fz * fz - rr * rr; if (c0 < 0) continue; const ux = mdx / ml, uz = mdz / ml, bb = fx * ux + fz * uz, ds = bb * bb - c0; if (ds < 0) continue; const t = -bb - Math.sqrt(ds); if (t > 0 && t < ml) { const ex = sx + ux * t, ez = sz + uz * t, nxn = (ex - c.x) / rr, nzn = (ez - c.z) / rr, rem = ml - t, rx = ux * rem, rz = uz * rem, dn = rx * nxn + rz * nzn; nx = ex + (rx - nxn * dn) * .6; nz = ez + (rz - nzn * dn) * .6; } } }
     for (let pass = 0; pass < 2; pass++) {   // 跑兩輪：被一個推開後又撞到旁邊另一個時，也不會穿進去
     for (const c of colliders.concat(dyn)) { const dx = nx - c.x, dz = nz - c.z, rr = c.r + PR, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = c.x + dx / d * rr; nz = c.z + dz / d * rr; } }
     for (const b of boxes) {
