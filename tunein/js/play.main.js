@@ -1930,7 +1930,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
     TN.probe = TN_PROBE && !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
     if (TN.probe) el.dataset.probe = '1'; else el.removeAttribute('data-probe');
-    el.querySelector('.tn-sub').textContent = TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];
+    el.querySelector('.tn-sub').textContent = tutActive() ? '慢慢拖滑桿，圖示變清楚、波形變整齊時，停住不動就收下。' : TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];   /* [S286] 教學中說清楚怎麼收 */
   }
   function tnTap() {
     if (TN.on && TN.mode !== 'tap') { tnWrong(); return; }   /* [S82] 不是點節奏的聲音：點了沒反應 */
@@ -2621,16 +2621,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* ═════════ [P30] 開場教學：做完才能自由逛 ═════════
      歡迎 → 走走看 → 打開探測器 → 跟著箭頭 → 調清楚 → 種花；教學中小鎮只開一個教學聲音點、活動範圍縮小，結束後才解鎖全圖。
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
-  const TUTS = [
+  const TUTS = [   /* [S286] 教學說明寫清楚：做什麼、怎麼做、會發生什麼（原本只有標題，玩家不知道要幹嘛） */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '試著用方向鍵移動。', p: '' },
-    { h: '打開探測器', p: '按下方按鈕開始聆聽；聆聽時移動速度會變慢。' },
-    { h: '跟著箭頭', p: '走進發光的圈' },
-    { h: '調清楚', p: '慢慢移動滑桿，找到聲音最清楚的位置。' },
-    { h: '種在小鳥旁', p: '走到小鳥旁，按「種花」' },
-    { h: '小鳥飛來了', p: '去找居民聊聊' }
+    { h: '先試著走幾步', p: '左邊的鍵轉身，右邊的鍵前進、後退。\n按住「前進」走一小段，就能下一步。' },
+    { h: '打開探測器', p: '按下方的探測器按鈕開始聆聽，\n箭頭會指出聲音的方向。\n聆聽時走路會變慢。' },
+    { h: '跟著箭頭走', p: '箭頭指向聲音的方向，\n走進發光的圈就到了。' },
+    { h: '調清楚', p: '慢慢拖滑桿，到圖示變清楚的位置，\n停住不動，聲音就收下了。' },
+    { h: '種在小鳥旁', p: '收到的聲音變成了種子。\n走到小鳥旁，按「種花」，\n再按「種在這裡」。' },
+    { h: '小鳥飛來了', p: '接下來自己玩：\n開探測器，跟著箭頭找新聲音；\n收下後，種在小鎮各處；\n找居民聊聊，會給你線索。\n遇到其他玩家，還能交換聲音。' }
   ];
-  const TUT_NEAR = { h: '出現聲音點了', p: '走進圈裡' };
+  const TUT_NEAR = { h: '聲音點出現了', p: '走進發光的圈，\n就能開始調整聲音。' };
   const TUTO = { on: false, ack: 0, mvT: 0, go: 0, plAt: 0 };
   const CINE = { on: false };
   const tutActive = () => U.m === 1 && S.started && !S.ended && !S.tutDone && !!(CODEX && CODEX.cfg);
@@ -2640,7 +2640,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tutNow() { return tutActive() ? { n: tutIdx() } : null; }
   const INTRO = [
-    { h: '先去找花店老闆', p: '小鎮太安靜了，\n老闆知道原因。' }
+    { h: '先去找花店老闆', p: '小鎮太安靜了，老闆知道原因。\n畫面邊緣的箭頭會指向他，\n走近後點「聽老闆說說小鎮」。' }
   ];   /* [S48] 開場改成「先去找花店老闆」：世界觀由老闆用 3 小段對話說（town3d OWNER_INTRO），聽完才進教學步驟 1 */   /* [S15] 教學前說明：聲音花＋小鎮熱鬧 */
   let tmEl = null, tmN = null, tmP = 0;
   function tutModal(n) {
@@ -2745,13 +2745,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     gs.forEach((g, k) => { const r = g.getBoundingClientRect(), e = klEl[k]; if (!e || r.width < 20) { if (e) e.hidden = true; return; } e.style.left = (r.left + r.width / 2) + 'px'; e.style.top = (r.top - 12) + 'px'; e.hidden = false; });
   }
   function tutCoach(i) {
-    const near3 = i === 3 && DETS.on && !!DETS.near, show = (i >= 1 && i <= 5 && i !== 3 && !(i === 4 && TN.on)) || near3;   /* 說明放在 Ping 上方的小提示；上方任務卡只留步驟進度 */
+    const near3 = i === 3 && DETS.on && !!DETS.near, show = (i >= 1 && i <= 5 && !(i === 4 && TN.on));   /* [S286] 步驟 3 也顯示說明（靠近後換成 TUT_NEAR） */   /* 說明放在 Ping 上方的小提示；上方任務卡只留步驟進度 */
     if (!show) { if (coEl) coEl.hidden = true; coN = null; return; }
     if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span>'; document.body.appendChild(coEl); }
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
     if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }
-    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.top = (dr && dr.top > 120 ? dr.top - 74 : topClear(r, r.top + 96)) + 'px'; } coEl.style.maxWidth = (r.width - 136) + 'px'; coEl.hidden = false;
+    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.maxWidth = Math.min(320, r.width - 56) + 'px'; coEl.hidden = false; const hh = coEl.offsetHeight || 70; coEl.style.top = (dr && dr.top > 120 ? dr.top - 44 - hh / 2 : topClear(r, r.top + 96) + (hh - 60) / 2) + 'px'; } coEl.hidden = false;   /* [S286] 說明變多行：依實際高度往上推，不壓到方向鍵 */
   }
   /* [P55] 教學種花步驟：小鳥在哪裡——畫面內＝小鳥頭上出現標籤；畫面外＝邊緣出現方向提示 */
   let bdEl = null, bdOn = false, ownOn = false;

@@ -3331,3 +3331,6 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .dock-tip,.toast{text-wrap:balance}
 .cap{text-wrap:pretty}
 #chip,#chipText,.tk-dots .num{font-variant-numeric:tabular-nums}
+
+/* [S286] 教學說明：把 .sdx-cop 顯示回來（先前只留標題，玩家看不懂要做什麼）；多行、置中、字不要太粗 */
+.sdx-co .sdx-cop{display:block !important;white-space:pre-line;font-size:14px !important;line-height:1.5 !important;font-weight:600;color:#3a3a3a}
