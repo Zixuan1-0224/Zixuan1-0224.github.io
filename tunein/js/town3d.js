@@ -2748,6 +2748,12 @@ function blipOpen(x, z, m) {
   for (const bx of boxes) if (x > bx.x0 - m && x < bx.x1 + m && z > bx.z0 - m && z < bx.z1 + m) return false;
   return !waterBlocked(x, z);
 }
+/* [S283] 路線檢查：從 (x0,z0) 走到 (x1,z1) 沿途每 0.5 m 都要是空的（Blip 不穿過建築／樹／石頭／水） */
+function blipSegOpen(x0, z0, x1, z1, m) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .5));
+  for (let i = 1; i <= n; i++) { const t = i / n; if (!blipOpen(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, m)) return false; }
+  return true;
+}
 function blipPush(b) {
   const r = CFG.blipR; let nx = b.x, nz = b.z;
   for (let pass = 0; pass < 2; pass++) {
@@ -2776,9 +2782,19 @@ function guideFrame(dt) {
   if (GD.rng) { const pu = 1 + .08 * Math.sin(age * 3.2); GD.rng.position.set(GD.tx, .14, -GD.tz); GD.rng.scale.set(pu, 1, pu); GD.rng.visible = dd > 2; }
   const b = GD.gb; if (b) {
     b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), al = show ? lead : 1.6;
-    if (!b.gT || now - b.gT > 350) { b.gT = now; const C = [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]]; let pick = null; for (const q of C) { const x = me.x + ux * q[0] - uz * q[1], z = me.z + uz * q[0] + ux * q[1]; if (blipOpen(x, z, 1.2)) { pick = [x, z]; break; } } b.goal = pick || b.goal || [me.x + ux * al - uz * 3, me.z + uz * al + ux * 3]; }   /* [S280] 挑空曠的位置站，避開建築／樹／石頭 */
+    if (!b.gT || now - b.gT > 350) {
+      b.gT = now; const C = [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]], at = q => [me.x + ux * q[0] - uz * q[1], me.z + uz * q[0] + ux * q[1]]; let pick = null;
+      for (const q of C) { const w = at(q); if (blipOpen(w[0], w[1], 1.2) && blipSegOpen(b.x, b.z, w[0], w[1], CFG.blipR + .15)) { pick = w; break; } }   /* [S283] 目標要空曠，而且從現在位置走過去沿途也要空（不穿牆） */
+      if (!pick) { for (const q of C) { const w = at(q); if (blipOpen(w[0], w[1], 1.2)) { pick = w; b.x = w[0]; b.z = w[1]; b.appear = 0; b.stk = 0; break; } } }   /* [S283] 繞不過去：直接在玩家附近空曠處「出現」，不硬穿過去 */
+      b.goal = pick || b.goal || [b.x, b.z];
+    }
     const px = b.goal[0], pz = b.goal[1], ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
-    if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } try { blipPush(b); } catch (e) {} b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
+    if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } try { blipPush(b); } catch (e) {}
+    if (!b.sT || now - b.sT > 1200) {   /* [S283] 卡住偵測：1.2 秒想走卻幾乎沒動 → 重挑目標；連續兩次還卡住 → 在空曠處重新出現 */
+      if (b.sT && ed > 1.2 && Math.hypot(b.x - b.sx, b.z - b.sz) < .25) { b.stk = (b.stk || 0) + 1; b.gT = 0; if (b.stk >= 2) { b.stk = 0; const C2 = [[al, 3], [al, -3], [-2, 2.5], [-2, -2.5]]; for (const q of C2) { const x = me.x + ux * q[0] - uz * q[1], z = me.z + uz * q[0] + ux * q[1]; if (blipOpen(x, z, 1.2)) { b.x = x; b.z = z; b.appear = 0; b.goal = [x, z]; break; } } } } else b.stk = 0;
+      b.sx = b.x; b.sz = b.z; b.sT = now;
+    }
+    b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
     b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); const u = b.obj.userData; if (u.mixer) { setAnim(b.obj, b.mv ? 'walk' : 'idle'); u.mixer.update(dt); }
     guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
   }
@@ -3197,6 +3213,7 @@ function blipFrame(dt) {
   if (BLIP.mvCur && BLIP.vx !== undefined && performance.now() - BLIP.lt < 220) { BLIP.tx += BLIP.vx * dt; BLIP.tz += BLIP.vz * dt; }
   const a = Math.min(1, dt * 10); BLIP.x += (BLIP.tx - BLIP.x) * a; BLIP.z += (BLIP.tz - BLIP.z) * a;
   let d = BLIP.tyaw - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
+  try { blipPush(BLIP); } catch (e) {}   /* [S283] Unity 來的位置經過外插＋平滑，轉角會切進模型：顯示前一律推出建築／樹／石頭／Ping 外 */
   BLIP.obj.position.copy(U(BLIP.x, 0, BLIP.z)); BLIP.obj.rotation.y = Math.PI - BLIP.yaw;
   /* [S11b] 走／停動畫加遲滯：Unity 回報的 mv 常在 0／1 之間快速跳，每跳一次動畫就 reset 重播＝畫面閃。要連續 .4 秒都是同一種才換 */
   const nw = performance.now(); if (BLIP.mvCur === undefined) BLIP.mvCur = BLIP.mv;
