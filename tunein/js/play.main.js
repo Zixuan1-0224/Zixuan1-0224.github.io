@@ -838,7 +838,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
      流程由伺服器 xs 場次驅動（/xinvite /xaccept /xready /xcancel），兩支手機輪詢同一份狀態；倒數用伺服器的 goAt，兩邊同時揭曉。對方 8 秒沒回應 → 提供「直接送」備案。 ═════════ */
   const XS = { sid: '', view: '', pid: '', tm: 0, cd: 0, shown: {}, inviteAt: 0 };
   const XCOL = ['#FDDB88', '#8CCBEF', '#ABE1FB', '#F8B3D0', '#8CCBEF', '#FCD0DF'];
-  const xBub = (i, t, cls) => '<span class="xs-bub' + (cls ? ' ' + cls : '') + '" style="--c:' + XCOL[i % XCOL.length] + '">' + t + '</span>';
+  const XSEED = ['#FDDB88', '#F8B3D0', '#B5E3C2', '#FBC38A', '#9ED8EA', '#FCD0DF'];
+  /* [S301] 交換聲音的「聲音」一律畫成種子（飽滿水滴形＋頭上兩片小嫩葉、粉彩單色、不放圖案）；問號＝對方的種子還沒揭曉 */
+  const xBub = (i, t, cls) => '<span class="xs-bub' + (cls ? ' ' + cls : '') + '" style="--c:' + XSEED[i % XSEED.length] + '"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M21 7C25 2 31 3 33 7C29 10 24 10 21 7ZM19 8C16 4 11 4 9 7C12 10 16 10 19 8Z" fill="#B5E3C2"/><path class="sb" d="M20 14C30 14 35 24 33 33C31 42 25 46 20 46C15 46 9 42 7 33C5 24 10 14 20 14Z" stroke="rgba(17,17,17,.14)" stroke-width="1"/><path d="M12.5 22C14 19 16 18 18 17.5" stroke="#fff" stroke-opacity=".8" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M20 21C18 28 18 36 20 42" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>' + (t === '?' ? '<b class="xs-q">?</b>' : '') + '</span>';
+  /* [S301] 交換成功＝直接把對方「真的收集到的聲音」收進你的圖鑑，並放一顆種子進口袋（可以馬上種花），不用再去小鎮找一次；已經有的就不重複給 */
+  function swapTake(sp, fn) {
+    if (bookGet()[sp.id]) return { own: true };
+    try { giftAdd(sp.id, fn); bookAdd(sp.id); const sd = seedsGet(); if (sd.length < POCKET) { sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); } } catch (e) {}
+    try { trayRender(); } catch (e) {} try { ctxSend(); } catch (e) {}
+    setTimeout(() => { try { seedFly(sp.k); } catch (e) {} }, 500);
+    return { own: false };
+  }
   /* [S300] 交換聲音整段改成「底部小卡」：沿用對話卡的 dlgmode（不壓暗、不蓋住小鎮，面對面演出看得到），每一步高度壓在一張小卡內 */
   function xsSheet(h) { const sh = $('#sheet'); $('#sheetBody').innerHTML = '<div class="xsc">' + h + '</div>'; sh.hidden = false; sh.classList.add('dlgmode', 'xsmode'); document.body.classList.add('talking'); $$('#sheetBody [data-close]').forEach(b => b.addEventListener('click', closeSheet)); }
   const xsHead = (t, sub, mk) => '<div class="xsh"><b>' + t + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + (mk ? '<em class="xsmk">' + mk + '</em>' : '') + '</div>';
@@ -897,7 +907,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function xsCount(x, nm, off) {
     XS.view = 'count'; const L = ((CODEX.cfg && CODEX.cfg.spots) || []), amA = x.a === NET.pid, myId = amA ? x.ia : x.ib, thId = amA ? x.ib : x.ia, mySp = L.find(o => o.id === myId), thSp = L.find(o => o.id === thId), goLocal = x.goAt - off;
-    const mi = Math.max(0, L.indexOf(mySp)), ti = Math.max(1, L.indexOf(thSp)); xsRit({ st: 'count', pid: XS.pid, cm: XCOL[mi % XCOL.length], ct: XCOL[ti % XCOL.length], goIn: Math.max(0, goLocal - Date.now()) });
+    const mi = Math.max(0, L.indexOf(mySp)), ti = Math.max(1, L.indexOf(thSp)); xsRit({ st: 'count', pid: XS.pid, cm: XSEED[mi % XSEED.length], ct: XSEED[ti % XSEED.length], goIn: Math.max(0, goLocal - Date.now()) });
     xsSheet('<div class="xsr"><div class="xs-row" id="xsRow">' + xBub(mi, '♪', 'mine') + '<b class="xs-n" id="xsN" aria-live="polite">3</b>' + xBub(ti, '?', 'q theirs') + '</div>' + xsHead('一起交換', '你送出「' + (mySp ? mySp.name : '') + '」') + '</div>');
     let last = -1; clearInterval(XS.cd);
     XS.cd = setInterval(() => {
@@ -909,9 +919,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function xsReveal(x, nm, mySp, thSp) {
     XS.view = 'rev'; xsRit({ st: 'swap', pid: XS.pid }); const row = $('#xsRow'); if (row) row.classList.add('swap'); try { ensureAudio(); sfx.got(); navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} xsFx(true);
     setTimeout(() => {
-      const own = thSp ? !!bookGet()[thSp.id] : true; if (thSp && !own) giftAdd(thSp.id, nm); try { if (thSp) cuePlay(thSp.k); } catch (e) {} S.marks = (S.marks || 0) + 1; try { renderMap(); } catch (e) {}
+      const own = thSp ? swapTake(thSp, nm).own : true; try { if (thSp) cuePlay(thSp.k); } catch (e) {} S.marks = (S.marks || 0) + 1; try { renderMap(); } catch (e) {}
       const L = ((CODEX.cfg && CODEX.cfg.spots) || []), en = escH(nm);
-      xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div>' + xsHead('交換成功！', en + '送你「' + (thSp ? thSp.name : '') + '」', '交流記號 +1') + '</div><p class="xs-t">' + (own ? '你收過這個聲音了，謝謝！' : ((thSp && thSp.clue ? thSp.clue + ' ' : '') + '找到後才會收進圖鑑。')) + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>' + (own ? '好' : '我去找') + '</button></div>');
+      xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div>' + xsHead('交換成功！', en + '送你「' + (thSp ? thSp.name : '') + '」', '交流記號 +1') + '</div><p class="xs-t">' + (own ? '你已經有這個聲音了。' : '聲音變成種子，放進口袋了，也記進圖鑑。') + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>');
       XS.shown[x.id] = 'done'; setTimeout(xsReset, 400);
     }, 1100);
   }
@@ -944,9 +954,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function swapGot(w) {   /* 收到朋友送的聲音：只響一次，彈出卡片告訴你是誰送的、聽起來怎樣、要往哪找 */
     const sp = spotOf(w.id); if (!sp) return; const own = !!bookGet()[w.id], fq = (NET.list || []).find(x => x.pid === w.from), fn = fq ? pName(fq) : (w.fn || '另一位玩家');
-    if (!own) giftAdd(w.id, fn);
+    if (!own) swapTake(sp, fn);
     try { ensureAudio(); cuePlay(sp.k); } catch (e) {}
-    xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, ((CODEX.cfg && CODEX.cfg.spots) || []).indexOf(sp)), '♪') + '</div>' + xsHead(escH(fn) + '送你一個聲音', '♪ ' + sp.name) + '</div><p class="xs-t">' + (own ? '你收過這個聲音了，謝謝！' : ((sp.clue ? sp.clue + ' ' : '') + '找到後才會收進圖鑑。')) + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>' + (own ? '好' : '我去找') + '</button></div>'); xsFx(false);
+    xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, ((CODEX.cfg && CODEX.cfg.spots) || []).indexOf(sp)), '♪') + '</div>' + xsHead(escH(fn) + '送你一個聲音', '♪ ' + sp.name) + '</div><p class="xs-t">' + (own ? '你已經有這個聲音了。' : '聲音變成種子，放進口袋了，也記進圖鑑。') + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>'); xsFx(false);
   }
   function bookAdd(id) { try { const b = bookGet(); b[id] = 1; localStorage.setItem('tunein.book', JSON.stringify(b)); } catch (e) {} }
   const BKI = {   /* [P124] 圖鑑小圖示（每個聲音一個簡單的線條圖，24×24） */
@@ -1818,7 +1828,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=412&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=413&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
