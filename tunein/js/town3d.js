@@ -1836,7 +1836,7 @@ function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave()
 let SPOTTUNE = false;   /* [S199] 正在「讓聲音變清楚」＝已經抓住它，不准再逃 */
 const SHY_MAX = 1;   /* [S77z10] 只躲一次：以前最多 3 次，玩家追著跳來跳去、重複調頻，不知道為什麼 */
 /* [S77y] 回報「這個聲音點被我的探測器偵測到了」給伺服器：大螢幕（Unity）只畫被偵測到的點 */
-const seenPost = (o, on) => { try { api('/spotseen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, pid: PID, on: on ? 1 : 0 }) }); } catch (e) {} };
+const seenPost = (o, on) => { try { api('/spotseen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.sp.id, pid: PID, on: on ? 1 : 0, x: +o.x.toFixed(1), z: +o.z.toFixed(1), k: o.sp.k, type: o.sp.type }) }); } catch (e) {} };   /* [S262] 一併回報位置，Unity 同步 */
 /* [S203] 聲音點接近判斷改良：①「走得到」＝玩家到聲音點的直線上沒有水（橋除外）、沒有大型建築／牆；隔著河、牆的不算靠近、也不會逃  ②逃跑距離 6.5→4.6 m、要朝它走滿 0.25 秒才逃（路過不算）  ③靠近／離開要持續一小段時間才切換（不閃）  ④它在跳走的 1.1 秒內保持原狀態 */
 const FLEE_D = 4.6, REACH_BOX = 1.5;
 function spotReach(ox, oz) {
