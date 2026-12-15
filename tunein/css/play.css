@@ -3370,3 +3370,9 @@ body.cine .sdx-skb{opacity:0 !important;pointer-events:none}
 .yld-c b{font-size:20px;line-height:1.4}
 .yld-c span{font-size:16px;line-height:1.5;color:var(--muted)}
 .yld-c .btn{min-height:48px;padding:0 24px;border-radius:24px;font-size:16px}
+
+/* [S297] 附近的玩家：兩顆按鈕放在名字下一行（打招呼／交換聲音各一半寬，觸控區 44px 以上） */
+#sheetBody .qn{flex-wrap:wrap}
+#sheetBody .qn .qbs{display:flex;gap:8px;flex:1 1 100%}
+#sheetBody .qn .qbs .qb{flex:1;min-height:48px;justify-content:center;text-align:center}
+#sheetBody .qn-noti .qb{flex:none}

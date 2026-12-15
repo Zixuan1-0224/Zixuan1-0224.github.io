@@ -2653,7 +2653,7 @@ function townReact(cat, wx, wz, mine) {
     const T = R.inr.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3); lines = [RX_OKTXT[cat]];
     if (cat === 'fish') { if (!(T[0] && T[0].pond && pondFishCue(wx, wz, mine ? 1300 : 0))) cueFireAt(wx, wz, 9); } else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
     T.forEach((o, i) => { if (cat === 'mtn' && o.q && o.q.h) { const q = o.q, dd = Math.hypot(wx - q.x, wz - q.z) || 1, fk = (q.fx || 0) * (wx - q.x) + (q.fz || 0) * (wz - q.z) >= 0 ? 1 : -1; rxBeam(wx, wz, q.x + (q.fx || 0) * q.r * .9 * fk, q.z + (q.fz || 0) * q.r * .9 * fk, i * .15, cat, q.h * .7); } else rxBeam(wx, wz, o.x, o.z, i * .15, cat); });
-    if (cat === 'chick') { try { const tn = performance.now() + 9000; ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) < 16) o.hsUntil = tn; }); } catch (e) {} }   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
+    if (cat === 'chick') { try { const tn = performance.now() + 10000, rr = Math.max(16, (RX_RANGE.chick || 0) + 2); ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) <= rr) o.hsUntil = tn; }); } catch (e) {} }   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
     if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
@@ -3172,6 +3172,7 @@ function actFrame(dt) {
     else
     if (o.chk && o.mixer) { const ac = o.acts.happy, hp = (o.hs | 0) === 1 || performance.now() < (o.hsUntil || 0), rt = g.children[0];   /* [S266] 動作跟 Unity 同步：開心＝播跳；其他＝站著不動／走路時輕輕搖擺 */
       if (hp) { if (!o.hOn) { o.hOn = true; ac.reset().play(); } } else if (o.hOn) { o.hOn = false; ac.stop(); }
+      if (hp) { if (o.hph === undefined) o.hph = Math.random() * 6; g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * 8 + o.hph)) * o.gh * g.scale.x * .3; }   /* [S297] 開心時再加一個明顯的彈跳（只靠動畫檔的跳太小看不出來） */
       if (o.hOn && g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt);
       if (rt) { if (o.by0 === undefined) o.by0 = rt.position.y; if (!o.hOn) { o.wk = (o.wk || 0) + ((o.mv ? 1 : 0) - (o.wk || 0)) * Math.min(1, dt * 8); const tt = performance.now() / 1000 * (o.k === 'rooster' ? 7 : 10); if (!o.hopT) rt.position.y = o.by0 + Math.abs(Math.sin(tt)) * o.gh * .035 * o.wk; rt.rotation.z = Math.sin(tt) * .09 * o.wk; } else rt.rotation.z = 0; } }
     else
