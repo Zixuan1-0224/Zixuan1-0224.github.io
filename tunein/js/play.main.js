@@ -684,7 +684,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         if (I.shy === 1) { t.h = '它很怕生'; t.p = pg + '試著從旁邊慢慢靠近它。'; return t; }
         t.h = '再靠近一點'; t.p = pg + '靠近後就能調整聲音，聽清楚了！再收集。'; return t;
       }
-      t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '開探測器聽聲音'; return t;
+      t.h = pn >= 8 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 8 ? '繼續逛逛' : pg + '開探測器聽聲音'; return t;
     } } catch (e) {}
     if (awake >= 4) { t.h = '四位居民都醒了'; t.p = '等這一輪結束，看看小鎮變成什麼樣子。'; return t; }
     if (!S.quest || S.woke[S.quest]) { const gv = giver(), gn = N[gv]; t.id = gv; t.h = rname(gv) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
@@ -1394,7 +1394,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openSettle(lv) {   /* [S146] lv＝玩家自己確認離開（結果頁換成「先走一步」版：不倒數、按鈕改回到開頭） */
     if (S.ended) return; S.ending = false; if (S.tutDone) tutMark(); S.ended = true; try { sndClearAll('settle'); } catch (x) {} try { localStorage.removeItem('tunein.sess'); } catch (e) {} closeSheet(); clearInterval(S.settleTimer);
     const bk = bookGet(), SPL = ((CODEX.cfg && CODEX.cfg.spots) || []).filter(x => x.id !== 's01'), a = SPL.filter(x => bk[x.id]).length, avail = SPL.filter(x => bk[x.id] || !spotIsOff(x.id)).length, kinds = new Set(S.planted.map(x => x.name)).size, aq = S.planted.length ? S.planted.reduce((t, x) => t + (x.q || 0), 0) / S.planted.length : 0;
-    let E = (a >= Math.ceil(avail * .75) || (NET.lv | 0) >= 2) ? ['小鎮好熱鬧', 'Blip 坐到你身邊，耳朵輕輕晃'] : a >= Math.ceil(avail * .42) ? ['小鎮熱鬧起來了', '好多聲音疊在一起了。'] : a >= 2 ? ['小鎮慢慢熱鬧起來', '因為有你找到的聲音，小鎮變得更熱鬧了。'] : ['小鎮靜悄悄', '下次再來，一起找聲音吧。'];   /* [P105] 結局改看找到幾種聲音（原本看叫醒幾位居民） */
+    let E = (a >= Math.ceil(avail * .85) || (NET.lv | 0) >= 2) ? ['小鎮好熱鬧', 'Blip 坐到你身邊，耳朵輕輕晃'] : a >= Math.ceil(avail * .55) ? ['小鎮熱鬧起來了', '好多聲音疊在一起了。'] : a >= 2 ? ['小鎮慢慢熱鬧起來', '因為有你找到的聲音，小鎮變得更熱鬧了。'] : ['小鎮靜悄悄', '下次再來，一起找聲音吧。'];   /* [P105] 結局改看找到幾種聲音（原本看叫醒幾位居民） */
     if (S.planted.length) E = [E[0], E[1] + '\n' + (aq >= .75 ? '你聽得很專心。' : '你種下的聲音也來幫忙了。')];
     if (lv) E = [a >= 2 ? '先走一步' : '下次再來', (a >= 1 ? '你收集到的聲音會保存在圖鑑裡。' : '小鎮還等著你下次一起來找聲音。') + (S.planted.length ? '\n你種下的聲音也留在小鎮裡。' : '')];
     S.end = E;
@@ -1774,7 +1774,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=409&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=410&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2739,7 +2739,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   setInterval(() => { try { if (MP.on && (S.ended || S.screen !== 'explore' || U.m !== 1 || (typeof tutActive === 'function' && tutActive()))) mapClose(); } catch (e) {} }, 1000);
 
   /* [P42] 教學浮動提示：直接疊在小鎮畫面中間偏上（Ping 上方），大字，做完該步自動換；步驟 3 有箭頭提示列，不重複 */
-  let coEl = null, coN = null, klEl = null;
+  let coEl = null, coN = null, klEl = null, coOff = null;   /* [S293] coOff＝說明被玩家收起（該步驟內；25 秒沒進展自動再出現，或點下方「新手教學」卡叫回來） */
   function tutKeys(on) {   /* [P125] 教學步驟 1：標籤直接貼在兩組按鍵上方（左＝轉身，右＝前進／後退），不再用一段字解釋 */
     if (!on) { if (klEl) klEl.forEach(e => { e.hidden = true; }); return; }
     const gs = $$('#dpad .dgrp'); if (gs.length < 2) return;
@@ -2775,8 +2775,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function tutCoach(i) {
     const near3 = i === 3 && DETS.on && !!DETS.near, show = (i >= 1 && i <= 5 && !(i === 4 && TN.on));   /* [S286] 步驟 3 也顯示說明（靠近後換成 TUT_NEAR） */   /* 說明放在 Ping 上方的小提示；上方任務卡只留步驟進度 */
     if (!show) { if (coEl) coEl.hidden = true; coN = null; return; }
-    if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span>'; document.body.appendChild(coEl); }
+    if (!coEl) { coEl = document.createElement('div'); coEl.className = 'sdx-co'; coEl.setAttribute('role', 'status'); coEl.hidden = true; coEl.innerHTML = '<b class="sdx-coh"></b><span class="sdx-cop"></span><span class="sdx-cd"></span><i class="sdx-cx" aria-hidden="true">×</i>'; document.body.appendChild(coEl); coEl.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} coOff = { k: coN, t: Date.now() }; coEl.hidden = true; try { toast('點下方「新手教學」可再看提示', 'ok', 2200); } catch (x) {} }); { const gd0 = $('#guide'); if (gd0) gd0.addEventListener('click', () => { if (coOff) { coOff = null; try { tutTick(); } catch (x) {} } }); } }
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
+    if (coOff && (coOff.k !== key || Date.now() - coOff.t > 25000)) coOff = null; if (coOff) { coEl.hidden = true; return; }
     if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }
     { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.maxWidth = Math.min(320, r.width - 56) + 'px'; coEl.hidden = false; const hh = coEl.offsetHeight || 70; coEl.style.top = (dr && dr.top > 120 ? dr.top - 44 - hh / 2 : i === 2 ? r.bottom - hh / 2 - 16 : topClear(r, r.top + 104) + hh / 2) + 'px'; } coEl.hidden = false;   /* [S286] 說明變多行：依實際高度往上推，不壓到方向鍵 */

@@ -3351,3 +3351,7 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .sdx-skb:active{background:#F1EFEC}
 body:has(#sheet:not([hidden])) .sdx-skb,body:has(.sdx-tm:not([hidden])) .sdx-skb{display:none !important}
 body.cine .sdx-skb{opacity:0 !important;pointer-events:none}
+
+/* [S293] 教學說明可點一下收起：整顆可點、右上角小 × 示意 */
+.sdx-co{pointer-events:auto !important;cursor:pointer}
+.sdx-co .sdx-cx{position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 14px/1 system-ui,sans-serif;font-style:normal;color:#1F1F1F;background:#FCFCFC;border:1.5px solid rgba(17,17,17,.14)}

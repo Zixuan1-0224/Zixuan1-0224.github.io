@@ -2403,9 +2403,9 @@ function evKind(tr) {
   if (/鐘|鈴|花瓣共鳴|玻璃呼吸|拉長和音|雲朵/.test(tr)) return 'ring';
   return null;
 }
-function evFx(kind, wx, wz) {
+function evFx(kind, wx, wz, soft) {   /* [S293] soft＝柔和版：不放閃光／白色光暈／大光圈，只留主角圖案與少量同色星塵（小雞特寫鏡頭下原本一整片白） */
   if (!kind || !scene) return; EVLIFT.until = performance.now() + 5200; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
-  const mk = (tex, o) => { const op = o || {}; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, fog: false })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
+  const mk = (tex, o) => { const op = o || {}; if (soft && /^(flash|glow|wave|jit|core|hring|npool|rsr|dring)$/.test(op.role || '')) return { sp: { material: { color: { set() {} } }, renderOrder: 0 }, d: 0 }; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, fog: false })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); if (soft && p.role === 'dgl') p.s *= .5; ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
     const PL = ['Y', 'P', 'M', 'L'], CI = cis || [0, 1, 2];
@@ -2556,8 +2556,7 @@ function rxBeam(wx, wz, tx, tz, d0, cat, ty) {   /* [S188] ty＝目標高度（�
   (function tick() {
     const t = performance.now() / 1000 - t0;
     ps.forEach((sp, i) => { const k = (t - i * .07) / dur; if (k >= 1 || k <= 0) { sp.visible = false; return; } sp.visible = true; const e = k * k * (3 - 2 * k); sp.position.set(A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e + Math.sin(e * Math.PI) * arc, A.z + (B.z - A.z) * e); const s = .75 * (1 - .35 * k); sp.scale.set(s, s, 1); sp.material.opacity = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1; sp.material.rotation = k * 5; });
-    if (!hit && t > dur * .85) { hit = true; try { if (cat !== 'mtn') evFx({ fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz); } catch (e) {}
-      if (cat === 'chick') { setTimeout(() => { try { evFx('appear', tx, tz); } catch (e) {} }, 700); setTimeout(() => { try { evFx('ring', tx, tz); } catch (e) {} }, 1900); } }   /* [S79j] 小雞：愛心（預告）→ 到達時小鳥降落那種大星星爆開 → 音符飄起（Unity 同順序：heart／arrive／notes） */
+    if (!hit && t > dur * .85) { hit = true; try { if (cat !== 'mtn') evFx({ fish: 'bubble', chick: 'heart', mush: 'morse' }[cat], tx, tz, cat === 'chick'); } catch (e) {} }   /* [S293] 小雞：只留愛心（柔和版），不再接「小鳥降落大星爆」和音符光圈（太多、太亮、蓋住小雞） */   /* [S79j] 小雞：愛心（預告）→ 到達時小鳥降落那種大星星爆開 → 音符飄起（Unity 同順序：heart／arrive／notes） */
     if (t < dur + N * .07 + .1) requestAnimationFrame(tick); else ps.forEach(sp => { scene.remove(sp); sp.material.dispose(); });
   })();
 }
@@ -2654,6 +2653,7 @@ function townReact(cat, wx, wz, mine) {
     const T = R.inr.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3); lines = [RX_OKTXT[cat]];
     if (cat === 'fish') { if (!(T[0] && T[0].pond && pondFishCue(wx, wz, mine ? 1300 : 0))) cueFireAt(wx, wz, 9); } else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
     T.forEach((o, i) => { if (cat === 'mtn' && o.q && o.q.h) { const q = o.q, dd = Math.hypot(wx - q.x, wz - q.z) || 1, fk = (q.fx || 0) * (wx - q.x) + (q.fz || 0) * (wz - q.z) >= 0 ? 1 : -1; rxBeam(wx, wz, q.x + (q.fx || 0) * q.r * .9 * fk, q.z + (q.fz || 0) * q.r * .9 * fk, i * .15, cat, q.h * .7); } else rxBeam(wx, wz, o.x, o.z, i * .15, cat); });
+    if (cat === 'chick') { try { const tn = performance.now() + 9000; ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) < 16) o.hsUntil = tn; }); } catch (e) {} }   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
     if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
@@ -3170,7 +3170,7 @@ function actFrame(dt) {
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
-    if (o.chk && o.mixer) { const ac = o.acts.happy, hp = (o.hs | 0) === 1, rt = g.children[0];   /* [S266] 動作跟 Unity 同步：開心＝播跳；其他＝站著不動／走路時輕輕搖擺 */
+    if (o.chk && o.mixer) { const ac = o.acts.happy, hp = (o.hs | 0) === 1 || performance.now() < (o.hsUntil || 0), rt = g.children[0];   /* [S266] 動作跟 Unity 同步：開心＝播跳；其他＝站著不動／走路時輕輕搖擺 */
       if (hp) { if (!o.hOn) { o.hOn = true; ac.reset().play(); } } else if (o.hOn) { o.hOn = false; ac.stop(); }
       if (o.hOn && g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt);
       if (rt) { if (o.by0 === undefined) o.by0 = rt.position.y; if (!o.hOn) { o.wk = (o.wk || 0) + ((o.mv ? 1 : 0) - (o.wk || 0)) * Math.min(1, dt * 8); const tt = performance.now() / 1000 * (o.k === 'rooster' ? 7 : 10); if (!o.hopT) rt.position.y = o.by0 + Math.abs(Math.sin(tt)) * o.gh * .035 * o.wk; rt.rotation.z = Math.sin(tt) * .09 * o.wk; } else rt.rotation.z = 0; } }
