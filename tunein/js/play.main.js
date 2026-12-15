@@ -2409,18 +2409,23 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   /* 連線狀態：沒連上時切換列照樣顯示（Unity 那格變淡、寫「未連線」），並一直自動重試 */
   /* [S201] 離線頁：手機沒網路、或連上過小鎮後又斷線，蓋一張「離線中」頁面，回來會自動消失（不擋住本機進度，圖鑑照樣保留） */
+  let offHT = 0;
   function offShow() {
-    /* [S254] 待機畫面：伺服器沒開（或還在確認連線）時一律蓋上不透明的待機畫面，不讓玩家看到後面最早的開場頁；已連上的玩家中途斷線也用同一張，連上就自動消失。網址加 ?demo=1 可略過（開發用的單機示範） */
+    /* [S254/S257] 待機畫面：沒連上伺服器（或確認連線中）就蓋上不透明畫面，不讓玩家看到後面的開場頁。
+       [S257] 確認連線中（wait）只蓋底色、不顯示字和圖（避免一閃而過）；連上時淡出而不是瞬間消失；文字只在狀態改變時才更新。網址加 ?demo=1 可略過 */
     const demo = /[?&]demo=1\b/.test(location.search), off = !navigator.onLine, st = off ? 'net' : !NET.probed ? 'wait' : NET.was ? 'lost' : 'down', show = !demo && (off || !NET.on); let el = $('#offline');
-    if (!show) { if (el) el.hidden = true; return; }
+    if (!show) { if (el && !el.hidden && !el.classList.contains('offx')) { el.classList.add('offx'); clearTimeout(offHT); offHT = setTimeout(() => { el.hidden = true; }, 300); } return; }
     if (!el) {
-      el = document.createElement('div'); el.id = 'offline'; el.className = 'offl'; el.setAttribute('role', 'alert'); el.setAttribute('aria-live', 'polite');
-      el.innerHTML = '<div class="offc">' + BLIP_FLAT('offb') + '<h2 id="offH"></h2><p class="offp" id="offP"></p><p class="offs" id="offS">重新連線中<i>．</i><i>．</i><i>．</i></p><button type="button" class="btn btn-ink" id="offB">立即重試</button></div>';
+      el = document.createElement('div'); el.id = 'offline'; el.className = 'offl offw'; el.setAttribute('role', 'alert'); el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="offc"><span id="offBw"></span><h2 id="offH"></h2><p class="offp" id="offP"></p><p class="offs" id="offS">重新連線中<i>．</i><i>．</i><i>．</i></p><button type="button" class="btn btn-ink" id="offB">立即重試</button></div>';
       document.body.appendChild(el); $('#offB').addEventListener('click', () => { const sb = $('#offS'); if (sb) sb.textContent = '重新連線中…'; NET.fail = 0; try { netRetry(); } catch (x) {} });
     }
-    const T = { wait: ['連線中…', ''], down: ['小鎮待機中', '還沒開放。<br>開放後會自動進入。'], lost: ['連線中斷', '暫時連不上小鎮。<br>恢復後會自動回來。'], net: ['沒有網路', '請確認手機網路。<br>連上後會自動重試。'] }[st];
+    clearTimeout(offHT); el.hidden = false; el.classList.remove('offx');
+    if (el.dataset.st === st) return; el.dataset.st = st;
+    if (st !== 'wait' && !$('#offBw').firstChild) $('#offBw').innerHTML = BLIP_FLAT('offb');
+    const T = { wait: ['', ''], down: ['小鎮待機中', '還沒開放。<br>開放後會自動進入。'], lost: ['連線中斷', '暫時連不上小鎮。<br>恢復後會自動回來。'], net: ['沒有網路', '請確認手機網路。<br>連上後會自動重試。'] }[st];
     $('#offH').textContent = T[0]; $('#offP').innerHTML = T[1]; $('#offP').hidden = !T[1]; $('#offB').hidden = st === 'wait'; $('#offS').hidden = st === 'wait';
-    el.hidden = false;
+    el.classList.toggle('offw', st === 'wait');
   }
   window.addEventListener('offline', () => { try { offShow(); } catch (x) {} });
   window.addEventListener('online', () => { try { offShow(); netRetry(); } catch (x) {} });

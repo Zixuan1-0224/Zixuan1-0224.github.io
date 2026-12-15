@@ -3312,3 +3312,11 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 #sdxBoot.sdx-alt .sdx-t{transition-delay:0s;transform:translateY(-6px)}
 #sdxBoot.sdx-alt .sdx-snd{transition-delay:.3s;transform:none}
 @media (prefers-reduced-motion:reduce){#sdxBoot .sdx-t,#sdxBoot .sdx-snd{transition:none;transform:none!important}}
+
+/* [S257] 待機畫面進出場：確認連線中只有底色；連上時淡出；內容淡入，避免一閃而過 */
+.offl{transition:opacity .28s ease}
+.offl.offx{opacity:0;pointer-events:none}
+.offc{transition:opacity .3s ease}
+.offl.offw .offc{opacity:0}
+.offc #offBw{display:contents}
+@media (prefers-reduced-motion:reduce){.offl,.offc{transition:none}}
