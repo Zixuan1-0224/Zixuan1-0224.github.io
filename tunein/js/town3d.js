@@ -873,6 +873,7 @@ function fishJumpBlocked(f, ii0, dir) {
   return false;
 }
 function cueFireAt(x, z, maxD) {
+  try { if (PONDF.on && PONDF.list.length) { const pd = PONDF.list[0].pd; let an = Math.atan2(z - pd.z, x - pd.x); if (an < 0) an += Math.PI * 2; const i0 = Math.floor(an / (Math.PI * 2) * 64) % 64, pe = Math.hypot(x - pd.x, z - pd.z) - pd.r[i0]; if (pe < 10 && pondFishCue(x, z)) return true; } } catch (e) {}   /* [S267] 水聲在池塘邊收到／出現：池塘裡的魚也要跳（原本只有河裡的提示魚會跳，Unity 的池塘魚會跳、網頁沒反應） */
   const f = FISH.list.find(q => q.cue); if (!f || f.cuing || !WATER.on) return false; const R = WATER.river; let bd = 1e9, bi = 0, bu = 0, bl = 4, tx = 0, tz = 1, cx0 = 0, cz0 = 0;
   for (let i = 0; i < R.length - 1; i++) { const ax = R[i][0], az = R[i][1], abx = R[i + 1][0] - ax, abz = R[i + 1][1] - az, l2 = abx * abx + abz * abz || 1, u = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / l2)), cx = ax + abx * u, cz = az + abz * u, d = Math.hypot(x - cx, z - cz);
     if (d < bd) { bd = d; bi = i; bu = u; bl = Math.sqrt(l2); tx = abx / bl; tz = abz / bl; cx0 = cx; cz0 = cz; } }
@@ -2575,7 +2576,7 @@ function evShotTry() {
   if (cat === 'chick') {
     const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } });
     if (best) { follow(best.g.position.x, -best.g.position.z); dist = 3.8; camH = .9; dur = 9000; pf0 = p => { const g = best.g.position, sq = sm(g.x, -g.z), gx = sq[0], gz = sq[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.2, Math.min(2.6, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); };   /* [S180] 鏡頭離地由 .5 抬到 .8，避免被草擋住 */ /* [S178] 超近特寫：鏡頭一路貼在領頭雞前方 1.2～2.6 m、離地 .5，拍牠開心跑向花 */ const V3 = new THREE.Vector3(); lf = () => { const g = best.g.position, sq = sm(g.x, -g.z), f = fl3(), dx = g.x - f.x, dz = g.z - f.z, L = Math.hypot(dx, dz) || 1; return V3.set(sq[0], .42, -sq[1]); if (L > 10) return V3.set(f.x + dx / L * 10, .45, f.z + dz / L * 10); if (L > 2.4) return V3.set(g.x, .4, g.z); const k = 1 - L / 2.4; return V3.set(g.x + (f.x - g.x) * k * .8, .4 + .2 * k, g.z + (f.z - g.z) * k * .8); }; }   /* [S172] 小雞特寫：鏡頭貼近放低（3.6 m、離地 .6）；10 m 外看著牠們跑來的方向，進到 10 m 就盯著領頭雞衝過來，2.4 m 內視線慢慢滑向花，拍到牠們圍著花開心跳；整段 6.5 秒（雞跑得更快了） */
-    else { dist = 7.5; camH = 1.7; dur = 8000; }
+    else { dist = 8.5; camH = 2.2; dur = 8000; }
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return sm(st ? st.x : a.t[1], st ? st.z : a.t[3]); }; const p0 = pos(); follow(p0[0], p0[1]); dist = 4.0; camH = .9; dur = 9000; pf0 = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
@@ -2588,8 +2589,9 @@ function evShotTry() {
   }
   let po = null;
   if (cat === 'chick' || cat === 'mush') {   /* [S200] 雞／蘑菇：只拍動物、不拍花和玩家（玩家暫時隱藏）；鏡頭站在牠們「前進方向的正前方」，一路退著拍牠們走過來：先慢慢推近、再拉遠 */
-    let getPos = null;
-    if (cat === 'chick') { const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } }); if (best) getPos = () => { const g = best.g.position; return sm(g.x, -g.z); }; }
+    let getPos = null, GRPR = 0;   /* [S265] GRPR＝整群雞的散開半徑 */
+    if (cat === 'chick') { const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } }); if (best) { const grp = []; ACT.map.forEach(o => { if ((o.k === 'chick' || o.k === 'rooster') && Math.hypot(o.g.position.x - best.g.position.x, o.g.position.z - best.g.position.z) < 14) grp.push(o); }); if (!grp.length) grp.push(best);   /* [S265] 公雞＋所有小雞當一群取景：看向整群中心，距離依散開範圍加大 */
+        getPos = () => { let sx = 0, sz = 0; grp.forEach(o => { sx += o.g.position.x; sz += -o.g.position.z; }); sx /= grp.length; sz /= grp.length; let r = 0; grp.forEach(o => { r = Math.max(r, Math.hypot(o.g.position.x - sx, -o.g.position.z - sz)); }); GRPR = r; return sm(sx, sz); }; } }
     else { const a0 = T[0] && T[0].a; if (a0) getPos = () => { const st = MUSH.act.get(a0); return sm(st ? st.x : a0.t[1], st ? st.z : a0.t[3]); }; }
     try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}
     if (getPos) {
@@ -2597,13 +2599,14 @@ function evShotTry() {
       const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v);
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
         if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
-        let dd = tt < 4.5 ? 7 + (3.2 - 7) * ez(tt / 4.5) : 3.2 + (5.8 - 3.2) * ez(Math.min(1, (tt - 4.5) / 3.5));
-        let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd *= .8; x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, ch, z)); };
-      lf = () => { const q = getPos(); return U(q[0], .45, q[1]); };
-      cx = p0[0]; cz = p0[1]; dist = 7; camH = ch; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
+        let dd = tt < 4.5 ? 7 + (3.2 - 7) * ez(tt / 4.5) : 3.2 + (5.8 - 3.2) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = ch;
+        if (cat === 'chick') { const bb = Math.max(8, 6 + GRPR * 2.2); dd = tt < 4.5 ? bb + 3 - 3 * ez(tt / 4.5) : bb + 2.5 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2 + GRPR * .3; }   /* [S265] 小雞：至少 8 m、整群入鏡 */
+        let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd *= .9; x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
+      lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .6 : .45, q[1]); };
+      cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 11 : 7; camH = cat === 'chick' ? 2.2 : ch; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
     } else {   /* 找不到動物：退回「花的側面、看向花」的固定鏡頭 */
       let ux = wx - me.x, uz = wz - me.z; const L = Math.hypot(ux, uz); if (L > .8) { ux /= L; uz /= L; } else { ux = Math.sin(me.yaw); uz = Math.cos(me.yaw); }
-      cx = wx; cz = wz; dist = 5.2; camH = 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null; lf = () => U(wx, .55, wz); lookH = .55;
+      cx = wx; cz = wz; dist = cat === 'chick' ? 8 : 5.2; camH = cat === 'chick' ? 2.2 : 1.3; dur = 8500; base = Math.atan2(-uz, ux); pf = null; lf = () => U(wx, .55, wz); lookH = .55;
       po = { offs: [0, .18, -.18, .36, -.36], ks: [1, .85, 1.12], free: (x, z) => !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8) };
     }
   }
@@ -3008,6 +3011,9 @@ function actSpawn(r) {
     clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (n === 'giggle' || n === 'cheer') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
     if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle';
   } else
+  if ((k === 'chick' || k === 'rooster') && clips.length) {   /* [S266] 小雞／公雞的檔案只有一段「開心跳」：只在 Unity 回報開心時播；平常站著、走路時用程式做輕輕的搖擺（同 Unity 的待機／走路／開心） */
+    o.mixer = new THREE.AnimationMixer(root); o.chk = true; o.hs = 0; o.acts.happy = o.mixer.clipAction(clips[0]); o.cur = 'idle';
+  } else
   if (clips.length) { o.mixer = new THREE.AnimationMixer(root); clips.forEach(a => { const n = /walk|run/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : ''; if (n && !o.acts[n]) o.acts[n] = o.mixer.clipAction(a); }); if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle'; }
   return o;
 }
@@ -3024,7 +3030,7 @@ async function actPoll() {
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]), trN = Math.PI - r[5] * Math.PI / 180; const sn = o.sn || (o.sn = []), ls = sn[sn.length - 1];
       if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; sn.push({ t: ls && tS <= ls.t ? ls.t + 1 : tS, x: p.x, y: p.y, z: p.z, r: trN }); if (sn.length > 8) sn.shift(); }   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
-      o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
+      o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; if (o.chk) o.hs = r.length > 8 ? (r[8] | 0) : 0; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
   ACT.busy = false;
@@ -3102,6 +3108,11 @@ function actFrame(dt) {
     if (o.hopT) { const a = (performance.now() - o.hopT) / 1000, rt = g.children[0]; if (rt) { if (o.ry0 === undefined) o.ry0 = rt.position.y; if (a < 1) rt.position.y = o.ry0 + Math.abs(Math.sin(a * Math.PI * (o.hopBig ? 3 : 2))) * (o.hopBig ? .65 : .45) * (1 - a) / Math.max(.2, g.scale.x); else { rt.position.y = o.ry0; o.hopT = 0; } } }   /* [S195] 被戳／被走過：蹦一下（只動模型本體，不影響 Unity 同步來的位置） */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
+    else
+    if (o.chk && o.mixer) { const ac = o.acts.happy, hp = (o.hs | 0) === 1, rt = g.children[0];   /* [S266] 動作跟 Unity 同步：開心＝播跳；其他＝站著不動／走路時輕輕搖擺 */
+      if (hp) { if (!o.hOn) { o.hOn = true; ac.reset().play(); } } else if (o.hOn) { o.hOn = false; ac.stop(); }
+      if (o.hOn && g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt);
+      if (rt) { if (o.by0 === undefined) o.by0 = rt.position.y; if (!o.hOn) { o.wk = (o.wk || 0) + ((o.mv ? 1 : 0) - (o.wk || 0)) * Math.min(1, dt * 8); const tt = performance.now() / 1000 * (o.k === 'rooster' ? 7 : 10); if (!o.hopT) rt.position.y = o.by0 + Math.abs(Math.sin(tt)) * o.gh * .035 * o.wk; rt.rotation.z = Math.sin(tt) * .09 * o.wk; } else rt.rotation.z = 0; } }
     else
     if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
       if (g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt); } });
