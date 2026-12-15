@@ -814,8 +814,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     NET.gseen = NET.gseen || {};
     list.forEach(q => { const k = frIdx(q.pid);
       if (q.gt === NET.pid && NET.waitPid === q.pid && !$('#sheet').hidden) { NET.gseen[q.pid] = 1; grHide(q.pid); hearSheet(q.pid); }
-      if (q.gt === NET.pid && !(mm.fr || []).includes(q.pid)) { if (!NET.gseen[q.pid]) { NET.gseen[q.pid] = 1; grShow(q); } } else { NET.gseen[q.pid] = 0; grHide(q.pid); notiDrop(q.pid); }   /* [S295] 對方不再打招呼了（回過了、成朋友了、離開了）：通知也一起收掉 */
-      if ((mm.rp || []).includes(q.pid)) { if (!NET.rseen || NET.rseen !== q.pid) { NET.rseen = q.pid; toast(pName(q) + ' 認出你的聲音了'); vib([30, 40, 30]); try { playMel(melPid(q.pid)); } catch (e) {} } } else if (NET.rseen === q.pid) NET.rseen = null;
+      if (q.gt === NET.pid && !(mm.fr || []).includes(q.pid)) { if (!NET.gseen[q.pid] && S.tutDone) { NET.gseen[q.pid] = 1; grShow(q); } } else { NET.gseen[q.pid] = 0; grHide(q.pid); notiDrop(q.pid); }   /* [S295] 對方不再打招呼了（回過了、成朋友了、離開了）：通知也一起收掉 */
+      if (S.tutDone && (mm.rp || []).includes(q.pid)) { if (!NET.rseen || NET.rseen !== q.pid) { NET.rseen = q.pid; toast(pName(q) + ' 認出你的聲音了'); vib([30, 40, 30]); try { playMel(melPid(q.pid)); } catch (e) {} } } else if (NET.rseen === q.pid) NET.rseen = null;
       if ((mm.fr || []).includes(q.pid) && !S.friends[k]) { try { playMel(melPid(q.pid)); } catch (e) {} becameFriends(q.pid); }
     });
   }
@@ -2379,7 +2379,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (TR.open && TR.sel >= 0 && sd[TR.sel] && ENVH.k === sd[TR.sel].k && !ENVH.ok && now - ENVH.t < 3000) { stuck++; } else stuck = 0;
     if (stuck >= 6) { stuck = 0; guideAsk(false, true); return; }
     if (!(S.planted || []).length && sd.length) { idle0 = idle0 || now; if (now - idle0 > 45000) { idle0 = now; guideAsk(false, true); } } else idle0 = 0;
-    { let g0 = 0; try { g0 = Object.keys(S.got || {}).length; } catch (e) {} if (!sd.length && !g0) { idle1 = idle1 || now; if (now - idle1 > 40000) { idle1 = now; guideAsk(false, true); } } else idle1 = 0; }   /* 40 秒還沒收到任何聲音 → Blip 帶你去最近的聲音點 */
+    { let g0 = 0; try { g0 = Object.keys(S.got || {}).length; } catch (e) {} if (!sd.length && !g0 && DETS.on) { idle1 = idle1 || now; if (now - idle1 > 40000) { idle1 = now; guideAsk(false, true); } } else idle1 = 0; }   /* 40 秒還沒收到任何聲音 → Blip 帶你去最近的聲音點 */
   } catch (e) {} }, 1000); }
 
   /* [S76] Blip 按鈕／對話卡的位置：以前寫死 top:104／152，會和右上其他東西（視角、籃子、進度點、教學按鈕）疊在一起。
@@ -2449,7 +2449,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const tg = cur || gv, nr = NET.mx == null || !tg || S.woke[tg] ? null : (T3N.id === tg ? tg : null);   // 只有「該找的那位」才出現說話按鈕
     const keepD = uqUpdate.last && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid) ? 52 : 40;   /* [S287] 進 40 才出現、出 52 才消失（原本在 40 邊界來回會閃） */
     let nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < (uqUpdate.last && q.pid === uqUpdate.last.q.pid ? keepD : 40))[0]; if (nv) { uqUpdate.last = { q: nv, t: Date.now() }; } else if (uqUpdate.last && Date.now() - uqUpdate.last.t < 3000 && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid)) nv = (NET.list || []).find(q => q.pid === uqUpdate.last.q.pid);   /* [S199] 離開範圍後再留 1.8 秒，避免邊界上來回閃 */
-    if (nv && S.friends[frIdx(nv.pid)]) nv = null;   /* [S199] 已是朋友：畫面上不再顯示交換卡，交換統一從右上「朋友」鈕進去 */
+    if (nv && (S.friends[frIdx(nv.pid)] || !S.tutDone)) nv = null;   /* [S303] 教學關只有教學內容：不出現打招呼／交換卡 */   /* [S199] 已是朋友：畫面上不再顯示交換卡，交換統一從右上「朋友」鈕進去 */
     let h = '';
     if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
     if (nv) h += '<div class="nbcard"><b class="nbn">' + pName(nv) + '</b><div class="nbr">' + (S.friends[frIdx(nv.pid)] ? '' : '<button type="button" class="btn btn-soft uqb' + ((frtOn() && FRT.step <= 1) || nv.gt === NET.pid ? ' frt-pulse' : '') + '" data-v="' + nv.pid + '">♪ ' + (nv.gt === NET.pid ? '回應' : '打招呼') + '</button>') + '</div></div>';   /* [S13] 一張小卡：名字＋兩顆短按鈕（原本兩顆長按鈕疊在一起，位置還會跑到畫面外） */
@@ -3106,7 +3106,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (NET.on || !S.started || S.ended || !EM.length) return; const now = Date.now(), ch = [];
     EM.forEach((e, i) => { if (now >= e.until) { e.on = !e.on; e.until = now + (40 + Math.random() * 50) * 1000; ch.push(i); } });
     if (!ch.length) return; emFix(); emDraw(); const cur = pickCur();
-    if (cur && ch.indexOf(RES_EM[cur]) >= 0 && EM[RES_EM[cur]].on && S.screen === 'explore') toast(N[cur].name + '那邊的聲音點醒了。');
+    if (cur && ch.indexOf(RES_EM[cur]) >= 0 && EM[RES_EM[cur]].on && S.screen === 'explore' && DETS.on) toast(N[cur].name + '那邊的聲音點醒了。');
     renderGuide(); MAIN.forEach(id => { const pt = document.querySelector('[data-id="' + id + '"]'); if (pt) pt.classList.toggle('lockp', !S.woke[id] && !srcOn(id)); });
   }
   const OPS = [['op1', 60, 196], ['op2', 236, 196]];
