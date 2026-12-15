@@ -1858,12 +1858,16 @@ function spotReach(ox, oz) {
     for (const b of boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && Math.min(b.x1 - b.x0, b.z1 - b.z0) > REACH_BOX) return false; }
   return true;
 }
+function hopB(t) {   /* [S274] 逃跑節奏：三拍「咻—停、咻—停、咻」，每拍先衝後頓（原本一路慢下來的單一曲線） */
+  const u = Math.min(.9999, Math.max(0, t)) * 3, i = Math.floor(u), f = u - i, m = Math.min(1, f / .62), e = 1 - Math.pow(1 - m, 3);
+  return { e: (i + e) / 3, v: f < .62 ? Math.pow(1 - m, 2) : 0, h: f < .62 ? Math.sin(m * Math.PI) : 0 };
+}
 function spotHop(o, now) {
   const C = SPOT.cfg || {}, maxR = C.maxR || 75; let ax = o.x - me.x, az = o.z - me.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
   for (let i = 0; i < 16; i++) {
     const ang = (Math.random() - .5) * (i < 9 ? 1.4 : 3.6), c = Math.cos(ang), sn = Math.sin(ang), dx = ax * c - az * sn, dz = ax * sn + az * c, dist = 6 + Math.random() * 4, x = o.x + dx * dist, z = o.z + dz * dist;
-    if (!(inTown(o.sp, x, z, maxR) && spotFree(x, z) && !waterBlocked(x, z))) continue;
-    o.hop = { x0: o.x, z0: o.z, t0: now, dur: 1100 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1100; o.shown = true; o.t0 = now - 800;
+    if (!(inTown(o.sp, x, z, maxR) && spotFree(x, z) && !waterBlocked(x, z) && spotReach(x, z))) continue;   /* [S274] 逃到的地方玩家一定要走得到（隔河／牆就不跳），否則靠近了也收不到 */
+    o.hop = { x0: o.x, z0: o.z, t0: now, dur: 1600 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1600; o.shown = true; o.t0 = now - 800;
     try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); return true; }
   o.fleeAt = now + 1500; return false;
 }
@@ -1898,14 +1902,14 @@ function spotFrame(now) {
       const H = o.hop, t = (now - H.t0) / H.dur, OS = 1.15;
       if (t >= 1) { o.hop = null; o.g.position.copy(U(o.x, 0, o.z)); o.orb.scale.set(OS, OS, 1); o.orb.material.rotation = 0; o.trail.forEach(q => { q.visible = false; }); }
       else {
-        const ez = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3), e = ez(t * 1.2), px = H.x0 + (o.x - H.x0) * e, pz = H.z0 + (o.z - H.z0) * e; o.g.position.copy(U(px, 0, pz));
+        const hb = hopB(t), e = hb.e, px = H.x0 + (o.x - H.x0) * e, pz = H.z0 + (o.z - H.z0) * e; o.g.position.copy(U(px, 0, pz));
         const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rt = new THREE.Vector3(-fw.z, 0, fw.x).normalize(), ff = new THREE.Vector3(fw.x, 0, fw.z).normalize(), dd = U(o.x, 0, o.z).sub(U(H.x0, 0, H.z0));
         let sx = dd.dot(rt), sy = -dd.dot(ff) * .45; if (sx < 0) { sx = -sx; sy = -sy; }
-        const sp0 = Math.pow(1 - Math.min(1, t * 1.2), 2), st = 1 + .95 * sp0 + (t > .55 ? Math.sin((t - .55) * 26) * .12 * (1 - t) : 0), th = 1 / Math.sqrt(st);
+        const sp0 = hb.v, st = 1 + .95 * sp0, th = 1 / Math.sqrt(st);
         o.orb.material.rotation = Math.atan2(sy, sx); o.orb.scale.set(OS * st, OS * th, 1);
-        spr.position.y -= .25 * sp0; 
+        spr.position.y += hb.h * .35 - .25 * sp0; 
         o.trail.forEach((q, i) => {
-          const tt = t - (i + 1) * .13, f = ez(tt * 1.2), vis = tt > 0 && t < .97; q.visible = vis; if (!vis) return;
+          const tt = t - (i + 1) * .09, f = hopB(tt).e, vis = tt > 0 && t < .97; q.visible = vis; if (!vis) return;
           const qx = H.x0 + (o.x - H.x0) * f, qz = H.z0 + (o.z - H.z0) * f, w = U(qx, 0, qz); q.position.set(w.x - o.g.position.x, spr.position.y - .05 * i, w.z - o.g.position.z);
           const ss = OS * (.78 - .24 * i) * (1 - Math.pow(t, 2.2)); q.scale.set(ss * (1 + .3 * sp0), ss * (1 - .1 * sp0), 1); q.material.rotation = o.orb.material.rotation; q.material.opacity = .9;
         });
@@ -2583,7 +2587,7 @@ function evShotTry() {
   } else if (cat === 'mush') {
     const t = T[0], a = t && t.a; if (a) { const pos = () => { const st = MUSH.act.get(a); return sm(st ? st.x : a.t[1], st ? st.z : a.t[3]); }; const p0 = pos(); follow(p0[0], p0[1]); dist = 4.0; camH = .9; dur = 9000; pf0 = p => { const q = pos(), gx = q[0], gz = q[1], dx = wx - gx, dz = wz - gz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = Math.max(1.4, Math.min(2.8, L - .6)); if (L > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500)); p.copy(U(gx + ux * k - uz * .9, .8, gz + uz * k + ux * .9)); }; lf = () => { const q = pos(); return U(q[0], .45, q[1]); }; }   /* [S180] 蘑菇也改成貼近特寫：鏡頭停在領頭蘑菇前方 1.4～2.8 m、離地 .8（高過草、不被玩家擋住），一路跟著牠跳向花 */
   } else if (cat === 'fish') {
-    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(FISH.jtx || 0, FISH.jtz || 1); } dist = fj ? 4.2 : 7; camH = fj ? .8 : 1.7; dur = 5500;   /* [S198] 鏡頭放在魚「前進方向的正前方」：魚迎面跳向鏡頭 */   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
+    const t = T[0]; if (t) { cx = t.x; cz = t.z; } const fj = FISH.jt && performance.now() - FISH.jt < 2000; if (fj) { cx = FISH.jx; cz = FISH.jz; base = Math.atan2(FISH.jtx || 0, FISH.jtz || 1); { const toMe = Math.atan2(me.x - cx, me.z - cz); let dA = toMe - base; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); base += (dA >= 0 ? 1 : -1) * 1.1; } }   /* [S274] 魚鏡頭改側面（約 63°、站在靠玩家那一側），不再正對著魚頭拍 */ dist = fj ? 4.2 : 7; camH = fj ? .8 : 1.7; dur = 5500;   /* [S198] 鏡頭放在魚「前進方向的正前方」：魚迎面跳向鏡頭 */   /* [S188] 鏡頭以「跳起來的那條魚」為中心、貼低一點從玩家那側拍（原本以河上最近點為中心，魚常在畫面邊緣） */   /* [S80d] 魚事件鏡頭太近→拉遠到 9 m、抬高 */
     lf = () => U(cx, fj ? 1.0 : .55, cz);   /* [S197] 魚事件鏡頭位置、視線都固定在跳起來的地點（不追著跳動的魚，畫面才穩） */
   } else if (cat === 'mtn') {
     const a = T[0], b = T[1]; if (!a) return; cx = b ? (a.x + b.x) / 2 : a.x; cz = b ? (a.z + b.z) / 2 : a.z; const span = (b ? Math.hypot(a.x - b.x, a.z - b.z) : 0) + 8;
