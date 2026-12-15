@@ -3376,3 +3376,8 @@ body.cine .sdx-skb{opacity:0 !important;pointer-events:none}
 #sheetBody .qn .qbs{display:flex;gap:8px;flex:1 1 100%}
 #sheetBody .qn .qbs .qb{flex:1;min-height:48px;justify-content:center;text-align:center}
 #sheetBody .qn-noti .qb{flex:none}
+
+/* [S299] 交換聲音距離不夠：按鈕抖一下＋清單最上面一行說明（細邊框、置中、不用重陰影） */
+#sheetBody .qb.shk{animation:shake .38s ease-in-out}
+#sheetBody .qlist .qfar{list-style:none;text-align:center;font-size:15px;line-height:1.5;color:var(--ink);padding:10px 12px;border-radius:14px;border:1px solid rgba(17,17,17,.14);background:rgba(255,255,255,.7)}
+@media (prefers-reduced-motion:reduce){#sheetBody .qb.shk{animation:none}}

@@ -821,6 +821,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openFriend() { toast('連上後，走近玩家交換聲音'); }
   function openSoundSwapDirect(pid) {   /* 舊的單向直接送（儀式沒人回應時的備案） */
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
+    if (swapDist(pid) > SW_FAR) { swapFarShow(pid); return; }
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(), mine = L.filter(x => b[x.id]), nm = pName(q);
     const head = '<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">選一個送他</p></div>' + CLOSE + '</div>';
     if (!mine.length) { openSheet(head + '<div class="bub small">還沒有聲音，先去找一個</div>'); return; }
@@ -840,11 +841,26 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const xBub = (i, t, cls) => '<span class="xs-bub' + (cls ? ' ' + cls : '') + '" style="--c:' + XCOL[i % XCOL.length] + '">' + t + '</span>';
   function xsRit(o) { try { toTown(Object.assign({ tunein: 'xsRit' }, o)); } catch (e) {} }   /* [S166] 場景演出（面對面定住／泡泡浮動／飛到對方頭上） */
   function xsReset() { xsRit({ st: 'off' }); clearTimeout(XS.tm); clearInterval(XS.cd); XS.sid = ''; XS.view = ''; XS.pid = ''; XS.sel = ''; XS.locked = 0; }   /* [S285] 「準備好了」鎖定沒歸零 → 第二次起點不動聲音 */
+  /* [S299] 按下「交換聲音」的當下，先用手機上已有的位置量距離：太遠就立刻提示（按鈕抖一下＋清單最上面一行說明），不等伺服器回覆。
+     伺服器的門檻是 8，這裡放寬到 10（位置是輪詢來的有點延遲，免得誤擋）；8～10 之間交給伺服器判斷，回 far 也走同一個提示。 */
+  const SW_FAR = 10;
+  function swapDist(pid) { const q = (NET.list || []).find(x => x.pid === pid); return q && NET.mx != null ? Math.hypot(q.x - NET.mx, q.y - NET.my) : 0; }
+  function swapFarShow(pid) {
+    const q = (NET.list || []).find(x => x.pid === pid), nm = q ? pName(q) : '對方';
+    try { ensureAudio(); sfx.oops(); navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+    toast('走近一點才能交換', 'warn');
+    const bt = $$('#sheetBody [data-fr]').find(b => NET.k2p && NET.k2p[+b.getAttribute('data-fr')] === pid);
+    if (bt) { bt.classList.remove('shk'); void bt.offsetWidth; bt.classList.add('shk'); }
+    const ul = document.getElementById('socList');
+    if (ul) { let h = ul.querySelector('.qfar'); if (!h) { h = document.createElement('li'); h.className = 'qfar'; h.setAttribute('role', 'status'); ul.insertBefore(h, ul.firstChild); } h.textContent = '離' + nm + '還有點遠，走近一點再按一次。'; clearTimeout(swapFarShow.tm); swapFarShow.tm = setTimeout(() => { const x = ul.querySelector('.qfar'); if (x) x.remove(); }, 4500); }
+  }
   async function openSoundSwap(pid) {
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
+    if (swapDist(pid) > SW_FAR) { swapFarShow(pid); return; }
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(x => b[x.id]).length) { openSoundSwapDirect(pid); return; }
     const j = await netPost('/xinvite', { pid: NET.pid, to: pid });
-    if (!j || !j.ok) { toast(j && j.far ? '再靠近一點，就能交換聲音了。' : j && j.busy ? '對方現在正在進行其他操作，等一下再試試看。' : '連線失敗了，請再試一次。', 'warn'); return; }
+    if (j && j.far) { swapFarShow(pid); return; }
+    if (!j || !j.ok) { toast(j && j.busy ? '對方現在正在進行其他操作，等一下再試試看。' : '連線失敗了，請再試一次。', 'warn'); return; }
     xsReset(); XS.sid = j.sid; XS.pid = pid; XS.view = 'wait'; NET.lastPoll = 0;
     const nm = pName(q);
     openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">已經邀請了</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row">' + xBub(0, '♪', 'pulse') + '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + xBub(1, '?', 'q') + '</div><p class="xs-t">等' + nm + '回應…</p><button class="btn btn-soft btn-block" type="button" id="xsCancel">先不要</button><button class="btn btn-ink btn-block" type="button" id="xsDirect" hidden>他沒回應，直接送一個聲音</button></div>');
