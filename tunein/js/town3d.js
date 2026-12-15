@@ -600,7 +600,7 @@ function instSet(name, list, texKey, ground, cast) {
 const modelBox = name => { const b = new THREE.Box3().setFromObject(M[name].scene), s = b.getSize(new THREE.Vector3()); return { b, s }; };
 /* [S40] 會動的新模型：glb 內有動畫片段 → 每個實例各自一份（SkeletonUtils.clone）＋自己的 AnimationMixer，原地循環播放；靜態款式仍走 instSet（instancing） */
 const ANIMPROPS = [];
-/* [S77] 山唱歌：種下風／鐘／鯨歌這類聲音在山附近（離山邊 25 公尺內），最近的 1～3 座山接力唱一句（同 Unity TownReactions.EnvEvents） */
+/* [S77] 山唱歌：種下風／鐘／雲朵這類聲音在山附近（離山邊 25 公尺內），最近的 1～3 座山接力唱一句（同 Unity TownReactions.EnvEvents） */
 const MSING = [];
 function mountainSing(wx, wz) {
   const c = MSING.map(q => ({ q, d: Math.hypot(wx - q.x, wz - q.z) - q.r })).filter(o => o.d < 25).sort((a, b) => a.d - b.d).slice(0, 3);
@@ -1548,7 +1548,7 @@ function frogFrame(now, dt) {
 }
 
 /* ═════════ [T10] 聲音（交給 play.html 播）：每 250 ms 回報附近的花與距離 ═════════ */
-const TRK = [['花瓣共鳴', 'chime'], ['蘑菇小電報', 'clock'], ['波波聲', 'drop'], ['水草呼吸', 'frog'], ['土裡悄悄話', 'fire'], ['大樹伸懶腰', 'owl'], ['雲朵的重量', 'bell'], ['降頻啾聲', 'down1'], ['遠方鯨歌', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙聲', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
+const TRK = [['花瓣共鳴', 'chime'], ['蘑菇小電報', 'clock'], ['波波聲', 'drop'], ['水草呼吸', 'frog'], ['土裡悄悄話', 'fire'], ['大樹伸懶腰', 'owl'], ['雲朵的重量', 'bell'], ['降頻啾聲', 'down1'], ['池底低吟', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙聲', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
 const sndKey = tr => { for (const [w, k] of TRK) if (String(tr || '').includes(w)) return k; return ''; };
 function post(o) { try { parent.postMessage(o, '*'); } catch (e) {} }
 /* 【T-網頁介面分工】放在手機頁裡（iframe）時：頭上的名字牌／Blip 說話改由 play.html 左上角顯示、對話改用手機頁底部對話卡；Unity 維持頭上顯示。網址加 ?embed=1 可在單獨開啟時測試 */
@@ -2328,7 +2328,7 @@ function fxFrame(now, dt) {
 let seenPlants = null, lastN = 0;
 
 /* ═════════ [S77] 種下聲音的事件特效：鳥是星星，其他事件各有自己的形狀與動作（同 Unity EventFX.cs） ═════════
-   鐘／風鈴＝黃色音波圈　水滴／泡泡／青蛙＝青色泡泡　小雞＝粉紅愛心　蘑菇電報／時鐘＝點與線　風＝薰衣草葉子　貓頭鷹／蟋蟀＝螢火蟲　土裡悄悄話＝火星　鯨歌／海＝貼地水波 */
+   鐘／風鈴＝黃色音波圈　水滴／泡泡／青蛙＝青色泡泡　小雞＝粉紅愛心　蘑菇電報／時鐘＝點與線　風＝薰衣草葉子　貓頭鷹／蟋蟀＝螢火蟲　土裡悄悄話＝火星　池底低吟／海＝貼地水波 */
 const EVT = { tex: {}, list: [] };
 /* [S79] 她給的 20 個圖形（fxicons/icNN_名稱.png）：evTex('ic08') 直接用；同 Unity EventFX 的 Resources/FxIcons */
 const IC_FILES = ['sparkle4', 'sparkle4w', 'spike6', 'star_soft', 'bubble', 'clover', 'petal4', 'flower6', 'drop', 'bolt', 'dotstar', 'star5', 'circle', 'note1', 'note2', 'capsule', 'burst_g', 'rays', 'excl', 'burst_y'];
@@ -2393,7 +2393,7 @@ function evKind(tr) {
   if (/小雞|降頻啾聲|啾/.test(tr)) return 'heart';
   if (/風鈴/.test(tr)) return 'ring';
   if (/風|沙沙/.test(tr)) return 'leaf';
-  if (/鯨|海/.test(tr)) return 'ripple';
+  if (/鯨|低吟|海/.test(tr)) return 'ripple';
   if (/貓頭鷹|蟋蟀|大樹伸懶腰|低低震動/.test(tr)) return 'fly';
   if (/土裡悄悄話|火/.test(tr)) return 'ember';
   if (/鐘|鈴|花瓣共鳴|玻璃呼吸|拉長和音|雲朵/.test(tr)) return 'ring';
@@ -2511,7 +2511,7 @@ const RX = { sel: '', key: '', tk: 0 };
 function rxCat(tr) {
   tr = String(tr || '');
   if (/蘑菇小電報|爬樓梯|時鐘|土裡悄悄話/.test(tr)) return 'mush';
-  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕|鯨|海/.test(tr)) return 'fish';   /* [S276] 鯨歌、海浪是水邊聲音→魚跳；玻璃呼吸（清脆）改歸山唱歌 */
+  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕|鯨|低吟|海/.test(tr)) return 'fish';   /* [S276] 池底低吟（舊名鯨歌）、海浪是水邊聲音→魚跳；玻璃呼吸（清脆）改歸山唱歌 */
   if (/鳥|雨/.test(tr)) return null;
   if (/小雞|降頻啾聲|啾|花瓣共鳴|蟲鳴/.test(tr)) return 'chick';
   if (/風|鐘|雲朵|玻璃|沙沙|拉長和音|大樹伸懶腰|低低震動|貓頭鷹/.test(tr)) return 'mtn';
@@ -2789,7 +2789,7 @@ function plantEvents(list) {
   lastN = list.length;
   list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger();
     /* [S61] 水聲（水滴／冒泡泡／青蛙／水草…）種在河邊 12 公尺內 → 魚跳；種在別處沒反應（Unity 同規則） */
-    /* [S77] 風／鐘／雲朵／鯨歌 種在山邊 → 山唱歌（小雞、蘑菇電報由 Unity 帶著跑，網頁靠 /actors 同步看到） */
+    /* [S77] 風／鐘／雲朵 種在山邊 → 山唱歌（小雞、蘑菇電報由 Unity 帶著跑，網頁靠 /actors 同步看到） */
     try { const ek = evKind(tr); if (ek) { const [wx, wz] = mapToWorld(p.x, p.y); evFx(ek, wx, wz); } } catch (e) {}   /* [S77] 每種事件自己的特效 */
     try { const rc = rxCat(tr); if (rc) { const [wx, wz] = mapToWorld(p.x, p.y); townReact(rc, wx, wz, p.pid === PID); } } catch (e) { console.warn(e); } });   /* [S87] 魚／山／小雞／蘑菇的反應都走這裡：有飛向目標的粒子＋提示牌；沒目標就說明原因 */
 }
