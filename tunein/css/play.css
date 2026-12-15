@@ -3341,3 +3341,6 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .sdx-cs[hidden]{display:none}
 .sdx-cs:active{opacity:.6}
 .sdx-sk .sdx-tms{display:block;margin:6px auto 0}
+
+/* [S290] 教學前兩步：探測器還不能開，按鈕變淡（仍可點，點了會有提示） */
+#btnDet.sdx-wait{opacity:.5;filter:saturate(.3)}

@@ -664,7 +664,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-frskip]'); if (b) frtSkip(); });
   function taskNow() {
     const awake = MAIN.filter(id => S.woke[id]).length, t = { awake, id: null, h: '', p: '' };
-    { const tn = tutNow(); if (tn) { t.tut = tn.n; if (tn.n >= 1 && tn.n <= 5) { t.h = '新手教學'; t.p = ''; } else { t.h = tn.n ? '教學完成' : (S.tutOwn ? '先去找花店老闆' : '新手教學'); t.p = tn.n ? '可以自由逛逛了' : (S.tutOwn ? '走近花店老闆，點選「聽老闆說說小鎮」。' : '五個小步驟'); } return t; } }   // [P30] 教學中：上方卡只講教學這一步
+    { const tn = tutNow(); if (tn) { t.tut = tn.n; if (tn.n >= 1 && tn.n <= 5) { t.h = '新手教學'; t.p = ''; } else { t.h = tn.n ? '教學完成' : (S.tutOwn ? '先去找花店老闆' : '新手教學'); t.p = tn.n ? '可以自由逛逛了' : (S.tutOwn ? '往前走到花店老闆旁，點「聽老闆說說小鎮」。' : '五個小步驟'); } return t; } }   // [P30] 教學中：上方卡只講教學這一步
     { const fr = frtTask(); if (fr) { t.free = true; t.frt = FRT.step; t.h = fr.h; t.p = fr.p; return t; } }   /* [S139] 交朋友微教學：優先於一般任務 */
     /* [P28d] 小鎮畫面的「下一步」只在這張卡上說一次（探測器→跟著箭頭→調清楚→種花）；不再同時出現兩個提示 */
     try { if (U.m === 1 && CODEX.cfg && awake < 4) {
@@ -1930,7 +1930,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
     TN.probe = TN_PROBE && !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
     if (TN.probe) el.dataset.probe = '1'; else el.removeAttribute('data-probe');
-    el.querySelector('.tn-sub').textContent = tutActive() ? '慢慢拖滑桿，停在最清楚的位置。' : TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];   /* [S286] 教學中說清楚怎麼收 */
+    el.querySelector('.tn-sub').textContent = tutActive() ? '慢慢拖滑桿，停在最清楚的位置，就能收成種子。' : TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];   /* [S286] 教學中說清楚怎麼收 */
   }
   function tnTap() {
     if (TN.on && TN.mode !== 'tap') { tnWrong(); return; }   /* [S82] 不是點節奏的聲音：點了沒反應 */
@@ -2037,7 +2037,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { trayRender(); } catch (e) {}
   }
   function detSet(on) {
-    if (on && tutActive() && tutIdx() < 2) return;   /* [S282] 教學前兩步（找老闆、走走看）還不能開探測器，輪到「打開探測器」那步才開放 */
+    if (on && tutActive() && tutIdx() < 2) { try { toast('先走走看，等等再教你', 'warn', 2200); } catch (x) {} return; }   /* [S290] 按了要有回應，不能悶不吭聲 */   /* [S282] 教學前兩步（找老闆、走走看）還不能開探測器，輪到「打開探測器」那步才開放 */
     DETS.on = on; try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.until = Date.now() + DET_ON_MS; try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
     if (on) { try { localStorage.setItem('tunein.det1', '1'); const bp = $('#btnDet'); bp && bp.classList.remove('sdx-pulse'); } catch (e) {} }
     toTown({ tunein: 'det', on }); clearTimeout(DETS.wd);
@@ -2084,7 +2084,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function detInit() {
     const db = $('#dockbar'), bm = $('#btnMain'); if (!db || !bm || $('#btnDet')) return;
     const b = document.createElement('button'); b.id = 'btnDet'; b.type = 'button'; b.className = 'btn btn-block sdx-det'; b.textContent = '探測器已關閉'; b.setAttribute('aria-pressed', 'false'); b.hidden = true;
-    bm.insertAdjacentElement('afterend', b); b.addEventListener('click', () => { if (tutActive() && tutIdx() < 2) return; if (S.tutDone && !DETS.on && (DETS.en == null ? 1 : DETS.en) < DET_MIN) { toast('電量還不夠，再充一下', '', 1800); return; } sfx.tap(); detSet(!DETS.on); });
+    bm.insertAdjacentElement('afterend', b); b.addEventListener('click', () => { if (tutActive() && tutIdx() < 2) { try { toast('先走走看，等等再教你', 'warn', 2200); } catch (x) {} return; } if (S.tutDone && !DETS.on && (DETS.en == null ? 1 : DETS.en) < DET_MIN) { toast('電量還不夠，再充一下', '', 1800); return; } sfx.tap(); detSet(!DETS.on); });
     if (!$('#bandRow')) { const row = document.createElement('div'); row.id = 'bandRow'; row.className = 'bandrow'; row.hidden = true; row.setAttribute('role', 'group'); row.setAttribute('aria-label', '聽法');
       row.innerHTML = BANDS.map((n, i) => '<button type="button" data-b="' + i + '" data-s="' + n.slice(0, 2) + '" aria-label="' + n + '">' + n + '</button>').join(''); db.parentNode.insertBefore(row, db); row.addEventListener('click', e => { const x = e.target.closest('button[data-b]'); if (x) bandSet(+x.getAttribute('data-b')); }); }
   }
@@ -2629,7 +2629,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { h: '打開探測器', p: '按下方的按鈕，開始聽聲音。' },
     { h: '跟著箭頭走', p: '走進發光的圈。' },
     { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
-    { h: '種在小鳥旁', p: '走到小鳥旁，按「種花」。' },
+    { h: '種在小鳥旁', p: '聲音變成種子了，走到小鳥旁，按「種花」。' },
     { h: '小鳥飛來了', p: '去找更多聲音，讓小鎮熱鬧起來。' }
   ];
   const TUT_NEAR = { h: '聲音點出現了', p: '走進圈裡，開始調整。' };
@@ -2772,7 +2772,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const TT = near3 ? TUT_NEAR : TUTS[i], key = near3 ? 'n3' : i;
     if (coN !== key) { coN = key; coEl.querySelector('.sdx-coh').innerHTML = nb(TT.h); coEl.querySelector('.sdx-cop').innerHTML = nb(TT.p); { let h = ''; for (let k = 1; k <= 5; k++) h += '<i' + (k === i ? ' class="on"' : k < i ? ' class="dn"' : '') + '></i>'; coEl.querySelector('.sdx-cd').innerHTML = h; } coEl.classList.remove('in'); void coEl.offsetWidth; coEl.classList.add('in'); }
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { coEl.hidden = true; return; }
-    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.maxWidth = Math.min(320, r.width - 56) + 'px'; coEl.hidden = false; const hh = coEl.offsetHeight || 70; coEl.style.top = (dr && dr.top > 120 ? dr.top - 44 - hh / 2 : topClear(r, r.top + 96) + (hh - 60) / 2) + 'px'; } coEl.hidden = false;   /* [S286] 說明變多行：依實際高度往上推，不壓到方向鍵 */
+    { const dg = i === 1 ? $('#dpad .dgrp') : null, dr = dg ? dg.getBoundingClientRect() : null; coEl.style.left = (r.left + r.width / 2) + 'px'; coEl.style.maxWidth = Math.min(320, r.width - 56) + 'px'; coEl.hidden = false; const hh = coEl.offsetHeight || 70; coEl.style.top = (dr && dr.top > 120 ? dr.top - 44 - hh / 2 : i === 2 ? r.bottom - hh / 2 - 16 : topClear(r, r.top + 104) + hh / 2) + 'px'; } coEl.hidden = false;   /* [S286] 說明變多行：依實際高度往上推，不壓到方向鍵 */
   }
   /* [P55] 教學種花步驟：小鳥在哪裡——畫面內＝小鳥頭上出現標籤；畫面外＝邊緣出現方向提示 */
   let bdEl = null, bdOn = false, ownOn = false;
@@ -2794,7 +2794,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function tutTick() {
     try {
       const act = tutActive(); document.body.classList.toggle('tut', act);
-      if (!act) { if (!TUTO.t0) TUTO.t0 = Date.now(); if (S.started && TUTO.go < 40 && (S.tutDone || S.tutOwn || S.tutHi || Date.now() - TUTO.t0 > 12000)) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53b] 教學還沒開始（歡迎卡還在）先不讓 Ping 出現，按「去找老闆」才出現＋播出現動畫（原本卡片後面就偷偷出現了） */ if (TUTO.on) { TUTO.on = false; tutModal(null); } tutCoach(null); tutKeys(false); splTick(-1); document.body.removeAttribute('data-tut'); return; }
+      if (!act) { if (!TUTO.t0) TUTO.t0 = Date.now(); if (S.started && TUTO.go < 40 && (S.tutDone || S.tutOwn || S.tutHi || Date.now() - TUTO.t0 > 12000)) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53b] 教學還沒開始（歡迎卡還在）先不讓 Ping 出現，按「去找老闆」才出現＋播出現動畫（原本卡片後面就偷偷出現了） */ if (TUTO.on) { TUTO.on = false; tutModal(null); } { const bd = $('#btnDet'); if (bd) bd.classList.remove('sdx-wait'); } tutCoach(null); tutKeys(false); splTick(-1); document.body.removeAttribute('data-tut'); return; }
       if (!TUTO.on) { TUTO.on = true; TUTO.ack = 0; }
       if (S.tutOwn && !S.tutHi && S.started && TUTO.go < 40) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53] 按完歡迎卡「去找老闆」就讓 Ping 出現（原本要聽完老闆才出現，結果找老闆那步看不到 Ping） */
       if (TUTO.ack < 40 && S.tutHi) { TUTO.ack++; toTown({ tunein: 'tut', on: true }); }   // 小鎮還沒載好時重送，直到它回報 tutState
@@ -2803,7 +2803,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       let i = tutIdx();
       if (i === 1 && CTL.fwd > 0) { TUTO.mvT += .3; if (TUTO.mvT >= 2) { S.tutMv = true; i = tutIdx(); } }
       document.body.setAttribute('data-tut', String(i));
-      tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutKeys(i === 1);   /* [S53b] 轉身／前進後退標籤只在「走走看」那步顯示，不再殘留在找老闆與對話畫面 */ ownMark(i === 0 && !!S.tutOwn); birdMark(i === 5 && !CINE.on); renderGuide(); placeTalk(); splTick(i);
+      { const bd = $('#btnDet'); if (bd) bd.classList.toggle('sdx-wait', i < 2); }   /* [S290] 前兩步探測器還不能開：按鈕變淡，別讓新手以為能按 */
+      tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutKeys(i === 1 || (i === 0 && !!S.tutOwn && !document.body.classList.contains('talking') && !CINE.on));   /* [S53b] 轉身／前進後退標籤只在「走走看」那步顯示，不再殘留在找老闆與對話畫面 */ ownMark(i === 0 && !!S.tutOwn); birdMark(i === 5 && !CINE.on); renderGuide(); placeTalk(); splTick(i);
     } catch (e) {}
   }
 
@@ -2822,8 +2823,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       document.body.classList.toggle('lock', i >= 1 && i <= 5);   /* Guided Action：上方卡片按鈕先鎖住 */
       if (!box || CINE.on) { SPL.dim.hidden = true; SPL.ring.hidden = true; return; }
       const P = 8, x1 = Math.max(0, box.l - P), y1 = Math.max(0, box.t - P), x2 = box.l + box.w + P, y2 = box.t + box.h + P;
-      SPL.ring.style.cssText = 'left:' + x1 + 'px;top:' + y1 + 'px;width:' + (x2 - x1) + 'px;height:' + (y2 - y1) + 'px'; SPL.ring.hidden = false;
-      if (dim) { SPL.dim.style.clipPath = 'polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,' + x1 + 'px ' + y1 + 'px,' + x1 + 'px ' + y2 + 'px,' + x2 + 'px ' + y2 + 'px,' + x2 + 'px ' + y1 + 'px,' + x1 + 'px ' + y1 + 'px)'; SPL.dim.hidden = false; } else SPL.dim.hidden = true;
+      const rr = Math.round(Math.min(28, (y2 - y1) / 2)); SPL.ring.style.cssText = 'left:' + x1 + 'px;top:' + y1 + 'px;width:' + (x2 - x1) + 'px;height:' + (y2 - y1) + 'px;border-radius:' + rr + 'px'; SPL.ring.hidden = false;
+      if (dim) { const W = innerWidth, H = innerHeight; SPL.dim.style.clipPath = 'path(evenodd,"M0 0H' + W + 'V' + H + 'H0Z M' + (x1 + rr) + ' ' + y1 + 'H' + (x2 - rr) + 'A' + rr + ' ' + rr + ' 0 0 1 ' + x2 + ' ' + (y1 + rr) + 'V' + (y2 - rr) + 'A' + rr + ' ' + rr + ' 0 0 1 ' + (x2 - rr) + ' ' + y2 + 'H' + (x1 + rr) + 'A' + rr + ' ' + rr + ' 0 0 1 ' + x1 + ' ' + (y2 - rr) + 'V' + (y1 + rr) + 'A' + rr + ' ' + rr + ' 0 0 1 ' + (x1 + rr) + ' ' + y1 + 'Z")'; SPL.dim.hidden = false; }   /* [S290] 圓角挖洞（原本是長方形，亮圈外多一塊方框） */ else SPL.dim.hidden = true;
     } catch (e) {}
   }
   setInterval(tutTick, 300);
