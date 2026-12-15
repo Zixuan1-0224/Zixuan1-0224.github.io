@@ -908,8 +908,9 @@ function pondIn(p, x, z, m) {   /* [S92] 點是否在池塘內、離岸至少 m�
 function pondFishInit() {
   if (PONDF.on || !FISH.list.length || !WATER.ponds.length) return; const pd = WATER.ponds.reduce((a, b) => Math.hypot(a.x + 83.67, a.z - 25.14) < Math.hypot(b.x + 83.67, b.z - 25.14) ? a : b); if (Math.hypot(pd.x + 83.67, pd.z - 25.14) > 40) return; PONDF.on = true;
   const src = FISH.list.filter(f => !f.cue), r0 = Math.max(...pd.r) * .45;
-  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = b.g.clone(true); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); const a = k * 2.1;
-    PONDF.list.push({ g, pd, x: pd.x + Math.cos(a) * r0, z: pd.z + Math.sin(a) * r0, h: a + Math.PI / 2, tg: null, ph: k * 1.7, wy: b.wy }); }
+  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = SkeletonUtils.clone(b.g); g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(g); const a = k * 2.1;   /* [S270] 魚有骨架：一般 clone 的蒙皮會綁在『河裡那條魚』的骨頭上 → 池塘裡根本看不到魚；改 SkeletonUtils.clone＋自己的動畫 */
+    let mx = null, sw = null, jp = null; try { mx = new THREE.AnimationMixer(g); if (b.swim) { sw = mx.clipAction(b.swim.getClip()); sw.play(); } if (b.jump) jp = mx.clipAction(b.jump.getClip()); } catch (e) {}
+    PONDF.list.push({ mx, sw, jp, g, pd, x: pd.x + Math.cos(a) * r0, z: pd.z + Math.sin(a) * r0, h: a + Math.PI / 2, tg: null, ph: k * 1.7, wy: b.wy }); }
 }
 /* [S92] 池塘魚照 Unity FishSwim（swimSpeed 1.0、travel 3～6 m、turnSpeed 80°/s、離岸 1.5 m）：隨機挑水裡的目標→慢慢轉彎游過去，轉得越大游得越慢，不再繞圈 */
 function pondFishCue(wx, wz, delay) {   /* [S196] 池塘邊種花：離花最近的池塘魚跳一下（和河裡的魚一樣事件鏡頭拍牠） */
@@ -927,8 +928,9 @@ function pondFishFrame(dt, now) {
     const want = Math.atan2(f.tg[0] - f.x, f.tg[1] - f.z); let df = Math.atan2(Math.sin(want - f.h), Math.cos(want - f.h)); const ad = Math.abs(df), tr = 80 * Math.PI / 180 * dt;
     f.h += Math.max(-tr, Math.min(tr, df)); const sp = 1.0 * (1 - .7 * Math.min(1, ad / (Math.PI / 2))), dx = Math.sin(f.h), dz = Math.cos(f.h), nx = f.x + dx * sp * dt, nz = f.z + dz * sp * dt;
     const pend = f.jmp && now < f.jmp.t0; if (pend) { f.h -= Math.max(-tr, Math.min(tr, df)); } else if (ok(f, nx + dx * .8, nz + dz * .8)) { f.x = nx; f.z = nz; } else f.tg = null;
+    if (f.mx) f.mx.update(dt);
     let yy = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012, pit = 0;
-    if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj < 0) { /* [S268] 等鏡頭 */ } else if (kj >= 1) { f.jmp = null; } else { yy = f.wy + 1.7 * 4 * kj * (1 - kj) - .15; pit = (kj - .5) * 1.4;
+    if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj < 0) { /* [S268] 等鏡頭 */ } else if (kj >= 1) { f.jmp = null; if (f.jp && f.sw) { f.sw.reset().play(); f.jp.crossFadeTo(f.sw, .25, false); } } else { if (!f.jmp.st) { f.jmp.st = 1; if (f.jp) { f.jp.reset().play(); if (f.sw) f.sw.crossFadeTo(f.jp, .15, false); } } yy = f.wy + 1.7 * 4 * kj * (1 - kj) - .15; pit = (kj - .5) * 1.4;
       if (!f.jmp.ex && kj >= .14) { f.jmp.ex = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, .6); } catch (e) {} }   /* [S212] 衝出水面：水花＋噗通（原本池塘魚跳起來沒有水花也沒有聲音，看起來像沒跳） */
       if (!f.jmp.en && kj >= .86) { f.jmp.en = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, 1); } catch (e) {} } } }   /* [S196] 池塘魚被提示：跳出水面一圈再落下 */
     f.g.position.set(f.x, yy, -f.z); f.g.rotation.set(pit, Math.atan2(dx, -dz), 0, 'YXZ'); f.g.visible = !!WATER.on;
