@@ -2188,10 +2188,6 @@ addEventListener('message', e => {
       const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x; let nb = null;
       SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), dd = Math.hypot(dx, dz); if (!nb || dd < nb.d) nb = { d: dd, o, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; });
       if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; out.ok = 1; out.dir = D[k]; out.dist = Math.max(5, Math.round(nb.d / 5) * 5); out.sid = nb.o.sp.id; out.hab = nb.o.sp.hab || ''; }
-    } else if (d.kind === 'player') {   /* [S305] Blip 幫忙找人：最近的另一位玩家在哪個方向、約幾公尺 */
-      const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x; let nb = null;
-      Object.keys(others).forEach(k => { const o = others[k]; if (!o || !o.obj || !o.obj.visible || o.x == null) return; const dx = o.x - me.x, dz = -(o.z - me.z), dd = Math.hypot(dx, dz); if (!nb || dd < nb.d) nb = { d: dd, o, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; });
-      if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; out.ok = 1; out.dir = D[k]; out.dist = Math.max(5, Math.round(nb.d / 5) * 5); out.near = nb.d < 12 ? 1 : 0; out.nm = (nb.o.obj.userData && nb.o.obj.userData.nm) || ''; }
     } else {
       const L = voicePool('blip'); if (L.length) { const q = L[VOICE.bi++ % L.length]; out.ok = 1; out.text = q[0]; out.short = q[1] || ''; if (q[2]) { out.sid = q[2]; SPOT.heard[q[2]] = performance.now(); } }
     }

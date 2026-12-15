@@ -1828,7 +1828,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=415&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=417&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2425,9 +2425,6 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (kind === 'story') {
       const a = await bchatAsk('story'); if (!a || !a.ok) { bchatSay('嗯……我一時想不起來，等一下再聊。'); return; }
       bchatSay(a.text); const j = await bchatSend('story', a.short || '我來分享一個聲音～', a.sid); if (j && j.away) bchatSay('咦，Blip 走開了，再叫牠');
-    } else if (kind === 'friend') {   /* [S305] Blip 幫忙找玩家：只回答方向與距離（文字），不動聲音點的冷卻 */
-      const a = await bchatAsk('player'); if (!a || !a.ok) { bchatSay('小鎮裡還沒有別的玩家，等朋友來吧！'); return; }
-      bchatSay(a.near ? (a.nm || '朋友') + '就在你旁邊，去打個招呼吧！' : '我看到' + (a.nm || '朋友') + '了！在你的' + a.dir + '，大概 ' + a.dist + ' 公尺。');
     } else if (kind === 'stay') {
       if (BCH.used.stay) { bchatSay('我已經坐在你旁邊囉！'); return; }
       const j = await bchatSend('stay', '我陪你聽～'); if (j && j.away) { bchatSay('咦，Blip 走開了，再叫牠'); return; }
@@ -2442,7 +2439,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function bchatOpen() {
     const w = $('#mapWrap'); if (!w) return; let c = $('#bchat');
     if (!c) { c = document.createElement('div'); c.id = 'bchat'; c.className = 'bchat'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', '跟 Blip 說話');
-      c.innerHTML = '<div class="bch-top"><b>Blip</b><button type="button" class="bch-x" data-bcx aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div><p id="bchSay" class="bch-say" aria-live="polite"></p><div class="bch-act"><button type="button" class="bch-b b1" data-bc="story">這是什麼聲音？</button><button type="button" class="bch-b b2" data-bc="stay">陪我聽一下</button><button type="button" class="bch-b b3" data-bc="hint">我找不到了……</button><button type="button" class="bch-b b4" data-bc="friend">朋友在哪？</button></div>';
+      c.innerHTML = '<div class="bch-top"><b>Blip</b><button type="button" class="bch-x" data-bcx aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div><p id="bchSay" class="bch-say" aria-live="polite"></p><div class="bch-act"><button type="button" class="bch-b b1" data-bc="story">這是什麼聲音？</button><button type="button" class="bch-b b2" data-bc="stay">陪我聽一下</button><button type="button" class="bch-b b3" data-bc="hint">我找不到了……</button></div>';
       w.appendChild(c); c.addEventListener('click', e => { const t = e.target.closest('[data-bc],[data-bcx]'); if (!t) return; if (t.hasAttribute('data-bcx')) { bchatClose(); return; } bchatPick(t.getAttribute('data-bc')); }); }
     BCH.used = {}; const sb = c.querySelector('[data-bc="stay"]'); if (sb) sb.disabled = false; bchatSay(BCH_HI[(Math.random() * BCH_HI.length) | 0]); c.hidden = false; BCH.on = true; hudPlace(); bchatKeep();
   }
