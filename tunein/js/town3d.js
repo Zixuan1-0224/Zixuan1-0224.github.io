@@ -38,7 +38,7 @@ const CFG = {
   camHeight: 3.5,        // 鏡頭高度
   camLookAhead: 3.5,     // 鏡頭看向 Ping 前方幾公尺
   talkRange: 5,          // 走到離居民幾公尺內，出現「和 X 說話」
-  blipR: .45,            // Blip 碰撞半徑（走動時擋住你）
+  blipR: .6,            // Blip 碰撞半徑（走動時擋住你）
   nameTagY: 2.55,        // Ping 名字牌高度
   blipBubbleY: 4.1,      // Blip 說話泡泡高度
   bubbleChars: 10,       // Blip 泡泡每行幾個字
@@ -2742,6 +2742,26 @@ function guideSay(t) {
   const b = GD.gb; if (!b || b.say === t) return; b.say = t; if (b.tag) { b.obj.remove(b.tag); b.tag.material.map.dispose(); b.tag.material.dispose(); b.tag = null; }
   if (t) { const ls = bubLines(t, 10, 3); const tg = nameTag(ls.join('\n'), '#FFF6BE', false); tg.position.set(0, CFG.blipBubbleY, 0); b.obj.add(tg); b.tag = tg; }
 }
+/* [S280] 網頁自己的帶路 Blip：①找空曠的位置站（離建築／樹／石頭 1.2 m 以上、不在水裡），②有碰撞框（Ping 擋得住它、它也不會穿進建築、不會疊在 Ping 身上） */
+function blipOpen(x, z, m) {
+  for (const c of colliders) if (Math.hypot(c.x - x, c.z - z) < c.r + m) return false;
+  for (const bx of boxes) if (x > bx.x0 - m && x < bx.x1 + m && z > bx.z0 - m && z < bx.z1 + m) return false;
+  return !waterBlocked(x, z);
+}
+function blipPush(b) {
+  const r = CFG.blipR; let nx = b.x, nz = b.z;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const c of colliders) { const dx = nx - c.x, dz = nz - c.z, rr = c.r + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = c.x + dx / d * rr; nz = c.z + dz / d * rr; } }
+    for (const bx of boxes) {
+      const cx = Math.max(bx.x0, Math.min(bx.x1, nx)), cz = Math.max(bx.z0, Math.min(bx.z1, nz)), dx = nx - cx, dz = nz - cz, d2 = dx * dx + dz * dz;
+      if (d2 > 1e-8) { if (d2 < r * r) { const d = Math.sqrt(d2); nx = cx + dx / d * r; nz = cz + dz / d * r; } }
+      else { const l = nx - bx.x0, rt = bx.x1 - nx, bo = nz - bx.z0, to = bx.z1 - nz, m = Math.min(l, rt, bo, to); if (m === l) nx = bx.x0 - r; else if (m === rt) nx = bx.x1 + r; else if (m === bo) nz = bx.z0 - r; else nz = bx.z1 + r; }
+    }
+    if (me) { const dx = nx - me.x, dz = nz - me.z, rr = PR + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = me.x + dx / d * rr; nz = me.z + dz / d * rr; } }
+  }
+  if (WATER.on && waterBlocked(nx, nz) && !waterBlocked(b.x, b.z)) { nx = b.x; nz = b.z; }
+  b.x = nx; b.z = nz;
+}
 function guideFrame(dt) {
   if (GD.on && GD.spot && !DET.on) { guideStop(); return; }   /* [S107] 引路中途關掉探測器也收起來 */
   if (!GD.on || !me) return; const now = performance.now(), age = (now - GD.t0) / 1000;
@@ -2755,8 +2775,10 @@ function guideFrame(dt) {
   if (GD.lbl) { const k = Math.max(2.6, Math.min(6.5, dd * .13)); GD.lbl.scale.set(k, k * (GD.lbl.userData.r || .5), 1); GD.lbl.position.set(GD.tx, 3.2 + k * .5 + .25 * Math.sin(age * 2.6), -GD.tz); GD.lbl.visible = dd > 3; }
   if (GD.rng) { const pu = 1 + .08 * Math.sin(age * 3.2); GD.rng.position.set(GD.tx, .14, -GD.tz); GD.rng.scale.set(pu, 1, pu); GD.rng.visible = dd > 2; }
   const b = GD.gb; if (b) {
-    b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), px = me.x + ux * (show ? lead : 1.6) + -uz * 3, pz = me.z + uz * (show ? lead : 1.6) + ux * 3, ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
-    if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
+    b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), al = show ? lead : 1.6;
+    if (!b.gT || now - b.gT > 350) { b.gT = now; const C = [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]]; let pick = null; for (const q of C) { const x = me.x + ux * q[0] - uz * q[1], z = me.z + uz * q[0] + ux * q[1]; if (blipOpen(x, z, 1.2)) { pick = [x, z]; break; } } b.goal = pick || b.goal || [me.x + ux * al - uz * 3, me.z + uz * al + ux * 3]; }   /* [S280] 挑空曠的位置站，避開建築／樹／石頭 */
+    const px = b.goal[0], pz = b.goal[1], ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
+    if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } try { blipPush(b); } catch (e) {} b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
     b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); const u = b.obj.userData; if (u.mixer) { setAnim(b.obj, b.mv ? 'walk' : 'idle'); u.mixer.update(dt); }
     guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
   }
@@ -2873,6 +2895,7 @@ function step(dt) {
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
     const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipR }] : [];
+    try { if (GD.on && GD.gb && GD.gb.obj && GD.gb.obj.visible !== false) dyn.push({ x: GD.gb.x, z: GD.gb.z, r: CFG.blipR }); } catch (e) {}   /* [S280] 網頁自己的帶路 Blip 也有碰撞框 */
     NPCS.forEach(n => { if (n.obj && n.obj.visible !== false && n.x != null) dyn.push({ x: n.x, z: n.z, r: n.kind === 'rowan' ? .75 : .6 }); });   /* [S135] 花店老闆、奶奶也擋路，不能穿過去 */
     for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .5 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
     try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (!o.got && !o.lost && !o.hop && o.g && o.g.visible && (o.vis || 0) > .3) dyn.push({ x: o.x, z: o.z, r: .6 }); }); } catch (e) {}   /* [S242] 聲音點是實體的小球，Ping 不能穿過去（顯示中、還沒收、沒在逃跑時才擋；收集靠近 3.5 公尺就能調頻，不受影響） */
