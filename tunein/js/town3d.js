@@ -1685,10 +1685,17 @@ function tutStart() {
 try { SPOT.got = JSON.parse(localStorage.getItem('tunein.codex') || '{}') || {}; } catch (e) {}
 try { const x = new XMLHttpRequest(); x.open('GET', './sound_spots.json?' + (Date.now() / 6e4 | 0), false); x.send(); if (x.status === 200) SPOT.cfg = JSON.parse(x.responseText); } catch (e) {}
 function spotRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+/* [S263] 聲音點不能卡在模型裡：除了圓形／方形碰撞，再用真實網格（SOLIDS）檢查——周圍 8 個方向 1.1 公尺內（膝／腰／頭高）有牆，或腳下 2.4 公尺內有屋頂、桌面、石頭頂，就不放 */
+const SPOT_DIRS = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos(i * .7854), 0, -Math.sin(i * .7854))), SPOT_DOWN = new THREE.Vector3(0, -1, 0);
+function spotClear(x, z) {
+  if (!RAYON || !SOLIDS.length) return true; RAYC.near = 0; RAYC.far = 1.1;
+  for (const d of SPOT_DIRS) for (const h of [.4, 1, 1.6]) { RAYC.set(new THREE.Vector3(x, h, -z), d); if (RAYC.intersectObjects(SOLIDS, false).length) return false; }
+  RAYC.far = 2.4; RAYC.set(new THREE.Vector3(x, 2.4, -z), SPOT_DOWN); const hs = RAYC.intersectObjects(SOLIDS, false); return !(hs.length && hs[0].point.y > .2);
+}
 function spotFree(x, z) {
   for (const c of colliders) if (Math.hypot(c.x - x, c.z - z) < c.r + 1.6) return false;
   for (const b of boxes) if (x > b.x0 - 1.6 && x < b.x1 + 1.6 && z > b.z0 - 1.6 && z < b.z1 + 1.6) return false;
-  return true;
+  return spotClear(x, z);
 }
 // 聲音點依「棲地」放：鳥在樹旁、水聲在河池塘邊、鈴聲在花店旁……（hab 設定在 sound_spots.json）；找不到棲地才隨機
 /* [S57] 聲音點要放在「負責說明它的 NPC」附近（sound_spots.json 的 nearNpc，預設 45 公尺），玩家問完 NPC 才走得到；Blip 以小鎮出生點為中心 */
@@ -1773,7 +1780,7 @@ function spotEvent(o) {   /* [S186] 她說「種完花才發生事件」：收�
   const k = o.sp.k, ek = SPOT_EV[k]; if (ek) { try { evFx(ek, o.x, o.z); } catch (e) {} }
 }
 function buildSpots(L) {
-  SPOT.L = L; const C = SPOT.cfg; if (!C || !C.spots) return; const rnd = spotRng(C.seed || 1), COL = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 };
+  SPOT.L = L; const C = SPOT.cfg; if (!C || !C.spots) return; const rnd = spotRng((Math.random() * 2147483647) | 0), COL = { env: 0xFFE59A, down: 0xB7E1D1, odd: 0xFFB5C1 };
   C.spots.forEach(sp => {
     let x = 0, z = 0, ok = false;
     for (let i = 0; i < 300 && !ok; i++) { const an = spotAnchor(sp.hab, L, rnd); if (!an) break; x = an[0]; z = an[1]; ok = inTown(sp, x, z, C.maxR || 75) && nearNpc(sp, x, z) && spotFree(x, z) && !waterBlocked(x, z) && SPOT.list.every(o => Math.hypot(o.x - x, o.z - z) > (C.gap || 22)); }
