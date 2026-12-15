@@ -2269,14 +2269,11 @@ function appearFx(now) {
    face＝兩人面對面定住 → count＝頭上各浮一顆聲音泡泡、一起上下浮動 → swap＝泡泡飛到對方頭上 → after＝頭上留一個 ♪ 約 3 秒 → 解除。
    安全：任何一方離開 14 公尺、對方消失、或 40 秒沒收到新訊息（手機斷線）就自動解除。 ═════════ */
 const RIT = { on: false, ph: '', pid: '', t0: 0, last: 0, goAt: 0, cm: '#FDDB88', ct: '#ABE1FB', bm: null, bt: null, swapAt: 0, afterAt: 0, flip: false };
-function ritTex(col, ch) {   /* [S301] 頭上浮的「聲音」改成種子（水滴形＋兩片小嫩葉＋高光），跟手機卡片同一個造型；'?'＝還沒揭曉 */
+function ritTex(col, ch) {   /* [S301] 頭上浮的「聲音」改成種子（圓潤水滴形、無外框＋高光），跟手機卡片同一個造型；'?'＝還沒揭曉 */
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   g.save(); g.translate(17, 6); g.scale(2.4, 2.4);
-  g.fillStyle = '#B5E3C2'; g.fill(new Path2D('M21 7C25 2 31 3 33 7C29 10 24 10 21 7Z')); g.fill(new Path2D('M19 8C16 4 11 4 9 7C12 10 16 10 19 8Z'));
-  const body = new Path2D('M20 14C30 14 35 24 33 33C31 42 25 46 20 46C15 46 9 42 7 33C5 24 10 14 20 14Z');
-  g.fillStyle = ch === '?' ? '#EEF0F8' : col; g.fill(body); g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(body);
-  g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(12.5, 22); g.quadraticCurveTo(14, 19, 18, 17.5); g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(20, 21); g.bezierCurveTo(18, 28, 18, 36, 20, 42); g.stroke();
+  g.fillStyle = ch === '?' ? '#EEF0F8' : col; g.fill(new Path2D('M20 5C22 5 23.5 7.5 25.5 11.5C31.5 19.5 35.5 25.5 35.5 32C35.5 40.5 28.5 46 20 46C11.5 46 4.5 40.5 4.5 32C4.5 25.5 8.5 19.5 14.5 11.5C16.5 7.5 18 5 20 5Z'));
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.moveTo(11.5, 29); g.quadraticCurveTo(11.5, 24, 16, 19.5); g.stroke();
   g.restore();
   if (ch === '?') { g.fillStyle = '#8A8AA0'; g.font = '700 50px ' + (typeof NT_FONT !== 'undefined' ? NT_FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 84); }
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
