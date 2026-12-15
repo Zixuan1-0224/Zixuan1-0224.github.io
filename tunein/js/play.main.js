@@ -659,7 +659,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!FRT.st && frtFriends() && S.tutDone) { frtSet('done'); return null; }   /* 以前就有朋友：不用再教 */
     if (!frtOn()) return null;
     const n = frtStep(); FRT.step = n;
-    return [{ h: '小鎮有朋友', p: '往他走近一點' }, { h: '打招呼', p: '按下「♪ 打招呼」，送出你的聲音。' }, { h: '聽三個音', p: '等對方回覆，再照著順序按出相同的音。' }][n];
+    return [{ h: '小鎮有朋友', p: '往他走近一點' }, { h: '打招呼', p: '點右上角「朋友」，按「♪ 打招呼」。' }, { h: '聽三個音', p: '等對方回覆，再照著順序按出相同的音。' }][n];
   }
   setInterval(() => { try { const on = frtOn(); if (on) { const k = frtStep(); if (k !== FRT.last) { FRT.last = k; renderGuide(); uqUpdate(); } } else if (FRT.last !== -1) { FRT.last = -1; renderGuide(); uqUpdate(); } } catch (e) {} }, 700);
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-frskip]'); if (b) frtSkip(); });
@@ -2452,7 +2452,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (nv && (S.friends[frIdx(nv.pid)] || !S.tutDone)) nv = null;   /* [S303] 教學關只有教學內容：不出現打招呼／交換卡 */   /* [S199] 已是朋友：畫面上不再顯示交換卡，交換統一從右上「朋友」鈕進去 */
     let h = '';
     if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
-    if (nv) h += '<div class="nbcard"><b class="nbn">' + pName(nv) + '</b><div class="nbr">' + (S.friends[frIdx(nv.pid)] ? '' : '<button type="button" class="btn btn-soft uqb' + ((frtOn() && FRT.step <= 1) || nv.gt === NET.pid ? ' frt-pulse' : '') + '" data-v="' + nv.pid + '">♪ ' + (nv.gt === NET.pid ? '回應' : '打招呼') + '</button>') + '</div></div>';   /* [S13] 一張小卡：名字＋兩顆短按鈕（原本兩顆長按鈕疊在一起，位置還會跑到畫面外） */
+    /* [S304] 畫面中間不再放「名字＋打招呼」小卡（會蓋住方向鍵，也和右上「朋友」裡的打招呼重複）：打招呼、回應、交換一律從右上「朋友」進去 */
     if (!h && !cur && !(NET.list || []).length) { /* 沒訪客 */ }
     if (!h && (NET.list || []).length) h = '<span class="uqt uqs">點右上角「朋友」，就能交換聲音</span>';
     if (!h) { const d = (tg && NET.mx != null) ? Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) : 999; h = cur ? '' : '<span class="uqt uqs">' + (d < 120 ? '快到了，再靠近一點' : '往他走過去') + '</span>'; }   // 提示不重複任務標題；高度固定，按鈕出現時畫面不跳動
