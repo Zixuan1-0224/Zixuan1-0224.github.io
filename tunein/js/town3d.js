@@ -802,7 +802,7 @@ async function fishInit() {
     const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
     if (md) {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
-      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D'), transparent: true, opacity: .6, depthWrite: false }); o.renderOrder = 3; o.receiveShadow = false; (g.userData.mats = g.userData.mats || []).push(o.material); } });   /* [S7] 水下半透明（游的時候整隻在水面下，跳出水面才不透明） */   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
+      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D'), transparent: true, opacity: .6, depthWrite: true });   /* [S272] 魚由十幾塊半透明網格組成：depthWrite:false 時每幀排序一變、前後遮擋就換 → 一閃一閃；改寫入深度，前後固定 */ o.renderOrder = 3; o.receiveShadow = false; (g.userData.mats = g.userData.mats || []).push(o.material); } });   /* [S7] 水下半透明（游的時候整隻在水面下，跳出水面才不透明） */   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
       inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
       let mouth = null, tl2 = null; root.traverse(o => { if (/^(Mouth\.?C|Lip\.?Up)$/.test(o.name)) mouth = o; else if (/^Bone\.?001$/.test(o.name)) tl2 = o; });   /* [S10] glb 會把名字裡的「.」拿掉（MouthC／LipUp／Bone001），原本對不上，藍魚（Fish02）頭尾就判反了 */
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
@@ -908,7 +908,7 @@ function pondIn(p, x, z, m) {   /* [S92] 點是否在池塘內、離岸至少 m�
 function pondFishInit() {
   if (PONDF.on || !FISH.list.length || !WATER.ponds.length) return; const pd = WATER.ponds.reduce((a, b) => Math.hypot(a.x + 83.67, a.z - 25.14) < Math.hypot(b.x + 83.67, b.z - 25.14) ? a : b); if (Math.hypot(pd.x + 83.67, pd.z - 25.14) > 40) return; PONDF.on = true;
   const src = FISH.list.filter(f => !f.cue), r0 = Math.max(...pd.r) * .45;
-  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = SkeletonUtils.clone(b.g), mats = []; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const old = o.material; o.material = unityMat(P_FISH, { map: old.map || null, color: new THREE.Color(1, 1, 1), transparent: true, opacity: .35, depthWrite: false }); mats.push(o.material); o.renderOrder = 3; } }); scene.add(g);   /* [S271] 每隻池塘魚自己一份材質（原本和河裡的魚共用，透明度被河魚改來改去） */ const a = k * 2.1;   /* [S270] 魚有骨架：一般 clone 的蒙皮會綁在『河裡那條魚』的骨頭上 → 池塘裡根本看不到魚；改 SkeletonUtils.clone＋自己的動畫 */
+  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = SkeletonUtils.clone(b.g), mats = []; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const old = o.material; o.material = unityMat(P_FISH, { map: old.map || null, color: new THREE.Color(1, 1, 1), transparent: true, opacity: .35, depthWrite: true }); mats.push(o.material); o.renderOrder = 3; } }); scene.add(g);   /* [S271] 每隻池塘魚自己一份材質（原本和河裡的魚共用，透明度被河魚改來改去） */ const a = k * 2.1;   /* [S270] 魚有骨架：一般 clone 的蒙皮會綁在『河裡那條魚』的骨頭上 → 池塘裡根本看不到魚；改 SkeletonUtils.clone＋自己的動畫 */
     let mx = null, sw = null, jp = null; try { mx = new THREE.AnimationMixer(g); if (b.swim) { sw = mx.clipAction(b.swim.getClip()); sw.play(); } if (b.jump) jp = mx.clipAction(b.jump.getClip()); } catch (e) {}
     PONDF.list.push({ mats, mx, sw, jp, g, pd, x: pd.x + Math.cos(a) * r0, z: pd.z + Math.sin(a) * r0, h: a + Math.PI / 2, tg: null, ph: k * 1.7, wy: b.wy }); }
 }
@@ -933,7 +933,7 @@ function pondFishFrame(dt, now) {
     if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj < 0) { /* [S268] 等鏡頭 */ } else if (kj >= 1) { f.jmp = null; if (f.jp && f.sw) { f.sw.reset().play(); f.jp.crossFadeTo(f.sw, .25, false); } } else { if (!f.jmp.st) { f.jmp.st = 1; if (f.jp) { f.jp.reset().play(); if (f.sw) f.sw.crossFadeTo(f.jp, .15, false); } } yy = f.wy + 1.7 * 4 * kj * (1 - kj) - .15; pit = (kj - .5) * 1.4;
       if (!f.jmp.ex && kj >= .14) { f.jmp.ex = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, .6); } catch (e) {} }   /* [S212] 衝出水面：水花＋噗通（原本池塘魚跳起來沒有水花也沒有聲音，看起來像沒跳） */
       if (!f.jmp.en && kj >= .86) { f.jmp.en = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, 1); } catch (e) {} } } }   /* [S196] 池塘魚被提示：跳出水面一圈再落下 */
-    { const dp = Math.max(0, Math.min(1, (yy - (f.wy + SUBP)) / -SUBP)); for (const m of f.mats) { m.opacity = .3 + .7 * dp; m.color.setRGB(.74 + .26 * dp, .88 + .12 * dp, 1); } }
+    { const dp = Math.max(0, Math.min(1, (yy - (f.wy + SUBP) - Math.sin(now / 300 + f.ph) * .02) / -SUBP)); for (const m of f.mats) { m.opacity = .3 + .7 * dp; m.color.setRGB(.74 + .26 * dp, .88 + .12 * dp, 1); } }
     f.g.position.set(f.x, yy, -f.z); f.g.rotation.set(pit, Math.atan2(dx, -dz), 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
 }
