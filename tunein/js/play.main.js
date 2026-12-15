@@ -769,20 +769,31 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $('#frMy').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); });
   }
   const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };   /* [S152] iOS Safari 不支援震動，所以橫幅／動畫／聲音是主提示，震動只是 Android 的加分 */
+  /* [S295] 通知中心（像 LINE）：打招呼、交換邀請都會留一則，橫幅過了還在；右上人像鈕顯示紅點數字，點開「附近的玩家」最上面就是 */
+  const NOTI = { m: {}, sig: '' };
+  function notiList() { const now = Date.now(), L = []; Object.keys(NOTI.m).forEach(k => { const n = NOTI.m[k], xs = k.indexOf('xs') === 0; if (now - n.t > (xs ? 50000 : 150000)) delete NOTI.m[k]; else L.push(n); }); return L.sort((a, b) => b.t - a.t); }
+  function notiDrop(key) { if (key && NOTI.m[key]) { delete NOTI.m[key]; notiSync(); } }
+  function notiSync() {
+    const L = notiList(), n = L.length, sig = L.map(x => x.key).join(',');
+    try { $$('.tkb[data-open="s"]').forEach(b => { b.classList.toggle('noti', n > 0); const g = b.querySelector('.bdg'); if (g) { const t = String(n > 0 ? n : socialRows().length); if (g.textContent !== t) g.textContent = t; } const al = n > 0 ? '交流，有 ' + n + ' 則新通知' : '交流'; if (b.getAttribute('aria-label') !== al) b.setAttribute('aria-label', al); }); } catch (e) {}
+    if (sig !== NOTI.sig) { NOTI.sig = sig; try { if ($('#socList')) openSocial(); } catch (e) {} }
+  }
+  setInterval(notiSync, 1000);
   const GR = { el: null, pid: null, t1: 0, t2: 0, exp: null };
-  function grHide(key) { if (!GR.el || (key && GR.pid !== key)) return; clearTimeout(GR.t1); clearTimeout(GR.t2); const e = GR.el; GR.el = null; GR.pid = null; GR.exp = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 280); }
+  function grHide(key, keep) { if (!GR.el || (key && GR.pid !== key)) return; if (!keep) notiDrop(GR.pid); clearTimeout(GR.t1); clearTimeout(GR.t2); const e = GR.el; GR.el = null; GR.pid = null; GR.exp = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 280); }
   function bnShow(key, o) {   /* [S153] 頂部橫幅（不擋操作）：打招呼、交換邀請共用。o = { col, title, sub, btn, tap, ms, mel } */
-    if (GR.pid === key) return; { const f0 = GR.exp; grHide(); if (f0) f0(); }   /* 被別的橫幅換掉＝當作沒理會，執行上一個的 exp */
+    if (GR.pid === key) return; { const f0 = GR.exp, op = GR.pid; grHide(undefined, true); if (f0) { f0(); notiDrop(op); } }
+    NOTI.m[key] = { key, col: o.col, title: o.title, sub: o.sub, btn: o.btn, tap: o.tap, t: Date.now() }; notiSync();   /* [S295] 橫幅消失後仍留在「附近的玩家」的新通知列 */   /* 被別的橫幅換掉＝當作沒理會，執行上一個的 exp */
     const e = document.createElement('div');
     e.className = 'grbn'; e.setAttribute('role', 'alert'); e.style.setProperty('--gc', 'var(--av-' + (o.col || 'default') + ', var(--lilac))');
     e.innerHTML = '<i class="grbn-av" aria-hidden="true"><b>♪</b></i><span class="grbn-t"><b>' + o.title + '</b><small>' + o.sub + '</small></span><span class="grbn-b">' + o.btn + '</span>';
     document.body.appendChild(e); GR.el = e; GR.pid = key; GR.exp = o.exp || null;
-    e.addEventListener('click', () => { grHide(); try { sfx.tap(); } catch (x) {} o.tap(); });
+    e.addEventListener('click', () => { grHide(); notiDrop(key); try { sfx.tap(); } catch (x) {} o.tap(); });
     try { ensureAudio(); if (o.mel) playMel(o.mel); else sfx.got(); } catch (x) {} vib([40, 60, 40, 60, 120]);
     GR.t1 = setTimeout(() => { if (GR.el === e) { vib([30, 50, 30]); e.classList.add('again'); setTimeout(() => e.classList.remove('again'), 900); } }, 9000);
-    GR.t2 = setTimeout(() => { const f1 = GR.el === e ? GR.exp : null; grHide(key); if (f1) f1(); }, o.ms || 30000);
+    GR.t2 = setTimeout(() => { const f1 = GR.el === e ? GR.exp : null; grHide(key, true); if (f1) { f1(); notiDrop(key); } }, o.ms || 30000);
   }
-  function grShow(q) { const f = FR[frIdx(q.pid)]; bnShow(q.pid, { col: f.col, title: pName(q) + '在打招呼！', sub: '點一下，聽聽他的聲音', btn: '回應', tap: () => greetPid(q.pid), mel: melPid(q.pid) }); }
+  function grShow(q) { const f = FR[frIdx(q.pid)]; bnShow(q.pid, { col: f.col, title: escH(pName(q)) + '在打招呼！', sub: '點一下，聽聽他的聲音', btn: '回應', tap: () => greetPid(q.pid), mel: melPid(q.pid) }); }
   const EVT = { mtn: '山唱歌了！', fish: '魚跳起來了！', chick: '小雞開心跳！', mush: '蘑菇跳過來了！' };
   const EVC = { el: null };
   function evcHide() { const e = EVC.el; if (!e) return; EVC.el = null; e.classList.add('out'); setTimeout(() => { try { e.remove(); } catch (x) {} }, 260); }
@@ -802,7 +813,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     NET.gseen = NET.gseen || {};
     list.forEach(q => { const k = frIdx(q.pid);
       if (q.gt === NET.pid && NET.waitPid === q.pid && !$('#sheet').hidden) { NET.gseen[q.pid] = 1; grHide(q.pid); hearSheet(q.pid); }
-      if (q.gt === NET.pid && !(mm.fr || []).includes(q.pid)) { if (!NET.gseen[q.pid]) { NET.gseen[q.pid] = 1; grShow(q); } } else { NET.gseen[q.pid] = 0; grHide(q.pid); }
+      if (q.gt === NET.pid && !(mm.fr || []).includes(q.pid)) { if (!NET.gseen[q.pid]) { NET.gseen[q.pid] = 1; grShow(q); } } else { NET.gseen[q.pid] = 0; grHide(q.pid); notiDrop(q.pid); }   /* [S295] 對方不再打招呼了（回過了、成朋友了、離開了）：通知也一起收掉 */
       if ((mm.rp || []).includes(q.pid)) { if (!NET.rseen || NET.rseen !== q.pid) { NET.rseen = q.pid; toast(pName(q) + ' 認出你的聲音了'); vib([30, 40, 30]); try { playMel(melPid(q.pid)); } catch (e) {} } } else if (NET.rseen === q.pid) NET.rseen = null;
       if ((mm.fr || []).includes(q.pid) && !S.friends[k]) { try { playMel(melPid(q.pid)); } catch (e) {} becameFriends(q.pid); }
     });
@@ -890,7 +901,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
         $('#xsYes').addEventListener('click', async () => { const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(o => b[o.id]).length) { toast('你還沒有聲音，先去找一個吧。', 'warn'); netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); return; } await netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: true }); NET.lastPoll = 0; });
         $('#xsNo').addEventListener('click', () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); closeSheet(); });
       };
-      bnShow('xs' + px.id, { col: FR[frIdx(other)].col, title: nm + '想和你交換聲音！', sub: '點一下，選一個聲音交換', btn: '查看', tap: showInv, ms: 45000, exp: () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); toast('先略過交換邀請了。', 'info', 2400); } });   /* 沒點橫幅＝當作「下次」，免得對方一直等 */
+      bnShow('xs' + px.id, { col: FR[frIdx(other)].col, title: escH(nm) + '想和你交換聲音！', sub: '點一下，選一個聲音交換', btn: '查看', tap: showInv, ms: 45000, exp: () => { netPost('/xaccept', { pid: NET.pid, sid: px.id, yes: false }); xsReset(); toast('先略過交換邀請了。', 'info', 2400); } });   /* 沒點橫幅＝當作「下次」，免得對方一直等 */
       return;
     }
     if (px.st === 'pick' && XS.view !== 'pick' && XS.sid !== '' + 'zz' && XS.view !== 'count' && XS.view !== 'rev') { XS.sid = px.id; XS.pid = other; xsPickView(px, nm); }
@@ -938,7 +949,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function openSocial() {   /* 附近的玩家：每位旁邊一顆「交換聲音」 */
     const rows = socialRows();
     const li = rows.length ? rows.map(k => { const f = FR[k], qq = NET.on && NET.k2p && (NET.list || []).find(x => x.pid === NET.k2p[k]); return '<li class="qn l-' + f.col + '"><span class="pdisc"><svg aria-hidden="true"><use href="#i-sprite"/></svg></span><span class="qt"><b>' + f.name + '</b>' + (qq && qq.quest ? '<em>接了「' + QNAME[qq.quest] + '」的委託</em>' : '') + '</span><button type="button" class="btn btn-ink qb" data-fr="' + k + '">♪ 交換聲音</button></li>'; }).join('') : '<li class="qe">附近沒有玩家，等朋友進來</li>';
-    openSheet('<div class="sh-h"><span></span><div><h2>附近的玩家</h2></div>' + CLOSE + '</div><ul class="qlist">' + li + '</ul>');
+    const nl = notiList(), nh = nl.length ? '<li class="qh">新通知</li>' + nl.map(n => '<li class="qn qn-noti" style="--gc:var(--av-' + escH(n.col || 'default') + ', var(--lilac))"><span class="nav" aria-hidden="true">♪</span><span class="qt"><b>' + n.title + '</b><em>' + escH(n.sub) + '</em></span><button type="button" class="btn btn-ink qb" data-nt="' + escH(n.key) + '">' + escH(n.btn) + '</button></li>').join('') + (rows.length ? '<li class="qh">附近的玩家</li>' : '') : '';
+    openSheet('<div class="sh-h"><span></span><div><h2>附近的玩家</h2></div>' + CLOSE + '</div><ul class="qlist" id="socList">' + nh + li + '</ul>');
+    NOTI.sig = nl.map(x => x.key).join(',');
+    $$('#sheetBody [data-nt]').forEach(b => b.addEventListener('click', () => { const k = b.getAttribute('data-nt'), n = NOTI.m[k]; try { sfx.tap(); } catch (x) {} if (!n) { openSocial(); return; } notiDrop(k); n.tap(); }));
     $$('#sheetBody [data-fr]').forEach(b => b.addEventListener('click', () => { const k = +b.getAttribute('data-fr'); if (NET.on && NET.k2p && NET.k2p[k]) { openSoundSwap(NET.k2p[k]); return; } openFriend(k); }));
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.tkb'); if (!b || !b.hasAttribute('data-open')) return; ensureAudio(); sfx.tap(); const k = b.getAttribute('data-open'); k === 'q' ? openQuests() : k === 'm' ? mapOpen() : openSocial(); });
@@ -1734,7 +1748,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     Object.keys(NET.others).forEach(k => { if (!ids[k]) { NET.others[k].remove(); delete NET.others[k]; } });
   }
   async function netTick() {
-    if (!NET.on || !NET.joined || !S.started) return; const now = Date.now(), p = netPos();
+    if (NET.yield || !NET.on || !NET.joined || !S.started) return; const now = Date.now(), p = netPos();
     if (uMode !== 1 && !NET.sync && (Math.abs(p[0] - NET.px) > 1 || Math.abs(p[1] - NET.py) > 1 || now - NET.lastPost > 5000) && now - NET.lastPost > 300 * (NET.pk || 1)) { NET.px = p[0]; NET.py = p[1]; NET.lastPost = now; netPost('/move', { pid: NET.pid, x: p[0], y: p[1], dt: (function () { try { return DETS.on ? 1 : 0; } catch (e) { return 0; } })() }); }
     if (now - NET.lastPoll < 800 * (NET.pk || 1) || NET.busy) return;   /* [S60] 0.5→0.8 秒 */ NET.lastPoll = now; NET.busy = true;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3000);
@@ -2960,10 +2974,22 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   });
 
   /* ═════════ [P21] 回合內意外跳出：回來接回原本的進度；回合結束就清掉，結束就是結束 ═════════ */
+  /* [S295] 同一支手機二次掃描：舊分頁還開著時，新分頁接回進度後舊分頁要讓位（否則兩個畫面用同一個 pid 搶位置、互相蓋存檔） */
+  const TABID = Math.random().toString(36).slice(2, 8); let TBC = null; try { TBC = new BroadcastChannel('tunein.tab'); } catch (e) {}
+  function tabClaim() { try { TBC && TBC.postMessage({ t: 'claim', pid: NET.pid, id: TABID }); } catch (e) {} }
+  function tabYield() {
+    NET.yield = true; try { sndClearAll('yield'); } catch (e) {} try { closeSheet(); } catch (e) {}
+    const d = document.createElement('div'); d.className = 'yld'; d.setAttribute('role', 'alertdialog');
+    d.innerHTML = '<div class="yld-c"><b>已在另一個畫面繼續</b><span>這裡先暫停，免得出現兩隻 Ping</span><button type="button" class="btn btn-ink" id="yldBack">回到這裡</button></div>';
+    document.body.appendChild(d); $('#yldBack').addEventListener('click', () => { try { sfx.tap(); } catch (x) {} location.reload(); });
+  }
+  if (TBC) TBC.onmessage = ev => { const d = ev.data || {}; if (d.t === 'claim' && d.id !== TABID && NET.pid && d.pid === NET.pid && S.started && !NET.yield) tabYield(); };
   const SESS_KEY = 'tunein.sess', SESS_F = ['cards', 'planted', 'notes', 'seen', 'met', 'woke', 'side', 'small', 'sk', 'marks', 'sideOn', 'loc', 'me', 'hint', 'asked', 'town', 'friends', 'swap', 'heard', 'quest', 'assign', 'mine', 'fh', 'taught', 'players', 'acc', 'unl', 'tutHi', 'tutMv', 'tutHad', 'tutPl', 'tutDone'];
   function sessSave() {
     try {
-      if (!S.started || S.ended || S.roundEnd - Date.now() <= 0) { localStorage.removeItem(SESS_KEY); return; }
+      if (NET.yield) return;   /* [S295] 已被另一個畫面接手：不要用舊資料蓋掉新的存檔 */
+      if (S.ended || (S.started && S.roundEnd - Date.now() <= 0)) { localStorage.removeItem(SESS_KEY); return; }
+      if (!S.started) return;   /* [S295] 還沒開始（可能正等著接回進度）：不能把還原用的存檔刪掉，否則二次掃描一切到背景就全沒了 */
       const o = {}; SESS_F.forEach(k => { o[k] = S[k]; });
       localStorage.setItem(SESS_KEY, JSON.stringify({ pid: NET.pid, epoch: NET.epoch, roundEnd: S.roundEnd, ts: Date.now(), ME: ME, S: o }));
     } catch (e) {}
@@ -2972,7 +2998,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let o = null; try { o = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); } catch (e) {}
     if (!o || !o.pid || !o.S || o.roundEnd - Date.now() < 3000) { try { localStorage.removeItem(SESS_KEY); } catch (e) {} return; }
     await sleep(300);   // 等頁面和字型載完、畫面穩了再還原，不跟載入搶
-    for (let i = 0; i < 24 && !NET.on; i++) await sleep(250);
+    for (let i = 0; i < 80 && !NET.on; i++) await sleep(250);   /* [S295] 伺服器晚一點才連上也要等（原本只等 6 秒就放棄） */
     if (!NET.on || S.started || S.screen !== 'join') return;   // 已經自己按了開始：不還原   // 連不上伺服器、或已經自己按了開始：不還原
     let s2 = null; try { s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store' })).json(); } catch (e) {}
     if (!s2 || !s2.active || (o.epoch != null && s2.epoch !== o.epoch)) { try { localStorage.removeItem(SESS_KEY); } catch (e) {} return; }   // 這一輪已結束或伺服器已重置
@@ -2984,7 +3010,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (!$('#quiet')) $('#guide').insertAdjacentHTML('afterend', '<div class="card" id="quiet" hidden>小葵 Ping 正在收聲音，輕一點。</div>');
       show('explore'); tickRound();
       setTimeout(() => { try { renderMap(); } catch (e) {} }, 60); setTimeout(() => { try { renderGuide(); } catch (e) {} }, 160);   // 分批畫，一次做完會卡
-      setTimeout(() => toast('歡迎回來，已接回進度', 'ok'), 400);
+      setTimeout(() => toast('歡迎回來，已接回進度', 'ok'), 400); tabClaim();
     } catch (e) { console.warn('sessRestore', e); }
   }
   /* 存檔放在畫面閒下來時、每 10 秒一次；收聲音（錄音運算中）和切到背景時不存，避免主執行緒被打斷而卡 */
