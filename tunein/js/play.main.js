@@ -2974,6 +2974,25 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   });
 
   /* ═════════ [P21] 回合內意外跳出：回來接回原本的進度；回合結束就清掉，結束就是結束 ═════════ */
+  /* [S295] 換了瀏覽器（LINE 內建 → Safari）二次掃描：按「開始」時用名字問伺服器有沒有上一份進度，確認是本人才接回 */
+  const RC = { busy: false };
+  async function recoverThen(go) {
+    const nm = (((document.getElementById('pnm') || {}).value) || '').replace(/\s+/g, ' ').trim().slice(0, 6);
+    if (RC.busy || !NET.on || !nm || S.started || NET.restored) { go(); return; }
+    RC.busy = true; let j = null;
+    try { j = await Promise.race([netPost('/recover', { name: nm, pid: NET.pid || '' }), sleep(2500).then(() => null)]); } catch (e) {}
+    RC.busy = false;
+    const d = j && j.ok && j.d;
+    if (!d || !d.pid || !d.S || d.roundEnd - Date.now() < 3000) { go(); return; }
+    openSheet('<div class="sh-h"><span></span><div><h2>這是你上次的進度嗎？</h2><p class="cap">「' + escH(nm) + '」這一輪還在小鎮裡</p></div>' + CLOSE + '</div><div class="frb"><button class="btn btn-ink" type="button" id="rcYes">接回進度</button><button class="btn btn-soft" type="button" id="rcNo">重新開始</button></div>');
+    $('#rcNo').addEventListener('click', () => { try { sfx.tap(); } catch (x) {} closeSheet(); go(); });
+    $('#rcYes').addEventListener('click', async () => {
+      try { sfx.tap(); } catch (x) {} closeSheet();
+      let s2 = null; try { s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store' })).json(); } catch (e) {}
+      if (!s2 || !s2.active || (d.epoch != null && s2.epoch !== d.epoch)) { toast('這一輪已經結束了。', 'info', 2600); go(); return; }
+      NET.old = NET.pid; sessApply(d, s2);
+    });
+  }
   /* [S295] 同一支手機二次掃描：舊分頁還開著時，新分頁接回進度後舊分頁要讓位（否則兩個畫面用同一個 pid 搶位置、互相蓋存檔） */
   const TABID = Math.random().toString(36).slice(2, 8); let TBC = null; try { TBC = new BroadcastChannel('tunein.tab'); } catch (e) {}
   function tabClaim() { try { TBC && TBC.postMessage({ t: 'claim', pid: NET.pid, id: TABID }); } catch (e) {} }
@@ -2991,7 +3010,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (S.ended || (S.started && S.roundEnd - Date.now() <= 0)) { localStorage.removeItem(SESS_KEY); return; }
       if (!S.started) return;   /* [S295] 還沒開始（可能正等著接回進度）：不能把還原用的存檔刪掉，否則二次掃描一切到背景就全沒了 */
       const o = {}; SESS_F.forEach(k => { o[k] = S[k]; });
-      localStorage.setItem(SESS_KEY, JSON.stringify({ pid: NET.pid, epoch: NET.epoch, roundEnd: S.roundEnd, ts: Date.now(), ME: ME, S: o }));
+      const sv = { pid: NET.pid, epoch: NET.epoch, roundEnd: S.roundEnd, ts: Date.now(), ME: ME, S: o }; localStorage.setItem(SESS_KEY, JSON.stringify(sv));
+      try { const nm = ((document.getElementById('pnm') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 6); if (nm && NET.on && NET.joined && Date.now() - (NET.snapAt || 0) > 9000) { NET.snapAt = Date.now(); netPost('/snap', { pid: NET.pid, name: nm, d: sv }); } } catch (e) {}   /* [S295] 同步一份到伺服器：換瀏覽器時用名字找回 */
     } catch (e) {}
   }
   async function sessRestore() {
@@ -3002,6 +3022,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!NET.on || S.started || S.screen !== 'join') return;   // 已經自己按了開始：不還原   // 連不上伺服器、或已經自己按了開始：不還原
     let s2 = null; try { s2 = await (await fetch(NET.api + '/state?lite=1', { cache: 'no-store' })).json(); } catch (e) {}
     if (!s2 || !s2.active || (o.epoch != null && s2.epoch !== o.epoch)) { try { localStorage.removeItem(SESS_KEY); } catch (e) {} return; }   // 這一輪已結束或伺服器已重置
+    sessApply(o, s2);
+  }
+  function sessApply(o, s2) {   /* [S295] 接回進度的實作：本機存檔和「伺服器用名字找回」共用 */
     try {
       Object.assign(S, o.S); NET.pid = o.pid; try { sessionStorage.setItem('tunein.pid', o.pid); } catch (e) {} NET.epoch = s2.epoch; if (o.ME) { ME = o.ME; setMyColor(o.ME); }
       S.started = true; S.ended = false; S.roundEnd = Date.now() + (s2.left || 0); S.view = 'map';
@@ -3205,7 +3228,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   $('#btnPrevH').addEventListener('click', () => joinPage(1));
   $('#btnPrev').addEventListener('click', () => joinPage(3));
   /* [P136] 已拿掉「讓 Ping 聽聽身邊的聲音」勾選，開始鈕直接可按 */
-  $('#btnJoin').addEventListener('click', () => { ensureAudio(); sfx.tap(); startRound(); });   // 說明只留一套：進小鎮後的場景教學（P30）
+  $('#btnJoin').addEventListener('click', () => { ensureAudio(); sfx.tap(); recoverThen(startRound); });   // 說明只留一套：進小鎮後的場景教學（P30）
   $('#btnSkip').addEventListener('click', () => { ensureAudio(); S.taught = true; startRound(); });
   $('#pMic').addEventListener('click', () => openMic('explore'));
   $('#pEnd').addEventListener('click', openSettle);
