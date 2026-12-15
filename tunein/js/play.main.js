@@ -648,7 +648,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function frtSet(v) { FRT.st = v; try { localStorage.setItem('tunein.frt', v); } catch (e) {} try { renderGuide(); uqUpdate(); } catch (e) {} }
   function frtSkip() { try { sfx.tap(); } catch (e) {} frtSet('skip'); toast('之後遇到朋友，也能打招呼。', 'info', 3200); }
   function frtDone() { if (FRT.st === 'done') return; const was = FRT.st; frtSet('done'); if (was !== 'skip') { S.marks = (S.marks || 0) + 1; toast('交朋友完成！　交流記號 +1', 'ok', 4200); try { burst(innerWidth / 2, innerHeight * .4, 30, 130); } catch (e) {} } }
-  function frtOn() { return !FRT.st && U.m === 1 && S.started && !S.ended && S.tutDone && NET.on && (NET.list || []).length > 0; }
+  function frtOn() { const base = !FRT.st && U.m === 1 && S.started && !S.ended && S.tutDone && NET.on; if (base && (NET.list || []).length > 0) FRT.seen = Date.now(); return base && Date.now() - (FRT.seen || 0) < 6000; }   /* [S287] 人數掉到 0 後再撐 6 秒才收（連線抖一下，交朋友卡就會整個消失又出現） */
   function frtStep() {   // 依玩家「真的做了什麼」決定現在第幾步；回傳 0／1／2
     const me2 = NET.me || {}, nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0];
     if (me2.gt || (me2.wt || []).length || (me2.rp || []).length) return 2;
@@ -1671,7 +1671,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     document.body.classList.toggle('talkon', !!($('#t3talk') && !$('#t3talk').hidden));
     try { placeTalk(); } catch (e) {}
     { if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const rs = document.documentElement.style; rs.setProperty('--tkR', Math.round(innerWidth - r.right + 12) + 'px'); rs.setProperty('--tkT', Math.round(r.top + 8 + 32 + 8) + 'px'); } }   /* [S24] 位置存成 CSS 變數：任務列重畫時圖鑑鈕不會先跳回預設位置再跳回來 */   /* [S22] 圖鑑／好友鈕：右緣與倒數膠囊對齊（12px 內縮），在其正下方 8px */
-    { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.left = (r.left + r.width / 2) + 'px'; { const dp = $('#dpad'), dq = dp && !dp.hidden ? dp.getBoundingClientRect() : null; uq.style.top = ((dq && dq.top > r.top + 100 ? dq.top : r.bottom) - 44) + 'px'; } uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
+    { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S287] 附近玩家小卡的位置只由 placeUq 決定（原本這裡也算一次，兩個公式差約 8px，輪流蓋掉＝一直上下跳） */   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
   const UIP = [['#sheet.dlgmode #sheetBody', 100], ['.evcap', 75], ['#tnCard,.sdx-tn', 95], ['.sdx-pf', 92], ['#toast', 90], ['.gdchip', 58], ['#t3talk', 80], ['.sdx-co', 70], ['.sdx-bd', 65], ['#lisChip', 38], ['.sdx-sh', 60], ['.sdx-gp', 55], ['#runBtn', 45], ['#cdots', 40], ['#bcall', 35], ['#bchat', 35], ['#chip', 30], ['#myName', 20]];
@@ -1930,7 +1930,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     /* [S82] 摸索收法：每種聲音第一次遇到（教學外）不告訴怎麼收——兩個操作都給你，只有對的那個有反應；學會後記住，下次直接開 */
     TN.probe = TN_PROBE && !tutActive() && !tnKnown(sp.k); TN.wr = 0; TN.wrAt = 0; el.classList.remove('hintc');
     if (TN.probe) el.dataset.probe = '1'; else el.removeAttribute('data-probe');
-    el.querySelector('.tn-sub').textContent = tutActive() ? '慢慢拖滑桿，圖示變清楚、波形變整齊時，停住不動就收下。' : TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];   /* [S286] 教學中說清楚怎麼收 */
+    el.querySelector('.tn-sub').textContent = tutActive() ? '慢慢拖滑桿，停在最清楚的位置。' : TN.probe ? TN_CLUE[TN.mode] : TN_HOW[TN.mode];   /* [S286] 教學中說清楚怎麼收 */
   }
   function tnTap() {
     if (TN.on && TN.mode !== 'tap') { tnWrong(); return; }   /* [S82] 不是點節奏的聲音：點了沒反應 */
@@ -2393,7 +2393,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const el = $('#uq'); if (!el) return; if (U.m !== 1 || !S.started) { el.hidden = true; return; }
     const cur = S.quest && !S.woke[S.quest] ? S.quest : null, gv = giver();
     const tg = cur || gv, nr = NET.mx == null || !tg || S.woke[tg] ? null : (T3N.id === tg ? tg : null);   // 只有「該找的那位」才出現說話按鈕
-    let nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0]; if (nv) { uqUpdate.last = { q: nv, t: Date.now() }; } else if (uqUpdate.last && Date.now() - uqUpdate.last.t < 1800 && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid)) nv = (NET.list || []).find(q => q.pid === uqUpdate.last.q.pid);   /* [S199] 離開範圍後再留 1.8 秒，避免邊界上來回閃 */
+    const keepD = uqUpdate.last && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid) ? 52 : 40;   /* [S287] 進 40 才出現、出 52 才消失（原本在 40 邊界來回會閃） */
+    let nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < (uqUpdate.last && q.pid === uqUpdate.last.q.pid ? keepD : 40))[0]; if (nv) { uqUpdate.last = { q: nv, t: Date.now() }; } else if (uqUpdate.last && Date.now() - uqUpdate.last.t < 3000 && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid)) nv = (NET.list || []).find(q => q.pid === uqUpdate.last.q.pid);   /* [S199] 離開範圍後再留 1.8 秒，避免邊界上來回閃 */
     if (nv && S.friends[frIdx(nv.pid)]) nv = null;   /* [S199] 已是朋友：畫面上不再顯示交換卡，交換統一從右上「朋友」鈕進去 */
     let h = '';
     if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
@@ -2591,7 +2592,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function placeUq(r) {
     const q = $('#uq'); if (!q || q.hidden) return; const tb = $('#t3talk'), tv = tb && !tb.hidden && tb.style.visibility !== 'hidden' && tb.offsetWidth > 0;
     const edge = (tv ? tb.getBoundingClientRect().top : Math.min(r.bottom, ($('#dpad') && !$('#dpad').hidden ? $('#dpad').getBoundingClientRect().top : r.bottom))) - 10;
-    q.style.left = (r.left + r.width / 2) + 'px'; q.style.top = Math.round(edge - (q.offsetHeight || 52) / 2) + 'px';
+    const L = Math.round(r.left + r.width / 2) + 'px', T = Math.round(edge - 28) + 'px';   /* [S287] 固定用 56px 高度算（原本用實際高度，內容一變就位移）；只在數值真的變了才寫入 */
+    if (q.style.left !== L) q.style.left = L; if (q.style.top !== T) q.style.top = T;
   }
   function placeTalk() { const b = $('#t3talk'), f = $('#uFrame'); if (!b || !f || !document.body.classList.contains('ufull')) return; const r = f.getBoundingClientRect(); if (r.width < 40) return;
     if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) {   /* [S21] 直拿：對話鈕固定在小鎮畫面底部中央（拇指好按、不蓋居民、不隨居民位置跳動＝不閃） */
@@ -2621,16 +2623,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* ═════════ [P30] 開場教學：做完才能自由逛 ═════════
      歡迎 → 走走看 → 打開探測器 → 跟著箭頭 → 調清楚 → 種花；教學中小鎮只開一個教學聲音點、活動範圍縮小，結束後才解鎖全圖。
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
-  const TUTS = [   /* [S286] 教學說明寫清楚：做什麼、怎麼做、會發生什麼（原本只有標題，玩家不知道要幹嘛） */
+  const TUTS = [   /* [S287] 每步只留一句完整的話，不堆說明 */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '先試著走幾步', p: '左邊的鍵轉身，右邊的鍵前進、後退。\n按住「前進」走一小段，就能下一步。' },
-    { h: '打開探測器', p: '按下方的探測器按鈕開始聆聽，\n箭頭會指出聲音的方向。\n聆聽時走路會變慢。' },
-    { h: '跟著箭頭走', p: '箭頭指向聲音的方向，\n走進發光的圈就到了。' },
-    { h: '調清楚', p: '慢慢拖滑桿，到圖示變清楚的位置，\n停住不動，聲音就收下了。' },
-    { h: '種在小鳥旁', p: '收到的聲音變成了種子。\n走到小鳥旁，按「種花」，\n再按「種在這裡」。' },
-    { h: '小鳥飛來了', p: '接下來自己玩：\n開探測器，跟著箭頭找新聲音；\n收下後，種在小鎮各處；\n找居民聊聊，會給你線索。\n遇到其他玩家，還能交換聲音。' }
+    { h: '試著走走看', p: '按住右邊的鍵，往前走。' },
+    { h: '打開探測器', p: '按下方的按鈕，開始聽聲音。' },
+    { h: '跟著箭頭走', p: '走進發光的圈。' },
+    { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
+    { h: '種在小鳥旁', p: '走到小鳥旁，按「種花」。' },
+    { h: '小鳥飛來了', p: '去找更多聲音，讓小鎮熱鬧起來。' }
   ];
-  const TUT_NEAR = { h: '聲音點出現了', p: '走進發光的圈，\n就能開始調整聲音。' };
+  const TUT_NEAR = { h: '聲音點出現了', p: '走進圈裡，開始調整。' };
   const TUTO = { on: false, ack: 0, mvT: 0, go: 0, plAt: 0 };
   const CINE = { on: false };
   const tutActive = () => U.m === 1 && S.started && !S.ended && !S.tutDone && !!(CODEX && CODEX.cfg);
@@ -2640,7 +2642,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tutNow() { return tutActive() ? { n: tutIdx() } : null; }
   const INTRO = [
-    { h: '先去找花店老闆', p: '小鎮太安靜了，老闆知道原因。\n畫面邊緣的箭頭會指向他，\n走近後點「聽老闆說說小鎮」。' }
+    { h: '先去找花店老闆', p: '小鎮太安靜了，老闆知道原因。' }
   ];   /* [S48] 開場改成「先去找花店老闆」：世界觀由老闆用 3 小段對話說（town3d OWNER_INTRO），聽完才進教學步驟 1 */   /* [S15] 教學前說明：聲音花＋小鎮熱鬧 */
   let tmEl = null, tmN = null, tmP = 0;
   function tutModal(n) {
