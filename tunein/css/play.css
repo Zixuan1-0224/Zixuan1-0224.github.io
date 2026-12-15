@@ -3326,3 +3326,8 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 .sdx-pf .pf-h,.sdx-pf .pf-h *{white-space:nowrap !important;text-wrap:nowrap}
 .sdx-pf .pf-h b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sdx-pf .pf-h em,.sdx-pf .pf-h span,.sdx-pf .pf-h i{flex:none}
+
+/* [S278] 口語修訂版句子變長：換行更平均（不留單字孤行）、計時數字等寬 */
+.dock-tip,.toast{text-wrap:balance}
+.cap{text-wrap:pretty}
+#chip,#chipText,.tk-dots .num{font-variant-numeric:tabular-nums}

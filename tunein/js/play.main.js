@@ -84,10 +84,10 @@
       own: '噓，小聲一點。以前河水總是輕輕地流著，水聲一有變化，我就知道魚來了。', ownN: '釣魚的人說，以前河水一直響著。我想：連續。',
       nb: { about: 'house', line: '那家人聊天的聲音很有趣，有人聲音高，有人聲音低，全都混在一起。', note: '釣魚的人說，那家人的聲音有高有低。我想找的是：高低不同的聲音。' },
       wrong: '釣魚的人盯著浮標：「魚沒上鉤，不是這個。」', h1: '連在一起的，不會斷。', h2: '安靜下來，仔細聽那個輕輕的、一直持續的聲音。' },
-    trav: { id: 'trav', side: 1, name: '路口', who: '旅人', ch: '旅', x: 122, y: 98, icon: 'bell', way: '播', how: '找一個大聲的，再找一個小聲的給他。', fx: '路燈亮', cls: 'market',
+    trav: { id: 'trav', side: 1, name: '路口', who: '旅人', ch: '旅', x: 122, y: 98, icon: 'bell', way: '播', how: '找一個大聲的聲音，再找一個小聲的聲音給他。', fx: '路燈亮', cls: 'market',
       own: '走了這麼久，一路上只聽得到自己的腳步聲。要是能再找到一個大聲的和一個小聲的，聽起來就更有趣了。', ownN: '旅人說，只聽到自己的腳步，想要大聲的和小聲的。我想：一重一輕。',
       wrong: '旅人拍拍鞋上的灰：「這組……還是只有腳步聲。」', h1: '一個大聲，一個小聲。', h2: '找兩個聲音，一個大聲、一個小聲。' },
-    old: { id: 'old', side: 1, name: '小路', who: '老爺爺', ch: '爺', x: 206, y: 186, icon: 'door', way: '哼', how: '找一個高音，再找一個低音給他。', fx: '鳥飛來', cls: 'house',
+    old: { id: 'old', side: 1, name: '小路', who: '老爺爺', ch: '爺', x: 206, y: 186, icon: 'door', way: '哼', how: '找一個高音和一個低音給他。', fx: '鳥飛來', cls: 'house',
       own: '今天連鳥都不叫了。要是有一個高音，再配上一個低音，這裡就不會這麼冷清了。', ownN: '老爺爺說，今天連鳥都不叫了，想聽一高一低的聲音。我想找的是：一個高音、一個低音。',
       wrong: '老爺爺抬頭看樹：「鳥還在睡。」', h1: '一個高，一個低。', h2: '哼一個高的、哼一個低的。' }
   };
@@ -396,23 +396,23 @@
       if (p10 > -32 && snr < 4) kRaw = Math.min(kRaw, .6);                       // 環境太吵且聲音不夠突出：不給鎖定
       kRaw = Math.max(kRaw, kDwell);                                            // 保底：靠近花待一陣子（約 3.5 秒）就算收到，不靠波形
       if (MT.clip) kRaw = Math.min(kRaw, .3);                                    // 爆音：不給鎖定
-      if (MT.clip) MT.msg = '太大聲了，離花遠一點';
-      else if (p10 > -32) MT.msg = '聲音太多，靠近花再試';
-      else if (kSnr < .25) MT.msg = '還太遠，再靠近花一點';
+      if (MT.clip) MT.msg = '聲音太大了，離花遠一點再試試看。';
+      else if (p10 > -32) MT.msg = '附近聲音太多了，靠近花一點再試試看。';
+      else if (kSnr < .25) MT.msg = '離花還有點遠，再靠近一點。';
       else if (kRaw < .85) MT.msg = '快到了，保持住';
     } else if (!FREE) {                                                   // 沒有伺服器確認：先用「靠近待一陣子」判斷，聲音取最像的那一首
       const gs0 = MT.ids.map(id => [id, res.scores[id].score - MT.bg[id]]).sort((a, c) => c[1] - a[1]); bid = gs0[0][0]; best = Math.max(0, gs0[0][1]);
       kRaw = kDwell; if (MT.clip) kRaw = Math.min(kRaw, .3);
-      MT.dm = ''; MT.msg = kSnr < .25 ? '還太遠，再靠近花一點' : kRaw < .85 ? '快到了，保持住' : '';
+      MT.dm = ''; MT.msg = kSnr < .25 ? '離花還有點遠，再靠近一點。' : kRaw < .85 ? '快到了，保持住' : '';
     } else {                                                              // ?free=1：自己測試用，手機自己猜
       const gs = MT.ids.map(id => [id, res.scores[id].score - MT.bg[id]]).sort((a, b) => b[1] - a[1]);
       MT.bh.push(gs[0][1] >= .08 && gs[0][1] - gs[1][1] >= .05 ? gs[0][0] : ''); if (MT.bh.length > 5) MT.bh.shift();
       const sb = MT.bh.filter(v => v === gs[0][0]).length;
-      if (MT.bh[MT.bh.length - 1] && sb >= 4) { best = gs[0][1]; bid = gs[0][0]; kRaw = clamp01(best / .11); if (MT.clip || p10 > -40) kRaw = Math.min(kRaw, .6); } else { best = Math.min(gs[0][1], .04); MT.msg = MT.link() === 'off' ? '花還沒醒，請找工作人員' : MT.link() === 'wait' ? '訊號太弱，靠近花再試' : '再靠近一點'; kRaw = 0; }
+      if (MT.bh[MT.bh.length - 1] && sb >= 4) { best = gs[0][1]; bid = gs[0][0]; kRaw = clamp01(best / .11); if (MT.clip || p10 > -40) kRaw = Math.min(kRaw, .6); } else { best = Math.min(gs[0][1], .04); MT.msg = MT.link() === 'off' ? '花還沒醒，請找工作人員' : MT.link() === 'wait' ? '訊號太弱了，再靠近花一點試試看。' : '再靠近一點'; kRaw = 0; }
     }
     MT.g = best; MT.bid = bid;
     if (MT.gapHold) MT.k *= .96; else MT.k = MT.k * .35 + clamp01(kRaw) * .65;   // 花在換氣／安靜：進度慢慢退，不歸零，下一段響起可以接著累積（一段只有 5 秒，不然很難收滿）
-    const e = $('#mtdbg'); if (e) e.textContent = bid ? '搜尋到聲音了' : '搜尋中…'; window.__mt = { bid, gain: best, snr, k: MT.k, env: MT.env };
+    const e = $('#mtdbg'); if (e) e.textContent = bid ? '找到聲音了' : '搜尋中…'; window.__mt = { bid, gain: best, snr, k: MT.k, env: MT.env };
     if (DBG) { let d = document.getElementById('mtdbg2'); if (!d) { d = document.createElement('pre'); d.id = 'mtdbg2'; d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99999;margin:0;padding:6px 8px;font:11px/1.35 monospace;background:rgba(0,0,0,.72);color:#fff;border-radius:8px;pointer-events:none;white-space:pre'; document.body.appendChild(d); } d.textContent = 'link ' + MT.link() + '  phase ' + (ph || '-') + '  track ' + (fl ? fl.track : '-') + '  age ' + (MT.fl ? Math.round(now - MT.fl.got) : '-') + '\nsnr ' + snr.toFixed(1) + '  raw ' + snrRaw.toFixed(1) + '  p10 ' + p10.toFixed(0) + '  low ' + lowRise.toFixed(1) + '\nkSnr ' + kSnr.toFixed(2) + '  kRaw ' + kRaw.toFixed(2) + '  k ' + MT.k.toFixed(2) + '  best ' + (best || 0).toFixed(3) + '\nnf ' + (MT.nf && now - MT.nfAt < 40000 ? Math.round((now - MT.nfAt) / 1000) + 's' : 'auto') + '  clip ' + (MT.clip ? 1 : 0) + '  gap ' + (MT.gapHold ? 1 : 0) + '  hold ' + (LV.hold | 0) + '  lock ' + (LV.lock ? 1 : 0) + '\n' + (MT.dm || MT.msg || ''); }   // 詳細數字不顯示在手機上
   };
 
@@ -536,7 +536,7 @@ function down5(t){var k,p=R(-.5,.5),b=R(150,210);for(k=0;k<3;k++){var s=t+k*R(.5
 function odd3(t){var k,p=R(-.5,.5);for(k=0;k<6;k++){var s=t+k*R(.07,.13),o=AC.createOscillator(),g=env(s,.12,.005,.1),f=R(300,520)*(1+k*.18);o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(f*1.8,s+.08);o.connect(g);pan(g,p);o.start(s);o.stop(s+.12)}}
 function odd4(t){var p=R(-.3,.3),b=R(520,700);[1,1.006,2.01].forEach(function(m,i){var o=AC.createOscillator(),g=env(t,.05/(i+1),.9,1.8);o.frequency.value=b*m;o.connect(g);pan(g,p);o.start(t);o.stop(t+1.9)});noiseSrc(t,1.6,'bandpass',3200,5,.05,p,.7)}
 function odd5(t){var k,p=R(-.4,.4),b=R(330,420);for(k=0;k<5;k++){var s=t+k*.16,o=AC.createOscillator(),g=env(s,.12,.004,.22);o.type='triangle';o.frequency.value=f5(b,k);o.connect(g);pan(g,p);o.start(s);o.stop(s+.26)}}
-var SND={down4:{n:'池底低吟',e:'',fn:down4,gap:function(){return R(3.5,6)}},down5:{n:'放慢雨滴',e:'',fn:down5,gap:function(){return R(3,5)}},odd3:{n:'冒泡泡',e:'',fn:odd3,gap:function(){return R(2,4)}},odd4:{n:'玻璃呼吸',e:'',fn:odd4,gap:function(){return R(2.5,4.5)}},odd5:{n:'爬樓梯',e:'',fn:odd5,gap:function(){return R(2.5,4)}},down1:{n:'降頻啾聲',e:'',fn:down1,gap:function(){return R(2,4)}},down2:{n:'低低震動',e:'',fn:down2,gap:function(){return R(2.5,4.5)}},down3:{n:'拉長和音',e:'',fn:down3,gap:function(){return R(3,5)}},odd1:{n:'咕嚕嚕',e:'',fn:odd1,gap:function(){return R(2.5,4.5)}},odd2:{n:'沙沙聲',e:'',fn:odd2,gap:function(){return R(3,5)}},chime:{n:'風鈴',e:'🎐',fn:chime,gap:function(){return R(.8,2.4)}},drop:{n:'水滴',e:'💧',fn:drop,gap:function(){return R(.6,1.6)}},bird:{n:'鳥叫',e:'🐦',fn:bird,gap:function(){return R(1.2,3)}},clock:{n:'時鐘',e:'⏰',fn:clock,gap:function(){return .65}},cricket:{n:'蟲鳴',e:'🦗',fn:cricket,gap:function(){return R(.6,1.6)}},frog:{n:'青蛙',e:'🐸',fn:frog,gap:function(){return R(1.4,3)}},fire:{n:'火堆',e:'🔥',fn:fire,gap:function(){return R(.2,.7)}},owl:{n:'貓頭鷹',e:'🦉',fn:owl,gap:function(){return R(2.5,5)}},chick:{n:'小雞',e:'🐤',fn:chick,gap:function(){return R(1,2.2)}},bell:{n:'鐘聲',e:'🔔',fn:bell,gap:function(){return R(3,6)}},wind:{n:'風',e:'🍃',cont:windCont},rain:{n:'雨',e:'🌧️',cont:rainStart},sea:{n:'海浪',e:'🌊',cont:seaStart}};
+var SND={down4:{n:'遠方鯨歌',e:'',fn:down4,gap:function(){return R(3.5,6)}},down5:{n:'放慢雨滴',e:'',fn:down5,gap:function(){return R(3,5)}},odd3:{n:'冒泡泡',e:'',fn:odd3,gap:function(){return R(2,4)}},odd4:{n:'玻璃呼吸',e:'',fn:odd4,gap:function(){return R(2.5,4.5)}},odd5:{n:'爬樓梯',e:'',fn:odd5,gap:function(){return R(2.5,4)}},down1:{n:'降頻啾聲',e:'',fn:down1,gap:function(){return R(2,4)}},down2:{n:'低低震動',e:'',fn:down2,gap:function(){return R(2.5,4.5)}},down3:{n:'拉長和音',e:'',fn:down3,gap:function(){return R(3,5)}},odd1:{n:'咕嚕嚕',e:'',fn:odd1,gap:function(){return R(2.5,4.5)}},odd2:{n:'沙沙聲',e:'',fn:odd2,gap:function(){return R(3,5)}},chime:{n:'風鈴',e:'🎐',fn:chime,gap:function(){return R(.8,2.4)}},drop:{n:'水滴',e:'💧',fn:drop,gap:function(){return R(.6,1.6)}},bird:{n:'鳥叫',e:'🐦',fn:bird,gap:function(){return R(1.2,3)}},clock:{n:'時鐘',e:'⏰',fn:clock,gap:function(){return .65}},cricket:{n:'蟲鳴',e:'🦗',fn:cricket,gap:function(){return R(.6,1.6)}},frog:{n:'青蛙',e:'🐸',fn:frog,gap:function(){return R(1.4,3)}},fire:{n:'火堆',e:'🔥',fn:fire,gap:function(){return R(.2,.7)}},owl:{n:'貓頭鷹',e:'🦉',fn:owl,gap:function(){return R(2.5,5)}},chick:{n:'小雞',e:'🐤',fn:chick,gap:function(){return R(1,2.2)}},bell:{n:'鐘聲',e:'🔔',fn:bell,gap:function(){return R(3,6)}},wind:{n:'風',e:'🍃',cont:windCont},rain:{n:'雨',e:'🌧️',cont:rainStart},sea:{n:'海浪',e:'🌊',cont:seaStart}};
 var ENV={morning:{n:'早晨花',e:'☀️',pairs:[['bird','chime'],['clock','chime'],['chick','chime']]},rain:{n:'雨天花',e:'💧',pairs:[['rain','drop'],['rain','chime']]},night:{n:'夜晚花',e:'🌙',pairs:[['frog','cricket'],['fire','cricket'],['owl','cricket']]},sea:{n:'海邊花',e:'🐚',pairs:[['sea','bird'],['sea','chime'],['wind','bird']]}};
 var PC = 0;   /* [P130] 真實資料 → 收集聲音：氣溫→音高（±1 半音）、氣溫／風／降雨→節奏疏密 */
 function envK() { var e = window.__env || {}, at = e.at != null ? e.at : .55; return { k: Math.max(.55, Math.min(2, .75 + .55 * at + .5 * (e.wd || 0) + .7 * (e.rn || 0))), c: (at - .55) * 200 }; }
@@ -670,19 +670,19 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { if (U.m === 1 && CODEX.cfg && awake < 4) {
       const n = seedsGet().length;
       t.free = true;   // 教學結束後的任務卡：只說「現在的目標」，不編步驟號（避免和教學的 1/5 混在一起）
-      if (TN.on) { t.h = '調頻中'; t.p = '移動滑桿，讓波形看起來最整齊。'; return t; }
+      if (TN.on) { t.h = '調頻中'; t.p = '慢慢移動滑桿，找到聲音最清楚的位置。'; return t; }
       if (n >= POCKET) { t.h = '口袋滿了'; t.p = '先種花'; return t; }
       if (n > 0) { t.h = '種花'; t.p = '按種花'; return t; }
       const I = DETS.info;
-      if (DETS.on && I && I.left <= 0 && I.locked > 0) { t.h = '找居民聊聊'; t.p = '居民可能知道其他聲音的線索。'; return t; }
+      if (DETS.on && I && I.left <= 0 && I.locked > 0) { t.h = '找居民聊聊'; t.p = '居民可能知道其他聲音在哪裡。'; return t; }
       const pn = S.planted.length, pg = '';
       if (DETS.on) {   /* [S77z9] 探測器開著：依「距離／有沒有嚇跑」說這一步該做什麼（原本一律只說跟著箭頭） */
-        if (!I) { t.h = '正在聽…'; t.p = pg + '先站在原地，讓探測器找出聲音的方向。'; return t; }
-        if (I.d < 0) { t.h = '這裡沒有聲音'; t.p = pg + '試試其他聽法，或到別的地方找找看。'; return t; }
+        if (!I) { t.h = '正在聽聲音…'; t.p = pg + '先停在原地，讓探測器找出聲音從哪個方向傳來。'; return t; }
+        if (I.d < 0) { t.h = '這裡沒有聲音'; t.p = pg + '換個方式聽聽看，或到其他地方找找聲音。'; return t; }
         if (I.d > 6) { t.h = '跟著箭頭走'; t.p = ''; return t; }   /* [S116] 距離和線索在上方提示條，這裡只留一句 */
-        if (I.shy === 2) { t.h = '它躲開了'; t.p = pg + '它不會再跑了，走近一點就能開始調頻。'; return t; }
-        if (I.shy === 1) { t.h = '它很怕生'; t.p = pg + '從旁邊慢慢靠近它。'; return t; }
-        t.h = '再靠近一點'; t.p = pg + '靠近後就能調頻，把聲音調清楚再收下。'; return t;
+        if (I.shy === 2) { t.h = '它躲開了'; t.p = pg + '它現在不會跑了，再靠近一點就能調整聲音。'; return t; }
+        if (I.shy === 1) { t.h = '它很怕生'; t.p = pg + '試著從旁邊慢慢靠近它。'; return t; }
+        t.h = '再靠近一點'; t.p = pg + '靠近後就能調整聲音，聽清楚了！再收集。'; return t;
       }
       t.h = pn >= 5 ? '小鎮熱鬧起來了' : '找聲音'; t.p = pn >= 5 ? '繼續逛逛' : pg + '開探測器聽聲音'; return t;
     } } catch (e) {}
@@ -693,7 +693,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (r && !r.met) { t.h = rname(id) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
     const wants = r ? (r.want || []).filter(k => !(r.got || []).includes(k)).map(k => (SNAME && SNAME[k]) || k) : [];
     t.h = rname(id) + (wants.length ? '想聽 ' + wants.join('、') : '的聲音');
-    t.p = '收到聲音後，按「種花」把聲音送給他。'; return t;
+    t.p = '收集到聲音後，按「種花」把它送給他。'; return t;
   }
   // 其他玩家接了誰的委託（來自伺服器 players[].quest）；沒人接就不顯示
   function whoAcc() {
@@ -752,7 +752,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $$('#sheetBody [data-kn]').forEach(bn => bn.addEventListener('click', async () => {
       ensureAudio(); const v = Number(bn.getAttribute('data-kn')); tone(NF[v], 'triangle', .12, .4); inp.push(v); dots(); if (inp.length < 3) return;
       if (!inp.every((x, j) => x === target[j])) { $('#frMsg').textContent = '好像不太一樣，再聽一次看看。'; inp = []; dots(); sfx.oops(); return; }
-      const j2 = await netPost('/greet', { pid: NET.pid, to: pid, done: true }); if (!j2) toast('連線失敗了，等一下再試試看。', 'warn', 6000);
+      const j2 = await netPost('/greet', { pid: NET.pid, to: pid, done: true }); if (!j2) toast('連線失敗了，請稍後再試一次。', 'warn', 6000);
       if (j2 && j2.mutual) { becameFriends(pid); return; }
       openSheet(head + '<div class="bub small l-' + f.col + '">聽到啦！你認出' + nm + '了。</div><p class="murmur">等他也認出你，就是朋友</p><button class="btn btn-soft btn-block" type="button" id="frMy2">▶ 再播放一次我的聲音</button>'); $('#frMy2').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); });
     }));
@@ -762,7 +762,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const k = frIdx(pid); if (q.name) FR[k].name = q.name; if (S.friends[k]) { openSoundSwap(pid); return; }
     ensureAudio(); grHide(pid); const me2 = NET.me || {};
     if ((me2.wt || []).includes(pid)) { openSheet(frHead(q) + '<p>你已經認出對方了，再等他認出你的聲音。</p><button class="btn btn-soft btn-block" type="button" id="frMy">▶ 再播放一次我的聲音</button>'); $('#frMy').addEventListener('click', () => { ensureAudio(); playMel(melPid(NET.pid)); }); return; }
-    if (me2.gt !== pid) { const j = await netPost('/greet', { pid: NET.pid, to: pid }); if (!j) toast('連線失敗了，等一下再試試看。', 'warn', 6000); NET.lastPoll = 0; playMel(melPid(NET.pid)); }
+    if (me2.gt !== pid) { const j = await netPost('/greet', { pid: NET.pid, to: pid }); if (!j) toast('連線失敗了，請稍後再試一次。', 'warn', 6000); NET.lastPoll = 0; playMel(melPid(NET.pid)); }
     if (q.gt === NET.pid || (me2.rp || []).includes(pid)) { setTimeout(() => hearSheet(pid), 900); return; }   // 對方也打了招呼：我的招呼聲放完，馬上換聽他的
     NET.waitPid = pid;
     openSheet(frHead(q) + '<p>招呼已經送出，等' + pName(q) + '回你<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><button class="btn btn-soft btn-block" type="button" id="frMy">▶ 再播放一次我的聲音</button>');
@@ -818,7 +818,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const id = bt.getAttribute('data-sw'), sp = L.find(x => x.id === id); if (NET.swapBusy) return; NET.swapBusy = 1; $$('#sheetBody [data-sw]').forEach(x => { x.disabled = true; }); bt.textContent = '送出中…';
       const j = await netPost('/swap', { pid: NET.pid, to: pid, id }); NET.swapBusy = 0;
       if (j && j.ok) { try { ensureAudio(); sfx.got(); } catch (e) {} S.marks = (S.marks || 0) + 1; toast('已把「' + (sp ? sp.name : '') + '」送給' + nm, 'ok', 3200); openSheet(head + '<div class="bub small">送出去了！' + nm + '聽得到它了。</div><p class="murmur">交流記號 +1</p><button class="btn btn-soft btn-block" type="button" data-close>好</button>'); }
-      else { $$('#sheetBody [data-sw]').forEach(x => { x.disabled = false; }); bt.textContent = '♪ ' + (sp ? sp.name : ''); toast(j && j.far ? '再靠近一點，就能送出聲音了。' : '聲音沒有送出去，再試一次看看。', 'warn'); }
+      else { $$('#sheetBody [data-sw]').forEach(x => { x.disabled = false; }); bt.textContent = '♪ ' + (sp ? sp.name : ''); toast(j && j.far ? '再靠近一點，就能送出聲音了。' : '聲音沒有送出去，再試一次吧。', 'warn'); }
     }));
   }
 
@@ -833,7 +833,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const q = (NET.list || []).find(x => x.pid === pid); if (!q) { toast('對方離開了。'); return; }
     const L = ((CODEX.cfg && CODEX.cfg.spots) || []), b = bookGet(); if (!L.filter(x => b[x.id]).length) { openSoundSwapDirect(pid); return; }
     const j = await netPost('/xinvite', { pid: NET.pid, to: pid });
-    if (!j || !j.ok) { toast(j && j.far ? '再靠近一點，就能交換聲音了。' : j && j.busy ? '對方現在正在進行其他操作，等一下再試試看。' : '連線失敗了，再試一次看看。', 'warn'); return; }
+    if (!j || !j.ok) { toast(j && j.far ? '再靠近一點，就能交換聲音了。' : j && j.busy ? '對方現在正在進行其他操作，等一下再試試看。' : '連線失敗了，請再試一次。', 'warn'); return; }
     xsReset(); XS.sid = j.sid; XS.pid = pid; XS.view = 'wait'; NET.lastPoll = 0;
     const nm = pName(q);
     openSheet('<div class="sh-h"><span></span><div><h2>跟' + nm + '交換聲音</h2><p class="cap">已經邀請了</p></div>' + CLOSE + '</div><div class="xs"><div class="xs-row">' + xBub(0, '♪', 'pulse') + '<span class="xs-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + xBub(1, '?', 'q') + '</div><p class="xs-t">等' + nm + '回應…</p><button class="btn btn-soft btn-block" type="button" id="xsCancel">先不要</button><button class="btn btn-ink btn-block" type="button" id="xsDirect" hidden>他沒回應，直接送一個聲音</button></div>');
@@ -852,7 +852,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     }));
     $('#xsReady').addEventListener('click', async () => {
       if (!XS.sel || XS.locked) return; XS.locked = 1; $('#xsReady').disabled = true; $('#xsReady').textContent = '等' + nm + '…'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = true; });
-      const j = await netPost('/xready', { pid: NET.pid, sid: XS.sid, id: XS.sel }); NET.lastPoll = 0; if (!j || !j.ok) { XS.locked = 0; $('#xsReady').disabled = false; $('#xsReady').textContent = '準備好了'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = false; }); toast('連線失敗了，再試一次看看。', 'warn'); }
+      const j = await netPost('/xready', { pid: NET.pid, sid: XS.sid, id: XS.sel }); NET.lastPoll = 0; if (!j || !j.ok) { XS.locked = 0; $('#xsReady').disabled = false; $('#xsReady').textContent = '準備好了'; $$('#sheetBody [data-xp]').forEach(o => { o.disabled = false; }); toast('連線失敗了，請再試一次。', 'warn'); }
     });
   }
   function xsCount(x, nm, off) {
@@ -948,7 +948,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function addNote(f, t, src, kind) { if (S.notes.some(n => n.t === t)) return false; S.notes.push({ f, t, src, kind }); sfx.note(); return true; }
   const CK = { 'flower.own': 'knock', 'house.own': 'stack', 'market.own': 'tune', 'river.own': 'calm', 'house.nb': 'light', 'flower.nb': 'tune', 'market.nb': 'calm', 'river.nb': 'stack' };
-  const noteHTML = x => '<span class="nrow"><span class="cap" style="color:var(--ink)">' + x.t + (x.src ? '　（' + x.src + '給的）' : '') + '</span>' + (x.kind ? '<button class="nk" type="button" data-nk="' + x.kind + '" aria-label="聽這條線索的聲音">▶</button>' : '') + '</span>';
+  const noteHTML = x => '<span class="nrow"><span class="cap" style="color:var(--ink)">' + x.t + (x.src ? '　（' + x.src + '給的）' : '') + '</span>' + (x.kind ? '<button class="nk" type="button" data-nk="' + x.kind + '" aria-label="播放這條線索">▶</button>' : '') + '</span>';
 
   /* ═════════ [P10] 居民對話 ═════════ */
   const hintHTML = id => { const n = N[id], k = S.hint[id] || 0; let o = ''; if (k >= 1) o += '<p class="murmur">Blip 小聲說：' + n.h1 + '</p>'; if (k >= 2) o += '<p class="murmur">Blip 又說：' + n.h2 + '</p>';
@@ -969,7 +969,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       let body;
       if (r && (r.want || []).length) {
         const ws = r.want.map(k => '<span class="wchip' + ((r.got || []).includes(k) ? ' got' : '') + '">' + ((r.got || []).includes(k) ? '✓ ' : '') + ((SNAME && SNAME[k]) || k) + '</span>').join('');
-        body = r.done ? '<div class="bub small l-' + n.cls + '">「' + nbDlg('聽到了，謝謝你！') + '」</div>' : '<div class="bub small l-' + n.cls + '">「' + nbDlg('我想聽這兩個聲音。') + '」</div><div class="wrow">' + ws + '</div><p class="cap">找到聲音後，按「種花」送給我吧！我在這裡等你。</p><button class="btn btn-ink btn-block" type="button" id="resGo">好，我去找</button>';
+        body = r.done ? '<div class="bub small l-' + n.cls + '">「' + nbDlg('聽到了，謝謝你！') + '」</div>' : '<div class="bub small l-' + n.cls + '">「' + nbDlg('我想聽這兩個聲音。') + '」</div><div class="wrow">' + ws + '</div><p class="cap">找到聲音後，按「種花」把它送給我吧！我會在這裡等你。</p><button class="btn btn-ink btn-block" type="button" id="resGo">好，我去找</button>';
       } else body = '<div class="bub small l-' + n.cls + '">「' + nbDlg('我想聽的聲音還在想……等一下再來找我。') + '」</div>';
       openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + rname(id) + '</h2><p class="cap">' + (r && r.done ? '聽到了' : '想聽的聲音') + '</p></div>' + CLOSE + '</div>' + body);
       const gb = $('#resGo'); if (gb) gb.addEventListener('click', () => { closeSheet(); });   /* [S89] 舊 listen.html 收聲音流程已刪除 */
@@ -1012,12 +1012,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     $('#pkOk').addEventListener('click', () => { const cs = S.sel.map(id => S.cards.find(c => c.id === id)); const f = o.onOk; closeSheet(); f(cs); });
   }
   function giveTo(id) {
-    const n = N[id]; if (!S.cards.length) { openSheet('<div class="sh-h"><span></span><div><h2>還沒有聲音卡</h2></div>' + CLOSE + '</div><p>先收集一顆聲音種子，再回來種花。</p>'); return; }
+    const n = N[id]; if (!S.cards.length) { openSheet('<div class="sh-h"><span></span><div><h2>還沒有聲音卡</h2></div>' + CLOSE + '</div><p>先收集一顆聲音種子，再回來種花吧。</p>'); return; }
     pickCards({ title: '種給' + n.who, need: n.main ? 1 : 2, ok: '種下', onOk: cs => handIn(id, cs) });
   }
   async function handIn(id, cs) {
     const n = N[id]; let ok; const bl = cs.find(c => (c.clar == null ? 3 : c.clar) < 2);
-    if (bl) { sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2></div>' + CLOSE + '</div><div class="bub small l-' + n.cls + '">「' + nbDlg('有點模糊……我聽不太清楚。') + '」</div><p class="murmur">Blip：這個聲音還不夠清楚，轉動旋鈕調整後再試一次。</p><button class="btn btn-ink btn-block" type="button" id="reT">調清晰</button>'); $('#reT').addEventListener('click', () => openTune(bl, () => { judge(bl); openRes(id); })); return; }
+    if (bl) { sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2></div>' + CLOSE + '</div><div class="bub small l-' + n.cls + '">「' + nbDlg('有點模糊……我聽不太清楚。') + '」</div><p class="murmur">Blip：這個聲音還不夠清楚，轉動旋鈕調整後再試一次。</p><button class="btn btn-ink btn-block" type="button" id="reT">調整聲音</button>'); $('#reT').addEventListener('click', () => openTune(bl, () => { judge(bl); openRes(id); })); return; }
     if (n.main) ok = cs[0].name === n.need; else if (id === 'trav') ok = cs.some(c => c.weight === '重') && cs.some(c => c.weight === '輕'); else ok = cs.some(c => c.pitch === '高') && cs.some(c => c.pitch === '低');
     if (!ok) { sfx.oops(); openSheet('<div class="sh-h l-' + n.cls + '"><span class="ico">' + icon(n.icon) + '</span><div><h2>' + n.who + '</h2></div>' + CLOSE + '</div><div class="bub small l-' + n.cls + '">' + n.wrong + '</div><p class="murmur">Blip：換一張，或問問旁邊的人。</p>'); return; }
     if (id === 'house' && S.players > 1) { openSheet('<div class="sh-h l-house"><span class="ico">' + icon('door') + '</span><div><h2>奶奶</h2></div></div><div class="bub small l-house">奶奶想聽很多人的聲音……</div><p class="murmur">等小葵 Ping 過來，再一起把聲音疊起來。</p>'); await sleep(1600); }
@@ -1069,7 +1069,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const L = { busy: false };
   const setRing = p => { $('#pa').style.strokeDashoffset = 678.6 * (1 - p); };
   function setL(main, sub) { const t = $('#lText'); if (t.textContent !== main) { t.textContent = main; popEl(t, 'bump'); } $('#lSub').textContent = sub || ''; }
-  const WAYS = { '敲': '拿手邊的小東西輕輕敲幾下，我來幫你數。', '疊': '多找幾個聲音吧！高音、低音都要。', '調': '找一個一直持續的聲音，看看它是高音還是低音。', '靜': '安靜下來，找一個輕輕的、持續不斷的聲音。', '播': '先發出一個大聲的聲音，再發出一個小聲的聲音。', '哼': '先哼一個高音，再哼一個低音。' };
+  const WAYS = { '敲': '拿身邊的小東西輕輕敲幾下，我來幫你數。', '疊': '多找幾個聲音吧！高音、低音都要。', '調': '找一個持續不斷的聲音，聽聽它是高音還是低音。', '靜': '先安靜下來，找找看有沒有輕輕響著、一直沒有停的聲音。', '播': '先做出一個大聲的聲音，再做出一個小聲的聲音。', '哼': '先哼一個高音，再哼一個低音給我聽。' };
   function curWay() { const n = S.tgt && N[S.tgt]; return n && n.way && !(S.woke[n.id] || S.side[n.id]) ? n : null; }
   function liveInit() {
     const n = curWay(), box = $('#lLive'); L.cnt = 0; L.hi = L.lo = L.lt = L.hv = false; L.prev = false; if (!box) return;
@@ -1092,7 +1092,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const needMic = (MT.on || NET.on) && !DEMO && A.mode !== 'mic';
     $('#lPads').style.display = A.mode === 'demo' && ((!MT.on && !NET.on) || DEMO) ? '' : 'none'; show('listen');
     if (needMic) {   // 先拿到麥克風再開始，不會閃出舊的旋鈕介面
-      stopLive(); setL('正在打開麥克風…', '如果出現權限視窗，請按「允許」。'); { const bd = $('#btnDone'); bd.disabled = true; bd.classList.remove('ready'); bd.textContent = '把聲音調清楚，才能收下來。'; }
+      stopLive(); setL('正在打開麥克風…', '如果出現權限視窗，請按「允許」。'); { const bd = $('#btnDone'); bd.disabled = true; bd.classList.remove('ready'); bd.textContent = '先把聲音調清楚，才能收集。'; }
       A.useMic().then(ok => { if (S.screen !== 'listen') return; if (ok) startLive(); else setL('麥克風無法開啟。', '請允許使用麥克風，再重新進入遊戲。'); });
     } else startLive(); }
   async function doCollect(ring, bar) {
@@ -1128,7 +1128,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function simOf(o, m) { const rh = o.rhythm === m.rhythm ? 1 : ((o.rhythm === '連續') !== (m.rhythm === '連續') ? 0 : .5), pt = 1 - Math.abs((LVL[o.pitch] | 0) - (LVL[m.pitch] | 0)) / 2, wt = 1 - Math.abs((WGT[o.weight] | 0) - (WGT[m.weight] | 0)) / 2; return .5 * rh + .35 * pt + .15 * wt; }
   function singQ(o, m) { const fqn = Math.max(0, Math.min(1, (focusQ() - .4) / .6)); return Math.round(Math.max(.5, Math.min(1, .5 + .5 * (.85 * Math.min(1, simOf(o, m) * 1.15) + .15 * fqn))) * 100) / 100; }   /* [P93] 放寬容錯 */
   async function singIt() {
-    SING.on = true; const bd = $('#btnDone'); bd.disabled = true; bd.classList.remove('ready'); bd.textContent = '換你發出聲音了！'; setL('換你了', '可以用嘴巴、拍手或敲桌子，試著做出剛才聽到的聲音。');
+    SING.on = true; const bd = $('#btnDone'); bd.disabled = true; bd.classList.remove('ready'); bd.textContent = '換你發出聲音了！'; setL('換你了', '可以用嘴巴、拍手或敲桌子，模仿剛才聽到的聲音。');
     const fr = await record(3200, p => { try { setRing(p); } catch (e) {} });
     A.rec = []; SING.on = false; try { setRing(0); } catch (e) {}
     if (!LV.on) return null;
@@ -1151,7 +1151,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       '<div class="gauge"><span class="gl">清楚度</span><span class="gt"><i id="gfill"></i><b></b></span></div>' +
       '<input class="tdial" id="ldial" type="range" min="0" max="100" value="' + LV.v + '" aria-label="調清楚的旋鈕"><div class="tdl"><span>低</span><span>高</span></div></div>';
     setL('搜尋中…', curWay() ? WAYS[curWay().way] : (A.mode === 'demo' ? '示範：點一個當花的聲音' : '走到正在響的花旁邊'));
-    $('#btnDone').textContent = '把聲音調清楚，才能收下來。'; $('#btnDone').disabled = true; $('#btnDone').classList.remove('ready');
+    $('#btnDone').textContent = '先把聲音調清楚，才能收集。'; $('#btnDone').disabled = true; $('#btnDone').classList.remove('ready');
     if (A.mode === 'demo') { try { const o1 = AC.createOscillator(), o2 = AC.createOscillator(), ng = AC.createGain(); o1.type = o2.type = 'sine'; o1.frequency.value = 392; o2.frequency.value = 588; ng.gain.value = .02; o1.connect(ng); o2.connect(ng); ng.connect(AC.destination); o1.start(); o2.start(); LV.nodes = { n: { stop() { try { o1.stop(); o2.stop(); } catch (e) {} } }, o2, ng }; } catch (e) {} }   /* 探測中的背景音：柔和的兩個音（原本是雜訊），越清楚越明顯 */
     $('#ldial').addEventListener('input', function () { LV.v = Number(this.value); try { navigator.vibrate && navigator.vibrate(4); } catch (e) {} });
     MT.start();
@@ -1186,17 +1186,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     drawWave(recent || LV.lock ? kk : -1);
     stageSet($('#tstageL'), recent || LV.lock ? kk : 0, LV.lock, (MT.on && A.mode === 'mic' && MT.paused) ? '按下「開始搜尋」，我就會開始聽囉！' : (!recent && !LV.lock) ? '在等聲音…' : '');
     const gf = $('#gfill'); if (gf) gf.style.width = (recent || LV.lock ? kk * 100 : 0) + '%';
-    const bd = $('#btnDone'); bd.disabled = !LV.lock; bd.classList.toggle('ready', LV.lock); bd.classList.remove('bite'); bd.textContent = LV.lock ? '收下這個聲音' : '把聲音調清楚，才能收下來。';
+    const bd = $('#btnDone'); bd.disabled = !LV.lock; bd.classList.toggle('ready', LV.lock); bd.classList.remove('bite'); bd.textContent = LV.lock ? '收下這個聲音' : '先把聲音調清楚，才能收集。';
     /* Blip 只在卡住時才說話：很久沒聽到聲音、或轉了很久還是模糊 */
     if (LV.sensed && !LV.lock) { if (k >= .5 || !LV.lowSince) LV.lowSince = now; } else LV.lowSince = 0;
     const lowFor = LV.lowSince ? now - LV.lowSince : 0, dirHint = LV.tgt > LV.v ? '高' : '低';
     /* [S91] 找不到聲音的三種情況：①麥克風完全沒收到（靜音／被擋）②有聲音但不夠清楚（MT.msg／下面的字已有原因）③很久沒感應到＝這附近可能沒有聲音，請換地方、Blip 會帶路 */
     if (A.mode === 'mic' && MT.active() && !MT.paused && MT.pk != null && MT.pk < .0015) { LV.deadSince = LV.deadSince || now; } else LV.deadSince = 0;
     const deadFor = LV.deadSince ? now - LV.deadSince : 0, idleFor = now - Math.max(LV.openAt || now, LV.lastHeard || 0);
-    const stuckHint = (A.mode === 'mic' && !LV.lock && !MT.paused) ? (deadFor > 6000 ? '麥克風沒有收到聲音，請確認沒有靜音。' : (!LV.sensed && !MT.msg && idleFor > 20000 ? '附近好像沒有聲音，換個地方找找看，Blip 會帶路。' : '')) : '';
-    const hint = stuckHint || (MT.active() ? (LV.lock ? '' : (MT.msg || '靠近正在唱歌的花，聲音會更清楚。')) : LV.lock ? '' : !LV.sensed ? (now - Math.max(LV.openAt, LV.lastHeard) > 15000 ? '好像還沒找到聲音，再靠近花一點。' : '') : lowFor > 24000 ? '往「' + dirHint + '」那邊轉轉看。' : lowFor > 12000 ? '慢慢轉動旋鈕，聽聽看哪個位置的聲音最清楚。' : '');
-    if (MT.paused) { setL('暫停搜尋', '走到花旁邊，按「開始搜尋」'); const bdp = $('#btnDone'); bdp.disabled = true; bdp.classList.remove('ready'); bdp.textContent = '把聲音調清楚，才能收下來。'; drawWave(-1); const gfp = $('#gfill'); if (gfp) gfp.style.width = '0%'; return; }
-    else if (LV.lock) { const h = LV.hint; setL('聽清楚了', h && h.rhythm ? '聽起來是「' + h.rhythm + '・' + h.pitch + '・' + h.weight + '」。按「收下這個聲音」。' : '聲音調清楚了！按下「收下這個聲音」。'); }
+    const stuckHint = (A.mode === 'mic' && !LV.lock && !MT.paused) ? (deadFor > 6000 ? '麥克風沒有收到聲音，請確認沒有靜音。' : (!LV.sensed && !MT.msg && idleFor > 20000 ? '附近好像沒有聲音，換個地方找找看，Blip 會帶你去。' : '')) : '';
+    const hint = stuckHint || (MT.active() ? (LV.lock ? '' : (MT.msg || '靠近正在唱歌的花，聲音會更清楚。')) : LV.lock ? '' : !LV.sensed ? (now - Math.max(LV.openAt, LV.lastHeard) > 15000 ? '好像還沒找到聲音，再靠近花一點。' : '') : lowFor > 24000 ? '往「' + dirHint + '」那邊轉轉看。' : lowFor > 12000 ? '慢慢轉動旋鈕，找到聲音最清楚的位置。' : '');
+    if (MT.paused) { setL('暫停搜尋', '走到花旁邊，按「開始搜尋」'); const bdp = $('#btnDone'); bdp.disabled = true; bdp.classList.remove('ready'); bdp.textContent = '先把聲音調清楚，才能收集。'; drawWave(-1); const gfp = $('#gfill'); if (gfp) gfp.style.width = '0%'; return; }
+    else if (LV.lock) { const h = LV.hint; setL('聽清楚了！', h && h.rhythm ? '聽起來是「' + h.rhythm + '・' + h.pitch + '・' + h.weight + '」。按「收下這個聲音」。' : '聲音調清楚了！按下「收下這個聲音」。'); }
     else if (!LV.sensed) setL('搜尋中…', hint || (curWay() ? WAYS[curWay().way] : (A.mode === 'demo' ? '示範：點一個當花的聲音' : '走到正在響的花旁邊')));
     else if (now < LV.senseUntil) setL('找到聲音了！', '現在聽到的聲音還不太清楚。');
     else setL(k > .85 ? '再穩一下' : k > .5 ? (MT.on ? '快到了，再靠近一點' : '快到了，再轉一點') : k > .2 ? '聲音慢慢變清楚了！' : (MT.on ? '聲音很模糊，再靠近一點' : '聲音還不清楚，轉動旋鈕試著調清楚。'), hint || (recent ? '' : '等它再響一次'));
@@ -1255,7 +1255,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const tgt = Math.max(0, Math.min(100, (Math.log(Math.max(c.cen || 300, 100)) - Math.log(100)) / (Math.log(2000) - Math.log(100)) * 100)), start = tgt > 50 ? Math.max(4, tgt - 42) : Math.min(96, tgt + 42);
     let mx = 0, lock = false, hold = 0, v = start, nodes = null, iv = null;
     const cl = x => Math.max(0, 1 - Math.abs(x - tgt) / 28);
-    openSheet('<div class="sh-h l-' + (c.cls || 'flower') + '"><span></span><div><h2>調清晰</h2><p class="cap">' + (c.pending ? '還沒判定' : c.name) + '</p></div>' + CLOSE + '</div><p>轉動旋鈕，等 Blip 聽清楚後就會跳起來。</p>' + tuneStageHTML('tstage') + '<input class="tdial" id="tdial" type="range" min="0" max="100" value="' + start + '" aria-label="調頻旋鈕"><div class="tdl"><span>低</span><span>高</span></div><button class="btn btn-ink btn-block" type="button" id="tOk">先這樣收下</button>');
+    openSheet('<div class="sh-h l-' + (c.cls || 'flower') + '"><span></span><div><h2>調整聲音</h2><p class="cap">' + (c.pending ? '還沒判定' : c.name) + '</p></div>' + CLOSE + '</div><p>轉動旋鈕，等 Blip 聽清楚後就會跳起來。</p>' + tuneStageHTML('tstage') + '<input class="tdial" id="tdial" type="range" min="0" max="100" value="' + start + '" aria-label="調頻旋鈕"><div class="tdl"><span>低</span><span>高</span></div><button class="btn btn-ink btn-block" type="button" id="tOk">先這樣收下</button>');
     tuneNet(1);
     const stop = () => { tuneNet(0); if (iv) clearInterval(iv); iv = null; if (nodes) { try { nodes.n.stop(); nodes.o.stop(); } catch (e) {} nodes = null; } window.__tuneStop = null; };
     window.__tuneStop = stop; ensureAudio();
@@ -1343,12 +1343,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!REC.on) return; REC.on = false; clearInterval(REC.iv); const f = A.rec || []; A.rec = null; SING.on = false; try { setRing(0); } catch (e) {}
     const bd = $('#btnDone'); bd.classList.remove('holding');
     const reset = () => { SING.orig = null; SING.mine = null; SING.q = null; SING.parts = null; };
-    if (f.length < 16) { sfx.oops(); setL('太短了', '按住不放，等花唱完後再放開。'); return; }
+    if (f.length < 16) { sfx.oops(); setL('太短了', '花開始唱歌時，按住不放，等它唱完再放開。'); return; }
     const rs = f.map(x => x.rms).sort((a, b) => a - b), nf = rs[Math.floor(rs.length * .2)] || 0, thr = Math.max(MT.active() ? .0012 : A.thr(), nf * 2.2);
-    if (f.filter(x => x.rms > thr).length < 8) { sfx.oops(); setL('沒錄到花的聲音', '等花開始唱歌時再按住，並靠近一點。'); return; }
+    if (f.filter(x => x.rms > thr).length < 8) { sfx.oops(); setL('沒錄到花的聲音', '等花開始唱歌時再按住，記得靠近一點。'); return; }
     const res = analyse(f, S.quiet ? TH.loudQuiet : TH.loud);
-    if (res.bad === 'loud') { sfx.oops(); setL('太大聲了', '離花遠一點再錄一次，不會扣除任何東西。'); return; }
-    if (res.bad === 'quiet') { sfx.oops(); setL('沒錄到花的聲音', '再靠近一點錄一次，不會扣除任何東西。'); return; }
+    if (res.bad === 'loud') { sfx.oops(); setL('太大聲了', '離花遠一點再錄一次，不會扣掉任何東西。'); return; }
+    if (res.bad === 'quiet') { sfx.oops(); setL('沒錄到花的聲音', '再靠近一點錄一次，不會扣掉任何東西。'); return; }
     const near = clamp01(((res.db || 0) - 8) / 22), E = Math.max(1, Math.min(4, f.length >> 3));
     const eq = a => a.filter(x => x.rms <= thr).length / E >= .5 ? .5 : 0, complete = eq(f.slice(0, E)) + eq(f.slice(-E));
     const dn = FOC.n - REC.fn0, ds = FOC.still - REC.fs0, still = dn >= 6 ? ds / dn : .6, envK = REC.env === '安靜' ? .9 : REC.env === '吵' ? .45 : .7, clean = clamp01(envK * (.6 + .4 * still));
@@ -1492,7 +1492,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (res.bad) { sfx.oops(); m.textContent = res.bad === 'loud' ? '附近的聲音有點多，等一下再試著收集。' : '好像沒有收到聲音，再按一次試試看。'; return; }
     sfx.got(); m.textContent = '收到！轉旋鈕調清楚';
     const c = { name: '？？？', real: res.name, cen: res.cen, rhythm: res.rhythm, pitch: res.pitch, weight: res.weight, wide: res.wide, cls: 'flower', pending: true, clar: 0 };
-    $('#tRes').innerHTML = '<div class="tresc"><b class="cn">？？？</b><p class="cap">調清晰後才判定</p></div>'; await sleep(500);
+    $('#tRes').innerHTML = '<div class="tresc"><b class="cn">？？？</b><p class="cap">調整聲音後才判定</p></div>'; await sleep(500);
     openTune(c, async () => { const mm = $('#tMsg'); if (!mm) return; mm.textContent = '判定中……'; await sleep(800); judge(c); sfx.got(); mm.textContent = demo ? '準備好了！再按一次就能播放。' : '判定好了！'; if (demo) $('#tPlay').innerHTML = '再播一個';
       $('#tRes').innerHTML = '<div class="tresc"><b class="cn">' + c.name + '</b><p class="cap">' + (sm ? '剛剛放的是：' + sm.n + '　・　' : '') + '清晰 ' + dots(c) + '</p><div class="tcells"><span><small>節奏</small><b>' + c.rhythm + '</b></span><span><small>高低</small><b>' + c.pitch + (c.wide ? '・有高有低' : '') + '</b></span><span><small>輕重</small><b>' + c.weight + '</b></span></div></div>';
       T.ok = true; const nb = $('#s-teach [data-act="next"]'); if (nb) nb.disabled = false; });
@@ -1574,12 +1574,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   let uMode = 0;   // 0 關閉　1 Unity 全螢幕（Unity 管我的 Ping）　2 小窗
   window.__netApi = () => NET.api;   // 串流頁（iframe）用：問伺服器這位玩家的 Ping 生出來了沒
   /* 融合：收聲音流程 = listen.html（內嵌），共用同一個玩家與伺服器居民資料 */
-  function closeCollect() { try { trayRender(); } catch (e) {} }   /* [S89] 舊的 listen.html 全螢幕收聲音（居民想聽的聲音）已刪除：和站內收聲音／調清晰重複，而且還是被移除的居民任務流程 */
+  function closeCollect() { try { trayRender(); } catch (e) {} }   /* [S89] 舊的 listen.html 全螢幕收聲音（居民想聽的聲音）已刪除：和站內收聲音／調整聲音重複，而且還是被移除的居民任務流程 */
   /* ---- 種子選擇列：在 Unity 畫面上選種子 → 種在 Ping 站的地方（或給想聽的居民） ---- */
   var SKEY = ['bird', 'chime', 'clock', 'chick', 'rain', 'drop', 'frog', 'cricket', 'fire', 'owl', 'sea', 'wind', 'bell', 'down1', 'down2', 'down3', 'odd1', 'odd2', 'down4', 'down5', 'odd3', 'odd4', 'odd5'];
   /* [S49] 種下去的花要播「種的那個聲音」：tr 送網頁／Unity 都認得的關鍵字（以前送顯示名稱，7 種對不上關鍵字＝種下去沒聲音），顯示名稱改放 sn */
-  var STOK = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風', bell: '鐘聲', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', down4: '池底低吟', down5: '放慢雨滴', odd1: '咕嚕嚕', odd2: '沙沙聲', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
-  var SNAME = { bird: '樹梢的鳥', chime: '花瓣共鳴', clock: '蘑菇小電報', chick: '小雞敲門', rain: '雨', drop: '波波聲', frog: '水草呼吸', cricket: '草叢蟲鳴', fire: '土裡悄悄話', owl: '大樹伸懶腰', sea: '海浪', wind: '樹葉的風', bell: '雲朵的重量', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', odd1: '咕嚕嚕', odd2: '沙沙聲', down4: '池底低吟', down5: '放慢雨滴', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
+  var STOK = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風', bell: '鐘聲', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', down4: '遠方鯨歌', down5: '放慢雨滴', odd1: '咕嚕嚕', odd2: '沙沙聲', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
+  var SNAME = { bird: '樹上的鳥鳴', chime: '花朵的共鳴聲', clock: '蘑菇的滴答聲', chick: '蛋殼裡的小雞聲', rain: '雨', drop: '小草的啵啵聲', frog: '水草的氣泡聲', cricket: '草叢的蟲鳴', fire: '地底的敲擊聲', owl: '大樹的低鳴', sea: '海浪', wind: '樹葉的沙沙聲', bell: '風的旋律', down1: '降頻啾聲', down2: '低低震動', down3: '拉長和音', odd1: '咕嚕嚕', odd2: '沙沙聲', down4: '遠方的鯨魚歌聲', down5: '放慢雨滴', odd3: '冒泡泡', odd4: '玻璃呼吸', odd5: '爬樓梯' };
   const TR = { sel: -1, h: '', open: false };
   const ENVH = { k: '', ok: 1, text: '', site: '', t: 0 }, RXN = { text: '', ok: 1, t: 0 };   /* [S87] 小鎮回報：選了種子的預告、種下後的反應 */
   function seedsGet() { try { return JSON.parse(localStorage.getItem('tunein.seeds') || '[]'); } catch (e) { return []; } }
@@ -1600,7 +1600,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     el.hidden = false;
   }
   /* [P125] 種花回饋卡：種下去後出現「合奏＋1」——哪一層加進來、現在幾層（小鎮合奏層＝伺服器 garden.kinds） */
-  const LAYN = ['樹的低音', '土的木魚', '草的波波', '蘑菇電報', '花瓣顫音', '野草泡泡', '雲的八音盒', '蟋蟀', '小雞', '風', '池底低吟', '露珠'], PLF = { t: 0, name: '', k: '', before: 0, done: true, el: null, tm: 0 };
+  const LAYN = ['樹的低音', '土的木魚', '草的波波', '蘑菇電報', '花瓣顫音', '野草泡泡', '雲的八音盒', '蟋蟀', '小雞', '風', '鯨歌', '露珠'], PLF = { t: 0, name: '', k: '', before: 0, done: true, el: null, tm: 0 };
   function plantFxStart(name, k) { PLF.t = Date.now(); PLF.name = name || '聲音'; PLF.k = k || ''; PLF.before = ENS.tier; PLF.done = false; PLF.sp = ((CODEX.cfg && CODEX.cfg.spots) || []).find(x => x.k === k) || null; clearTimeout(PLF.tm); PLF.tm = setTimeout(() => plantFxShow(), 5000); }
   function plantFxShow() {
     if (PLF.done) return; PLF.done = true; clearTimeout(PLF.tm); const now = ENS.tier, up = now > PLF.before;
@@ -1774,7 +1774,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=401&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=402&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2053,7 +2053,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (I && I.left <= 0 && document.body.classList.contains('tut')) { el.classList.remove('show'); return; }   /* 教學中聲音收完了就不顯示「聲音都收完了」 */
     if (document.body.classList.contains('tut') && DETS.near) { el.classList.remove('show'); return; }   /* [P92] 教學中走到圈圈旁，只留一個提示（不要和「出現聲音點了」疊在一起） */
     let txt, ang = null, ok = false;   // [P37/P39] 方向＋距離分兩行（大／小）；這個聽法沒有聲音時，直接說換聽法
-    if (!I) txt = '<b>正在聽…</b>'; else if (I.left <= 0) txt = '<b>' + (I.locked > 0 ? '去問問居民' : '聲音都收完了') + '</b>'; else if (I.d < 0) txt = '<b>這裡沒有聲音</b>'; else {
+    if (!I) txt = '<b>正在聽聲音…</b>'; else if (I.left <= 0) txt = '<b>' + (I.locked > 0 ? '去問問居民' : '聲音都收完了') + '</b>'; else if (I.d < 0) txt = '<b>這裡沒有聲音</b>'; else {
       const a = Math.abs(I.ang), side = I.ang >= 0 ? '右' : '左'; ang = I.ang; ok = a < .35;
       txt = I.d <= 6 ? (I.shy === 2 ? '<b>它躲開了</b>' : I.shy === 1 ? '<b>它很怕生</b>' : '<b>快去收！</b>') : '<b>' + (ok ? '前面 ' : '') + I.d + ' 公尺</b>' + (I.clue && I.clue !== '小鎮的某處有聲音' ? '<small class="sdx-cl">' + nbDlg(String(I.clue).split(/[，。！？,.!?]/)[0].slice(0, 12)) + '</small>' : '');   /* [S95] 遠的時候帶一句線索，不只有方向和距離 */   /* [S89e] 羅盤式：箭頭＋距離，不再寫「向左轉／約 N 公尺」兩行句子（怎麼做統一寫在下方提示） */
     }
@@ -2241,7 +2241,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     ['petal', ['e5,g5 ~ ~ ~', '~ ~ c5,e5 ~', 'f5,a5 ~ ~ ~', '~ ~ d5,g5 ~']],
     ['weed', ['~ ~ ~ [g6 a6]', '~ ~ ~ ~', '~ ~ ~ [a6 c7]', '~ ~ ~ ~']],
     ['cloud', ['g5 ~ a5 g5', 'e5 ~ ~ ~', 'a5 ~ g5 e5', 'd5 ~ c5 ~']],
-    ['cri', ['~ ~ g6 g6', '~ ~ ~ ~', '~ ~ e6 e6', '~ ~ ~ ~']],   /* [P122] 新五層：蟲鳴／小雞／風／池底低吟／露珠 */
+    ['cri', ['~ ~ g6 g6', '~ ~ ~ ~', '~ ~ e6 e6', '~ ~ ~ ~']],   /* [P122] 新五層：蟲鳴／小雞／風／鯨歌／露珠 */
     ['chk', ['~ ~ ~ c6', '~ e6 ~ ~', '~ ~ ~ g6', 'a6 ~ ~ ~']],
     ['wnd', ['g3,d4 ~ ~ ~', '~ ~ ~ ~', 'e3,b3 ~ ~ ~', '~ ~ ~ ~']],
     ['whl', ['c3 ~ ~ ~', '~ ~ ~ ~', 'g2 ~ ~ ~', '~ ~ ~ ~']],
@@ -2355,7 +2355,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   setInterval(() => { try { bcallUpdate(); } catch (e) {} }, 1000);
   /* ═════════ [S75] 跟 Blip 說話：Blip 在你身邊時，點右邊的 Blip → 小對話卡（說的話看小鎮裡真實的聲音點）。
-     三個選擇有不同後果：「這是什麼聲音？」＝聽一段聲音的樣子（Unity 的 Blip 也說一句）／「陪我聽一下」＝Blip 坐下陪聽，30 秒內調清晰穩住時間 ×0.8／
+     三個選擇有不同後果：「這是什麼聲音？」＝聽一段聲音的樣子（Unity 的 Blip 也說一句）／「陪我聽一下」＝Blip 坐下陪聽，30 秒內調整聲音穩住時間 ×0.8／
      「我找不到了」＝說方向與距離（文字）＋Unity 的 Blip 面向那個聲音、豎耳朵（15 秒冷卻） ═════════ */
   const BCH = { on: false, to: 0, rid: 0, pend: {}, hintAt: 0, stayUntil: 0, used: {} };
   const BCH_HI = ['我來了！想聊些什麼？', '嗨～我已經豎起耳朵了，說吧！', '我在這裡！今天想聽什麼？'];
@@ -2376,7 +2376,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       BCH.used.stay = 1; BCH.stayUntil = Date.now() + 30000; bchatSay('我坐下來陪你聽！接下來 30 秒，記得把聲音調清楚，會比較容易收集。'); const b = document.querySelector('#bchat [data-bc="stay"]'); if (b) b.disabled = true;
     } else {
       const left = BCH.hintAt + 15000 - Date.now(); if (left > 0) { bchatSay('再等 ' + Math.ceil(left / 1000) + ' 秒，我的耳朵還在休息。'); return; }
-      const a = await bchatAsk('hint'); if (!a || !a.ok) { bchatSay('附近好像沒有聲音，換個地方走走吧！'); return; }
+      const a = await bchatAsk('hint'); if (!a || !a.ok) { bchatSay('附近好像沒有聲音，換個地方找找看吧！'); return; }
       const j = await bchatSend('hint', a.dir + '有聲音！', a.sid); if (j && j.away) { bchatSay('咦，Blip 走開了，再叫牠'); return; } if (j && j.cd) { bchatSay('再等 ' + j.cd + ' 秒，我的耳朵還在休息。'); return; }
       BCH.hintAt = Date.now(); bchatSay('我聽到了！聲音在你的' + a.dir + '，大概 ' + a.dist + ' 公尺。看，我的耳朵朝那邊豎起來了。');
     }
@@ -2625,7 +2625,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { h: '試著用方向鍵移動。', p: '' },
     { h: '打開探測器', p: '按下方按鈕開始聆聽；聆聽時移動速度會變慢。' },
     { h: '跟著箭頭', p: '走進發光的圈' },
-    { h: '調清楚', p: '移動滑桿，讓波形看起來最整齊。' },
+    { h: '調清楚', p: '慢慢移動滑桿，找到聲音最清楚的位置。' },
     { h: '種在小鳥旁', p: '走到小鳥旁，按「種花」' },
     { h: '小鳥飛來了', p: '去找居民聊聊' }
   ];

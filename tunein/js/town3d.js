@@ -1548,7 +1548,7 @@ function frogFrame(now, dt) {
 }
 
 /* ═════════ [T10] 聲音（交給 play.html 播）：每 250 ms 回報附近的花與距離 ═════════ */
-const TRK = [['花瓣共鳴', 'chime'], ['蘑菇小電報', 'clock'], ['波波聲', 'drop'], ['水草呼吸', 'frog'], ['土裡悄悄話', 'fire'], ['大樹伸懶腰', 'owl'], ['雲朵的重量', 'bell'], ['降頻啾聲', 'down1'], ['池底低吟', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙聲', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
+const TRK = [['花朵的共鳴聲', 'chime'], ['蘑菇的滴答聲', 'clock'], ['小草的啵啵聲', 'drop'], ['水草的氣泡聲', 'frog'], ['地底的敲擊聲', 'fire'], ['大樹的低鳴', 'owl'], ['風的旋律', 'bell'], ['遠方的鯨魚歌聲', 'down4'], ['遠方鯨歌', 'down4'], ['樹葉的沙沙聲', 'wind'], ['花瓣共鳴', 'chime'], ['蘑菇小電報', 'clock'], ['波波聲', 'drop'], ['水草呼吸', 'frog'], ['土裡悄悄話', 'fire'], ['大樹伸懶腰', 'owl'], ['雲朵的重量', 'bell'], ['降頻啾聲', 'down1'], ['池底低吟', 'down4'], ['放慢雨滴', 'down5'], ['冒泡泡', 'odd3'], ['玻璃呼吸', 'odd4'], ['爬樓梯', 'odd5'], ['低低震動', 'down2'], ['拉長和音', 'down3'], ['咕嚕嚕', 'odd1'], ['沙沙聲', 'odd2'], ['風鈴', 'chime'], ['水滴', 'drop'], ['時鐘', 'clock'], ['蟲鳴', 'cricket'], ['青蛙', 'frog'], ['火堆', 'fire'], ['貓頭鷹', 'owl'], ['小雞', 'chick'], ['鐘聲', 'bell'], ['海浪', 'sea'], ['風', 'wind']];   // 鳥叫、雨不做循環（只在事件裡出現）
 const sndKey = tr => { for (const [w, k] of TRK) if (String(tr || '').includes(w)) return k; return ''; };
 function post(o) { try { parent.postMessage(o, '*'); } catch (e) {} }
 /* 【T-網頁介面分工】放在手機頁裡（iframe）時：頭上的名字牌／Blip 說話改由 play.html 左上角顯示、對話改用手機頁底部對話卡；Unity 維持頭上顯示。網址加 ?embed=1 可在單獨開啟時測試 */
@@ -2388,14 +2388,15 @@ function evTex(name) {
 function evKind(tr) {
   tr = String(tr || '');
   if (/鳥|雨/.test(tr)) return null;
-  if (/蘑菇小電報|爬樓梯|時鐘/.test(tr)) return 'morse';
-  if (/水滴|冒泡泡|波波|水草|青蛙|咕嚕/.test(tr)) return 'bubble';
+  if (/蘑菇小電報|蘑菇的滴答|爬樓梯|時鐘/.test(tr)) return 'morse';
+  if (/水滴|冒泡泡|波波|啵啵|氣泡|水草|青蛙|咕嚕/.test(tr)) return 'bubble';
   if (/小雞|降頻啾聲|啾/.test(tr)) return 'heart';
   if (/風鈴/.test(tr)) return 'ring';
+  if (/旋律/.test(tr)) return 'ring';
   if (/風|沙沙/.test(tr)) return 'leaf';
   if (/鯨|低吟|海/.test(tr)) return 'ripple';
-  if (/貓頭鷹|蟋蟀|大樹伸懶腰|低低震動/.test(tr)) return 'fly';
-  if (/土裡悄悄話|火/.test(tr)) return 'ember';
+  if (/貓頭鷹|蟋蟀|大樹伸懶腰|大樹的低鳴|低低震動/.test(tr)) return 'fly';
+  if (/土裡悄悄話|地底的敲擊|火/.test(tr)) return 'ember';
   if (/鐘|鈴|花瓣共鳴|玻璃呼吸|拉長和音|雲朵/.test(tr)) return 'ring';
   return null;
 }
@@ -2510,11 +2511,11 @@ try { if (/[?&]fx=1/.test(location.search)) { const bar = document.createElement
 const RX = { sel: '', key: '', tk: 0 };
 function rxCat(tr) {
   tr = String(tr || '');
-  if (/蘑菇小電報|爬樓梯|時鐘|土裡悄悄話/.test(tr)) return 'mush';
-  if (/水滴|冒泡泡|波波|放慢雨滴|青蛙|水草|咕嚕|鯨|低吟|海/.test(tr)) return 'fish';   /* [S276] 池底低吟（舊名鯨歌）、海浪是水邊聲音→魚跳；玻璃呼吸（清脆）改歸山唱歌 */
+  if (/蘑菇小電報|蘑菇的滴答|爬樓梯|時鐘|土裡悄悄話|地底的敲擊/.test(tr)) return 'mush';
+  if (/水滴|冒泡泡|波波|啵啵|氣泡|放慢雨滴|青蛙|水草|咕嚕|鯨|低吟|海/.test(tr)) return 'fish';   /* [S276] 池底低吟（舊名鯨歌）、海浪是水邊聲音→魚跳；玻璃呼吸（清脆）改歸山唱歌 */
   if (/鳥|雨/.test(tr)) return null;
-  if (/小雞|降頻啾聲|啾|花瓣共鳴|蟲鳴/.test(tr)) return 'chick';
-  if (/風|鐘|雲朵|玻璃|沙沙|拉長和音|大樹伸懶腰|低低震動|貓頭鷹/.test(tr)) return 'mtn';
+  if (/小雞|降頻啾聲|啾|花瓣共鳴|花朵的共鳴|蟲鳴/.test(tr)) return 'chick';
+  if (/風|鐘|雲朵|玻璃|沙沙|拉長和音|大樹伸懶腰|大樹的低鳴|低低震動|貓頭鷹/.test(tr)) return 'mtn';
   if (/火堆/.test(tr)) return 'mush';
   return null;
 }
@@ -3241,7 +3242,7 @@ function applyState(j) {
 }
 
 /* ═════════ [T18] 對話（Unity Detector 的 ModernDialogue／GrandmaLines）：鏡頭切到兩人側面，點一下換下一句 ═════════ */
-const SNDN = { bird: '鳥叫', chime: '風鈴', clock: '時鐘', chick: '小雞', rain: '雨聲', drop: '水滴', frog: '青蛙', cricket: '蟲鳴', fire: '火堆', owl: '貓頭鷹', sea: '海浪', wind: '風聲', bell: '鐘聲' };
+const SNDN = { bird: '樹上的鳥鳴', chime: '花朵的共鳴聲', clock: '蘑菇的滴答聲', chick: '蛋殼裡的小雞聲', rain: '雨聲', drop: '小草的啵啵聲', frog: '水草的氣泡聲', cricket: '草叢的蟲鳴', fire: '地底的敲擊聲', owl: '大樹的低鳴', sea: '海浪', wind: '樹葉的沙沙聲', bell: '風的旋律' };
 const SPK = { 老闆: '花店老闆', 奶奶: '老鼠奶奶', 青蛙: '釣魚的青蛙' };
 /* ═════════ [S7] 居民對話：名字對照、備用台詞（NPC_FALL）、「每次只說一條線索」的規則（visitLines）═════════ */
 const NPC_WHO = { flower: ['花店老闆', '老闆'], house: ['老鼠奶奶', '奶奶'], frog: ['釣魚的青蛙', '青蛙'] };
