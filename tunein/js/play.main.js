@@ -1890,9 +1890,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { ensureAudio(); if (!AC) return; const t = AC.currentTime + (delay || 0) + .01, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * .6);
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .05); } catch (e) {}
   }
+  /* [S318] 探測器電子音：三角波＋柔和低通（2.1 kHz 以上削掉）、音量小、起音／收音都有緩坡，聽得到但不刺耳 */
+  function dtEl(f1, f2, vol, dur, delay) {
+    try { ensureAudio(); if (!AC) return; const t = AC.currentTime + (delay || 0) + .01, o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'triangle'; lp.type = 'lowpass'; lp.frequency.value = 2100; lp.Q.value = .5;
+      o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * .7);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .035); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(lp); lp.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .05); } catch (e) {}
+  }
+  function dtOn() { dtEl(330, 330, .09, .14); dtEl(494, 494, .09, .14, .11); dtEl(659, 740, .1, .3, .22); }   /* 開啟：三個往上的柔和電子音 */
+  function dtOff() { dtEl(659, 659, .07, .12); dtEl(440, 392, .07, .22, .1); }   /* 關閉：兩個往下的音 */
   function dtScan() {   // 掃描聲：嘀（上滑）＋很輕的回音；間隔依最近聲音的距離 0.7～2.4 秒
     clearTimeout(DETS.tm); if (!DETS.on || TN.on) return;
-    dtTone(620, 900, .07, .28); dtTone(620, 900, .028, .28, .16);
+    dtEl(520, 780, .1, .26); dtEl(520, 780, .035, .26, .2);   /* [S318] 掃描聲改成柔和電子音（原本是純正弦、音量 .07 在室外幾乎聽不到） */
     const I = DETS.info, hear = (CODEX.cfg && CODEX.cfg.hear) || 14, k = I && I.d >= 0 ? Math.max(0, Math.min(1, 1 - I.d / (hear * 2.5))) : 0;
     DETS.tm = setTimeout(dtScan, 2400 - k * 1700);
   }
@@ -2114,12 +2122,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function detSet(on) {
     if (on && tutActive() && tutIdx() < 2) { try { toast('先走走看，等等再教你', 'warn', 2200); } catch (x) {} return; }   /* [S290] 按了要有回應，不能悶不吭聲 */   /* [S282] 教學前兩步（找老闆、走走看）還不能開探測器，輪到「打開探測器」那步才開放 */
-    DETS.on = on; try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.until = Date.now() + DET_ON_MS; try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
+    const wasOn = DETS.on; DETS.on = on; try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.until = Date.now() + DET_ON_MS; try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
     if (on) { try { localStorage.setItem('tunein.det1', '1'); const bp = $('#btnDet'); bp && bp.classList.remove('sdx-pulse'); } catch (e) {} }
     toTown({ tunein: 'det', on }); clearTimeout(DETS.wd);
-    if (!on) { try { clearTimeout(DETS.tm); tnClose(); spotHint(false); clearTimeout(hintTm); } catch (x) {} return; }
+    if (!on) { if (wasOn) dtOff(); try { clearTimeout(DETS.tm); tnClose(); spotHint(false); clearTimeout(hintTm); } catch (x) {} return; }
     DETS.t0 = Date.now(); DETS.info = null; DETS.near = false;
-    try { ensureAudio(); } catch (x) {} try { detHint(); } catch (x) {} try { clearTimeout(hintTm); dtScan(); } catch (x) {}   /* [S135] 每一步各自保護：任何一步出錯，不會害探測器停在半開狀態 */
+    try { ensureAudio(); } catch (x) {} try { detHint(); } catch (x) {} try { clearTimeout(hintTm); dtOn(); DETS.tm = setTimeout(dtScan, 800); } catch (x) {}   /* [S135] 每一步各自保護：任何一步出錯，不會害探測器停在半開狀態 */
     /* [S135] 看門狗：開了 1.2 秒還沒收到 3D 畫面回報（訊息掉了／畫面正忙）→ 重送，最多 3 次 */
     let tries = 0; const wd = () => { if (!DETS.on || DETS.info) return; if (++tries > 3) return; toTown({ tunein: 'det', on: true }); DETS.wd = setTimeout(wd, 1200); }; DETS.wd = setTimeout(wd, 1200);
   }
