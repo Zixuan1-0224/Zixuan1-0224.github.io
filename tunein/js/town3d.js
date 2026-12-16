@@ -2819,7 +2819,7 @@ function mapPosts(full) {
     const ch = []; ACT.map.forEach(q => { if (q.k === 'chick' || q.k === 'rooster') ch.push([q.g.position.x, -q.g.position.z]); }); if (!ch.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') ch.push([t[1], t[3]]); });
     const R = WATER.on && WATER.river ? WATER.river : [], fs = []; if (R.length > 1) { fs.push(S2(R[Math.floor(R.length / 3)][0], R[Math.floor(R.length / 3)][1])); fs.push(S2(R[Math.floor(R.length * 2 / 3)][0], R[Math.floor(R.length * 2 / 3)][1])); }
     try { if (WATER.on && PONDF.on && PONDF.list.length) WATER.ponds.forEach(pp => { if (PONDF.list[0].pd === pp) fs.push(S2(pp.x, pp.z)); }); } catch (e) {}   /* [S253] 池塘裡有魚的池塘也是種花地點（rxFind 本來就算），地圖要標出來 */
-    o.pz = { mtn: CL(MSING.map(q => [q.x, q.z]), 70, 2), fish: fs, chick: CL(ch, 60, 1), mush: CL(MUSH.items.filter(a => !a.hide).map(a => [a.t[1], a.t[3]]), 55, 3) }; }   /* [S190] 地圖標示簡化：山 2、河 2、小雞 1、蘑菇 3 個大致區域（原本山一團、蘑菇一堆，太雜） */
+    o.pz = { bird: [S2(BIRD_HOME.x, BIRD_HOME.z)], mtn: CL(MSING.map(q => [q.x, q.z]), 70, 2), fish: fs, chick: CL(ch, 60, 1), mush: CL(MUSH.items.filter(a => !a.hide).map(a => [a.t[1], a.t[3]]), 55, 3) }; }   /* [S190] 地圖標示簡化：山 2、河 2、小雞 1、蘑菇 3 個大致區域（原本山一團、蘑菇一堆，太雜） */
   const sk = MAPS.sel || RX.sel;
   if (sk) {
     const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
@@ -2921,7 +2921,7 @@ function step(dt) {
     try { if (GD.on && GD.gb && GD.gb.obj && GD.gb.obj.visible !== false) dyn.push({ x: GD.gb.x, z: GD.gb.z, r: CFG.blipPing }); } catch (e) {}   /* [S280] 網頁自己的帶路 Blip 也有碰撞框 */
     NPCS.forEach(n => { if (n.obj && n.obj.visible !== false && n.x != null) dyn.push({ x: n.x, z: n.z, r: n.kind === 'rowan' ? .75 : .6 }); });   /* [S135] 花店老闆、奶奶也擋路，不能穿過去 */
     for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .5 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
-    try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (!o.got && !o.lost && !o.hop && o.g && o.g.visible && (o.vis || 0) > .3) dyn.push({ x: o.x, z: o.z, r: .6 }); }); } catch (e) {}   /* [S242] 聲音點是實體的小球，Ping 不能穿過去（顯示中、還沒收、沒在逃跑時才擋；收集靠近 3.5 公尺就能調頻，不受影響） */
+    try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (!o.got && !o.lost && !o.hop && o.g && o.g.visible && (o.vis || 0) > .3) { const dm = Math.hypot(me.x - o.x, me.z - o.z); dyn.push({ x: o.x, z: o.z, r: dm < .6 + PR ? Math.max(.05, dm - PR - .02) : .6 }); } }); } catch (e) {}   /* [S315] 玩家已經在碰撞圈裡（聲音點出現／跳到腳邊）：碰撞圈縮到剛好貼著，只能往外走，不會被瞬間彈開或卡住 */ /* [S242] 聲音點是實體的小球，Ping 不能穿過去（顯示中、還沒收、沒在逃跑時才擋；收集靠近 3.5 公尺就能調頻，不受影響） */
     { const sx = me.x, sz = me.z, mdx = nx - sx, mdz = nz - sz, ml = Math.hypot(mdx, mdz);   /* [S291] 一步走很遠（掉幀或跑步）會直接跳過 Blip／居民／別人：先做掃掠檢查，撞到圓的表面就停在表面並沿著邊滑 */
       if (ml > .2) for (const c of dyn) { const rr = c.r + PR, fx = sx - c.x, fz = sz - c.z, c0 = fx * fx + fz * fz - rr * rr; if (c0 < 0) continue; const ux = mdx / ml, uz = mdz / ml, bb = fx * ux + fz * uz, ds = bb * bb - c0; if (ds < 0) continue; const t = -bb - Math.sqrt(ds); if (t > 0 && t < ml) { const ex = sx + ux * t, ez = sz + uz * t, nxn = (ex - c.x) / rr, nzn = (ez - c.z) / rr, rem = ml - t, rx = ux * rem, rz = uz * rem, dn = rx * nxn + rz * nzn; nx = ex + (rx - nxn * dn) * .6; nz = ez + (rz - nzn * dn) * .6; } } }
     for (let pass = 0; pass < 2; pass++) {   // 跑兩輪：被一個推開後又撞到旁邊另一個時，也不會穿進去
