@@ -2397,15 +2397,15 @@ function evTex(name) {
 }
 function evKind(tr) {
   tr = String(tr || '');
-  if (/鳥|雨/.test(tr)) return null;
+  if (/鳥|雨/.test(tr) && !/雨滴/.test(tr)) return null;   /* [S322] 「放慢雨滴」是水聲，不是下雨 */
   if (/蘑菇小電報|蘑菇的滴答|爬樓梯|時鐘/.test(tr)) return 'morse';
-  if (/水滴|冒泡泡|波波|啵啵|氣泡|水草|青蛙|咕嚕/.test(tr)) return 'bubble';
+  if (/水滴|冒泡泡|波波|啵啵|氣泡|水草|青蛙|咕嚕|放慢雨滴/.test(tr)) return 'bubble';
   if (/小雞|降頻啾聲|啾/.test(tr)) return 'heart';
-  if (/風鈴/.test(tr)) return 'ring';
+  if (/風鈴|花朵的共鳴/.test(tr)) return 'ring';   /* [S322] 花朵的共鳴聲原本沒有特效（Unity chime＝ring） */
   if (/旋律/.test(tr)) return 'ring';
   if (/風|沙沙/.test(tr)) return 'leaf';
   if (/鯨|低吟|海/.test(tr)) return 'ripple';
-  if (/貓頭鷹|蟋蟀|大樹伸懶腰|大樹的低鳴|低低震動/.test(tr)) return 'fly';
+  if (/貓頭鷹|蟋蟀|蟲鳴|大樹伸懶腰|大樹的低鳴|低低震動/.test(tr)) return 'fly';
   if (/土裡悄悄話|地底的敲擊|火/.test(tr)) return 'ember';
   if (/鐘|鈴|花瓣共鳴|玻璃呼吸|拉長和音|雲朵/.test(tr)) return 'ring';
   return null;
@@ -2622,13 +2622,14 @@ function evShotTry() {
     try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}
     if (getPos) {
       const p0 = getPos(); let ux = wx - p0[0], uz = wz - p0[1]; const L0 = Math.hypot(ux, uz); if (L0 > 1.5) { ux /= L0; uz /= L0; } else { ux = me.x - wx; uz = me.z - wz; const l2 = Math.hypot(ux, uz); if (l2 > .5) { ux /= l2; uz /= l2; } else { ux = 0; uz = 1; } }
-      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v); let angO = 0;   /* [S314] angO＝目前繞著動物轉的角度（被樹／房子擋住才換邊，不會每幀亂跳） */
+      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v); let angO = 0, kO = 1, chkT = 0;   /* [S322] 找視線的搜尋最多每 0.25 秒做一次（chkT／kO 記住上次結果），不再每幀最多 60 次射線 */ /* [S314] angO＝目前繞著動物轉的角度（被樹／房子擋住才換邊，不會每幀亂跳） */
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
         if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
         let dd = tt < 4.5 ? 11 + (6.5 - 11) * ez(tt / 4.5) : 6.5 + (9 - 6.5) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = cat === 'mush' ? 1.5 : ch;   /* [S273] 蘑菇鏡頭拉遠（原 7→3.2→5.8 m、離地 .95 會貼進蘑菇傘穿模）：11→6.5→9 m、離地 1.5 */
         if (cat === 'chick') { const bb = Math.max(5.2, 3.4 + GRPR * 1.5); dd = tt < 4.5 ? bb + 2.4 - 2.4 * ez(tt / 4.5) : bb + 1.2 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2.3 + GRPR * .15; }   /* [S292] 小雞改特寫：整群約 4～5 m 寬，原本鏡頭 9～15 m 遠（被樹擋再縮），小雞只佔畫面一小塊 → 約 5～8 m、從略遠推近，再微微拉開，高度 2.3 俯拍避開前景草 */
         let x = q[0] + ux * dd, z = q[1] + uz * dd, okp = false;
-        for (const off of [angO, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const c0 = Math.cos(off), s0 = Math.sin(off), vx = ux * c0 - uz * s0, vz = ux * s0 + uz * c0; for (const d of [dd, dd * .8, dd * .65]) { const xx = q[0] + vx * d, zz = q[1] + vz * d; if (spotFree(xx, zz) && !rayBlocked(xx, zz, q[0], q[1])) { x = xx; z = zz; angO = off; okp = true; break; } } if (okp) break; }   /* [S314] 鏡頭到動物之間不能有樹／房子擋住：被擋就繞著動物換個角度（原本只檢查鏡頭站得下，視線被擋＝看不到小雞） */
+        { const nT = performance.now(); if (chkT && nT - chkT < 250) { const c0 = Math.cos(angO), s0 = Math.sin(angO); x = q[0] + (ux * c0 - uz * s0) * dd * kO; z = q[1] + (ux * s0 + uz * c0) * dd * kO; okp = true; }
+        else { chkT = nT; for (const off of [angO, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const c0 = Math.cos(off), s0 = Math.sin(off), vx = ux * c0 - uz * s0, vz = ux * s0 + uz * c0; for (const kk of [1, .8, .65]) { const d = dd * kk, xx = q[0] + vx * d, zz = q[1] + vz * d; if (spotFree(xx, zz) && !rayBlocked(xx, zz, q[0], q[1])) { x = xx; z = zz; angO = off; kO = kk; okp = true; break; } } if (okp) break; } } }   /* [S314] 鏡頭到動物之間不能有樹／房子擋住：被擋就繞著動物換個角度 */
         if (!okp) for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd = Math.max(cat === 'mush' ? 6 : 3, dd * .9); x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
       lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .5 : .45, q[1]); };
       cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 7.6 : 10; camH = cat === 'chick' ? 2.4 : 1.5; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
