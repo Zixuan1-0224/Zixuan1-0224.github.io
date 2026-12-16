@@ -1890,17 +1890,17 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { ensureAudio(); if (!AC) return; const t = AC.currentTime + (delay || 0) + .01, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * .6);
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .05); } catch (e) {}
   }
-  /* [S318] 探測器電子音：三角波＋柔和低通（2.1 kHz 以上削掉）、音量小、起音／收音都有緩坡，聽得到但不刺耳 */
+  /* [S318] 探測器電子音：方波（遊戲電子音）＋低通（1.7 kHz 以上削掉，不尖）、音量小、起音／收音都有緩坡，聽得到但不刺耳 */
   function dtEl(f1, f2, vol, dur, delay) {
-    try { ensureAudio(); if (!AC) return; const t = AC.currentTime + (delay || 0) + .01, o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'triangle'; lp.type = 'lowpass'; lp.frequency.value = 2100; lp.Q.value = .5;
-      o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * .7);
-      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .035); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(lp); lp.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .05); } catch (e) {}
+    try { ensureAudio(); if (!AC) return; const t = AC.currentTime + (delay || 0) + .01, o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = .4;
+      o.frequency.setValueAtTime(f1, t); if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + dur * .7);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol * .5, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(lp); lp.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .05); } catch (e) {}
   }
-  function dtOn() { dtEl(330, 330, .09, .14); dtEl(494, 494, .09, .14, .11); dtEl(659, 740, .1, .3, .22); }   /* 開啟：三個往上的柔和電子音 */
-  function dtOff() { dtEl(659, 659, .07, .12); dtEl(440, 392, .07, .22, .1); }   /* 關閉：兩個往下的音 */
+  function dtOn() { dtEl(523, 523, .1, .09); dtEl(659, 659, .1, .09, .08); dtEl(784, 784, .1, .09, .16); dtEl(1047, 1047, .1, .24, .24); }   /* 開啟：像遊戲的 8-bit 上行琶音（C E G 高 C） */
+  function dtOff() { dtEl(784, 784, .09, .09); dtEl(659, 659, .09, .09, .08); dtEl(523, 523, .09, .2, .16); }   /* 關閉：8-bit 下行三音 */
   function dtScan() {   // 掃描聲：嘀（上滑）＋很輕的回音；間隔依最近聲音的距離 0.7～2.4 秒
     clearTimeout(DETS.tm); if (!DETS.on || TN.on) return;
-    dtEl(520, 780, .1, .26); dtEl(520, 780, .035, .26, .2);   /* [S318] 掃描聲改成柔和電子音（原本是純正弦、音量 .07 在室外幾乎聽不到） */
+    dtEl(660, 660, .09, .07); dtEl(880, 880, .09, .1, .08); dtEl(660, 660, .03, .07, .26); dtEl(880, 880, .03, .1, .34);   /* 「嗶—啵」兩個短音＋很輕的回音 */   /* [S318] 掃描聲改成柔和電子音（原本是純正弦、音量 .07 在室外幾乎聽不到） */
     const I = DETS.info, hear = (CODEX.cfg && CODEX.cfg.hear) || 14, k = I && I.d >= 0 ? Math.max(0, Math.min(1, 1 - I.d / (hear * 2.5))) : 0;
     DETS.tm = setTimeout(dtScan, 2400 - k * 1700);
   }
