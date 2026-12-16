@@ -1466,15 +1466,35 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const fr = FR.filter((f, i) => S.friends[i]).length, nm = (typeof pnameNow === 'function' && pnameNow()) || '你', hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     const cnt = {}; S.planted.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; }); const topP = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0];
     const firstSpot = SPL.find(x => bk[x.id]);
-    let chip = '新來的耳朵', mine = '下次可以先從附近的聲音開始找。';
-    if (a >= Math.ceil(avail * .75)) { chip = '聲音偵探'; mine = '你幾乎找到了小鎮裡的所有聲音！'; }
-    else if (S.planted.length >= 3) { chip = '聲音園丁'; mine = '你已經種下 ' + S.planted.length + ' 個，最多的是「' + topP + '」。'; }
-    else if (fr >= 2) { chip = '小鎮朋友'; mine = '你認識了 ' + fr + ' 位朋友，小鎮不孤單。'; }
-    else if (aq >= .75 && S.planted.length) { chip = '專心聽眾'; mine = '你種下的聲音都調得很清楚。'; }
-    else if (a >= 2) { chip = '愛找聲音'; mine = firstSpot ? '你最先找到的聲音是「' + firstSpot.name + '」。' : '你找到了 ' + a + ' 個聲音。'; }
-    else if (S.planted.length) { chip = '種下第一朵'; mine = '「' + topP + '」已經留在小鎮裡了。'; }
+    /* [S312] 聲音稱號系統：收集數量＋聲音偏好＋探索紀錄（隱藏聲音／走過的地點）；改稱號、說明、歸類改這裡 */
+    const TTL = {
+      '聲音收藏家': '你收集了好多不同的聲音，小鎮裡的聲音都快被你帶回家了！',
+      '自然聲搜查員': '你特別留意大自然的聲響，總能發現藏在環境裡的小聲音。',
+      '奇聲探險家': '你對沒聽過的聲音充滿好奇，總是想找找看還有什麼新發現。',
+      '節奏小高手': '你對聲音的節奏特別敏銳，總能發現聲音裡藏著的規律。',
+      '旋律捕手': '你喜歡有旋律的聲音，總能從不同聲響中找到好聽的節奏。',
+      '聲音挖寶王': '你總能找到別人沒注意到的聲音，根本是小鎮裡的挖寶高手！',
+      '到處聽聽': '你喜歡四處走走、聽聽看，從不錯過任何探索的機會。',
+      '細節觀察員': '你總是願意停下腳步仔細聆聽，連微小的聲音也不放過。',
+      '新來的耳朵': '先從附近的聲音開始找，小鎮會慢慢熱鬧起來。'
+    };
+    const GRP = { 旋律: ['s02', 's06', 's07', 's24'], 節奏: ['s03', 's04', 's05', 's21'], 特殊: ['s08', 's22', 's24'], 自然: ['s03', 's05', 's21', 's22', 's23', 's24'] };   /* 一個聲音可以同時屬於多類（依聲音點 id；新增聲音點要來這補） */
+    const GLB = { 旋律: '旋律類', 節奏: '節奏類', 特殊: '特殊類', 自然: '自然類' };
+    const foundSp = SPL.filter(x => bk[x.id]), hidN = foundSp.filter(x => x.cond).length, habN = new Set(foundSp.map(x => x.hab)).size;
+    const gS = {}; Object.keys(GRP).forEach(g => { const m = foundSp.filter(x => GRP[g].indexOf(x.id) >= 0).length; gS[g] = { n: m, r: m / Math.max(1, GRP[g].filter(id => SPL.some(x => x.id === id)).length) }; });
+    let topG = ''; ['旋律', '節奏', '特殊', '自然'].forEach(g => { if (gS[g].n >= 2 && (!topG || gS[g].r > gS[topG].r + 1e-6)) topG = g; });
+    let chip = '新來的耳朵';
+    if (a >= 2) {
+      if (a >= Math.ceil(SPL.length * .75)) chip = '聲音收藏家';
+      else if (hidN >= 2) chip = '聲音挖寶王';
+      else if (aq >= .75 && S.planted.length >= 2) chip = '細節觀察員';
+      else if (habN >= 5) chip = '到處聽聽';
+      else if (topG) chip = { 旋律: '旋律捕手', 節奏: '節奏小高手', 特殊: '奇聲探險家', 自然: '自然聲搜查員' }[topG];
+      else chip = '到處聽聽';
+    }
+    const mine = TTL[chip], favG = topG ? GLB[topG] : '';
     const av = $('#finAv'); if (av) { av.style.setProperty('--pc', hx); try { const src = $('#pvCv'); if (src && src.width === 320) { const c = document.createElement('canvas'); c.width = c.height = 160; const cx = c.getContext('2d'); cx.drawImage(src, 46, 20, 228, 228, 0, 0, 160, 160); if (cx.getImageData(80, 90, 1, 1).data[3] > 0) av.innerHTML = '<img alt="" src="' + c.toDataURL('image/png') + '">'; } } catch (x) {} }   /* [S311] 頭像＝「做自己的 Ping」頁預覽上的那隻 Ping（已染成玩家選的顏色）；預覽還沒畫好就用 i-ping-face 圖示 */
-    $('#stRound').textContent = ''; $('#stRound').hidden = true; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip;
+    $('#stRound').textContent = ''; $('#stRound').hidden = true; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip; { const fd = $('#finDesc'); if (fd) { fd.textContent = mine + (a >= 1 ? '\n收集 ' + a + ' 個' + (favG ? '，最常收集：' + favG : '') : ''); fd.hidden = false; } }
     $('#stLine').textContent = ''; $('#stLine').hidden = true; $('#stMine').hidden = true;   /* [P136] 結果頁只留：頭像＋稱號＋進度＋三數字＋圖示牆，不放說明文字 */
     const pr = $('#stProg'); pr.hidden = !!lv; pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
     NetLeave();   // 看結果時 Ping 先離場；再玩一次才重新加入
