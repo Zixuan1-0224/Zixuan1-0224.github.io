@@ -3422,3 +3422,19 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{border:1.5px solid rgba(17,17,17,.
 /* [S312] 結果頁稱號說明 */
 #s-settle .fin-desc{margin:6px 0 0;font-size:13px;line-height:1.5;color:#5B5370;white-space:pre-line;text-align:left;max-width:15em}
 #s-settle .fin-t{min-width:0}
+
+/* [S313] 結果頁背景精簡：拿掉色塊／網點／線條／舊貼紙，只留幾顆會動的五角星；身分卡與按鈕也有小星星（動態在 prefers-reduced-motion 下停用） */
+#s-settle .st-fx .bl,#s-settle .st-fx .ht,#s-settle .st-fx .lp,#s-settle .st-fx .fx{display:none !important}
+#s-settle .st-fx .sk{position:absolute;display:block;fill:var(--f,#FFD84D);stroke:#fff;stroke-width:1.8;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 3px 6px rgba(110,70,100,.18));transform-origin:50% 50%;animation:skTw var(--d,3.6s) ease-in-out var(--l,0s) infinite}
+#s-settle .sk1{left:9%;top:8%;width:44px;height:44px;--f:#FFD84D;--d:3.4s}
+#s-settle .sk2{left:60%;top:9%;width:30px;height:30px;--f:#FFB4DA;--d:4.2s;--l:-1.2s}
+#s-settle .sk3{left:86%;top:60%;width:46px;height:46px;--f:#FFD84D;--d:3.8s;--l:-2s}
+#s-settle .sk4{left:7%;top:62%;width:32px;height:32px;--f:#B9B2FF;--d:4.6s;--l:-.8s}
+#s-settle .sk5{left:30%;top:76%;width:26px;height:26px;--f:#FFB4DA;--d:3.2s;--l:-2.4s}
+@keyframes skTw{0%{transform:translateY(0) rotate(-10deg) scale(.82);opacity:.8}25%{transform:translateY(-9px) rotate(0) scale(1.08);opacity:1}50%{transform:translateY(-14px) rotate(12deg) scale(1.2);opacity:1}75%{transform:translateY(-5px) rotate(2deg) scale(.98);opacity:.95}100%{transform:translateY(0) rotate(-10deg) scale(.82);opacity:.8}}
+#s-settle .fin-h,#s-settle #lvAgain{position:relative;overflow:visible}
+#s-settle .fin-h::before,#s-settle .fin-h::after,#s-settle #lvAgain::after{content:"";position:absolute;pointer-events:none;background:center/contain no-repeat;animation:skTw 3.4s ease-in-out infinite}
+#s-settle .fin-h::before{right:14px;top:-14px;width:26px;height:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6z' fill='%23FFD84D' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#s-settle .fin-h::after{right:-8px;bottom:-8px;width:20px;height:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6z' fill='%23FFB4DA' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");animation-delay:-1.4s}
+#s-settle #lvAgain::after{right:18px;top:-12px;width:24px;height:24px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6z' fill='%23FFD84D' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");animation-delay:-.7s}
+@media (prefers-reduced-motion:reduce){#s-settle .st-fx .sk,#s-settle .fin-h::before,#s-settle .fin-h::after,#s-settle #lvAgain::after{animation:none}}
