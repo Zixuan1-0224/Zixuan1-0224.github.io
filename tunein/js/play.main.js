@@ -139,12 +139,14 @@
     const mg = []; for (let i = 0; i < out.length; i++) { const t = out[i]; if (/^[「『]/.test(t) && !/[」』]/.test(t)) { let j = i, c = t; while (j + 1 < out.length && j - i < 6 && !/[」』]/.test(out[j])) { j++; c += out[j]; } if (/[」』]/.test(out[j]) && c.length <= 14) { mg.push(c); i = j; continue; } } mg.push(t); }   /* [S185] 「引號裡的詞」整段當一塊，不在引號中間換行（原本「花瓣／的甜蜜共鳴」被拆成兩行） */
     return mg;
   }
-  function phHtml(s) { const tk = phTokens(s); if (!tk) return PHE(s); return tk.map(t => /^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>').join(''); }
-  const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.sdx-res,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small';
+  const SEND = /[。！？][」』）)]*$/;   /* [S324] 句尾：只有「。！？」之後才換下一行 */
+  function phJoin(tk) { return tk.map((t, i) => (/^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>') + (SEND.test(t) && i < tk.length - 1 && !/^\s*$/.test(tk.slice(i + 1).join('')) ? '<br>' : '')).join(''); }
+  function phHtml(s) { const tk = phTokens(s); if (!tk) return PHE(s); return phJoin(tk); }
+  const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.sdx-res,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small,#bchSay,.bandhow span,.mo-t,.tsay';
   function phApply(el) {
     if (!el || el.dataset.ph === el.textContent) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []; let n;
     while ((n = w.nextNode())) { if (!n.parentElement.closest('.ph') && /[\u3400-\u9fff]/.test(n.nodeValue) && n.nodeValue.length > 3) nodes.push(n); }
-    nodes.forEach(n => { const tk = phTokens(n.nodeValue); if (!tk) return; const sp = document.createElement('span'); sp.className = 'phw'; sp.innerHTML = tk.map(t => /^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>').join(''); n.replaceWith(sp); });
+    nodes.forEach(n => { const tk = phTokens(n.nodeValue); if (!tk) return; const sp = document.createElement('span'); sp.className = 'phw'; sp.innerHTML = phJoin(tk); n.replaceWith(sp); });
     el.dataset.ph = el.textContent;
   }
   try {
@@ -1036,7 +1038,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const bub = t => '<div class="bub small l-' + n.cls + '">「' + nbDlg(t) + '」</div>', ask = q => '<div class="ask">' + q + '</div>';
     let talk = '';
     if (A.s0) talk += ask(qs[0][1]) + '<p class="narr">' + st[0] + '</p>' + bub(st[1]);
-    const hush = '<div class="bub small l-' + n.cls + '">「' + nbDlg('嗯……這件事，我只跟別的訪客說過。') + '」</div><p class="murmur">Blip：這條線索你還聽不到喔。其他訪客聽過這個聲音，可以試著和他們交朋友、交換聲音。</p>';
+    const hush = '<div class="bub small l-' + n.cls + '">「' + nbDlg('嗯……這件事，我只跟別的訪客說過。') + '」</div><p class="murmur">Blip：這條線索你還聽不到喔。去和聽過的訪客交換聲音吧。</p>';
     if (A.own) talk += ask(qs[1][1]) + (S.mine[id + '.own'] ? bub(n.own) : hush);
     if (A.nb) talk += ask(qs[2][1]) + (S.mine[id + '.nb'] ? bub(n.nb.line) : hush);
     if (!talk) talk = '<p class="narr">' + st[0] + '</p>';
@@ -1533,7 +1535,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function endTeach() { S.taught = true; startRound(); }
   function renderTeach() {
     const el = $('#s-teach'), st = T.step; let top = '', bot = '';
-    const N_ST = 2, dots = '<div class="dots" aria-hidden="true">' + [1, 2].map(k => '<i' + (k === st ? ' class="on"' : '') + '></i>').join('') + '</div>', skip = '<button class="btn-text" data-act="skip" type="button">跳過說明</button>';
+    const N_ST = 3, dots = '<div class="dots" aria-hidden="true">' + [1, 2, 3].map(k => '<i' + (k === st ? ' class="on"' : '') + '></i>').join('') + '</div>', skip = '<button class="btn-text" data-act="skip" type="button">跳過說明</button>';
     const head = '<p class="tstep">Blip 的說明 ' + st + '／' + N_ST + '</p>', nxt = l => '<button class="btn btn-ink btn-block" data-act="next" type="button">' + l + '</button>';
     const ping = (x, y, c) => '<use href="#i-sprite" x="' + (x - 34) + '" y="' + (y - 38) + '" width="68" height="56" style="color:' + c + '"/>';
     const ILL = [
@@ -1543,12 +1545,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       '<svg class="tillu" viewBox="20 8 280 168" aria-hidden="true"><ellipse cx="160" cy="150" rx="126" ry="10" fill="#B9CAE8" opacity=".55"/><g transform-origin="center"><rect class="tfx t-key" x="58" y="82" width="56" height="62" rx="18" fill="#B9CAE8"/><rect class="tfx t-key k2" x="132" y="58" width="56" height="86" rx="18" fill="#B9CAE8"/><rect class="tfx t-key k3" x="206" y="30" width="56" height="114" rx="18" fill="#F3AAB1"/></g><g font-family="sans-serif" font-weight="900" font-size="18" fill="#111111" text-anchor="middle"><text x="86" y="170">低</text><text x="160" y="170">中</text><text x="234" y="170">高</text></g></svg>'
     ];
     const PG = [   // Blip 的開場說明（只講目標；操作步驟改成在小鎮畫面上隨時提示，見 coachTick）
-      ['嗨，我是 Blip', '這個顏色很適合你的 Ping。小鎮太安靜了，我們一起讓它熱鬧起來。'],
-      ['先找到聲音，再把它種進小鎮。', '打開下方的「探測器」找聲音。收到聲音後，按下「種花」，我會告訴你種在哪裡會有反應。']
+      ['嗨，我是 Blip', '這個顏色很適合你的 Ping。小鎮太安靜了。'],
+      ['我們一起讓它熱鬧起來', '打開下方的「探測器」找聲音。收到聲音後，按下「種花」。'],
+      ['種在哪裡會有反應？', '種花時，我會告訴你。']
     ];
-    { const g = PG[st - 1]; top = '<div class="tpg tin">' + head + '<div class="tblipw">' + BLIP_FLAT('tblip') + '</div><div class="bub small l-house tbub"><b>Blip</b><p class="tq2">' + g[0] + '</p><p class="tl">' + g[1].split('。').filter(Boolean).map(x => '<span>' + x + '。</span>').join('') + '</p></div></div>'; bot = dots + (st === 2 ? '<button class="btn btn-ink btn-block" data-act="go" type="button">一起出發</button>' : nxt('繼續')) + (st === 2 ? '' : skip); }
+    { const g = PG[st - 1]; top = '<div class="tpg tin">' + head + '<div class="tblipw">' + BLIP_FLAT('tblip') + '</div><div class="bub small l-house tbub"><b>Blip</b><p class="tq2">' + g[0] + '</p><p class="tl">' + (g[1].match(/[^。！？]+[。！？]/g) || [g[1]]).map(x => '<span>' + x + '</span>').join('') + '</p></div></div>'; bot = dots + (st === 3 ? '<button class="btn btn-ink btn-block" data-act="go" type="button">一起出發</button>' : nxt('繼續')) + (st === 3 ? '' : skip); }
     el.innerHTML = '<div class="jpage"><div class="join-top how-top">' + top + '</div><div class="join-bottom">' + bot + '</div></div>';
-    $$('#s-teach [data-act]').forEach(b => b.addEventListener('click', () => { const a = b.getAttribute('data-act'); if (a === 'next') { T.step = Math.min(2, T.step + 1); T.ok = false; renderTeach(); } else endTeach(); }));
+    $$('#s-teach [data-act]').forEach(b => b.addEventListener('click', () => { const a = b.getAttribute('data-act'); if (a === 'next') { T.step = Math.min(3, T.step + 1); T.ok = false; renderTeach(); } else endTeach(); }));
   }
   const SAMPLES = [{ k: 'knock', n: '滴答聲' }, { k: 'tune', n: '嗡嗡聲' }, { k: 'calm', n: '輕輕的水聲' }, { k: 'stack', n: '熱熱鬧鬧的人聲' }];
   async function teachMic() {
@@ -1878,7 +1881,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function bandIntro() {   // [P41] 新功能說明：教學後第一次看到聽法列時跳一次（探測器電量、三種聽法、找不到就換聽法）
     try { if (localStorage.getItem('tunein.bandIntro') === '1' || BANDS.intro) return; } catch (e) {} BANDS.intro = true; const sh = $('#sheet'); if (sh && !sh.hidden) { BANDS.intro = false; return; }
-    openSheet('<div class="sh-h"><span></span><div><h2>聽法</h2></div>' + CLOSE + '</div><ul class="bandhow"><li><b>探測器開啟後就能持續尋找聲音</b><span>不需要充電</span></li><li><b>聽不清楚嗎？</b><span>試試其他聽法</span></li></ul><button class="btn btn-ink btn-block" type="button" id="bandOk">知道了</button>');
+    openSheet('<div class="sh-h"><span></span><div><h2>聽法</h2></div>' + CLOSE + '</div><ul class="bandhow"><li><b>探測器開啟後就能持續尋找聲音</b><span>電量用完會自動關閉</span></li><li><b>聽不清楚嗎？</b><span>試試其他聽法</span></li></ul><button class="btn btn-ink btn-block" type="button" id="bandOk">知道了</button>');
     const b = $('#bandOk'); if (b) b.addEventListener('click', () => { try { localStorage.setItem('tunein.bandIntro', '1'); } catch (e) {} closeSheet(); });
   }
   function EVD_BUSY() { try { return !!(EVD && EVD.until && performance.now() < EVD.until); } catch (e) { return false; } }   /* [S323] 事件演出中（EVD.until）不耗電 */
@@ -2448,10 +2451,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* ═════════ [S75] 跟 Blip 說話：Blip 在你身邊時，點右邊的 Blip → 小對話卡（說的話看小鎮裡真實的聲音點）。
      三個選擇有不同後果：「這是什麼聲音？」＝聽一段聲音的樣子（Unity 的 Blip 也說一句）／「陪我聽一下」＝Blip 坐下陪聽，30 秒內調整聲音穩住時間 ×0.8／
      「我找不到了」＝說方向與距離（文字）＋Unity 的 Blip 面向那個聲音、豎耳朵（15 秒冷卻） ═════════ */
-  const BCH = { on: false, to: 0, rid: 0, pend: {}, hintAt: 0, stayUntil: 0, used: {} };
+  const BCH = { on: false, to: 0, pg: 0, rid: 0, pend: {}, hintAt: 0, stayUntil: 0, used: {} };
   const BCH_HI = ['我來了！想聊些什麼？', '嗨～我已經豎起耳朵了，說吧！', '我在這裡！今天想聽什麼？'];
-  function bchatSay(t) { const e = $('#bchSay'); if (e) e.textContent = t; }
-  function bchatClose() { const c = $('#bchat'); if (c) c.hidden = true; BCH.on = false; clearTimeout(BCH.to); }
+  function bchatSay(t) {   /* [S324] 一次只顯示一小段：只在「。！？」換頁，一頁最多兩句、約 30 字內，頁與頁自動接著出現 */
+    const e = $('#bchSay'); if (!e) return; clearTimeout(BCH.pg); const ps = cutTxt(String(t || ''), 22); let i = 0;
+    const show = () => { e.textContent = ps[i] || ''; i++; if (i < ps.length) { bchatKeep(); BCH.pg = setTimeout(show, Math.max(1900, ps[i - 1].length * 130)); } };
+    show();
+  }
+  function bchatClose() { const c = $('#bchat'); if (c) c.hidden = true; BCH.on = false; clearTimeout(BCH.to); clearTimeout(BCH.pg); }
   function bchatKeep() { clearTimeout(BCH.to); BCH.to = setTimeout(bchatClose, 16000); }
   function bchatAsk(kind) { return new Promise(res => { const rid = ++BCH.rid; BCH.pend[rid] = res; try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'blipAsk', kind, rid }, '*'); } catch (x) {} setTimeout(() => { if (BCH.pend[rid]) { delete BCH.pend[rid]; res(null); } }, 1500); }); }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'blipAns') return; const f = BCH.pend[d.rid]; if (f) { delete BCH.pend[d.rid]; f(d); } });
@@ -2824,7 +2831,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       ['mtn', 'fish', 'chick', 'mush', 'bird'].forEach(c => (PZ[c] || []).forEach(q => { const p = S(q), on = !hi || c === z.cat, k = on ? .8 : .6; pg += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ') scale(' + F.toFixed(3) + ')" opacity="' + (on ? 1 : .5) + '"><circle r="' + (21 * k).toFixed(1) + '" fill="#fff" stroke="#E24A66" stroke-width="3.2"/><g fill="#E24A66" transform="scale(' + (1.35 * k).toFixed(2) + ')">' + ICO[c] + '</g></g>'; }));
       g = pg + g; }
     gEl.innerHTML = g; try { MP.el.querySelector('.mo-m').setAttribute('viewBox', vb); } catch (x) {}
-    tx.textContent = mTxt ? mTxt : !z ? '圓章標的是種了會有反應的地方：山邊、河邊、小雞旁、蘑菇旁、小鳥旁。' : z.any ? '這個聲音可以種在小鎮的任何地方。' : z.inr ? '你現在就在可以種花的位置，按下「種下」就可以了。' : '沿著地圖上的標記走，抵達後就能種花。';
+    tx.textContent = mTxt ? mTxt : !z ? '圓章是種了會有反應的地方。山邊、河邊、小雞、蘑菇、小鳥旁都有。' : z.any ? '這個聲音可以種在小鎮的任何地方。' : z.inr ? '你現在就在可以種花的位置，按下「種下」就可以了。' : '沿著地圖上的標記走，抵達後就能種花。';
   }
   window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapdata') return; try { MP.d = Object.assign({}, MP.base || {}, d); MP.d.zone = d.zone; if (d.full) MP.base = d; mapRender(); } catch (x) {} });
   setInterval(() => { try { if (MP.on && (S.ended || S.screen !== 'explore' || U.m !== 1 || (typeof tutActive === 'function' && tutActive()))) mapClose(); } catch (e) {} }, 1000);

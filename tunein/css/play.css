@@ -2393,7 +2393,7 @@ body.tut[data-tut="0"] #t3hud{display:none !important}
 .bch-top b{font-size:14px;font-weight:700;letter-spacing:.02em}
 .bch-x{width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:transparent;color:#1F1F1F;display:flex;align-items:center;justify-content:center}
 .bch-x svg{width:18px;height:18px}
-.bch-say{font-size:15px;line-height:1.5;margin:0 0 10px;min-height:22px}
+.bch-say{font-size:15px;line-height:1.5;margin:0 0 10px;min-height:3em}   /* [S324] 分頁換字時泡泡高度不跳動 */
 .bch-act{display:flex;flex-wrap:wrap;gap:8px}
 .bch-b{flex:1 1 auto;min-height:44px;padding:0 14px;border:0;border-radius:22px;font-size:14px;font-weight:700;color:#1F1F1F;font-family:inherit}
 .bch-b.b1{background:#FDDB88}.bch-b.b2{background:#8CCBEF}.bch-b.b3{background:#FCD0DF}.bch-b.b4{background:#B5E3C2}
