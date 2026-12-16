@@ -1860,12 +1860,17 @@ const FLEE_D = 4.6, REACH_BOX = 1.5;
 function spotCaught(o, d) { return SPOTTUNE || d < 3.5 || SPOT.nid === o.sp.id || (SPOT.pend && SPOT.pend.id === o.sp.id); }
 function shyLeft(o) { if (o.shyMax == null) o.shyMax = 1; return (o.flee || 0) < o.shyMax; }
 function spotReach(ox, oz) {
-  const dx = ox - me.x, dz = oz - me.z, d = Math.hypot(dx, dz); if (d < 1.2) return true;
-  const n = Math.ceil(d / .5);
-  for (let i = 1; i < n; i++) { const t = i / n, x = me.x + dx * t, z = me.z + dz * t;
-    if (waterBlocked(x, z)) return false;
-    for (const b of boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && Math.min(b.x1 - b.x0, b.z1 - b.z0) > REACH_BOX) return false; }
-  return true;
+  /* [S316] 靠近了收不到：原本只檢查「Ping 腳下→聲音點」一條直線，擦到房子角、河灣就判成走不到（永遠不跳調頻）。現在直線被擋時，再試從身體左右各 1.3 公尺出發的兩條線，任一條通就算走得到；2.4 公尺內一律算走得到 */
+  const dx = ox - me.x, dz = oz - me.z, d = Math.hypot(dx, dz); if (d < 2.4) return true;
+  const line = (sx, sz) => { const ex = ox - sx, ez = oz - sz, l = Math.hypot(ex, ez), n = Math.ceil(l / .5);
+    for (let i = 1; i < n; i++) { const t = i / n, x = sx + ex * t, z = sz + ez * t;
+      if (waterBlocked(x, z)) return false;
+      for (const b of boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && Math.min(b.x1 - b.x0, b.z1 - b.z0) > REACH_BOX) return false; }
+    return true; };
+  if (line(me.x, me.z)) return true;
+  const px = -dz / d * 1.3, pz = dx / d * 1.3;
+  for (const k of [1, -1]) { const sx = me.x + px * k, sz = me.z + pz * k; if (!waterBlocked(sx, sz) && !boxes.some(b => sx > b.x0 && sx < b.x1 && sz > b.z0 && sz < b.z1) && line(sx, sz)) return true; }
+  return false;
 }
 function hopB(t) {   /* [S274] 逃跑節奏：三拍「咻—停、咻—停、咻」，每拍先衝後頓（原本一路慢下來的單一曲線） */
   const u = Math.min(.9999, Math.max(0, t)) * 3, i = Math.floor(u), f = u - i, m = Math.min(1, f / .62), e = 1 - Math.pow(1 - m, 3);
