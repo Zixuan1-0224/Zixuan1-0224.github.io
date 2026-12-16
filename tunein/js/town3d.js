@@ -803,7 +803,7 @@ async function fishInit() {
     const g = new THREE.Group(); let mixer = null, swim = null, jump = null; const md = MD[k % 2] || MD[0];
     if (md) {
       const root = SkeletonUtils.clone(md.g.scene), inner = new THREE.Group();
-      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D'), transparent: true, opacity: .6, depthWrite: true });   /* [S272] 魚由十幾塊半透明網格組成：depthWrite:false 時每幀排序一變、前後遮擋就換 → 一閃一閃；改寫入深度，前後固定 */ o.renderOrder = 3; o.receiveShadow = false; (g.userData.mats = g.userData.mats || []).push(o.material); } });   /* [S7] 水下半透明（游的時候整隻在水面下，跳出水面才不透明） */   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
+      root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; const old = o.material; o.material = unityMat(P_FISH, { map: md.tex || null, color: md.tex ? new THREE.Color(1, 1, 1) : new THREE.Color('#F6A04D'), transparent: k === 4, opacity: k === 4 ? .6 : 1, depthWrite: true });   /* [S314] 游的魚改成不透明（原本半透明＋十幾塊網格互相排序＝一閃一閃）；水下的感覺改用藍綠色調；只有事件魚（k=4）還是透明淡入。 [S272] 魚由十幾塊半透明網格組成：depthWrite:false 時每幀排序一變、前後遮擋就換 → 一閃一閃；改寫入深度，前後固定 */ o.renderOrder = 3; o.receiveShadow = false; (g.userData.mats = g.userData.mats || []).push(o.material); } });   /* [S7] 水下半透明（游的時候整隻在水面下，跳出水面才不透明） */   /* [S4] 和 Unity 一樣用卡通光照（原本無光照的平塗色會偏灰） */
       inner.add(root); g.add(inner); inner.updateMatrixWorld(true);
       let mouth = null, tl2 = null; root.traverse(o => { if (/^(Mouth\.?C|Lip\.?Up)$/.test(o.name)) mouth = o; else if (/^Bone\.?001$/.test(o.name)) tl2 = o; });   /* [S10] glb 會把名字裡的「.」拿掉（MouthC／LipUp／Bone001），原本對不上，藍魚（Fish02）頭尾就判反了 */
       const bb = new THREE.Box3().setFromObject(root), sz = bb.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.y, sz.z) || 1;
@@ -909,7 +909,7 @@ function pondIn(p, x, z, m) {   /* [S92] 點是否在池塘內、離岸至少 m�
 function pondFishInit() {
   if (PONDF.on || !FISH.list.length || !WATER.ponds.length) return; const pd = WATER.ponds.reduce((a, b) => Math.hypot(a.x + 83.67, a.z - 25.14) < Math.hypot(b.x + 83.67, b.z - 25.14) ? a : b); if (Math.hypot(pd.x + 83.67, pd.z - 25.14) > 40) return; PONDF.on = true;
   const src = FISH.list.filter(f => !f.cue), r0 = Math.max(...pd.r) * .45;
-  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = SkeletonUtils.clone(b.g), mats = []; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const old = o.material; o.material = unityMat(P_FISH, { map: old.map || null, color: new THREE.Color(1, 1, 1), transparent: true, opacity: .35, depthWrite: true }); mats.push(o.material); o.renderOrder = 3; } }); scene.add(g);   /* [S271] 每隻池塘魚自己一份材質（原本和河裡的魚共用，透明度被河魚改來改去） */ const a = k * 2.1;   /* [S270] 魚有骨架：一般 clone 的蒙皮會綁在『河裡那條魚』的骨頭上 → 池塘裡根本看不到魚；改 SkeletonUtils.clone＋自己的動畫 */
+  for (let k = 0; k < 2; k++) { const b = src[k % src.length]; if (!b) break; const g = SkeletonUtils.clone(b.g), mats = []; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const old = o.material; o.material = unityMat(P_FISH, { map: old.map || null, color: new THREE.Color(1, 1, 1), transparent: false, opacity: 1, depthWrite: true });   /* [S314] 池塘魚也改不透明（原本半透明會閃） */ mats.push(o.material); o.renderOrder = 3; } }); scene.add(g);   /* [S271] 每隻池塘魚自己一份材質（原本和河裡的魚共用，透明度被河魚改來改去） */ const a = k * 2.1;   /* [S270] 魚有骨架：一般 clone 的蒙皮會綁在『河裡那條魚』的骨頭上 → 池塘裡根本看不到魚；改 SkeletonUtils.clone＋自己的動畫 */
     let mx = null, sw = null, jp = null; try { mx = new THREE.AnimationMixer(g); if (b.swim) { sw = mx.clipAction(b.swim.getClip()); sw.play(); } if (b.jump) jp = mx.clipAction(b.jump.getClip()); } catch (e) {}
     PONDF.list.push({ mats, mx, sw, jp, g, pd, x: pd.x + Math.cos(a) * r0, z: pd.z + Math.sin(a) * r0, h: a + Math.PI / 2, tg: null, ph: k * 1.7, wy: b.wy }); }
 }
@@ -934,7 +934,7 @@ function pondFishFrame(dt, now) {
     if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj < 0) { /* [S268] 等鏡頭 */ } else if (kj >= 1) { f.jmp = null; if (f.jp && f.sw) { f.sw.reset().play(); f.jp.crossFadeTo(f.sw, .25, false); } } else { if (!f.jmp.st) { f.jmp.st = 1; if (f.jp) { f.jp.reset().play(); if (f.sw) f.sw.crossFadeTo(f.jp, .15, false); } } yy = f.wy + 1.7 * 4 * kj * (1 - kj) - .15; pit = (kj - .5) * 1.4;
       if (!f.jmp.ex && kj >= .14) { f.jmp.ex = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, .6); } catch (e) {} }   /* [S212] 衝出水面：水花＋噗通（原本池塘魚跳起來沒有水花也沒有聲音，看起來像沒跳） */
       if (!f.jmp.en && kj >= .86) { f.jmp.en = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, 1); } catch (e) {} } } }   /* [S196] 池塘魚被提示：跳出水面一圈再落下 */
-    { const dp = Math.max(0, Math.min(1, (yy - (f.wy + SUBP) - Math.sin(now / 300 + f.ph) * .02) / -SUBP)); for (const m of f.mats) { m.opacity = .3 + .7 * dp; m.color.setRGB(.74 + .26 * dp, .88 + .12 * dp, 1); } }
+    { const dp = Math.max(0, Math.min(1, (yy - (f.wy + SUBP) - Math.sin(now / 300 + f.ph) * .02) / -SUBP)); for (const m of f.mats) { m.color.setRGB(.58 + .42 * dp, .76 + .24 * dp, .88 + .12 * dp); } }
     f.g.position.set(f.x, yy, -f.z); f.g.rotation.set(pit, Math.atan2(dx, -dz), 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
 }
@@ -963,7 +963,7 @@ function fishFrame(dt, now) {
       if (f.jc >= (f.jl || 64 / 24)) { f.jc = -1; if (f.cue) f.cuing = false; if (f.jump && f.swim) { f.swim.reset().play(); f.jump.crossFadeTo(f.swim, .25, false); } }
     }
     if (f.mixer) f.mixer.update(dt);
-    { const dp = Math.max(0, Math.min(1, (y - (f.wy + FSH.sub)) / -FSH.sub)), op = f.cue ? Math.min(1, air * 3) : .55 + .45 * dp; if (f.g.userData.mats) for (const m of f.g.userData.mats) m.opacity = op; f.shO = f.cue ? 1 : 1 - dp * .6; }   /* [S190] 事件魚在水裡只看得到一團深色影子（模型透明），跳出水面才現身、入水又變回影子；以前模型半透明在水下一直閃 */
+    { const dp = Math.max(0, Math.min(1, (y - (f.wy + FSH.sub)) / -FSH.sub)), op = f.cue ? Math.min(1, air * 3) : 1; if (f.g.userData.mats) for (const m of f.g.userData.mats) { m.opacity = op; if (!f.cue) m.color.setRGB(.58 + .42 * dp, .76 + .24 * dp, .88 + .12 * dp); }   /* [S314] 完全在水下＝不透明、整隻染水色；跳出水面才慢慢恢復原色 */ f.shO = f.cue ? 1 : 1 - dp * .6; }   /* [S190] 事件魚在水裡只看得到一團深色影子（模型透明），跳出水面才現身、入水又變回影子；以前模型半透明在水下一直閃 */
     f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = f.cue ? .5 * (1 - air * .6) : .3 * (f.shO == null ? 1 : f.shO) * (1 - air * .5); f.sh.visible = !!WATER.on;
     if (f.rt >= 0) { f.rt += dt / .9; const k = Math.min(1, f.rt); f.rg.visible = k < 1; f.rg.position.set(px, f.wy + .04, -pz); f.rg.scale.setScalar(.5 + k * 2.6); f.rg.material.opacity = (1 - k) * .85; if (k >= 1) f.rt = -1; } else f.rg.visible = false;
     f.g.position.set(px, y, -pz); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); f.g.visible = !!WATER.on;
@@ -2609,18 +2609,22 @@ function evShotTry() {
   let po = null;
   if (cat === 'chick' || cat === 'mush') {   /* [S200] 雞／蘑菇：只拍動物、不拍花和玩家（玩家暫時隱藏）；鏡頭站在牠們「前進方向的正前方」，一路退著拍牠們走過來：先慢慢推近、再拉遠 */
     let getPos = null, GRPR = 0;   /* [S265] GRPR＝整群雞的散開半徑 */
-    if (cat === 'chick') { const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } }); if (best) { const grp = []; ACT.map.forEach(o => { if ((o.k === 'chick' || o.k === 'rooster') && Math.hypot(o.g.position.x - best.g.position.x, o.g.position.z - best.g.position.z) < 14) grp.push(o); }); if (!grp.length) grp.push(best);   /* [S265] 公雞＋所有小雞當一群取景：看向整群中心，距離依散開範圍加大 */
+    if (cat === 'chick') { const t = T[0]; let best = null, bd = 1e9; ACT.map.forEach(o => { if (o.k !== 'chick' && o.k !== 'rooster') return; const d = Math.hypot(o.g.position.x - (t ? t.x : wx), -o.g.position.z - (t ? t.z : wz)); if (d < bd) { bd = d; best = o; } }); if (best) { const grp = []; ACT.map.forEach(o => { if ((o.k === 'chick' || o.k === 'rooster') && Math.hypot(o.g.position.x - best.g.position.x, o.g.position.z - best.g.position.z) < 7) grp.push(o);   /* [S314] 一群只算領頭雞 7 m 內的（原本 14 m：兩隻離很遠時，群中心是一塊空地，鏡頭拍到空地） */
+         }); if (!grp.length) grp.push(best);   /* [S265] 公雞＋所有小雞當一群取景：看向整群中心，距離依散開範圍加大 */
         getPos = () => { let sx = 0, sz = 0; grp.forEach(o => { sx += o.g.position.x; sz += -o.g.position.z; }); sx /= grp.length; sz /= grp.length; let r = 0; grp.forEach(o => { r = Math.max(r, Math.hypot(o.g.position.x - sx, -o.g.position.z - sz)); }); GRPR = r; return sm(sx, sz); }; } }
-    else { const a0 = T[0] && T[0].a; if (a0) getPos = () => { const st = MUSH.act.get(a0); return sm(st ? st.x : a0.t[1], st ? st.z : a0.t[3]); }; }
+    if (cat === 'chick' && !getPos && T[0] && T[0].d > 1.5) { const tx0 = T[0].x, tz0 = T[0].z; getPos = () => [tx0, tz0]; }   /* [S314] 沒有 Unity 回報的小雞時，鏡頭改拍最近的公雞／小雞位置（原本退回只看花，畫面裡根本沒有雞） */
+    if (cat === 'mush') { const a0 = T[0] && T[0].a; if (a0) getPos = () => { const st = MUSH.act.get(a0); return sm(st ? st.x : a0.t[1], st ? st.z : a0.t[3]); }; }
     try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}
     if (getPos) {
       const p0 = getPos(); let ux = wx - p0[0], uz = wz - p0[1]; const L0 = Math.hypot(ux, uz); if (L0 > 1.5) { ux /= L0; uz /= L0; } else { ux = me.x - wx; uz = me.z - wz; const l2 = Math.hypot(ux, uz); if (l2 > .5) { ux /= l2; uz /= l2; } else { ux = 0; uz = 1; } }
-      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v);
+      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v); let angO = 0;   /* [S314] angO＝目前繞著動物轉的角度（被樹／房子擋住才換邊，不會每幀亂跳） */
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
         if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
         let dd = tt < 4.5 ? 11 + (6.5 - 11) * ez(tt / 4.5) : 6.5 + (9 - 6.5) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = cat === 'mush' ? 1.5 : ch;   /* [S273] 蘑菇鏡頭拉遠（原 7→3.2→5.8 m、離地 .95 會貼進蘑菇傘穿模）：11→6.5→9 m、離地 1.5 */
         if (cat === 'chick') { const bb = Math.max(5.2, 3.4 + GRPR * 1.5); dd = tt < 4.5 ? bb + 2.4 - 2.4 * ez(tt / 4.5) : bb + 1.2 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2.3 + GRPR * .15; }   /* [S292] 小雞改特寫：整群約 4～5 m 寬，原本鏡頭 9～15 m 遠（被樹擋再縮），小雞只佔畫面一小塊 → 約 5～8 m、從略遠推近，再微微拉開，高度 2.3 俯拍避開前景草 */
-        let x = q[0] + ux * dd, z = q[1] + uz * dd; for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd = Math.max(cat === 'mush' ? 6 : 3, dd * .9); x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
+        let x = q[0] + ux * dd, z = q[1] + uz * dd, okp = false;
+        for (const off of [angO, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const c0 = Math.cos(off), s0 = Math.sin(off), vx = ux * c0 - uz * s0, vz = ux * s0 + uz * c0; for (const d of [dd, dd * .8, dd * .65]) { const xx = q[0] + vx * d, zz = q[1] + vz * d; if (spotFree(xx, zz) && !rayBlocked(xx, zz, q[0], q[1])) { x = xx; z = zz; angO = off; okp = true; break; } } if (okp) break; }   /* [S314] 鏡頭到動物之間不能有樹／房子擋住：被擋就繞著動物換個角度（原本只檢查鏡頭站得下，視線被擋＝看不到小雞） */
+        if (!okp) for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd = Math.max(cat === 'mush' ? 6 : 3, dd * .9); x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
       lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .5 : .45, q[1]); };
       cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 7.6 : 10; camH = cat === 'chick' ? 2.4 : 1.5; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
     } else {   /* 找不到動物：退回「花的側面、看向花」的固定鏡頭 */
