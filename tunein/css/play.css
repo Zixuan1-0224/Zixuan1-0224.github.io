@@ -3440,3 +3440,4 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{border:1.5px solid rgba(17,17,17,.
 @media (prefers-reduced-motion:reduce){#s-settle .st-fx .sk,#s-settle .fin-h::before,#s-settle .fin-h::after,#s-settle #lvAgain::after{animation:none}}
 
 /* [S317] 教學按鍵說明改放在方向鍵「下方」（原本在上方，蓋住小鎮畫面與對話卡），箭頭朝上指向按鍵 */
+.pcl{display:inline-block;max-width:100%}   /* [S325] 長句的子句：只在標點處折行 */

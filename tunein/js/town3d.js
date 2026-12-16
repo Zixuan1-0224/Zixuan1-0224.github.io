@@ -2678,7 +2678,7 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (me && !onGrassHere(me.x, me.z)) return { ok: 0, g: 0, text: '這裡不是草地，走到草地上再種' };
   const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
   if (sk === 'bird') return { ok: 1, text: '小鳥會飛來停一下' }; if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
-  if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會出現聲音特效，也會加入小鎮合奏。' };
+  if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會有特效，也會加入合奏。' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
   if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會開心跳', mush: '蘑菇會跳過來' }[cat]) };
@@ -2710,7 +2710,7 @@ function guideCompute(sel) {
       const rg = (RX_RANGE[cat] || 10) * .55, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
       return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種', lab: cat === 'fish' ? '水邊' : RX_WHO[cat] + '旁', cat };
     }
-    return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音可以種在小鎮的任何地方。，種在人多的地方更熱鬧' };
+    return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音種在哪裡都可以。人多的地方更熱鬧。' };
   }
   let nb = null; SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dd = Math.hypot(o.x - me.x, o.z - me.z); if (!nb || dd < nb.d) nb = { d: dd, o }; });
   if (!nb) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '聲音都收集好了，去把它們種成花吧！', none: 1 };

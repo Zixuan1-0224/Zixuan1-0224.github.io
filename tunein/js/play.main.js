@@ -140,9 +140,25 @@
     return mg;
   }
   const SEND = /[。！？][」』）)]*$/;   /* [S324] 句尾：只有「。！？」之後才換下一行 */
-  function phJoin(tk) { return tk.map((t, i) => (/^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>') + (SEND.test(t) && i < tk.length - 1 && !/^\s*$/.test(tk.slice(i + 1).join('')) ? '<br>' : '')).join(''); }
+  function phJoin(tk) {   /* [S325] 句尾（。！？）才換下一行；句子超過 14 字時，每個子句（逗號、頓號為界）包成一塊，只在標點處折行，不在詞中間亂斷 */
+    const w = t => /^\s+$/.test(t) ? t : '<span class="ph">' + PHE(t) + '</span>', sents = []; let cur = [];
+    tk.forEach(t => { cur.push(t); if (SEND.test(t)) { sents.push(cur); cur = []; } }); if (cur.length) sents.push(cur);
+    return sents.map((st, si) => {
+      let h = '';
+      if (st.join('').replace(/\s/g, '').length > 14) { let c = []; const fl = () => { if (c.length) { h += '<span class="pcl">' + c.map(w).join('') + '</span>'; c = []; } }; st.forEach(t => { c.push(t); if (/[，、；：]$/.test(t)) fl(); }); fl(); }
+      else h = st.map(w).join('');
+      return h + (si < sents.length - 1 && sents.slice(si + 1).some(x => x.join('').trim()) ? '<br>' : '');
+    }).join('');
+  }
   function phHtml(s) { const tk = phTokens(s); if (!tk) return PHE(s); return phJoin(tk); }
   const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.sdx-res,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small,#bchSay,.bandhow span,.mo-t,.tsay';
+  const PH_SKIP = '.ph,.phw,.pcl,.st,.dlg-bub,.sr,svg,script,style,textarea,input,select,option,#live,#verTag,pre,[contenteditable],[data-nosb]';
+  function phGlobal(set) {   /* [S325] 所有中文文字（9 字以上，或句中有句號）都走同一套斷句；每 2 秒改超過 6 次的算即時數字，不處理（省電） */
+    const els = new Set(), now = performance.now();
+    const take = tn => { const v = tn.nodeValue || ''; if (!/[\u3400-\u9fff]/.test(v)) return; if (v.length < 9 && !/[。！？][^\s」』）)]/.test(v)) return; const pe = tn.parentElement; if (!pe || !pe.dataset || pe.closest(PH_SKIP)) return; els.add(pe); };
+    set.forEach(n => { if (!n || !n.isConnected) return; if (n.nodeType === 3) { take(n); return; } if (n.nodeType !== 1) return; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) take(t); });
+    els.forEach(el => { if (el.__phT && now - el.__phT < 2000) { el.__phN = (el.__phN || 0) + 1; if (el.__phN > 6) return; } else { el.__phT = now; el.__phN = 0; } phApply(el); });
+  }
   function phApply(el) {
     if (!el || el.dataset.ph === el.textContent) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []; let n;
     while ((n = w.nextNode())) { if (!n.parentElement.closest('.ph') && /[\u3400-\u9fff]/.test(n.nodeValue) && n.nodeValue.length > 3) nodes.push(n); }
@@ -150,7 +166,12 @@
     el.dataset.ph = el.textContent;
   }
   try {
-    if (PHSEG) { let pq = false; const mo = new MutationObserver(() => { if (pq) return; pq = true; requestAnimationFrame(() => { pq = false; try { mo.disconnect(); document.querySelectorAll(PH_SEL).forEach(phApply); } catch (e) {} mo.observe(document.body, { childList: true, subtree: true, characterData: true }); }); }); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+    if (PHSEG) {
+      let pq = false; const PQ = new Set(), OPT = { childList: true, subtree: true, characterData: true };
+      const flush = () => { pq = false; try { mo.disconnect(); document.querySelectorAll(PH_SEL).forEach(phApply); phGlobal(PQ); } catch (e) {} PQ.clear(); mo.observe(document.body, OPT); };
+      const mo = new MutationObserver(recs => { for (const r of recs) { if (r.type === 'characterData') PQ.add(r.target); else r.addedNodes.forEach(n => PQ.add(n)); } if (pq) return; pq = true; requestAnimationFrame(flush); });
+      mo.observe(document.body, OPT); PQ.add(document.body); pq = true; requestAnimationFrame(flush);   /* [S325] 第一次掃全頁，之後只處理有變動的節點 */
+    }
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));   /* [S81] 遊戲中不要被捏合放大 */
     document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
   } catch (e) {}
@@ -1853,7 +1874,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=423&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=424&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
