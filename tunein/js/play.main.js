@@ -1468,12 +1468,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const firstSpot = SPL.find(x => bk[x.id]);
     let chip = '新來的耳朵', mine = '下次可以先從附近的聲音開始找。';
     if (a >= Math.ceil(avail * .75)) { chip = '聲音偵探'; mine = '你幾乎找到了小鎮裡的所有聲音！'; }
-    else if (S.planted.length >= 3) { chip = '種聲音的人'; mine = '你已經種下 ' + S.planted.length + ' 個，最多的是「' + topP + '」。'; }
+    else if (S.planted.length >= 3) { chip = '聲音園丁'; mine = '你已經種下 ' + S.planted.length + ' 個，最多的是「' + topP + '」。'; }
     else if (fr >= 2) { chip = '小鎮朋友'; mine = '你認識了 ' + fr + ' 位朋友，小鎮不孤單。'; }
     else if (aq >= .75 && S.planted.length) { chip = '專心聽眾'; mine = '你種下的聲音都調得很清楚。'; }
     else if (a >= 2) { chip = '愛找聲音'; mine = firstSpot ? '你最先找到的聲音是「' + firstSpot.name + '」。' : '你找到了 ' + a + ' 個聲音。'; }
     else if (S.planted.length) { chip = '種下第一朵'; mine = '「' + topP + '」已經留在小鎮裡了。'; }
-    const av = $('#finAv'); if (av) av.style.setProperty('--pc', hx);
+    const av = $('#finAv'); if (av) { av.style.setProperty('--pc', hx); try { const src = $('#pvCv'); if (src && src.width === 320) { const c = document.createElement('canvas'); c.width = c.height = 160; const cx = c.getContext('2d'); cx.drawImage(src, 46, 20, 228, 228, 0, 0, 160, 160); if (cx.getImageData(80, 90, 1, 1).data[3] > 0) av.innerHTML = '<img alt="" src="' + c.toDataURL('image/png') + '">'; } } catch (x) {} }   /* [S311] 頭像＝「做自己的 Ping」頁預覽上的那隻 Ping（已染成玩家選的顏色）；預覽還沒畫好就用 i-ping-face 圖示 */
     $('#stRound').textContent = ''; $('#stRound').hidden = true; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip;
     $('#stLine').textContent = ''; $('#stLine').hidden = true; $('#stMine').hidden = true;   /* [P136] 結果頁只留：頭像＋稱號＋進度＋三數字＋圖示牆，不放說明文字 */
     const pr = $('#stProg'); pr.hidden = !!lv; pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
@@ -1497,7 +1497,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const LEAVE_AUTO = CONFIG.leaveAutoSec;
   function NetLeave() { if (NET.on && NET.joined) { NET.joined = false; NET.left = true; netPost('/leave', { pid: NET.pid }); } }
   /* ═════════ [S7] 再玩一次：釋放 3D、回選 Ping 頁、重置所有狀態（改再玩一次行為改這裡）═════════ */
-  function playAgain() { clearInterval(S.leaveTimer); { const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次'; } if (NET.stale) { location.reload(); return; } try { const fr0 = $('#uFrame'); if (fr0 && fr0.getAttribute('src')) { fr0.src = 'about:blank'; fr0.removeAttribute('src'); } } catch (x) {}   /* [S7] 離場時釋放 3D 小鎮（WebGL＋貼圖），回選 Ping 頁不再背著它；開始時 uLoad 會重新載入 */
+  function playAgain() { clearInterval(S.leaveTimer); { const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次'; } if (NET.stale) { try { sessionStorage.setItem('tunein.again', S.tutDone ? '2' : '1'); } catch (x) {} location.reload(); return; }   /* [S311] 伺服器已換下一輪：重新整理後直接回「做自己的 Ping」那頁，不再回到最前面的開場頁 */ try { const fr0 = $('#uFrame'); if (fr0 && fr0.getAttribute('src')) { fr0.src = 'about:blank'; fr0.removeAttribute('src'); } } catch (x) {}   /* [S7] 離場時釋放 3D 小鎮（WebGL＋貼圖），回選 Ping 頁不再背著它；開始時 uLoad 會重新載入 */
     try { sndClearAll('again'); } catch (x) {} try { NetLeave(); NET.pid = ''; NET.joined = false; sessionStorage.removeItem('tunein.pid'); } catch (x) {}   /* [S72] 再玩一次＝先向後台報告離開、丟掉舊的玩家編號；按「開始」才重新報到、拿新編號 */
     const t = S.taught, p = S.players, td = S.tutDone; reset(); S.taught = t; S.players = p; S.tutDone = td || tutSeen(); S.round = 2; S.introDone = true; $('#ltg').innerHTML = ''; moveMe(ME0.x, ME0.y); newRoundReset(); show('join'); }
 
@@ -1816,7 +1816,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (s2.epoch != null) {   // 伺服器一回合結束、清掉舊資料重來：這支手機也回到最前面（在看離場卡的人，等他按再玩一次）
         if (NET.epoch == null) NET.epoch = s2.epoch;
         else if (s2.epoch !== NET.epoch && !S.started) NET.epoch = s2.epoch;   // 還在選角、沒開始玩：只對時，不重整
-        else if (s2.epoch !== NET.epoch) { NET.stale = true; if (S.screen !== 'leave' && S.screen !== 'settle') { location.reload(); return; } }
+        else if (s2.epoch !== NET.epoch) { NET.stale = true; if (S.screen !== 'leave' && S.screen !== 'settle') { try { sessionStorage.setItem('tunein.again', S.tutDone ? '2' : '1'); } catch (x) {} location.reload(); return; } }
       }
       if (NET.stale) { /* 等使用者按「再玩一次」 */ }
       else if (!NET.left && (!s2.players || !s2.players.some(p => p.pid === NET.pid))) netJoin();   // 伺服器重開或太久沒回報：重新加入
@@ -2451,11 +2451,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     let nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < (uqUpdate.last && q.pid === uqUpdate.last.q.pid ? keepD : 40))[0]; if (nv) { uqUpdate.last = { q: nv, t: Date.now() }; } else if (uqUpdate.last && Date.now() - uqUpdate.last.t < 3000 && (NET.list || []).some(q => q.pid === uqUpdate.last.q.pid)) nv = (NET.list || []).find(q => q.pid === uqUpdate.last.q.pid);   /* [S199] 離開範圍後再留 1.8 秒，避免邊界上來回閃 */
     if (nv && (S.friends[frIdx(nv.pid)] || !S.tutDone)) nv = null;   /* [S303] 教學關只有教學內容：不出現打招呼／交換卡 */   /* [S199] 已是朋友：畫面上不再顯示交換卡，交換統一從右上「朋友」鈕進去 */
     let h = '';
-    if (nr) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
+    const talkCard = !!nr && !document.body.classList.contains('tut');   /* [S311] 靠近居民時，說話入口只剩小鎮裡那張「聊聊」卡；這裡舊的藍色「跟○○說話」鈕不再出現（教學中沒有聊聊卡，才保留） */
+    if (nr && !talkCard) h += '<button type="button" class="btn btn-ink uqb" data-r="' + nr + '">跟' + N[nr].who + '說話' + (nr === gv && !cur ? '' : '') + '</button>';
     /* [S304] 畫面中間不再放「名字＋打招呼」小卡（會蓋住方向鍵，也和右上「朋友」裡的打招呼重複）：打招呼、回應、交換一律從右上「朋友」進去 */
     if (!h && !cur && !(NET.list || []).length) { /* 沒訪客 */ }
-    if (!h && (NET.list || []).length) h = '<span class="uqt uqs">點右上角「朋友」，就能交換聲音</span>';
-    if (!h) { const d = (tg && NET.mx != null) ? Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) : 999; h = cur ? '' : '<span class="uqt uqs">' + (d < 120 ? '快到了，再靠近一點' : '往他走過去') + '</span>'; }   // 提示不重複任務標題；高度固定，按鈕出現時畫面不跳動
+    if (!h && !talkCard && (NET.list || []).length) h = '<span class="uqt uqs">點右上角「朋友」，就能交換聲音</span>';
+    if (!h && !talkCard) { const d = (tg && NET.mx != null) ? Math.hypot(N[tg].x - NET.mx, N[tg].y - NET.my) : 999; h = cur ? '' : '<span class="uqt uqs">' + (d < 120 ? '快到了，再靠近一點' : '往他走過去') + '</span>'; }   // 提示不重複任務標題；高度固定，按鈕出現時畫面不跳動
     try { placeTalk(); } catch (e) {}   /* [S13] 每次更新都重新定位（原本只在內容變動時定位，畫面還沒準備好時會留在左上角外面） */
     if (el.getAttribute('data-h') !== h) {
       el.setAttribute('data-h', h); el.innerHTML = h; try { placeTalk(); } catch (e) {}
@@ -3292,6 +3293,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   window.TuneApp = { S, A, N, TH, get EM() { return EM; }, NET, FRM, assignSlots, openRes, emTick, emInit, srcOn, pickCur, FR, openSettle, renderMap, show, startRound };
   setInterval(() => { if (!document.hidden) tickRound(); }, 500); setInterval(() => { if (!NET.on && !document.hidden) emTick(); }, 1000); setInterval(() => { if (U.m !== 1 && !document.hidden) opWander(); }, 4200);   // 連上 Unity 後，示範用的模擬（發聲點、訪客亂走）全部停掉
   setInterval(() => { const n = $('#npc0'); if (!n || S.screen !== 'explore' || U.m === 1 || document.hidden) return; const m = N[MAIN[Math.floor(Math.random() * 4)]]; n.style.transition = 'transform 3s ease'; n.style.transform = 'translate(' + (m.x + (m.x > 200 ? -36 : 36)) + 'px,' + (m.y + 2) + 'px)'; }, 4500);
+  try { const ag = sessionStorage.getItem('tunein.again'); if (ag) { sessionStorage.removeItem('tunein.again'); S.introDone = true; S.round = 2; if (ag === '2') S.tutDone = true; } } catch (e) {}   /* [S311] 重新整理後接續上一輪：直接停在「做自己的 Ping」頁，按下去就進新的一輪（已教學過就不重教） */
   show('join');
 })();
 

@@ -3400,3 +3400,21 @@ body.cine .sdx-skb{opacity:0 !important;pointer-events:none}
 #sheetBody .qb.shk{animation:shake .38s ease-in-out}
 #sheetBody .qlist .qfar{list-style:none;text-align:center;font-size:15px;line-height:1.5;color:var(--ink);padding:10px 12px;border-radius:14px;border:1px solid rgba(17,17,17,.14);background:rgba(255,255,255,.7)}
 @media (prefers-reduced-motion:reduce){#sheetBody .qb.shk{animation:none}}
+
+/* [S311] ①對話卡／選項邊框改細（原本 2px 黑框＋硬陰影太粗）②結果頁頭像改 Ping 臉、白底讓 Ping 顏色看得出來 ③結果頁背景裝飾加大加深（原本太淡） */
+body #t3talk.t3card,body.ufull #t3talk.t3card{border:1.5px solid rgba(17,17,17,.14) !important;box-shadow:0 4px 14px rgba(17,17,17,.14) !important}
+.dlg-opt{border:1.5px solid rgba(17,17,17,.16);box-shadow:0 2px 8px rgba(17,17,17,.1)}
+.dlg-opt:active{box-shadow:0 1px 3px rgba(17,17,17,.1)}
+#s-settle .fin-av{width:68px;height:68px;background:#fff !important;box-shadow:0 0 0 1.5px rgba(17,17,17,.1),0 4px 14px rgba(110,70,100,.16) !important}
+#s-settle .fin-av svg{width:56px;height:56px}
+#s-settle .st-fx .bl{display:block !important;opacity:.55}
+#s-settle .st-fx .ht1{display:block !important;opacity:.7;right:-2%;top:4%;width:54%;height:26%}
+#s-settle .st-fx .ht2{display:block !important;opacity:.55;left:-4%;top:60%;width:46%;height:22%}
+#s-settle .fx{opacity:1}
+#s-settle .fx1{width:46px;height:46px}
+#s-settle .fx2{width:38px;height:38px}
+#s-settle .fx5{width:38px;height:38px}
+#s-settle .fx6{width:56px;height:56px}
+#s-settle .fx8{width:42px;height:42px}
+#s-settle .fx3,#s-settle .fx4{display:block !important;width:30px;height:30px}
+#s-settle .fin-av img{display:block;width:60px;height:60px;object-fit:contain}
