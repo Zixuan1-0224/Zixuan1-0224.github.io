@@ -4,13 +4,13 @@
      3.2kHz 小凹（最刺耳的存在感頻段 −3dB）→ 5kHz 以上高頻架（−6dB）→ 9kHz 低通 → 軟壓限（防爆音、不突然大聲）。
      不改個別音量；想更柔改 CMF 的數字（gain 越負越柔、lp 越低越悶）。離線分析用的 OfflineAudioContext 不套用。 */
   try {
-    const AN = window.AudioNode, CMF = { pk: -3, hs: -6, lp: 9000 };
+    const AN = window.AudioNode, CMF = { pk: -4, hs: -10, lp: 5800 };   /* [S320] 有些音效太尖銳：高音削更多（原 -3／-6／9000） */
     if (AN && !AN.prototype.__cmf) {
       AN.prototype.__cmf = true; const oc = AN.prototype.connect, od = AN.prototype.disconnect, M = new WeakMap(), OFF = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       const chain = ctx => {
         let m = M.get(ctx); if (m) return m;
-        const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 3200; pk.Q.value = .8; pk.gain.value = CMF.pk;
-        const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 5000; hs.gain.value = CMF.hs;
+        const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2800; pk.Q.value = .8; pk.gain.value = CMF.pk;
+        const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 3800; hs.gain.value = CMF.hs;
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = CMF.lp; lp.Q.value = .5;
         const cp = ctx.createDynamicsCompressor(); cp.threshold.value = -9; cp.knee.value = 12; cp.ratio.value = 5; cp.attack.value = .004; cp.release.value = .2;
         oc.call(pk, hs); oc.call(hs, lp); oc.call(lp, cp); oc.call(cp, ctx.destination); M.set(ctx, pk); return pk;
@@ -1904,7 +1904,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const I = DETS.info, hear = (CODEX.cfg && CODEX.cfg.hear) || 14, k = I && I.d >= 0 ? Math.max(0, Math.min(1, 1 - I.d / (hear * 2.5))) : 0;
     DETS.tm = setTimeout(dtScan, 2400 - k * 1700);
   }
-  function dtFound() { dtTone(880, 1000, .09, .22); dtTone(1175, 1300, .09, .22, .13); dtTone(1568, 1700, .1, .34, .26); try { navigator.vibrate && navigator.vibrate([25, 40, 25]); } catch (e) {} }
+  function dtFound() { dtTone(660, 740, .09, .22); dtTone(880, 980, .09, .22, .13); dtTone(1175, 1250, .1, .34, .26); try { navigator.vibrate && navigator.vibrate([25, 40, 25]); } catch (e) {} }
   const TN = { on: false, id: '', sp: null, T: null, base: .5, ph: 0, hold: 0, c: 0, last: 0, raf: 0, osc: null, og: null };
   function toTown(o) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} }
   function spotOf(id) { return CODEX.cfg && CODEX.cfg.spots.find(x => x.id === id); }
@@ -1974,7 +1974,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const T = tnParams(sp);
     ensureAudio(); const el = tnBuild(); TN.on = true; try { toTown({ tunein: 'tuning', on: 1 }); } catch (x) {} TN.id = id; TN.sp = sp; TN.T = T; TN.base = .2 + Math.random() * .6; TN.ph = Math.random() * 6.28; TN.hold = 0; TN.c = 0; TN.last = performance.now(); TN.t0 = TN.last; TN.hopAt = T.hop ? TN.last + T.hop * 1000 : 0;
     document.body.classList.add('tuning');
-    dtTone(1568, 1568, .08, .25); dtTone(2093, 2093, .08, .3, .12); tnSetup(el); el.hidden = false; placeOv(el); spotHint(false);
+    dtTone(1047, 1047, .08, .25); dtTone(1319, 1319, .08, .3, .12); tnSetup(el); el.hidden = false; placeOv(el); spotHint(false);
     try { if (AC) { 
       if (A.noise) { TN.ns = AC.createBufferSource(); TN.ns.buffer = A.noise; TN.ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = tnNoiseF(0); bp.Q.value = .3; TN.nbp = bp; TN.ng = AC.createGain(); TN.ng.gain.value = tnNoise(0); TN.ns.connect(bp); bp.connect(TN.ng); TN.ng.connect(AC.destination); TN.ns.start(); } } } catch (e) {}
     try { navigator.vibrate && navigator.vibrate(20); } catch (e) {}
@@ -2240,7 +2240,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       Object.keys(TSND.sl).forEach(k => { if (!seen[k]) { const s = TSND.sl[k]; try { SYN.halt(s.slot); s.g.disconnect(); } catch (x) {} delete TSND.sl[k]; } });
     }
     if (d.ev === 'appear') {   /* Ping 出現：三顆上行的亮晶晶小音 */
-      const t0 = AC.currentTime + .02;[784, 1047, 1568].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; const t = t0 + i * .09; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .55); o.connect(g); g.connect(TSND.out); o.start(t); o.stop(t + .6); });
+      const t0 = AC.currentTime + .02;[659, 880, 1175].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; const t = t0 + i * .09; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .55); o.connect(g); g.connect(TSND.out); o.start(t); o.stop(t + .6); });
     }
     if (d.ev === 'bird' || d.ev === 'splash') EVD.until = performance.now() + 1800;   /* [S111] 事件音出現時背景音樂短暫退下 */
     if (d.ev === 'bird') { const g = AC.createGain(); g.gain.value = 1.7; g.connect(TSND.out); const s = {}; try { SYN.loop('bird', g, s); setTimeout(() => SYN.halt(s), 60); setTimeout(() => { s.on = false; SYN.loop('bird', g, s); setTimeout(() => SYN.halt(s), 60); }, 700); } catch (x) {} }
