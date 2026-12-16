@@ -1771,8 +1771,8 @@ body[data-tut="1"] #mapWrap .dgrp .dk,body[data-tut="1"] .dpad .dk{animation:p12
 .lv2-r i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.6);color:rgba(17,17,17,.3)}
 .lv2-r i.on{background:#F8B3D0;color:#1F1F1F}
 #s-leave .lvnone,#s-leave .lvchips{display:none !important}
-.sdx-kl{position:fixed;z-index:86;transform:translate(-50%,-100%);padding:5px 12px;border-radius:99px;background:#FCFCFC;color:#1F1F1F;font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(17,17,17,.2);pointer-events:none;white-space:nowrap}
-.sdx-kl::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:#FCFCFC;transform:translateX(-50%) rotate(45deg)}
+.sdx-kl{position:fixed;z-index:86;transform:translate(-50%,0);padding:5px 12px;border-radius:99px;background:#FCFCFC;color:#1F1F1F;font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(17,17,17,.2);pointer-events:none;white-space:nowrap}
+.sdx-kl::after{content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;background:#FCFCFC;transform:translateX(-50%) rotate(45deg)}
 .sdx-kl[hidden]{display:none}
 .sdx-pf{position:fixed;z-index:90;transform:translate(-50%,0);width:min(300px,86vw);padding:14px 16px;border-radius:22px;background:rgba(255,249,243,.97);color:#1F1F1F;box-shadow:0 6px 22px rgba(17,17,17,.22);text-align:center;pointer-events:none}
 .sdx-pf[hidden]{display:none}
@@ -3438,3 +3438,5 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{border:1.5px solid rgba(17,17,17,.
 #s-settle .fin-h::after{right:-8px;bottom:-8px;width:20px;height:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6z' fill='%23FFB4DA' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");animation-delay:-1.4s}
 #s-settle #lvAgain::after{right:18px;top:-12px;width:24px;height:24px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6z' fill='%23FFD84D' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");animation-delay:-.7s}
 @media (prefers-reduced-motion:reduce){#s-settle .st-fx .sk,#s-settle .fin-h::before,#s-settle .fin-h::after,#s-settle #lvAgain::after{animation:none}}
+
+/* [S317] 教學按鍵說明改放在方向鍵「下方」（原本在上方，蓋住小鎮畫面與對話卡），箭頭朝上指向按鍵 */

@@ -2821,7 +2821,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!on) { if (klEl) klEl.forEach(e => { e.hidden = true; }); return; }
     const gs = $$('#dpad .dgrp'); if (gs.length < 2) return;
     if (!klEl) { klEl = ['轉身', '前進／後退'].map(t => { const e = document.createElement('div'); e.className = 'sdx-kl'; e.textContent = t; e.hidden = true; document.body.appendChild(e); return e; }); }
-    gs.forEach((g, k) => { const r = g.getBoundingClientRect(), e = klEl[k]; if (!e || r.width < 20) { if (e) e.hidden = true; return; } e.style.left = (r.left + r.width / 2) + 'px'; e.style.top = (r.top - 12) + 'px'; e.hidden = false; });
+    gs.forEach((g, k) => { const r = g.getBoundingClientRect(), e = klEl[k]; if (!e || r.width < 20) { if (e) e.hidden = true; return; } e.style.left = (r.left + r.width / 2) + 'px'; e.style.top = (r.bottom + 12) + 'px'; e.hidden = false; });
   }
   /* [S291] 「跳過教學」改成正式按鈕：放在下方「新手教學」卡片右側（原本是提示框下的底線小字）。玩過的人才看得到（S113：第一次進來一定要走完） */
   let sbEl = null;
