@@ -2,7 +2,7 @@
   "_說明": "聲音點：打開探測器才聽得到(hear公尺內)；走到radius公尺內出現調頻；tune=各類型難度：h命中半寬、hold穩住秒數、amp漂移幅度、spd漂移速度；type: env日常/down降頻/odd說不清；hab＝這個聲音會出現在哪種地方（tree樹／pine松／water水邊／shop花店／cheese起司屋／bench長椅／stone石頭／bridge橋／edge小鎮邊緣／bush花叢），clue＝離很遠時提示條顯示的線索；maxR＝聲音點離小鎮中心最遠幾公尺；tune 新增 hop＝每幾秒頻率突然跳一下(0=不跳)、time＝幾秒沒調好聲音就溜走(0=不限)；教學中的第一個聲音固定很好調；spot.gate＝要先跟那位居民聊過才找得到（flower 花店老闆／house 奶奶）；tune.decoy＝1 時會有一個「假的清楚位置」，要分辨真正穩住的那個；lv＝難度 1 簡單／2 普通／3 較難（命中半寬×1.25／1／.9、穩住秒數×.85／1／1.1，lv1 不跳頻也沒有假位置）；gap＝聲音點彼此至少幾公尺；life＝聲音點存活秒數範圍，沒被收走會消失並換地方重生；relocDelay＝調頻失敗後幾秒在別處重生",
   "seed": 1121,
   "radius": 3.5,
-  "hear": 18,
+  "hear": 32,
   "types": {
     "env": "日常",
     "down": "降頻",
@@ -243,8 +243,8 @@
   "maxR": 85,
   "gap": 22,
   "life": [
-    150,
-    240
+    600,
+    900
   ],
   "relocDelay": 10,
   "_unused_p96": [
