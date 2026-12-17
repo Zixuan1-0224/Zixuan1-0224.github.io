@@ -1839,7 +1839,7 @@ function buildSpots(L) {
   SPOT.list.forEach(o => spotPost(o, true));
 }
 const DET = { on: false, band: 0 };   // band＝聽法：0 平常聽（日常聲）／1 放慢聽（降頻聲）／2 變調聽（說不清的聲）；只聽得到目前聽法的聲音
-const bandOf = o => /^down/.test(o.sp.k) ? 1 : /^odd/.test(o.sp.k) ? 2 : 0;   // 探測器：手機按下才開；開了才聽得到聲音點、看得到靠近的光圈
+const bandOf = o => o.sp.type === 'down' ? 1 : o.sp.type === 'odd' ? 2 : 0;   // 依 type 分聽法；探測器：手機按下才開，開了才聽得到
 function spotGet(id) { return SPOT.list.find(o => o.sp.id === id); }
 function spotSave() { try { localStorage.setItem('tunein.codex', JSON.stringify(SPOT.got)); } catch (e) {} }
 /* ═════════ [P116] 收到聲音時「小鎮自己動」：以聲音點為中心，一道輕輕的彈跳波往外傳（草、花、樹、房子、Ping 依距離先後彈一下），不放任何貼圖粒子；找到越多，草越愛搖 ═════════ */
