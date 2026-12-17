@@ -1255,7 +1255,7 @@ function tagsFrame() {   // 每幀：固定螢幕大小、遠的淡出、重疊�
     q.t.material.opacity = q.d <= TAG_NEAR ? 1 : Math.max(0, 1 - (q.d - TAG_NEAR) / (TAG_FAR - TAG_NEAR)); q.t.scale.set(q.w * k, q.h * k, 1);
   }
 }
-function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; return m; }
+function shadowDisc(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), new THREE.MeshBasicMaterial({ color: '#2B3A2B', transparent: true, opacity: .10, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .03; m.userData.ownGeo = true;   /* [S320] 標記：這個幾何是自己 new 出來的，不是共用模型，removePing 清記憶體時可以直接丟 */ return m; }
 /* 模型朝向修正：glTF 的「正面」在 Three 裡朝 +Z 時為 0（外層再轉成 π − yaw） */
 const FACE = { ping: 0, blip: 0, rowan: 0, mouse: 0, frog: 0, bird1: 0, bird2: 0 };
 function actor(name, pcol) {
@@ -1450,6 +1450,24 @@ function makePing(col, name, hex) {
   g.add(shadowDisc(1.1));
   setTag(g, name, pc);
   return g;
+}
+/* [S320] 玩家離開時釋放這份 Ping 的 GPU 資源：避免進進出出（斷線、切背景、重整網頁都算離開又加入）一直留著用不到的材質／貼圖，
+   玩越久、場上人越多就越卡、手機越燙。材質（lambertize/unityMat、shadowDisc 的 MeshBasicMaterial）每個 Ping 都是重新 new 的，不共用，
+   可以直接丟；但模型的幾何（geometry）是 actor() 用 SkeletonUtils.clone 複製來的共用資料，其他人、之後加入的人都還要用，絕對不能 dispose
+   ——只有 shadowDisc 自己 new 的幾何（標了 ownGeo）才一起丟。名字牌是自己的 canvas 貼圖，也要丟。 */
+function disposePing(obj) {
+  if (!obj) return;
+  obj.traverse(o => {
+    if (o.isMesh) {
+      if (o.userData && o.userData.ownGeo && o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m) m.dispose(); });
+    } else if (o.isSprite && o.material) {
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    }
+  });
+  const mixer = obj.userData && obj.userData.mixer;
+  if (mixer) { try { mixer.stopAllAction(); } catch (e) {} }
 }
 /* [T09b] 居民頭上的「？」：把 Unity RowanReactions.MakeMarkerSprite(true) 的算法照搬（奶油底、淡藍紫邊、藍紫色？、小尾巴、外發光） */
 const mark = (() => {
@@ -3288,7 +3306,7 @@ function applyState(j) {
     } else if (o.wait && p.at) { o.wait = false; o.obj.visible = true; otherAppear(o, p.at); }
     setTag(o.obj, p.name); o.dt = p.dt ? 1 : 0; o.hex = p.hex || ''; o.nm = p.name || ''; o.tx = wx; o.tz = wz; o.seen = performance.now();
   });
-  const live = new Set((j.players || []).filter(p => p.pid !== PID).map(p => p.pid)); Object.keys(others).forEach(k => { if (!live.has(k)) { scene.remove(others[k].obj); delete others[k]; } });
+  const live = new Set((j.players || []).filter(p => p.pid !== PID).map(p => p.pid)); Object.keys(others).forEach(k => { if (!live.has(k)) { disposePing(others[k].obj); scene.remove(others[k].obj); delete others[k]; } });
   // 種下的聲音花
   const PLS = (j.plants || []).filter(p => p.pub !== 0 || p.pid === PID);   /* [P86] 別人設成私人的花，這支手機看不到、聽不到 */
   const ids = new Set(PLS.map(p => p.id));
@@ -3524,13 +3542,13 @@ document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventD
 function resetWorld() {
   if (TK.on) talkEnd(false); TK.cnt = {};
   Object.keys(plantObjs).forEach(k => { plantFree(plantObjs[k]); scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; });
-  Object.keys(others).forEach(k => { scene.remove(others[k].obj); delete others[k]; });
+  Object.keys(others).forEach(k => { disposePing(others[k].obj); scene.remove(others[k].obj); delete others[k]; });
   seenPlants = null; lastN = 0; try { B.reset(); } catch (e) {}
   RES = null; spawned = false; meAppeared = false; appearAsked = false; appearGo = !GATE; camPos.set(0, 0, 0); nearId = ''; holdView(true);   /* 重置時先藏起來，等新位置確定再淡入，不露出舊位置 */
   if (BLIP && BLIP.obj.userData.bub) { BLIP.obj.remove(BLIP.obj.userData.bub); BLIP.obj.userData.bub = null; BLIP.say = ''; }
   api('/state').then(applyState).catch(() => {});
 }
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'pause') PAUSED = !!d.on; if (d && d.tunein === 'reset') { resetWorld(); spotReset(); } if (d && d.tunein === 'talk') talkStart(d.id); if (d && d.tunein === 'talkNext') talkNext(); if (d && d.tunein === 'talkPick') talkPick(String(d.k || '')); if (d && d.tunein === 'talkStop' && TK.on) talkEnd(false); if (d && d.tunein === 'pid' && d.pid && d.pid !== PID) { PID = d.pid; holdView(true); if (others[PID]) { scene.remove(others[PID].obj); delete others[PID]; } spawned = false; meAppeared = !!d.restore; camPos.set(0, 0, 0); api('/state').then(applyState).catch(() => {}); } });
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'pause') PAUSED = !!d.on; if (d && d.tunein === 'reset') { resetWorld(); spotReset(); } if (d && d.tunein === 'talk') talkStart(d.id); if (d && d.tunein === 'talkNext') talkNext(); if (d && d.tunein === 'talkPick') talkPick(String(d.k || '')); if (d && d.tunein === 'talkStop' && TK.on) talkEnd(false); if (d && d.tunein === 'pid' && d.pid && d.pid !== PID) { PID = d.pid; holdView(true); if (others[PID]) { disposePing(others[PID].obj); scene.remove(others[PID].obj); delete others[PID]; } spawned = false; meAppeared = !!d.restore; camPos.set(0, 0, 0); api('/state').then(applyState).catch(() => {}); } });
 
 /* ═════════ [T19] 靠近居民：通知 play.html 顯示「說話」按鈕 ═════════ */
 let nearId = '';
