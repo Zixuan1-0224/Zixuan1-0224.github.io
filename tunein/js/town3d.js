@@ -2526,7 +2526,7 @@ function rxCat(tr) {
   if (/鳥|雨/.test(tr)) return null;
   if (/小雞|降頻啾聲|啾|花瓣共鳴|花朵的共鳴|風鈴|蟲鳴/.test(tr)) return 'chick';   /* [S321] 手機種花時送的名字是「風鈴」（chime 的 STOK），原本被下面的「風」判成山；Unity 一直把 chime 歸小雞，網頁要一致 */
   if (/風|鐘|雲朵|玻璃|沙沙|拉長和音|大樹伸懶腰|大樹的低鳴|低低震動|貓頭鷹/.test(tr)) return 'mtn';
-  if (/火堆/.test(tr)) return 'mush';
+  if (/火堆|螞蟻|地底|敲擊/.test(tr)) return 'mush';
   return null;
 }
 const RX_RANGE = { mtn: 25, fish: 10, chick: 16, mush: 40 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
