@@ -3614,7 +3614,7 @@ function qgStep(lv) {
   else if (lv === 6) { GSHOW = 20; renderer.setPixelRatio(1); }
 }
 /* [S9] 遠處的角色（居民、青蛙、魚、其他玩家）整組不畫：角色骨架網格不做視錐剔除，160 個網格每幀全畫（影片卡頓的主因之一）。只收回「我們自己藏起來的」，不動別處設的 visible */
-let CHAR_K = IS_TOUCH ? .85 : 1;
+let CHAR_K = IS_TOUCH ? .62 : 1;   /* [S329] 手機角色剔除再收緊（78→約48 公尺）：實測遠處蒙皮角色一整組就 13～18 萬三角形 */
 function charCull() {
   const mp = me && me.obj ? me.obj.position : null; if (!mp) return;
   for (const ch of scene.children) {
@@ -3623,6 +3623,30 @@ function charCull() {
     const R = (ch.userData.__exp ? 48 : ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.min(Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z), Math.hypot(ch.position.x - cam.position.x, ch.position.z - cam.position.z));   /* [S185] 離玩家遠、但在鏡頭附近的角色也要畫：事件鏡頭跟著小雞／公雞跑到玩家 52 公尺外時，原本牠們被當成「太遠」藏起來，畫面只剩空草地 */ /* [S89c] 實驗一號 48m 外不畫 */
     if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__cul = true; } }
     else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
+  }
+  if (IS_TOUCH) propCull(mp);
+}
+/* [S329] 手機發熱主因＝GPU 每幀畫約 185 萬三角形：遠方（鏡頭與玩家都超過 85 公尺）的靜態高面數場景（單組 1.5～2 萬以上）整組不畫。山群（Vert／Cube001）是遠景背板，不剔除；含實例化網格的不剔除（邊界不準） */
+const PROP_R = 85;
+function propCull(mp) {
+  const k = CHAR_K / .62;
+  for (const ch of scene.children) {
+    let pc = ch.userData.__pc;
+    if (pc === undefined) {
+      pc = null;
+      if (!ch.userData.__sk && !ch.isLight && ch.children.length) {
+        let tri = 0, inst = false, mtn = false, sk = false;
+        ch.traverse(o => { if (o.isInstancedMesh) inst = true; if (o.isSkinnedMesh) sk = true; if (/^(Vert|Cube001)$/.test(o.name || '')) mtn = true; if (o.isMesh && o.geometry) { const g = o.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+        if (mtn) ch.traverse(o => { if (o.isMesh) o.castShadow = false; });   /* 山群在 100 公尺外，影子打不到玩家附近，卻讓陰影那一輪多畫約 50 萬三角形 */
+        if (!inst && !mtn && !sk && tri >= 15000) { ch.updateWorldMatrix(true, true); pc = new THREE.Box3().setFromObject(ch); }
+      }
+      ch.userData.__pc = pc;
+    }
+    if (!pc) continue;
+    const dx = Math.max(pc.min.x - mp.x, 0, mp.x - pc.max.x), dz = Math.max(pc.min.z - mp.z, 0, mp.z - pc.max.z), cx = Math.max(pc.min.x - cam.position.x, 0, cam.position.x - pc.max.x), cz = Math.max(pc.min.z - cam.position.z, 0, cam.position.z - pc.max.z);
+    const d = Math.min(Math.hypot(dx, dz), Math.hypot(cx, cz)), R = PROP_R * k;
+    if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__pcul = true; } }
+    else if (ch.userData.__pcul && d < R - 6) { ch.visible = true; ch.userData.__pcul = false; }
   }
 }
 window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl, react: (c, x, z, m) => townReact(c, x, z, m), get shot() { return shot; }, camPos, camLook, MUSH, ACT, FISH, MSING, WATER, PONDF, rxFind };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
