@@ -120,7 +120,7 @@ function glowFrame() {
   try { glowCx.drawImage(renderer.domElement, 0, 0, w, h); } catch (e) { BLOOM.on = false; }
 }
 /* ═════════ [T03] 渲染 ═════════ */
-let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;font:700 18px/1.5 sans-serif;color:#111;background:#F7F5F2">這支手機打不開小鎮<button type="button" onclick="location.reload()" style="min-height:48px;padding:0 24px;border:2px solid #111;border-radius:24px;background:#fff;font:700 16px sans-serif">重新整理</button></div>'; try { parent.postMessage({ tunein: 'webglFail' }, '*'); } catch (e2) {} throw e; }
+let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: (matchMedia('(pointer:coarse)').matches ? 'default' : 'high-performance') }); } catch (e) { document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;font:700 18px/1.5 sans-serif;color:#111;background:#F7F5F2">這支手機打不開小鎮<button type="button" onclick="location.reload()" style="min-height:48px;padding:0 24px;border:2px solid #111;border-radius:24px;background:#fff;font:700 16px sans-serif">重新整理</button></div>'; try { parent.postMessage({ tunein: 'webglFail' }, '*'); } catch (e2) {} throw e; }
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.1 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -3597,7 +3597,7 @@ function qGov(now, dt) {
   if (IS_TOUCH && !/[?&]heat=0/.test(location.search)) {   /* [S292] 手機玩到後段發燙卡住：量測時畫面物件數、貼圖、記憶體都不增長，問題是「同樣的重量連續畫很久」→ 手機過熱降頻。不等卡了才降，改依累計遊玩時間主動減載：4 分鐘起鎖 30 fps（少畫一半）、7 分鐘起畫質 lv2（陰影圖縮小、關光暈）、12 分鐘起 lv4（遠草、遠角色少畫） */
     const pm = (QG.play || 0) / 60000;
     if (pm >= 4 && !QG.heatL && !LOCK.on && !LOCK.fail && !/[?&]lock=0/.test(location.search)) { QG.heatL = 1; LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }
-    const want = pm >= 12 ? 4 : pm >= 7 ? 2 : 0;
+    const want = pm >= 15 ? 6 : pm >= 8 ? 4 : pm >= 3 ? 2 : 0;   /* [S328] 提早減載：3 分鐘起畫質 lv2（陰影圖縮小、關光暈）、8 分鐘起 lv4（遠草、遠角色少畫）、15 分鐘起 lv6（像素比 1、草只畫 20 公尺） */
     if (QG.lv < want) { while (QG.lv < want) { QG.lv++; qgStep(QG.lv); } resize(); post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, heat: 1 }); return; }
   }
   if (fps >= (LOCK.on ? 27 : 36) || QG.lv >= 6) return;
@@ -3628,7 +3628,7 @@ function charCull() {
 window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl, react: (c, x, z, m) => townReact(c, x, z, m), get shot() { return shot; }, camPos, camLook, MUSH, ACT, FISH, MSING, WATER, PONDF, rxFind };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 const DTS = { v: 0 };
-const LOCK = { on: false, at: 0 };   /* [S97] 幀率鎖定：實測約 38 fps 且忽快忽慢（隔 1～2 幀才換一張），不如固定每 2 個螢幕幀畫一張（30 fps、間隔一致），看起來順很多 */
+const LOCK = { on: IS_TOUCH && !/[?&]lock=0/.test(location.search), at: 0 };   /* [S328] 手機一開始就鎖 30 fps（少畫一半）：以前要玩滿 4 分鐘才鎖，前 4 分鐘滿速跑 60 fps 就先熱起來了；鎖了還跑不到 27 fps 才會自動解除 */   /* [S97] 幀率鎖定：實測約 38 fps 且忽快忽慢（隔 1～2 幀才換一張），不如固定每 2 個螢幕幀畫一張（30 fps、間隔一致），看起來順很多 */
 /* [S113] 老師手機玩到一半突然走不動：主迴圈沒有任何保護——只要某一幀丟出例外（或 iOS 回收 WebGL），requestAnimationFrame 沒再排下一幀，整個小鎮就永遠停住。改成：①每幀包 try/catch，出錯也一定排下一幀（並補畫一張）；②2.5 秒沒跑任何一幀就自動重排（用 gen 編號避免變成兩條迴圈）；③WebGL 遺失時擋掉預設行為、4 秒沒恢復就重載小鎮 */
 const FRM = { gen: 0, id: 0, t: 0, q: false, err: 0, msg: '', ctxLost: false };
 function sched() { const g = FRM.gen; FRM.q = true; FRM.id = requestAnimationFrame(t => { if (g === FRM.gen) frame(t); }); }
