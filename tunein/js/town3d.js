@@ -1963,6 +1963,18 @@ function spotFrame(now) {
     else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); try { detAnim(me && me.obj, 'end'); } catch (e) {} }
     else { const P = SPOT.pend; if (!P || P.id !== want) SPOT.pend = { id: want, t: now }; else if (now - P.t >= (want ? 150 : 450)) { SPOT.pend = null; SPOT.nid = want; post({ tunein: 'spotNear', on: !!want, id: want, type: best ? best.type : '', k: best ? best.k : '' }); try { detAnim(me && me.obj, want ? 'hold' : 'end'); } catch (e) {} } } }   /* [S203] 靠近要站穩 0.15 秒、離開要超過 0.45 秒才切換；它跳走的 1.1 秒內不變 */
 }
+/* [S331] 教學邊界看得見：靠近時在地上畫一排珊瑚色小球（只畫玩家面前那一段） */
+const TRING = { m: null };
+setInterval(() => {
+  try {
+    const dx = me && TUT.on ? me.x - TUT.cx : 0, dz = me && TUT.on ? me.z - TUT.cz : 0;
+    if (!(me && TUT.on && Math.hypot(dx, dz) > TUT.R - 14)) { if (TRING.m) TRING.m.visible = false; return; }
+    const N = 30; if (!TRING.m) { TRING.m = new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xEE6F80 }), N); TRING.m.frustumCulled = false; scene.add(TRING.m); }
+    const o = new THREE.Object3D(), a0 = Math.atan2(dx, dz), da = 1.1 / TUT.R;
+    for (let i = 0; i < N; i++) { const a = a0 + (i - (N - 1) / 2) * da, x = TUT.cx + Math.sin(a) * TUT.R, z = TUT.cz + Math.cos(a) * TUT.R; o.position.copy(U(x, groundY(x, z) + .3, z)); o.updateMatrix(); TRING.m.setMatrixAt(i, o.matrix); }
+    TRING.m.instanceMatrix.needsUpdate = true; TRING.m.visible = true;
+  } catch (e) {}
+}, 200);
 window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, spotReach, boxes, get SM() { return SM; }, get me() { return me; } };
 function sndSend() {
   const l = [];
@@ -2961,9 +2973,11 @@ function step(dt) {
     }
     if (RAYON && SOLIDS.length && (nx !== me.x || nz !== me.z) && rayBlocked(me.x, me.z, nx, nz)) {   /* 前面有實體：先試只走 x、只走 z（貼牆滑），都被擋就停住 */
       if (!rayBlocked(me.x, me.z, nx, me.z)) nz = me.z; else if (!rayBlocked(me.x, me.z, me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }
-    if (WATER.on && waterBlocked(nx, nz)) { if (!waterBlocked(nx, me.z)) nz = me.z; else if (!waterBlocked(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }   // 不能走進水裡（橋上可以）
+    let hitW = false; const px = me.x, pz = me.z, hitE = Math.abs(nx) > HALF || Math.abs(nz) > HALF;
+    if (WATER.on && waterBlocked(nx, nz)) { hitW = true; if (!waterBlocked(nx, me.z)) nz = me.z; else if (!waterBlocked(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }   // 不能走進水裡（橋上可以）
     me.x = Math.max(-HALF, Math.min(HALF, nx)); me.z = Math.max(-HALF, Math.min(HALF, nz));
-    if (TUT.on) { const dx = me.x - TUT.cx, dz = me.z - TUT.cz, dd = Math.hypot(dx, dz); if (dd > TUT.R + 8) { TUT.cx = me.x; TUT.cz = me.z; } else if (dd > TUT.R) { me.x = TUT.cx + dx / dd * TUT.R; me.z = TUT.cz + dz / dd * TUT.R; const t = performance.now(); if (t - TUT.edgeT > 3000) { TUT.edgeT = t; post({ tunein: 'tutEdge', hard: 1 }); } } else if (dd > TUT.R - 7 && me.moving) { const t = performance.now(); if (t - TUT.edgeT > 5000) { TUT.edgeT = t; post({ tunein: 'tutEdge', near: 1 }); } } }   // 教學中不走太遠；[S261] 快到邊界先提醒一次，撞到邊界再提醒
+    if ((hitW || hitE) && Math.hypot(me.x - px, me.z - pz) < Math.abs(sp) * dt * .35) { me.wallT = (me.wallT || 0) + dt; if (me.wallT > .6) { me.wallT = 0; post({ tunein: 'wall', why: hitE ? 'edge' : 'water' }); } } else me.wallT = 0;   /* [S331] 被水／地圖邊擋住要說原因 */
+    if (TUT.on) { const dx = me.x - TUT.cx, dz = me.z - TUT.cz, dd = Math.hypot(dx, dz); if (dd > TUT.R + 8) { TUT.cx = me.x; TUT.cz = me.z; } else if (dd > TUT.R) { me.x = TUT.cx + dx / dd * TUT.R; me.z = TUT.cz + dz / dd * TUT.R; const t = performance.now(); if (t - TUT.edgeT > 1500) { TUT.edgeT = t; post({ tunein: 'tutEdge', hard: 1 }); } } else if (dd > TUT.R - 7 && me.moving) { const t = performance.now(); if (t - TUT.edgeT > 5000) { TUT.edgeT = t; post({ tunein: 'tutEdge', near: 1 }); } } }   // 教學中不走太遠；[S261] 快到邊界先提醒一次，撞到邊界再提醒
   }
   me.moving = !!sp;
 }
