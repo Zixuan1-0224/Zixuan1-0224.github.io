@@ -3441,3 +3441,12 @@ body #t3talk.t3card,body.ufull #t3talk.t3card{border:1.5px solid rgba(17,17,17,.
 
 /* [S317] 教學按鍵說明改放在方向鍵「下方」（原本在上方，蓋住小鎮畫面與對話卡），箭頭朝上指向按鍵 */
 .pcl{display:inline-block;max-width:100%}   /* [S325] 長句的子句：只在標點處折行 */
+
+/* [S330] 引導：新按鈕小圓點、發呆時按鈕輕跳、教學中不顯示還沒教的按鈕 */
+body.tut #guide .tkb{display:none}
+.tkb.sdx-new{position:relative;animation:sdxPop .5s ease-out}
+.tkb.sdx-new::after{content:'';position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#E24A66;border:2px solid #fff}
+@keyframes sdxPop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.sdx-nudge{animation:sdxNudge 1.2s ease-in-out infinite}
+@keyframes sdxNudge{0%,60%,100%{transform:translateY(0) scale(1)}75%{transform:translateY(-5px) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){.tkb.sdx-new,.sdx-nudge{animation:none}.sdx-nudge{outline:3px solid #E24A66;outline-offset:2px}}

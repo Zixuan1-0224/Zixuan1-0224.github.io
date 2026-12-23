@@ -1876,7 +1876,10 @@ const FLEE_D = 4.6, REACH_BOX = 1.5;
    ③ 玩家已經進入「靠近」(3.5 m 內，或手機已顯示可調頻／正在調頻) ＝ 抓住了，一律不再逃。
    ④ 逃跑中 (hop) 與跳完後 1.6 秒內不會再逃。 */
 function spotCaught(o, d) { return SPOTTUNE || d < 3.5 || SPOT.nid === o.sp.id || (SPOT.pend && SPOT.pend.id === o.sp.id); }
-function shyLeft(o) { if (o.shyMax == null) o.shyMax = 1; return (o.flee || 0) < o.shyMax; }
+function shyLeft(o) {
+  /* [S330] 第一顆不逃；超過 90 秒沒收到新聲音，也不再逃 */
+  { const c = Object.keys(SPOT.got || {}).length, n = performance.now(); if (c !== SPOT.easeN) { SPOT.easeN = c; SPOT.easeT = n; } if (!c || n - SPOT.easeT > 90000) return false; }
+  if (o.shyMax == null) o.shyMax = 1; return (o.flee || 0) < o.shyMax; }
 function spotReach(ox, oz) {
   /* [S316] 靠近了收不到：原本只檢查「Ping 腳下→聲音點」一條直線，擦到房子角、河灣就判成走不到（永遠不跳調頻）。現在直線被擋時，再試從身體左右各 1.3 公尺出發的兩條線，任一條通就算走得到；2.4 公尺內一律算走得到 */
   const dx = ox - me.x, dz = oz - me.z, d = Math.hypot(dx, dz); if (d < 2.4) return true;
@@ -1974,7 +1977,7 @@ function sndSend() {
   }
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
-    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) > 0 ? 2 : 1, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
+    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) > 0 ? 2 : shyLeft(o) ? 1 : 0, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
     const tPost = performance.now(); if (tPost - (DET.pt || 0) >= 220) { DET.pt = tPost;   /* [S97] 探測資訊每 0.12 秒送一次（以前每幀送，還每幀重算 5 次清單，手機走路會抖） */
     post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' }); }
   }
@@ -3284,7 +3287,25 @@ function perfShow() {
   const i = renderer.info, n = Object.keys(others).length; PERF.el.textContent = 'fps ' + (QG.fps || '-') + '  畫質lv ' + QG.lv + '  鎖幀 ' + (LOCK.on ? 1 : 0) + '\nJS ' + PERF.js.toFixed(1) + 'ms  繪製 ' + PERF.r.toFixed(1) + 'ms\ncalls ' + i.render.calls + '  tris ' + (i.render.triangles / 1000).toFixed(0) + 'k\ngeo ' + i.memory.geometries + '  tex ' + i.memory.textures + '\n玩家 ' + n + (FAKE_N ? '(假 ' + FAKE_N + ')' : '') + '  角色 ' + ACT.map.size + '  特效 ' + EVT.list.length + '  PK ' + PK + '\n場景物件 ' + scene.children.length + '  跑了 ' + Math.round(performance.now() / 60000) + ' 分' + (performance.memory ? '  堆 ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '');   /* [S193] 加場景物件數與時間：看「玩越久越卡」時哪個數字越長越多 */
 }
 if (PERFQ) setInterval(() => { try { perfShow(); } catch (e) {} }, 500);
+/* [S330] 聲音累積：之前回合／之前幾天種下的花留在原地（最多 20 朵，兩個 InstancedMesh，不投影，不發熱） */
+const ECHO = { key: '', stem: null, head: null };
+function echoSync(list) {
+  if (!Array.isArray(list)) return; const L = list.slice(-20), key = L.map(h => h.t).join(','); if (key === ECHO.key) return; ECHO.key = key;
+  if (!ECHO.stem) {
+    ECHO.stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .05, .5, 5), new THREE.MeshLambertMaterial({ color: 0x7FB98A }), 20);
+    ECHO.head = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.19, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), 20);
+    for (const m of [ECHO.stem, ECHO.head]) { m.frustumCulled = false; scene.add(m); }
+  }
+  const o = new THREE.Object3D(), col = new THREE.Color(), HUES = [0xF5C3D6, 0xC9C6F5, 0xFDE3A0];
+  L.forEach((h, i) => {
+    const y = groundY(h.x, h.y), p = U(h.x + ((i % 3) - 1) * .45, y, h.y + ((i % 2) - .5) * .5);
+    o.position.set(p.x, y + .25, p.z); o.scale.set(1, 1, 1); o.updateMatrix(); ECHO.stem.setMatrixAt(i, o.matrix);
+    o.position.y = y + .55; o.scale.set(1, .7, 1); o.updateMatrix(); ECHO.head.setMatrixAt(i, o.matrix); ECHO.head.setColorAt(i, col.setHex(HUES[(h.rh || 0) % 3]));
+  });
+  for (const m of [ECHO.stem, ECHO.head]) { m.count = L.length; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+}
 function applyState(j) {
+  try { echoSync(j && j.old); } catch (e) {}
   if (!j || !me) return; if (FAKE_N) { j = Object.assign({}, j); j.players = (j.players || []).concat(fakePlayers(Date.now() + (SRVOFF || 0))); } if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
   try { if (j.garden) ACT.gd = j.garden; } catch (e) {}   /* [S77z16] 熱鬧度給實驗一號用 */
