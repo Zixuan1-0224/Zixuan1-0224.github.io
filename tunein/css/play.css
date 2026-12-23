@@ -3469,3 +3469,13 @@ body .sdx-tm .sdx-tmc button.sdx-tms.btn.btn-soft{background:#fff!important;bord
 body.tut[data-tut="1"] #dpad .dk[data-k="f"]{box-shadow:0 0 0 3px #EE6F80,0 0 0 8px rgba(238,111,128,.28)!important;animation:sdxWn 1.1s ease-in-out infinite}
 @keyframes sdxWn{50%{box-shadow:0 0 0 3px #EE6F80,0 0 0 13px rgba(238,111,128,.06)}}
 @media (prefers-reduced-motion:reduce){body.tut[data-tut="1"] #dpad .dk[data-k="f"]{animation:none}}
+
+/* [S332] 試玩版移動（?move=touch）：方向鍵藏起來（保留版面，跑步鍵位置不動），畫面上一根手指操作 */
+body.tmove #dpad .dgrp{visibility:hidden}
+#tmPad{position:absolute;z-index:3;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#tmPad[hidden]{display:none}
+#tmPad i{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;opacity:0}
+#tmPad i.show{opacity:1}
+#tmPad .tm-ring{width:112px;height:112px;margin:-56px 0 0 -56px;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.9)}
+#tmPad .tm-knob{width:48px;height:48px;margin:-24px 0 0 -24px;background:#EE6F80;border:2px solid #fff}
+body.tmove .sdx-kl{display:none !important}

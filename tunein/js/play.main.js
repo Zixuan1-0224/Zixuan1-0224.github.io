@@ -1962,7 +1962,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=429&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=430&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2664,23 +2664,24 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 手機方向鍵 → 伺服器 /input → Unity：這位玩家的 Ping 由 Unity 管（和鍵盤一樣：上下前後、左右轉身）。
      看 Unity 全螢幕時每 0.25 秒送一次心跳（沒按也送 0），離開時通知伺服器，並把地圖上的 Ping 放到 Unity 裡最後的位置。 */
   const CTL = { held: {}, fwd: 0, turn: 0, hb: 0, lk: Date.now() % 100000, cf: Date.now() % 100000, bk: Date.now() % 100000 };   // lk 鎖定／cf 確認／bk 返回：按一下加 1
-  function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); }
+  const TMV = new URLSearchParams(location.search).get('move') === 'touch';   /* [S332] 試玩版：網址加 ?move=touch＝點地面走路＋拖動圓盤（四顆方向鍵藏起來） */
+  function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); if (CTL.joy) { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } }
   function ctlSend() {   // 網路慢時不堆請求：上一個還沒回來就先記著，回來後只送最新的按法
-    if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
+    if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn, spd: CTL.spd }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
     if (!NET.on || !NET.pid) return; const sg = CTL.fwd + ',' + CTL.turn + ',' + CTL.lk + CTL.cf + CTL.bk, nw = Date.now();
     const holding = CTL.fwd !== 0 || CTL.turn !== 0; if (sg === CTL.sig && nw - (CTL.ls || 0) < (holding ? 200 : 600) * (NET.pk || 1)) return; const chg = sg !== CTL.sig; CTL.sig = sg; CTL.ls = nw;   // 沒在按鍵就 0.6 秒才報一次，兩支手機同時連時伺服器不被塞滿
     if (CTL.busy && !chg) { CTL.again = true; return; }   // 按鍵有變就馬上送（不排隊）；只有心跳才等上一個回來
     CTL.busy = true; CTL.again = false; clearTimeout(CTL.bt); CTL.bt = setTimeout(() => { CTL.busy = false; }, 700);   // 請求卡住也不會永遠鎖死
     netPost('/input', { q: (CTL.q = (CTL.q || 0) + 1), pid: NET.pid, fwd: CTL.fwd, turn: CTL.turn, lk: CTL.lk, cf: CTL.cf, bk: CTL.bk, mode: 1, dt: (function () { try { return DETS.on ? 1 : 0; } catch (e) { return 0; } })() }).then(() => { CTL.busy = false; if (CTL.again && uMode === 1) ctlSend(); });
   }
-  function ctlStart() { clearInterval(CTL.hb); CTL.held = {}; ctlCalc(); ctlSend(); CTL.hb = setInterval(ctlSend, 250); }
+  function ctlStart() { clearInterval(CTL.hb); CTL.held = {}; CTL.joy = null; ctlCalc(); ctlSend(); CTL.hb = setInterval(ctlSend, 250); }
   function ctlHold(k, on) {
     if (!!CTL.held[k] === on) { if (on && (uMode === 1 || T3)) ctlSend(); return; }   /* [S113] 已經是按住（上次的放開事件被系統吃掉）時，再按一次也要重送，不然看起來按了沒反應 */
     CTL.held[k] = on; ctlCalc(); try { window.__tlog && window.__tlog('鍵 ' + k + (on ? ' 按下' : ' 放開') + ' uMode=' + uMode); } catch (x) {} if (uMode === 1 || T3) ctlSend();   /* P62：Three.js 小鎮不看 uMode，按了就送 */
     $$('#dpad .dk').forEach(el => el.classList.toggle('on', !!CTL.held[el.getAttribute('data-k')]));
   }
   function ctlEnd() {
-    clearInterval(CTL.hb); CTL.hb = 0; CTL.held = {}; ctlCalc(); $$('#dpad .dk').forEach(el => el.classList.remove('on'));
+    clearInterval(CTL.hb); CTL.hb = 0; CTL.held = {}; CTL.joy = null; CTL.auto = false; ctlCalc(); $$('#dpad .dk').forEach(el => el.classList.remove('on'));
     if (!NET.on || !NET.pid) return;
     NET.sync = true;   // 先不要把地圖上的舊位置送出去，等 Unity 的最後位置回來
     netPost('/input', { pid: NET.pid, mode: 0 });
@@ -2689,6 +2690,52 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       NET.sync = false;
     }, 800);
   }
+
+  /* ═════════ [S332] 試玩版移動（?move=touch）：小鎮畫面上一根手指——點一下地面走過去；按住拖動＝圓盤（上＝走、左右＝轉、下＝後退） ═════════ */
+  function mvInit() {
+    const R = 56, DEAD = .2;
+    document.body.classList.add('tmove');
+    const pad = document.createElement('div'); pad.id = 'tmPad'; pad.hidden = true; pad.setAttribute('aria-hidden', 'true');
+    pad.innerHTML = '<i class="tm-ring"></i><i class="tm-knob"></i>';
+    const ring = pad.firstChild, knob = pad.lastChild; let g = null, dlgOn = false;
+    const joyEnd = () => { ring.classList.remove('show'); knob.classList.remove('show'); if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
+    const toTown = o => { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} };
+    const put = (el, x, y) => { el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; el.classList.add('show'); };
+    pad.addEventListener('pointerdown', e => {
+      if (g) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {}
+      const r = pad.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top, t: Date.now(), drag: false };
+    });
+    pad.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id) return; const r = pad.getBoundingClientRect(); let dx = e.clientX - r.left - g.x, dy = e.clientY - r.top - g.y; const d = Math.hypot(dx, dy);
+      if (!g.drag && d < 14) return; if (!g.drag) { g.drag = true; toTown({ tunein: 'tapStop' }); }
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      put(ring, g.x, g.y); put(knob, g.x + dx, g.y + dy);
+      const nx = dx / R, ny = dy / R, cut = v => Math.abs(v) < DEAD ? 0 : (Math.abs(v) - DEAD) / (1 - DEAD) * Math.sign(v);
+      const t = cut(nx) * .85; let f = -cut(ny); if (f < 0) f = (-ny > -.6 || Math.abs(nx) > Math.abs(ny)) ? 0 : -1; else if (f > 0) f = .5 + .5 * f;
+      CTL.joy = { f, t }; ctlCalc(); ctlSend();
+    });
+    const up = e => {
+      if (!g || e.pointerId !== g.id) return; const tap = !g.drag && e.type === 'pointerup' && Date.now() - g.t < 500, x = g.x, y = g.y; g = null; joyEnd();
+      if (tap) { ctlCalc(); toTown({ tunein: 'tap', x, y, spd: CTL.spd }); }
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, up));
+    pad.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('message', e => {
+      const d = e.data; if (!d) return;
+      if (d.tunein === 'dlg') dlgOn = !!d.on;
+      else if (d.tunein === 'tapState') { CTL.auto = !!d.on; if (d.blocked) { try { toast('這裡走不過去', 'warn', 1800); } catch (x) {} } }
+    });
+    setInterval(() => {
+      const f = $('#uFrame'); if (!f) return;
+      if (pad.previousElementSibling !== f) f.after(pad);
+      const sx = $('#s-explore'), on = !f.hidden && document.body.classList.contains('ufull') && S.screen === 'explore' && !S.ended && !dlgOn && !document.body.classList.contains('talking') && !(sx && sx.classList.contains('sdx-pre')) && !(typeof CINE !== 'undefined' && CINE.on);
+      if (!on) { if (!pad.hidden) { pad.hidden = true; g = null; joyEnd(); toTown({ tunein: 'tapStop' }); } return; }
+      pad.hidden = false;
+      const r = f.getBoundingClientRect(), p = (pad.offsetParent || document.body).getBoundingClientRect();
+      pad.style.left = (r.left - p.left) + 'px'; pad.style.top = (r.top - p.top) + 'px'; pad.style.width = r.width + 'px'; pad.style.height = r.height + 'px';
+    }, 200);
+  }
+  if (TMV) setTimeout(mvInit, 0);
 
   /* Three.js 小鎮：Ping 走到居民旁邊，畫面下方出現「和 X 說話」（開居民資料卡，並通知伺服器聊過了） */
   window.addEventListener('message', e => {   // ═════════ [P26] 3D 小鎮對話點擊 ═════════ 對話框在 3D 小鎮 iframe 裡：對話中讓 iframe 接收點擊（平常 pointer-events:none，所以以前點不到、對話無法繼續）
@@ -2832,7 +2879,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
   const TUTS = [   /* [S287] 每步只留一句完整的話，不堆說明 */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '試著走走看', p: '按住右下的向上鍵，往前走。' },
+    { h: '試著走走看', p: TMV ? '點一下地面，或按住往上拖。' : '按住右下的向上鍵，往前走。' },
     { h: '打開探測器', p: '按下方的「探測器」鍵。' },
     { h: '跟著箭頭走', p: '走進前面發光的圈。' },
     { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
@@ -3009,7 +3056,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (S.tutHad && !S.tutPl && !TN.on && n === 0) { S.tutPl = true; TUTO.plAt = Date.now(); }   // 收過種子、口袋又空了＝種下去了
       let i = tutIdx();
       if (i === 0 && (GU.u.m || GU.u.q || GU.u.s || GU.u.plant || GU.u.run)) guReset();
-      { const nw = Date.now(), dt = Math.min(1, (nw - (TUTO.tk || nw)) / 1000); TUTO.tk = nw; if ((i === 1 || (i === 0 && S.tutOwn)) && CTL.fwd > 0) { TUTO.mvT += dt; if (TUTO.mvT >= 1.4) { S.tutMv = true; i = tutIdx(); } } }   /* [S331] 改用實際秒數：手機發熱變慢時，不會按很久還過不了 */   /* [S294] 走去找老闆時已經走過了，聽完老闆直接教探測器，不再重教一次「走走看」 */
+      { const nw = Date.now(), dt = Math.min(1, (nw - (TUTO.tk || nw)) / 1000); TUTO.tk = nw; if ((i === 1 || (i === 0 && S.tutOwn)) && (CTL.fwd > 0 || CTL.auto)) { TUTO.mvT += dt; if (TUTO.mvT >= 1.4) { S.tutMv = true; i = tutIdx(); } } }   /* [S331] 改用實際秒數：手機發熱變慢時，不會按很久還過不了 */   /* [S294] 走去找老闆時已經走過了，聽完老闆直接教探測器，不再重教一次「走走看」 */
       document.body.setAttribute('data-tut', String(i));
       { const bd = $('#btnDet'); if (bd) bd.classList.toggle('sdx-wait', i < 2); }   /* [S290] 前兩步探測器還不能開：按鈕變淡，別讓新手以為能按 */
       tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutSkipBtn(i); tutKeys(i === 1 || (i === 0 && !!S.tutOwn && !document.body.classList.contains('talking') && !CINE.on));   /* [S53b] 轉身／前進後退標籤只在「走走看」那步顯示，不再殘留在找老闆與對話畫面 */ ownMark(i === 0 && !!S.tutOwn); birdMark(false);   /* [S331] 第 5 步種在哪裡小鳥都會飛來，不再指路到小鳥旁 */ renderGuide(); placeTalk(); splTick(i);

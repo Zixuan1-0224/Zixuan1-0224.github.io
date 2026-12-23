@@ -2887,7 +2887,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 /* ═════════ [T15] 輸入：play.html 的方向鍵用 postMessage 傳進來；電腦測試可用方向鍵 ═════════ */
 const ctl = { fwd: 0, turn: 0 };
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'ctl') { ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
 const CTLDBG = { n: 0, hit: 0, last: '' };   /* 除錯用：記收到方向訊息幾次；網址有 debug=1 時，手機頁會顯示小鎮目前的狀態 */
 const held = {};
 addEventListener('keydown', e => { held[e.key] = 1; }); addEventListener('keyup', e => { held[e.key] = 0; });
@@ -2945,10 +2945,43 @@ function stuckGuard(dt) {
   STK.n += dt;
   if (STK.n > 1.2) { if (Math.hypot(me.x - STK.x, me.z - STK.z) < .4) unstick(); else STK.again = 0; STK.n = 0; STK.x = me.x; STK.z = me.z; }
 }
+/* ═════════ [S332] 試玩版：點地面走過去（只走直線，被擋住就停；不繞路） ═════════ */
+const TAP = { on: false, x: 0, z: 0, spd: 1, best: 0, bt: 0, mk: null, rc: null };
+function tapStop(blocked) {
+  if (!TAP.on) return; TAP.on = false; if (TAP.mk) TAP.mk.visible = false; post({ tunein: 'tapState', on: false, blocked: !!blocked });
+}
+function tapGo(px, py, spd) {
+  try {
+    if (!me || TK.on) return;
+    const cv = renderer.domElement, r = cv.getBoundingClientRect();
+    const ev = new PointerEvent('pointerdown', { clientX: r.left + px, clientY: r.top + py, bubbles: true }); cv.dispatchEvent(ev);
+    if (ev.__hit) { tapStop(); return; }   /* 點到小雞、蘑菇、Blip：照原本的互動，不走路 */
+    TAP.rc = TAP.rc || new THREE.Raycaster(); TAP.rc.setFromCamera(new THREE.Vector2(px / r.width * 2 - 1, -(py / r.height) * 2 + 1), cam);
+    const o = TAP.rc.ray.origin, d = TAP.rc.ray.direction; if (d.y > -.02) return;   /* 點到天空 */
+    let h = 0, x = 0, z = 0; for (let i = 0; i < 3; i++) { const k = (h - o.y) / d.y; x = o.x + d.x * k; z = -(o.z + d.z * k); h = groundY(x, z); }
+    const dx = x - me.x, dz = z - me.z, L = Math.hypot(dx, dz); if (L < .5) return; if (L > 22) { x = me.x + dx / L * 22; z = me.z + dz / L * 22; }
+    x = Math.max(-HALF, Math.min(HALF, x)); z = Math.max(-HALF, Math.min(HALF, z));
+    TAP.on = true; TAP.x = x; TAP.z = z; TAP.spd = spd; TAP.best = Math.hypot(x - me.x, z - me.z); TAP.bt = 0;
+    if (!TAP.mk) { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xee6f80, transparent: true, opacity: .95, depthTest: false, side: THREE.DoubleSide });
+      const a = new THREE.Mesh(new THREE.RingGeometry(.46, .62, 40), m), b = new THREE.Mesh(new THREE.CircleGeometry(.17, 24), m); a.rotation.x = b.rotation.x = -Math.PI / 2; a.renderOrder = b.renderOrder = 19; g.add(a, b); scene.add(g); TAP.mk = g; }
+    TAP.mk.position.copy(U(x, groundY(x, z) + .08, z)); TAP.mk.visible = true;
+    post({ tunein: 'tapState', on: true });
+  } catch (e) {}
+}
+function tapAuto(dt) {
+  if (!TAP.on) return null;
+  const dx = TAP.x - me.x, dz = TAP.z - me.z, L = Math.hypot(dx, dz);
+  if (L < .45) { tapStop(); return null; }
+  let err = Math.atan2(dx, dz) - me.yaw; err = Math.atan2(Math.sin(err), Math.cos(err));
+  const go = Math.abs(err) < (L < 1.5 ? .45 : .95);
+  if (L < TAP.best - .2) { TAP.best = L; TAP.bt = 0; } else if (go) { TAP.bt += dt; if (TAP.bt > 1.1) { const edge = TUT.on && Math.hypot(me.x - TUT.cx, me.z - TUT.cz) > TUT.R - .4; tapStop(!edge); return null; } }
+  if (TAP.mk) TAP.mk.scale.setScalar(1 + .14 * Math.sin(performance.now() / 160));
+  return [go ? TAP.spd : 0, Math.max(-1, Math.min(1, err / .4)) * 1.25];
+}
 const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬間起停（較不頓），約 0.08 秒內加速／減速 */
 function step(dt) {
-  if (typeof TK !== 'undefined' && TK.on) { me.moving = false; SM.f = SM.t = 0; return; }
-  const [kf, kt] = keyCtl(), f0 = ctl.fwd || kf, t0 = ctl.turn || kt, ks = 1 - Math.exp(-Math.min(dt, .1) * 16), ksR = 1 - Math.exp(-Math.min(dt, .1) * 6);   /* [S89e] ksR：走→跑的加速放慢（約 0.35 秒），瞬間加到 1.7 倍會讓鏡頭追不上、動畫跟不上＝頓 */
+  if (typeof TK !== 'undefined' && TK.on) { tapStop(); me.moving = false; SM.f = SM.t = 0; return; }
+  const [kf, kt] = keyCtl(), _m = (ctl.fwd || ctl.turn || kf || kt) ? (tapStop(), null) : tapAuto(dt), f0 = _m ? _m[0] : ctl.fwd || kf, t0 = _m ? _m[1] : ctl.turn || kt, ks = 1 - Math.exp(-Math.min(dt, .1) * 16), ksR = 1 - Math.exp(-Math.min(dt, .1) * 6);   /* [S89e] ksR：走→跑的加速放慢（約 0.35 秒），瞬間加到 1.7 倍會讓鏡頭追不上、動畫跟不上＝頓 */
   SM.tgt = f0;
   if (f0 > 1.05 && SM.f > .05 && SM.f < f0) SM.f = f0; else if (f0 > .05 && f0 <= 1.05 && SM.f > 1.05) SM.f = f0; else SM.f += (f0 - SM.f) * (f0 > 1.05 && f0 > SM.f ? ksR : ks);   /* [S216] 走↔跑立刻切換：已經在走時按跑＝直接到跑速、跑中放掉跑＝直接回走速（原本要約 0.35 秒慢慢加速／減速） */ SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
   const f = SM.f, t = SM.t;
@@ -2976,7 +3009,7 @@ function step(dt) {
     let hitW = false; const px = me.x, pz = me.z, hitE = Math.abs(nx) > HALF || Math.abs(nz) > HALF;
     if (WATER.on && waterBlocked(nx, nz)) { hitW = true; if (!waterBlocked(nx, me.z)) nz = me.z; else if (!waterBlocked(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }   // 不能走進水裡（橋上可以）
     me.x = Math.max(-HALF, Math.min(HALF, nx)); me.z = Math.max(-HALF, Math.min(HALF, nz));
-    if ((hitW || hitE) && Math.hypot(me.x - px, me.z - pz) < Math.abs(sp) * dt * .35) { me.wallT = (me.wallT || 0) + dt; if (me.wallT > .6) { me.wallT = 0; post({ tunein: 'wall', why: hitE ? 'edge' : 'water' }); } } else me.wallT = 0;   /* [S331] 被水／地圖邊擋住要說原因 */
+    if ((hitW || hitE) && Math.hypot(me.x - px, me.z - pz) < Math.abs(sp) * dt * .35) { me.wallT = (me.wallT || 0) + dt; if (me.wallT > .6) { me.wallT = 0; post({ tunein: 'wall', why: hitE ? 'edge' : 'water' }); tapStop(); } } else me.wallT = 0;   /* [S331] 被水／地圖邊擋住要說原因 */
     if (TUT.on) { const dx = me.x - TUT.cx, dz = me.z - TUT.cz, dd = Math.hypot(dx, dz); if (dd > TUT.R + 8) { TUT.cx = me.x; TUT.cz = me.z; } else if (dd > TUT.R) { me.x = TUT.cx + dx / dd * TUT.R; me.z = TUT.cz + dz / dd * TUT.R; const t = performance.now(); if (t - TUT.edgeT > 1500) { TUT.edgeT = t; post({ tunein: 'tutEdge', hard: 1 }); } } else if (dd > TUT.R - 7 && me.moving) { const t = performance.now(); if (t - TUT.edgeT > 5000) { TUT.edgeT = t; post({ tunein: 'tutEdge', near: 1 }); } } }   // 教學中不走太遠；[S261] 快到邊界先提醒一次，撞到邊界再提醒
   }
   me.moving = !!sp;
@@ -3565,12 +3598,12 @@ renderer.domElement.addEventListener('pointerdown', e => {
     MUSH.items.forEach(a => { const st = MUSH.act.get(a), ux = st ? st.x : a.t[1], uy = st ? st.y : a.t[2], uz = st ? st.z : a.t[3]; if (Math.abs(ux - me.x) > 16 || Math.abs(uz - me.z) > 16) return; test(U(ux, uy + .45, uz), { a }, ux, uz); });
     if (!best) return; POKE.t = now;
     if (Math.hypot(bx - me.x, bz - me.z) > 8) { if (now - POKE.far > 3000) { POKE.far = now; post({ tunein: 'hintSay', text: '走近一點才能摸摸牠' }); } return; }
-    if (best.o) pokeAct(best.o, now); else pokeMush(best.a, now, false);
+    e.__hit = 1; if (best.o) pokeAct(best.o, now); else pokeMush(best.a, now, false);
   } catch (e2) {}
 });
 /* [S90] 點 Blip 本人＝問路／聊天（取代手機畫面的 Blip 按鈕）：把 Blip 投影到螢幕，手指落在 64px 內就通知外層 */
 renderer.domElement.addEventListener('pointerdown', e => {
-  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) { if (Math.hypot(BLIP.x - me.x, BLIP.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '走近一點才能找 Blip' }); return; }   /* [S161] 點 Blip 問路也要靠近 */ post({ tunein: 'blipTap' }); try { const q = blipCtx(performance.now(), true); if (q) { BLIP.loc = q; BLIP.locT = performance.now(); VOICE.tB = performance.now() + 1500; blipBub(); } } catch (y) {} } } catch (x) {}
+  try { if (!BLIP || !BLIP.obj || !BLIP.obj.visible || EMBED === false) return; const v = BLIP.obj.position.clone(); v.y += .8; v.project(cam); if (v.z > 1) return; const r = renderer.domElement.getBoundingClientRect(), sx = r.left + (v.x * .5 + .5) * r.width, sy = r.top + (-v.y * .5 + .5) * r.height; if (Math.hypot(e.clientX - sx, e.clientY - sy) < 64) { if (Math.hypot(BLIP.x - me.x, BLIP.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '走近一點才能找 Blip' }); return; }   /* [S161] 點 Blip 問路也要靠近 */ e.__hit = 1; post({ tunein: 'blipTap' }); try { const q = blipCtx(performance.now(), true); if (q) { BLIP.loc = q; BLIP.locT = performance.now(); VOICE.tB = performance.now() + 1500; blipBub(); } } catch (y) {} } } catch (x) {}
 });
 document.getElementById('dlg').addEventListener('pointerdown', e => { e.preventDefault(); talkNext(); });
 /* 【T-新一輪重置】play.html 開新一輪時通知：對話、種下的花、其他玩家、鳥／雨事件、Blip 泡泡全部回到開場，並重新出生 */
