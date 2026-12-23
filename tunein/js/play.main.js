@@ -734,7 +734,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const guNew = k => GU.fresh[k] ? ' sdx-new' : '';
   function guOpen(k) { if (!GU.u[k]) { GU.u[k] = 1; GU.fresh[k] = 1; guSave(); } }
   function guAll() { try { localStorage.setItem('tunein.ungate', '1'); } catch (e) {} }
-  function guReset() { try { localStorage.removeItem('tunein.ui'); localStorage.removeItem('tunein.ungate'); } catch (e) {} GU.u = {}; GU.fresh = {}; }
+  function guReset() { try { localStorage.removeItem('tunein.ui'); localStorage.removeItem('tunein.ungate'); localStorage.removeItem('tunein.intro'); FI.seen = {}; } catch (e) {} GU.u = {}; GU.fresh = {}; }
   function guNear() { try { return NET.mx != null && (NET.list || []).some(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40); } catch (e) { return false; } }
   function guUnlock() {
     try {
@@ -752,7 +752,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function guNudge(q) { $$('.sdx-nudge').forEach(x => { if (!q || !x.matches(q)) x.classList.remove('sdx-nudge'); }); const b = q && document.querySelector(q); if (b) b.classList.add('sdx-nudge'); }
   setInterval(() => {
     try {
-      const sh = $('#sheet'), idle = U.m === 1 && S.started && !S.ended && S.tutDone && S.screen === 'explore' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(sh && !sh.hidden) && !(MP && MP.on);
+      const sh = $('#sheet'), idle = U.m === 1 && S.started && !S.ended && S.tutDone && S.screen === 'explore' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(sh && !sh.hidden) && !(MP && MP.on) && !FI.k;
       const now = Date.now();
       if (!idle) { guNudge(''); GU.since = GU.mv = now; return; }
       if (NET.acc && !GU.acc && now - (S.tutDoneAt || 0) > 6000) { GU.acc = 1; toast('小鎮第 ' + NET.acc.day + ' 天，大家已種下 ' + NET.acc.total + ' 個聲音。', 'info', 4200); }
@@ -769,8 +769,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }, 1000);
 
   /* ═════════ [S331] 按鍵逐步解鎖：探測器／種花＝鎖頭（位置不動，點了告訴你要先做什麼）；跑步／地圖／圖鑑／交流＝用到才出現。一次只解鎖提示一個 ═════════ */
-  const LK = { now: null, q: [], at: 0 };
-  const LK_SAY = { det: '探測器解鎖了，點一下聽聲音。', plant: '種花解鎖了，把聲音種回小鎮。', run: '跑步解鎖了，點一下走快一點。', m: '地圖解鎖了，看看哪裡能種花。', q: '圖鑑解鎖了，收過的聲音都在這。', s: '交流解鎖了，跟朋友打招呼吧。' };
+  const LK = { now: null };
   function tnResting() { try { const id = TNC.near, left = id ? (TNC.cool[id] || 0) - Date.now() : 0; return left > 0 && left < 15000; } catch (e) { return false; } }
   function lkState() {
     let all = false; try { all = localStorage.getItem('tunein.ungate') === '1'; } catch (e) {}
@@ -786,9 +785,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (!(U.m === 1 && S.started && !S.ended)) return;
       guUnlock(); const n = lkState(), b = document.body;
       b.classList.toggle('lk-det', n.det); b.classList.toggle('lk-plant', n.plant); b.classList.toggle('lk-run', n.run);
-      if (LK.now) for (const k in n) if (LK.now[k] && !n[k] && S.tutDone && k !== 'det') { let all = false; try { all = localStorage.getItem('tunein.ungate') === '1'; } catch (e) {} if (!all && !LK.q.includes(k)) LK.q.push(k); }
       LK.now = n;
-      const sh = $('#sheet'); if (LK.q.length && Date.now() - LK.at > 4500 && Date.now() - (S.tutDoneAt || 0) > 4000 && !S.talkOn && !TN.on && !CINE.on && !(sh && !sh.hidden)) { LK.at = Date.now(); toast(LK_SAY[LK.q.shift()], 'ok', 3000, true); }
+      fiTick();
     } catch (e) {}
   }
   setInterval(lkTick, 400);
@@ -797,6 +795,52 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const det = t.id === 'btnDet'; if (!(det ? LK.now.det : LK.now.plant)) return;
     e.stopImmediatePropagation(); e.preventDefault(); toast(lkWhy(det), 'warn', 2600, true);
   }, true);
+  /* ═════════ [S333] 功能解鎖小教學：每個功能第一次用得到的當下跳一張卡。一次一張、每支手機只出現一次、不打斷對話／調頻／演出 ═════════ */
+  const FI = { seen: (() => { try { return JSON.parse(localStorage.getItem('tunein.intro') || '{}') || {}; } catch (e) { return {}; } })(), k: null, el: null, t: null, at: 0 };
+  const FI_LIST = [
+    { k: 'det', q: '#btnDet', h: '探測器', p: '按下去找聲音，嗶聲越快就越近。', when: () => true },
+    { k: 's', q: '.tkb[data-open="s"]', h: '遇到朋友了', p: '點這顆鍵打招呼，就能交換聲音。', go: '打開看看', when: () => guNear() || frtFriends() || !!(NET.me || {}).gt || notiList().length > 0 },
+    { k: 'plant', q: '.sdx-go.big', h: '種花', p: '走到想種的地方，再按這顆鍵。', when: () => seedsGet().length > 0 },
+    { k: 'm', q: '.tkb[data-open="m"]', h: '小鎮地圖', p: '看看哪些地方可以種花。', go: '打開看看', when: () => seedsGet().length > 0 || (S.planted || []).length > 0 },
+    { k: 'run', q: '#runBtn', h: '跑步', p: '點一下開始跑，再點一下變回走路。', when: () => Object.keys(bookGet()).length >= 2 },
+    { k: 'q', q: '.tkb[data-open="q"]', h: '聲音圖鑑', p: '收過的聲音都在這裡。', go: '打開看看', when: () => Object.keys(bookGet()).length >= 3 }
+  ];
+  function fiSave() { try { localStorage.setItem('tunein.intro', JSON.stringify(FI.seen)); } catch (e) {} }
+  function fiTarget(q) { const t = document.querySelector(q); if (!t || t.hidden) return null; const r = t.getBoundingClientRect(); return r.width > 20 && r.height > 20 && r.bottom <= innerHeight + 1 && getComputedStyle(t).visibility !== 'hidden' ? t : null; }
+  function fiFree() { const sh = $('#sheet'); return U.m === 1 && S.started && !S.ended && S.tutDone && !tutActive() && S.screen === 'explore' && S.view === 'map' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(MP && MP.on) && !(sh && !sh.hidden) && !document.body.classList.contains('talking') && !document.querySelector('.sdx-tm:not([hidden])') && Date.now() - (S.tutDoneAt || 0) > 1500; }
+  function fiClose(done) { if (!FI.k) return; if (done) { FI.seen[FI.k] = 1; fiSave(); FI.at = Date.now(); } FI.k = null; FI.t = null; FI.el.hidden = true; document.body.classList.remove('fi-on'); }
+  function fiAct(use) { const t = FI.t; try { ensureAudio(); sfx.tap(); } catch (x) {} fiClose(true); if (use && t) t.click(); }
+  function fiPlace(t) {
+    const r = t.getBoundingClientRect(), P = 6, ring = FI.el.firstChild, c = FI.el.lastChild, h = r.height + P * 2;
+    ring.style.cssText = 'left:' + (r.left - P) + 'px;top:' + (r.top - P) + 'px;width:' + (r.width + P * 2) + 'px;height:' + h + 'px;border-radius:' + Math.round(Math.min(28, h / 2)) + 'px';
+    const ch = c.offsetHeight, above = r.top - P;
+    c.style.top = Math.round(above - ch >= 24 ? Math.max(12, (above - ch) / 2) : Math.min(innerHeight - ch - 12, r.bottom + P + 16)) + 'px';
+  }
+  function fiShow(it, t) {
+    if (!FI.el) {
+      const el = document.createElement('div'); el.className = 'sdx-fi'; el.hidden = true;
+      el.innerHTML = '<button type="button" class="sdx-fir"></button><div class="sdx-fic" role="dialog" aria-modal="true" aria-labelledby="fiH"><span class="sdx-fie">新功能解鎖</span><span class="sdx-fii" aria-hidden="true"></span><h3 class="sdx-tmh" id="fiH"></h3><p class="sdx-tmp"></p><button type="button" class="btn btn-ink btn-block" data-k="main"></button><button type="button" class="btn-text sdx-tms" data-k="ok">知道了</button></div>';
+      document.body.appendChild(el); FI.el = el;
+      el.addEventListener('click', e => { if (e.target.closest('.sdx-fir')) { fiAct(true); return; } const b = e.target.closest('[data-k]'); if (!b) return; const it2 = FI_LIST.find(x => x.k === FI.k); fiAct(b.getAttribute('data-k') === 'main' && !!(it2 && it2.go)); });
+    }
+    const el = FI.el, svg = t.querySelector('svg'); FI.k = it.k; FI.t = t;
+    el.querySelector('.sdx-fir').setAttribute('aria-label', it.h);
+    el.querySelector('.sdx-fii').innerHTML = svg ? svg.outerHTML : '';
+    el.querySelector('.sdx-tmh').textContent = it.h; el.querySelector('.sdx-tmp').textContent = it.p;
+    el.querySelector('[data-k="main"]').textContent = it.go || '知道了';
+    el.querySelector('[data-k="ok"]').hidden = !it.go;
+    el.hidden = false; document.body.classList.add('fi-on'); fiPlace(t);
+    try { sfx.pop(); navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+  }
+  function fiTick() {
+    try {
+      if (tutActive()) { const i = tutIdx(), d = !FI.seen.det && i >= 2 && i <= 5, pl = !FI.seen.plant && i === 5; if (d) FI.seen.det = 1; if (pl) FI.seen.plant = 1; if (d || pl) fiSave(); }   /* 新手教學已經教過的不再跳 */
+      if (FI.k) { const t = FI.t && FI.t.isConnected ? FI.t : null, it = FI_LIST.find(x => x.k === FI.k), t2 = t || fiTarget(it.q); if (!fiFree() || !t2) { fiClose(false); return; } FI.t = t2; fiPlace(t2); return; }
+      if (!fiFree() || Date.now() - FI.at < 6000) return;
+      for (const it of FI_LIST) { if (FI.seen[it.k] || !it.when()) continue; const t = fiTarget(it.q); if (!t) continue; fiShow(it, t); return; }
+    } catch (e) {}
+  }
+
   /* [S331] 走不過去的時候一定說原因：教學邊界＝寫出要先完成哪一步；水邊／小鎮盡頭＝叫你換路 */
   const WL = { el: null, off: 0, tm: 0, at: 0 };
   function wallStep() { return ['先去找花店老闆說話。', '先往前走走看。', '先按下方的「探測器」鍵。', '先跟著箭頭找到聲音。', '先把聲音調清楚。', '先按「種花」種下聲音。', '先按「自由逛逛」。'][tutIdx()]; }
@@ -2703,7 +2747,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const put = (el, x, y) => { el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; el.classList.add('show'); };
     pad.addEventListener('pointerdown', e => {
       if (g) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {}
-      const r = pad.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top, t: Date.now(), drag: false };
+      const r = pad.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top, drag: false };
     });
     pad.addEventListener('pointermove', e => {
       if (!g || e.pointerId !== g.id) return; const r = pad.getBoundingClientRect(); let dx = e.clientX - r.left - g.x, dy = e.clientY - r.top - g.y; const d = Math.hypot(dx, dy);
@@ -2715,7 +2759,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       CTL.joy = { f, t }; ctlCalc(); ctlSend();
     });
     const up = e => {
-      if (!g || e.pointerId !== g.id) return; const tap = !g.drag && e.type === 'pointerup' && Date.now() - g.t < 500, x = g.x, y = g.y; g = null; joyEnd();
+      if (!g || e.pointerId !== g.id) return; const tap = !g.drag && e.type === 'pointerup', x = g.x, y = g.y; g = null; joyEnd();
       if (tap) { ctlCalc(); toTown({ tunein: 'tap', x, y, spd: CTL.spd }); }
     };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, up));
@@ -2728,7 +2772,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     setInterval(() => {
       const f = $('#uFrame'); if (!f) return;
       if (pad.previousElementSibling !== f) f.after(pad);
-      const sx = $('#s-explore'), on = !f.hidden && document.body.classList.contains('ufull') && S.screen === 'explore' && !S.ended && !dlgOn && !document.body.classList.contains('talking') && !(sx && sx.classList.contains('sdx-pre')) && !(typeof CINE !== 'undefined' && CINE.on);
+      const sx = $('#s-explore'), on = !f.hidden && document.body.classList.contains('ufull') && S.screen === 'explore' && !S.ended && !dlgOn && !document.body.classList.contains('talking') && !FI.k && !(sx && sx.classList.contains('sdx-pre')) && !(typeof CINE !== 'undefined' && CINE.on);
       if (!on) { if (!pad.hidden) { pad.hidden = true; g = null; joyEnd(); toTown({ tunein: 'tapStop' }); } return; }
       pad.hidden = false;
       const r = f.getBoundingClientRect(), p = (pad.offsetParent || document.body).getBoundingClientRect();

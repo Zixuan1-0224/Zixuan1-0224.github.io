@@ -3479,3 +3479,20 @@ body.tmove #dpad .dgrp{visibility:hidden}
 #tmPad .tm-ring{width:112px;height:112px;margin:-56px 0 0 -56px;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.9)}
 #tmPad .tm-knob{width:48px;height:48px;margin:-24px 0 0 -24px;background:#EE6F80;border:2px solid #fff}
 body.tmove .sdx-kl{display:none !important}
+/* [S333] 功能解鎖小教學卡 */
+.sdx-fi{position:fixed;inset:0;z-index:96;overflow:hidden}
+.sdx-fi[hidden]{display:none}
+.sdx-fir{position:absolute;border:3px solid #F8B3D0;background:transparent;padding:0;cursor:pointer;box-shadow:0 0 0 200vmax rgba(70,48,62,.5),0 0 18px rgba(243,170,177,.85)}
+.sdx-fic{position:absolute;left:50%;transform:translateX(-50%);width:min(320px,calc(100vw - 40px));box-sizing:border-box;display:grid;justify-items:center;gap:8px;padding:18px 20px 16px;border-radius:26px;background:#fff;box-shadow:0 12px 32px rgba(17,17,17,.18);text-align:center;animation:sdxFiIn .25s ease}
+.sdx-fie{font-size:14px;font-weight:700;color:#1F1F1F;background:var(--lemon);padding:2px 12px;border-radius:999px}
+.sdx-fii{width:56px;height:56px;border-radius:50%;background:var(--lilac);display:grid;place-items:center;color:var(--ink)}
+.sdx-fii:empty{display:none}
+.sdx-fii svg{width:30px;height:30px}
+.sdx-fii svg.rw{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+body.fi-on #gdChip,body.fi-on #toast,body.fi-on #guide{visibility:hidden}
+.sdx-fic .sdx-tmp{margin:0 0 4px}
+.sdx-fic .btn{min-height:48px}
+.sdx-fic .sdx-tms{margin:0 auto}
+.sdx-fic .sdx-tms[hidden]{display:none}
+@keyframes sdxFiIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.sdx-fic{animation:none}}
