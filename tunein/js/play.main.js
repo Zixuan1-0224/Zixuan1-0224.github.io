@@ -201,6 +201,8 @@
     let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); el.hidden = true; document.body.appendChild(el); }   /* [S300] 保險：元素不在就補一個 */
     k = k || (/成功|✓|醒了|收到|朋友|換到/.test(t) ? 'ok' : /沒有|不能|還沒|先|太/.test(t) ? 'warn' : 'info');
     if (document.body.classList.contains('tut') && k === 'info' && !force) return;   /* 教學中不插入一般通知 */
+    if (window.__fiHold) { window.__fiQ = [t, k, ms, force]; return; }   /* [S335] 解鎖卡開著：等它關掉再說 */
+    toast.last = [t, k, ms, force];
     el.className = 'toast ' + k; el.innerHTML = '<i class="ti">' + (k === 'ok' ? '✓' : k === 'warn' ? '!' : '♪') + '</i><span></span>'; el.lastChild.innerHTML = nb(t); el.hidden = true; void el.offsetWidth; el.hidden = false;
     try { if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [30, 40, 30] : k === 'warn' ? [70] : [15]); } catch (e) {}
     if (k === 'ok') sfx.got(); else if (k === 'warn') sfx.oops(); else sfx.tap();
@@ -807,8 +809,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   ];
   function fiSave() { try { localStorage.setItem('tunein.intro', JSON.stringify(FI.seen)); } catch (e) {} }
   function fiTarget(q) { const t = document.querySelector(q); if (!t || t.hidden) return null; const r = t.getBoundingClientRect(); return r.width > 20 && r.height > 20 && r.bottom <= innerHeight + 1 && getComputedStyle(t).visibility !== 'hidden' ? t : null; }
-  function fiFree() { const sh = $('#sheet'); return U.m === 1 && S.started && !S.ended && S.tutDone && !tutActive() && S.screen === 'explore' && S.view === 'map' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(MP && MP.on) && !(sh && !sh.hidden) && !document.body.classList.contains('talking') && !document.querySelector('.sdx-tm:not([hidden])') && Date.now() - (S.tutDoneAt || 0) > 1500; }
-  function fiClose(done) { if (!FI.k) return; if (done) { FI.seen[FI.k] = 1; fiSave(); FI.at = Date.now(); } FI.k = null; FI.t = null; FI.el.hidden = true; document.body.classList.remove('fi-on'); }
+  function fiFree() { const sh = $('#sheet'); return U.m === 1 && S.started && !S.ended && S.tutDone && !tutActive() && S.screen === 'explore' && S.view === 'map' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(MP && MP.on) && !(sh && !sh.hidden) && !document.body.classList.contains('talking') && !document.querySelector('.sdx-tm:not([hidden])') && Date.now() - (S.tutDoneAt || 0) > 300; }
+  function fiClose(done) { if (!FI.k) return; if (done) { FI.seen[FI.k] = 1; fiSave(); FI.at = Date.now(); } FI.k = null; FI.t = null; FI.el.hidden = true; document.body.classList.remove('fi-on'); window.__fiHold = false; const q = window.__fiQ; window.__fiQ = null; if (q) setTimeout(() => toast(...q), 500); }
   function fiAct(use) { const t = FI.t; try { ensureAudio(); sfx.tap(); } catch (x) {} fiClose(true); if (use && t) t.click(); }
   function fiPlace(t) {
     const r = t.getBoundingClientRect(), P = 6, ring = FI.el.firstChild, c = FI.el.lastChild, h = r.height + P * 2;
@@ -829,17 +831,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     el.querySelector('.sdx-tmh').textContent = it.h; el.querySelector('.sdx-tmp').textContent = it.p;
     el.querySelector('[data-k="main"]').textContent = it.go || '知道了';
     el.querySelector('[data-k="ok"]').hidden = !it.go;
-    el.hidden = false; document.body.classList.add('fi-on'); fiPlace(t);
+    el.hidden = false; if (document.body.classList.contains('toasting') && toast.last) window.__fiQ = toast.last; window.__fiHold = true; document.body.classList.add('fi-on'); fiPlace(t);
     try { sfx.pop(); navigator.vibrate && navigator.vibrate(30); } catch (e) {}
   }
   function fiTick() {
     try {
       if (tutActive()) { const i = tutIdx(), d = !FI.seen.det && i >= 2 && i <= 5, pl = !FI.seen.plant && i === 5; if (d) FI.seen.det = 1; if (pl) FI.seen.plant = 1; if (d || pl) fiSave(); }   /* 新手教學已經教過的不再跳 */
       if (FI.k) { const t = FI.t && FI.t.isConnected ? FI.t : null, it = FI_LIST.find(x => x.k === FI.k), t2 = t || fiTarget(it.q); if (!fiFree() || !t2) { fiClose(false); return; } FI.t = t2; fiPlace(t2); return; }
-      const pf = document.querySelector('.sdx-pf'), busy = document.body.classList.contains('toasting') || !!(pf && !pf.hidden && pf.getBoundingClientRect().height > 0 && getComputedStyle(pf).visibility !== 'hidden' && getComputedStyle(pf).opacity > .1);
-      if (!fiFree() || busy || Date.now() - (S.tutDoneAt || 0) < 5000) { FI.ok = 0; return; }   /* [S334] 安靜滿 2 秒才跳 */
-      if (!FI.ok) FI.ok = Date.now();
-      if (Date.now() - FI.ok < 2000 || Date.now() - FI.at < 6000) return;
+      if (!fiFree() || Date.now() - FI.at < 900) return;   /* [S335] 解鎖的當下就跳；其他通知排在卡片後面 */
       for (const it of FI_LIST) { if (FI.seen[it.k] || !it.when()) continue; const t = fiTarget(it.q); if (!t) continue; fiShow(it, t); return; }
     } catch (e) {}
   }
@@ -2709,7 +2708,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 手機方向鍵 → 伺服器 /input → Unity：這位玩家的 Ping 由 Unity 管（和鍵盤一樣：上下前後、左右轉身）。
      看 Unity 全螢幕時每 0.25 秒送一次心跳（沒按也送 0），離開時通知伺服器，並把地圖上的 Ping 放到 Unity 裡最後的位置。 */
   const CTL = { held: {}, fwd: 0, turn: 0, hb: 0, lk: Date.now() % 100000, cf: Date.now() % 100000, bk: Date.now() % 100000 };   // lk 鎖定／cf 確認／bk 返回：按一下加 1
-  const TMV = new URLSearchParams(location.search).get('move') === 'touch';   /* [S332] 試玩版：網址加 ?move=touch＝點地面走路＋拖動圓盤（四顆方向鍵藏起來） */
+  const TMV = new URLSearchParams(location.search).get('move') === 'disc';   /* [S332] 試玩版：網址加 ?move=touch＝點地面走路＋拖動圓盤（四顆方向鍵藏起來） */
   function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); if (CTL.joy) { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } }
   function ctlSend() {   // 網路慢時不堆請求：上一個還沒回來就先記著，回來後只送最新的按法
     if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn, spd: CTL.spd }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
@@ -3094,20 +3093,29 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (on === ownOn) return; ownOn = on; toTown({ tunein: 'birdMark', on, who: on ? 'owner' : '' });
     if (!on && bdEl) bdEl.hidden = true;
   }
+  /* [S335] 方向提示不放畫面側邊：固定在 3D 畫面下緣正中間，箭頭轉向目標，文字直接說前後左右 */
+  function dirPill(el, d, who) {
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
+    if (!el) { el = document.createElement('div'); el.className = 'sdx-bd'; el.setAttribute('role', 'status'); el.hidden = true; el.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 8h-4.500v10h-5V11H5z" fill="currentColor"/></svg></i><b></b>'; document.body.appendChild(el); }
+    if (!r || r.width < 40) { el.hidden = true; return el; }
+    const a = Math.round(d.ang || 0), w = Math.abs(a) <= 35 ? '前面' : Math.abs(a) >= 145 ? '後面' : a > 0 ? '右邊' : '左邊', txt = who + '在' + w + '・' + d.dist + ' 公尺';
+    el.firstChild.style.transform = 'rotate(' + a + 'deg)';
+    if (el._txt !== txt) { el._txt = txt; el.lastChild.textContent = txt; }
+    el.hidden = false; el.style.right = 'auto';
+    el.style.left = Math.round(r.left + (r.width - el.offsetWidth) / 2) + 'px';
+    let y = r.bottom - el.offsetHeight - 12; const tk = $('#t3talk'), q = tk && !tk.hidden && tk.getBoundingClientRect();
+    if (q && q.height > 10 && getComputedStyle(tk).visibility !== 'hidden' && q.top < y + el.offsetHeight + 8) y = q.top - el.offsetHeight - 8;   /* 「聊聊」卡在的時候往上讓 */
+    el.style.top = Math.round(y) + 'px';
+    return el;
+  }
   function birdDir(d) {
     if ((!bdOn && !ownOn) || CINE.on || d.vis) { if (bdEl) bdEl.hidden = true; return; }
-    if (!bdEl) { bdEl = document.createElement('div'); bdEl.className = 'sdx-bd'; bdEl.setAttribute('role', 'status'); bdEl.innerHTML = '<i></i><b></b>'; document.body.appendChild(bdEl); }
-    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (!r || r.width < 40) { bdEl.hidden = true; return; }
-    bdEl.className = 'sdx-bd ' + (d.side === 'l' ? 'l' : 'r'); bdEl.querySelector('b').textContent = (d.who || '小鳥') + ' ' + d.dist + ' 公尺';
-    bdEl.style.top = (r.top + r.height * .5) + 'px'; bdEl.style.left = d.side === 'l' ? (r.left + 10) + 'px' : 'auto'; bdEl.style.right = d.side === 'l' ? 'auto' : (innerWidth - r.right + 10) + 'px'; bdEl.hidden = false;
+    bdEl = dirPill(bdEl, d, d.who || '小鳥');
   }
   let tdEl = null;
   function tutDir(d) {   /* [S334] 「跟著箭頭走」時一定看得到箭頭 */
-    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
-    if (d.vis || !r || r.width < 40 || !tutActive() || tutIdx() !== 3 || CINE.on || document.body.classList.contains('talking')) { if (tdEl) tdEl.hidden = true; return; }
-    if (!tdEl) { tdEl = document.createElement('div'); tdEl.setAttribute('role', 'status'); tdEl.innerHTML = '<i></i><b></b>'; document.body.appendChild(tdEl); }
-    tdEl.className = 'sdx-bd ' + (d.side === 'l' ? 'l' : 'r'); tdEl.querySelector('b').textContent = '聲音 ' + d.dist + ' 公尺';
-    tdEl.style.top = (r.top + r.height * .5) + 'px'; tdEl.style.left = d.side === 'l' ? (r.left + 10) + 'px' : 'auto'; tdEl.style.right = d.side === 'l' ? 'auto' : (innerWidth - r.right + 10) + 'px'; tdEl.hidden = false;
+    if (d.vis || !tutActive() || tutIdx() !== 3 || CINE.on || document.body.classList.contains('talking')) { if (tdEl) tdEl.hidden = true; return; }
+    tdEl = dirPill(tdEl, d, '聲音');
   }
   function tutTick() {
     try {

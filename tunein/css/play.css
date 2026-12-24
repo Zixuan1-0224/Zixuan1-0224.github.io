@@ -3522,3 +3522,10 @@ body.fi-on #gdChip,body.fi-on #toast,body.fi-on #guide{visibility:hidden}
 .sdx-fic .sdx-tms[hidden]{display:none}
 @keyframes sdxFiIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.sdx-fic{animation:none}}
+
+/* [S335] 方向提示：下緣正中間、箭頭會轉 */
+.sdx-bd{transform:none !important;white-space:nowrap;gap:8px !important;padding:7px 16px 7px 8px !important}
+.sdx-bd i{width:28px;height:28px;border:0;border-radius:50%;background:#8FCDF0;color:#1F1F1F;display:grid;place-items:center;flex:none;transition:transform .15s linear}
+.sdx-bd i svg{width:18px;height:18px}
+/* [S335] 解鎖卡開著時，其他提示先讓開 */
+body.fi-on .sdx-bd,body.fi-on .sdx-pf,body.fi-on #lisChip,body.fi-on .sdx-co{visibility:hidden}

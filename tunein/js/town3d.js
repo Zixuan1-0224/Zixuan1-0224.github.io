@@ -2033,13 +2033,17 @@ function birdTrigger(mine) {
 }
 const BMARK = { on: false, t: 0, vis: null };
 const TDIR = { t: 0, on: false };
+function dirAng(x, z) {   /* [S335] 目標在鏡頭前方的幾度：0 前、90 右、±180 後 */
+  const f = cam.getWorldDirection(cam.position.clone()), v = U(x, 0, z).sub(U(me.x, 0, me.z));
+  return Math.round(Math.atan2(v.z * f.x - v.x * f.z, v.x * f.x + v.z * f.z) * 180 / Math.PI);
+}
 function tutDirFrame(now) {   /* [S334] 教學聲音點不在畫面裡時，告訴網頁它在左邊還是右邊 */
   if (now - TDIR.t < 150) return; TDIR.t = now;
   const o = TUT.on && me && !cineOn ? SPOT.list.find(q => q.sp.id === TUT.id && !q.got) : null;
   if (!o) { if (TDIR.on) { TDIR.on = false; post({ tunein: 'tutDir', vis: true }); } return; }
   TDIR.on = true; cam.updateMatrixWorld();
   const p = U(o.x, 1.2, o.z), rel = p.clone().applyMatrix4(cam.matrixWorldInverse), v = p.clone().project(cam), d = Math.hypot(me.x - o.x, me.z - o.z);
-  post({ tunein: 'tutDir', vis: d < 6 || (rel.z < 0 && Math.abs(v.x) < .85 && Math.abs(v.y) < .9), side: rel.x >= 0 ? 'r' : 'l', dist: Math.round(d) });
+  post({ tunein: 'tutDir', vis: d < 6 || (rel.z < 0 && Math.abs(v.x) < .85 && Math.abs(v.y) < .9), ang: dirAng(o.x, o.z), dist: Math.round(d) });
 }
 function birdMarkFrame(now) {
   if (!BMARK.on || cineOn || !me) return;
@@ -2047,7 +2051,7 @@ function birdMarkFrame(now) {
     const on = NPCS.find(x => x.id === 'flower'); if (!on || now - BMARK.t < 150) return; BMARK.t = now;
     const p0 = U(on.x, 2.3, on.z), d0 = Math.hypot(me.x - on.x, me.z - on.z); cam.updateMatrixWorld();
     const rel0 = p0.clone().applyMatrix4(cam.matrixWorldInverse), v0 = p0.clone().project(cam);
-    post({ tunein: 'birdDir', vis: d0 < 8 || (rel0.z < 0 && Math.abs(v0.x) < .85 && Math.abs(v0.y) < .85), side: rel0.x >= 0 ? 'r' : 'l', dist: Math.round(d0), who: '老闆' }); return;
+    post({ tunein: 'birdDir', vis: d0 < 8 || (rel0.z < 0 && Math.abs(v0.x) < .85 && Math.abs(v0.y) < .85), ang: dirAng(on.x, on.z), dist: Math.round(d0), who: '老闆' }); return;
   }
   if (!BIRD_LBL) birdLabel(0);
   const p = U(BIRD_HOME.x, 2.3, BIRD_HOME.z); BIRD_LBL.position.copy(p);
@@ -2057,7 +2061,7 @@ function birdMarkFrame(now) {
   if (now - BMARK.t < 150) return; BMARK.t = now;
   cam.updateMatrixWorld(); const rel = p.clone().applyMatrix4(cam.matrixWorldInverse), v = p.clone().project(cam);
   const vis = rel.z < 0 && Math.abs(v.x) < .85 && Math.abs(v.y) < .85;
-  post({ tunein: 'birdDir', vis, side: rel.x >= 0 ? 'r' : 'l', dist: Math.round(dist) });
+  post({ tunein: 'birdDir', vis, ang: dirAng(BIRD_HOME.x, BIRD_HOME.z), dist: Math.round(dist) });
 }
 let BIRD_LBL = null;
 function birdLabel(until) {
