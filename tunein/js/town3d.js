@@ -2032,6 +2032,15 @@ function birdTrigger(mine) {
   }
 }
 const BMARK = { on: false, t: 0, vis: null };
+const TDIR = { t: 0, on: false };
+function tutDirFrame(now) {   /* [S334] 教學聲音點不在畫面裡時，告訴網頁它在左邊還是右邊 */
+  if (now - TDIR.t < 150) return; TDIR.t = now;
+  const o = TUT.on && me && !cineOn ? SPOT.list.find(q => q.sp.id === TUT.id && !q.got) : null;
+  if (!o) { if (TDIR.on) { TDIR.on = false; post({ tunein: 'tutDir', vis: true }); } return; }
+  TDIR.on = true; cam.updateMatrixWorld();
+  const p = U(o.x, 1.2, o.z), rel = p.clone().applyMatrix4(cam.matrixWorldInverse), v = p.clone().project(cam), d = Math.hypot(me.x - o.x, me.z - o.z);
+  post({ tunein: 'tutDir', vis: d < 6 || (rel.z < 0 && Math.abs(v.x) < .85 && Math.abs(v.y) < .9), side: rel.x >= 0 ? 'r' : 'l', dist: Math.round(d) });
+}
 function birdMarkFrame(now) {
   if (!BMARK.on || cineOn || !me) return;
   if (BMARK.who === 'owner') {   // [S48] 教學第一步：指向花店老闆（只在畫面邊緣給方向＋距離；老闆進畫面或走近 8 公尺就收起）
@@ -2363,7 +2372,7 @@ let cineOn = false;
 function fxFrame(now, dt) {
   try { ritFrame(now, dt); } catch (e) { RIT.on = false; console.warn(e); }   /* [S166] 聲音交換儀式 */
   { const cn = !!(shot && shot.cine && now < shot.until); if (cn !== cineOn) { cineOn = cn; post({ tunein: 'cine', on: cn }); } }
-  birdMarkFrame(now); birdFx(now); rainFx(now); appearFx(now); if (appearGo && !appearAsked && !meAppeared) ownTryAppear();
+  birdMarkFrame(now); tutDirFrame(now); birdFx(now); rainFx(now); appearFx(now); if (appearGo && !appearAsked && !meAppeared) ownTryAppear();
   if (B.partner && B.partner.userData.mixer) B.partner.userData.mixer.update(dt);
   B.flock.forEach(f => f.obj.userData.mixer.update(dt));
 }

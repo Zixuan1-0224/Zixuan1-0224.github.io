@@ -672,7 +672,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function frtSet(v) { FRT.st = v; try { localStorage.setItem('tunein.frt', v); } catch (e) {} try { renderGuide(); uqUpdate(); } catch (e) {} }
   function frtSkip() { try { sfx.tap(); } catch (e) {} frtSet('skip'); toast('之後遇到朋友，也能打招呼。', 'info', 3200); }
   function frtDone() { if (FRT.st === 'done') return; const was = FRT.st; frtSet('done'); if (was !== 'skip') { S.marks = (S.marks || 0) + 1; toast('交朋友完成！　交流記號 +1', 'ok', 4200); try { burst(innerWidth / 2, innerHeight * .4, 30, 130); } catch (e) {} } }
-  function frtOn() { const base = !FRT.st && U.m === 1 && S.started && !S.ended && S.tutDone && NET.on && !!GU.u.s;   /* [S330] 第一次走近其他玩家才教，不是場上滿兩人就跳 */ if (base && (NET.list || []).length > 0) FRT.seen = Date.now(); return base && Date.now() - (FRT.seen || 0) < 6000; }   /* [S287] 人數掉到 0 後再撐 6 秒才收（連線抖一下，交朋友卡就會整個消失又出現） */
+  function frtOn() { const base = !FRT.st && U.m === 1 && S.started && !S.ended && S.tutDone && NET.on && !!GU.u.s && (() => { try { return !!FI.seen.s; } catch (e) { return false; } })();   /* [S330] 第一次走近其他玩家才教，不是場上滿兩人就跳 */ if (base && (NET.list || []).length > 0) FRT.seen = Date.now(); return base && Date.now() - (FRT.seen || 0) < 6000; }   /* [S287] 人數掉到 0 後再撐 6 秒才收（連線抖一下，交朋友卡就會整個消失又出現） */
   function frtStep() {   // 依玩家「真的做了什麼」決定現在第幾步；回傳 0／1／2
     const me2 = NET.me || {}, nv = NET.mx == null ? null : (NET.list || []).filter(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40)[0];
     if (me2.gt || (me2.wt || []).length || (me2.rp || []).length) return 2;
@@ -688,7 +688,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-frskip]'); if (b) frtSkip(); });
   function taskNow() {
     const awake = MAIN.filter(id => S.woke[id]).length, t = { awake, id: null, h: '', p: '' };
-    { const tn = tutNow(); if (tn) { t.tut = tn.n; if (tn.n >= 1 && tn.n <= 5) { const TT = (tn.n === 3 && DETS.on && DETS.near) ? TUT_NEAR : TUTS[tn.n]; t.h = TT.h; t.p = TT.p; if ((tn.n === 3 || tn.n === 4) && !TN.on && tnResting()) { t.h = '聲音休息一下'; t.p = '等幾秒，它就會回來。'; } } else { t.h = tn.n ? '教學完成' : (S.tutOwn ? '先去找花店老闆' : '新手教學'); t.p = tn.n ? '可以自由逛逛了' : (S.tutOwn ? '往前走到花店老闆旁，點「聽老闆說說小鎮」。' : '五個小步驟'); } return t; } }   // [P30] 教學中：上方卡只講教學這一步
+    { const tn = tutNow(); if (tn) { t.tut = tn.n; if (tn.n >= 1 && tn.n <= 5) { const TT = (tn.n === 3 && DETS.on && DETS.near) ? TUT_NEAR : TUTS[tn.n]; t.h = TT.h; t.p = TT.p; if ((tn.n === 3 || tn.n === 4) && !TN.on && tnResting()) { t.h = '聲音休息一下'; t.p = '等幾秒，它就會回來。'; } } else { t.h = tn.n ? '教學完成' : (S.tutOwn ? '先去找花店老闆' : '新手教學'); t.p = tn.n ? '可以自由逛逛了' : (S.tutOwn ? (TMV ? '拖圓盤走到老闆旁，按「聊聊」。' : '按向上鍵走到老闆旁，按「聊聊」。') : '五個小步驟'); } return t; } }   // [P30] 教學中：上方卡只講教學這一步
     { const fr = frtTask(); if (fr) { t.free = true; t.frt = FRT.step; t.h = fr.h; t.p = fr.p; return t; } }   /* [S139] 交朋友微教學：優先於一般任務 */
     /* [P28d] 小鎮畫面的「下一步」只在這張卡上說一次（探測器→跟著箭頭→調清楚→種花）；不再同時出現兩個提示 */
     try { if (U.m === 1 && CODEX.cfg && awake < 4) {
@@ -762,7 +762,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       else if (d != null && (GU.best == null || d < GU.best - 2)) { GU.best = d; GU.since = now; GU.said = 0; }   /* 有在靠近＝有進展，不打擾 */
       const wait = now - GU.since;
       guNudge(wait > 10000 && now - GU.mv > 10000 ? (n > 0 ? '.sdx-go.big' : DETS.on ? '' : t.h === '打開地圖看看' ? '.tkb[data-open="m"]' : '#btnDet') : '');
-      if (wait > 25000 && GU.said === 0) { GU.said = 1; toast('Blip：' + (t.p || t.h), 'info', 4200); }
+      if (wait > 25000 && GU.said === 0) { GU.said = 1; const gd = $('#guide'); if (!(gd && !gd.hidden && gd.getBoundingClientRect().height > 2)) toast('Blip：' + (t.p || t.h), 'info', 4200); }
       else if (wait > 45000 && GU.said === 1) { GU.said = 2; if ((DETS.on || n > 0) && !GDE.on && now - GDE.lastAuto > 30000) { toast('Blip：跟我來！', 'info', 2600); guideAsk(false, true); } }
       else if (wait > 100000) { GU.since = now; GU.said = 0; }
     } catch (e) {}
@@ -836,7 +836,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try {
       if (tutActive()) { const i = tutIdx(), d = !FI.seen.det && i >= 2 && i <= 5, pl = !FI.seen.plant && i === 5; if (d) FI.seen.det = 1; if (pl) FI.seen.plant = 1; if (d || pl) fiSave(); }   /* 新手教學已經教過的不再跳 */
       if (FI.k) { const t = FI.t && FI.t.isConnected ? FI.t : null, it = FI_LIST.find(x => x.k === FI.k), t2 = t || fiTarget(it.q); if (!fiFree() || !t2) { fiClose(false); return; } FI.t = t2; fiPlace(t2); return; }
-      if (!fiFree() || Date.now() - FI.at < 6000) return;
+      const pf = document.querySelector('.sdx-pf'), busy = document.body.classList.contains('toasting') || !!(pf && !pf.hidden && pf.getBoundingClientRect().height > 0 && getComputedStyle(pf).visibility !== 'hidden' && getComputedStyle(pf).opacity > .1);
+      if (!fiFree() || busy || Date.now() - (S.tutDoneAt || 0) < 5000) { FI.ok = 0; return; }   /* [S334] 安靜滿 2 秒才跳 */
+      if (!FI.ok) FI.ok = Date.now();
+      if (Date.now() - FI.ok < 2000 || Date.now() - FI.at < 6000) return;
       for (const it of FI_LIST) { if (FI.seen[it.k] || !it.when()) continue; const t = fiTarget(it.q); if (!t) continue; fiShow(it, t); return; }
     } catch (e) {}
   }
@@ -2027,9 +2030,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!c && on) { document.body.insertAdjacentHTML('beforeend', '<div id="lisChip" class="lischip" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13a7.5 7.5 0 0 1 15 0M8 13a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="13.5" r="1.8" fill="currentColor"/></svg><span><b>聆聽中</b>・走路會變慢</span></div>'); c = $('#lisChip'); }
     if (!c) return; c.hidden = !on;
     if (on) {
-      const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null, br = $('#bandRow'), off = br && !br.hidden ? 104 : 58; c.style.top = ((r0 && r0.width > 40 ? r0.top : 0) + off) + 'px';
-      let seen = false; try { seen = localStorage.getItem('tunein.slowIntro') === '1'; } catch (e) {}
-      if (!seen && !listenChip.t) { listenChip.t = 1; try { localStorage.setItem('tunein.slowIntro', '1'); } catch (e) {} toast('聆聽時走路會變慢', 'info', 4800); }
+      const f0 = $('#uFrame'), r0 = f0 && !f0.hidden ? f0.getBoundingClientRect() : null, br = $('#bandRow'), off = br && !br.hidden ? 104 : [...document.querySelectorAll('.tkb')].some(b => b.getBoundingClientRect().width > 4) ? 96 : 58; c.style.top = ((r0 && r0.width > 40 ? r0.top : 0) + off) + 'px';
     }
   }
   function bandIntro() {   // [P41] 新功能說明：教學後第一次看到聽法列時跳一次（探測器電量、三種聽法、找不到就換聽法）
@@ -2084,7 +2085,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function topClear(r, t) { try { const g = $('#guide'); if (g && !g.hidden) { const gr = g.getBoundingClientRect(); if (gr.width > 0 && gr.height > 0 && gr.bottom > r.top && gr.top < r.top + 200 && gr.bottom + 10 > t) t = gr.bottom + 10; } } catch (e) {} return t; }
   function placeTop(el) {   // 提示條放在 3D 畫面上方（名字與倒數時間的下面），不壓到底部的說話按鈕
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
-    if (r && r.width > 40) { const nt = Math.round(topClear(r, r.top + 56)); let lim = r.right - 12; document.querySelectorAll('.tkb').forEach(b => { const q = b.getBoundingClientRect(); if (q.width > 4 && q.left > r.left + r.width * .35 && q.top < nt + 52 && q.bottom > nt - 4) lim = Math.min(lim, q.left - 10); }); const L0 = r.left + 12, PW = Math.max(160, lim - L0), nl = Math.round(L0 + PW / 2);   /* [S185] 提示膠囊只用「右上記事本／地圖鈕」左邊的空間，不再蓋到那兩顆鈕 */ if (Math.abs(nl - (el._l || 0)) > 2) { el._l = nl; el.style.left = nl + 'px'; } if (Math.abs(nt - (el._t || 0)) > 3) { el._t = nt; el.style.top = nt + 'px'; } el.style.bottom = 'auto'; el.style.width = 'auto'; el.style.maxWidth = PW + 'px'; }   /* [P94] 提示統一放在上方同一個位置，寬度隨文字（原本 deton 時掉到畫面中間） */
+    if (r && r.width > 40) { const nt = Math.round(topClear(r, r.top + 56)); let lim = r.right - 12; let ny = nt; document.querySelectorAll('.tkb').forEach(b => { const q = b.getBoundingClientRect(); if (q.width > 4 && q.top < nt + 52 && q.bottom > nt - 4) ny = Math.max(ny, Math.round(q.bottom) + 8); }); const L0 = r.left + 12, PW = Math.max(160, lim - L0), nl = Math.round(L0 + PW / 2);   /* [S185] 提示膠囊只用「右上記事本／地圖鈕」左邊的空間，不再蓋到那兩顆鈕 */ if (Math.abs(nl - (el._l || 0)) > 2) { el._l = nl; el.style.left = nl + 'px'; } if (Math.abs(ny - (el._t || 0)) > 3) { el._t = ny; el.style.top = ny + 'px'; } el.style.bottom = 'auto'; el.style.width = 'auto'; el.style.maxWidth = PW + 'px'; }   /* [P94] 提示統一放在上方同一個位置，寬度隨文字（原本 deton 時掉到畫面中間） */
     else { el.style.left = '50%'; el.style.top = '150px'; el.style.bottom = 'auto'; el.style.width = 'min(88vw,330px)'; }
   }
   let spotHintEl = null, hintTm = 0;
@@ -2270,7 +2271,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (TN.on || S.talkOn) return; if (typeof EVC !== 'undefined' && EVC.el && (npcSay.w = (npcSay.w || 0) + 1) < 30) { setTimeout(() => npcSay(who, text, tag), 700); return; } npcSay.w = 0;   /* [S185] 事件鏡頭播放中先不開對話卡（對話卡蓋住半個畫面，事件說明條又疊在上面），等鏡頭結束再開，最多等 20 秒 */
     const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');
-    try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
+    try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); document.body.classList.remove('eggwait'); } catch (x) {}
     const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nbDlg(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
     draw(); const k = $('#dlgOk'); if (k) k.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} if (i < pg.length - 1) { i++; draw(); } else closeSheet(); clearTimeout(tmA); });
     try { navigator.vibrate && navigator.vibrate(20); } catch (x) {}
@@ -2279,7 +2280,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!TN.on) return; const sp = TN.sp, es0 = (performance.now() - TN.t0) / 1000, fl0 = (TNC.fail && TNC.fail[sp.id]) | 0, tut0 = tutActive(); const sd = seedsGet(); sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); toTown({ tunein: 'spotTake', id: sp.id }); tnClose(); try { if (S.tutDone && DETS.en != null) { DETS.en = Math.min(1, DETS.en + .25); DETS.lowW = 0; } } catch (x) {}   /* [S323] 收到聲音補 25% 電：找到＝獎勵，探測器不會越找越沒電 */
     TNC.cool[sp.id] = Date.now() + 180000; if (TNC.near === sp.id) TNC.near = null; TNC.n = (TNC.n | 0) + 1; cuePlay(sp.k);
     try { const cb = ((TNC.lastAt && Date.now() - TNC.lastAt < 150000) ? (TNC.combo | 0) : 0) + 1; if (cb >= 2) [0, 4, 7, 12].slice(0, Math.min(cb, 4)).forEach((st, i) => dtTone(523 * Math.pow(2, st / 12), 523 * Math.pow(2, st / 12), .09, .45, .1 + i * .07)); } catch (x) {}   /* [S82] 連續收集：音符疊成和弦（連 4 個＝完整的音） */ if (!tut0) setTimeout(() => tnResult(sp, es0, fl0), 350); try { bookAdd(sp.id); } catch (x) {} seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
-    if (sp.egg) setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), tut0 ? 2300 : 3800); else toast('收下了：' + sp.name, 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
+    if (sp.egg) { if (tut0) { document.body.classList.add('eggwait'); setTimeout(() => document.body.classList.remove('eggwait'), 6000); } setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), tut0 ? 2300 : 3800); } else toast('收下了：' + sp.name, 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
     try { trayRender(); } catch (e) {}
   }
   function detSet(on) {
@@ -2297,7 +2298,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function detHint() {
     if (!DETS.on || TN.on) return; if (GDE.on) { if (spotHintEl) spotHintEl.classList.remove('show'); return; }   /* [S124] 種花指引開著時，上方只留種花膠囊，不再和「幾公尺有聲音」輪流閃 */
     const I = DETS.info, el = spotHintEl || (spotHint(true, ''), spotHintEl);
-    if (I && I.left <= 0 && document.body.classList.contains('tut')) { el.classList.remove('show'); return; }   /* 教學中聲音收完了就不顯示「聲音都收完了」 */
+    if (I && I.left <= 0 && (document.body.classList.contains('tut') || Date.now() - (S.tutDoneAt || 0) < 20000)) { el.classList.remove('show'); return; }   /* 教學中聲音收完了就不顯示「聲音都收完了」 */
     if (document.body.classList.contains('tut') && DETS.near) { el.classList.remove('show'); return; }   /* [P92] 教學中走到圈圈旁，只留一個提示（不要和「出現聲音點了」疊在一起） */
     let txt, ang = null, ok = false;   // [P37/P39] 方向＋距離分兩行（大／小）；這個聽法沒有聲音時，直接說換聽法
     if (!I) txt = '<b>正在聽聲音…</b>'; else if (I.left <= 0) txt = '<b>' + (I.locked > 0 ? '去問問居民' : '聲音都收完了') + '</b>'; else if (I.d < 0) txt = '<b>這裡沒有聲音</b>'; else {
@@ -2735,35 +2736,41 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     }, 800);
   }
 
-  /* ═════════ [S332] 試玩版移動（?move=touch）：小鎮畫面上一根手指——點一下地面走過去；按住拖動＝圓盤（上＝走、左右＝轉、下＝後退） ═════════ */
+  /* ═════════ [S334] 試玩版移動（?move=touch）：下方圓盤走路＋小鎮畫面點一下走過去。圓盤在畫面外，不擋視野 ═════════ */
   function mvInit() {
-    const R = 56, DEAD = .2;
+    const R = 44, DEAD = .2;
     document.body.classList.add('tmove');
     const pad = document.createElement('div'); pad.id = 'tmPad'; pad.hidden = true; pad.setAttribute('aria-hidden', 'true');
-    pad.innerHTML = '<i class="tm-ring"></i><i class="tm-knob"></i>';
-    const ring = pad.firstChild, knob = pad.lastChild; let g = null, dlgOn = false;
-    const joyEnd = () => { ring.classList.remove('show'); knob.classList.remove('show'); if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
+    const zone = document.createElement('div'); zone.id = 'tmStick'; zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', '移動圓盤');
+    zone.innerHTML = '<p class="tm-cap"><b>拖圓盤走路</b><span>或點地面</span></p><div class="tm-base"><svg viewBox="0 0 104 104" aria-hidden="true"><path d="M44 17l8-8 8 8M44 87l8 8 8-8M17 44l-8 8 8 8M87 44l8 8-8 8"/></svg><i class="tm-knob"></i></div>';
+    const base = zone.lastChild, knob = base.lastChild; let g = null, p = null, dlgOn = false, live = false;
     const toTown = o => { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} };
-    const put = (el, x, y) => { el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; el.classList.add('show'); };
-    pad.addEventListener('pointerdown', e => {
-      if (g) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {}
-      const r = pad.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top, drag: false };
-    });
-    pad.addEventListener('pointermove', e => {
-      if (!g || e.pointerId !== g.id) return; const r = pad.getBoundingClientRect(); let dx = e.clientX - r.left - g.x, dy = e.clientY - r.top - g.y; const d = Math.hypot(dx, dy);
-      if (!g.drag && d < 14) return; if (!g.drag) { g.drag = true; toTown({ tunein: 'tapStop' }); }
-      if (d > R) { dx *= R / d; dy *= R / d; }
-      put(ring, g.x, g.y); put(knob, g.x + dx, g.y + dy);
+    const joyEnd = () => { g = null; base.style.transform = ''; knob.style.transform = ''; base.classList.remove('on'); if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
+    const move = e => {
+      let dx = e.clientX - g.x, dy = e.clientY - g.y; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+      knob.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
       const nx = dx / R, ny = dy / R, cut = v => Math.abs(v) < DEAD ? 0 : (Math.abs(v) - DEAD) / (1 - DEAD) * Math.sign(v);
       const t = cut(nx) * .85; let f = -cut(ny); if (f < 0) f = (-ny > -.6 || Math.abs(nx) > Math.abs(ny)) ? 0 : -1; else if (f > 0) f = .5 + .5 * f;
       CTL.joy = { f, t }; ctlCalc(); ctlSend();
+    };
+    zone.addEventListener('pointerdown', e => {
+      if (g || !live) return; e.preventDefault(); try { zone.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {}
+      const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const inside = Math.hypot(e.clientX - cx, e.clientY - cy) <= r.width / 2 + 4;   /* 按在圓盤上：直接按箭頭就會走；按在旁邊：圓盤移到拇指下 */
+      g = { id: e.pointerId, x: inside ? cx : e.clientX, y: inside ? cy : e.clientY };
+      if (!inside) base.style.transform = 'translate(' + Math.round(e.clientX - cx) + 'px,' + Math.round(e.clientY - cy) + 'px)';
+      base.classList.add('on'); toTown({ tunein: 'tapStop' }); move(e);
     });
-    const up = e => {
-      if (!g || e.pointerId !== g.id) return; const tap = !g.drag && e.type === 'pointerup', x = g.x, y = g.y; g = null; joyEnd();
-      if (tap) { ctlCalc(); toTown({ tunein: 'tap', x, y, spd: CTL.spd }); }
+    zone.addEventListener('pointermove', e => { if (g && e.pointerId === g.id) move(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => zone.addEventListener(t, e => { if (g && e.pointerId === g.id) joyEnd(); }));
+    pad.addEventListener('pointerdown', e => { if (p) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {} p = e.pointerId; });
+    const up = e => {   /* 手指滑了一下也算點：放開的位置就是目的地 */
+      if (p === null || e.pointerId !== p) return; p = null; if (e.type !== 'pointerup') return;
+      const r = pad.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) return;
+      ctlCalc(); toTown({ tunein: 'tap', x, y, spd: CTL.spd });
     };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, up));
-    pad.addEventListener('contextmenu', e => e.preventDefault());
+    [pad, zone].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
     window.addEventListener('message', e => {
       const d = e.data; if (!d) return;
       if (d.tunein === 'dlg') dlgOn = !!d.on;
@@ -2772,11 +2779,13 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     setInterval(() => {
       const f = $('#uFrame'); if (!f) return;
       if (pad.previousElementSibling !== f) f.after(pad);
+      const dp = $('#dpad'); if (dp && zone.parentNode !== dp) dp.appendChild(zone);
       const sx = $('#s-explore'), on = !f.hidden && document.body.classList.contains('ufull') && S.screen === 'explore' && !S.ended && !dlgOn && !document.body.classList.contains('talking') && !FI.k && !(sx && sx.classList.contains('sdx-pre')) && !(typeof CINE !== 'undefined' && CINE.on);
-      if (!on) { if (!pad.hidden) { pad.hidden = true; g = null; joyEnd(); toTown({ tunein: 'tapStop' }); } return; }
+      live = on; zone.classList.toggle('off', !on);
+      if (!on) { if (g) joyEnd(); if (!pad.hidden) { pad.hidden = true; p = null; toTown({ tunein: 'tapStop' }); } return; }
       pad.hidden = false;
-      const r = f.getBoundingClientRect(), p = (pad.offsetParent || document.body).getBoundingClientRect();
-      pad.style.left = (r.left - p.left) + 'px'; pad.style.top = (r.top - p.top) + 'px'; pad.style.width = r.width + 'px'; pad.style.height = r.height + 'px';
+      const r = f.getBoundingClientRect(), pp = (pad.offsetParent || document.body).getBoundingClientRect();
+      pad.style.left = (r.left - pp.left) + 'px'; pad.style.top = (r.top - pp.top) + 'px'; pad.style.width = r.width + 'px'; pad.style.height = r.height + 'px';
     }, 200);
   }
   if (TMV) setTimeout(mvInit, 0);
@@ -2923,7 +2932,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
   const TUTS = [   /* [S287] 每步只留一句完整的話，不堆說明 */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '試著走走看', p: TMV ? '點一下地面，或按住往上拖。' : '按住右下的向上鍵，往前走。' },
+    { h: '試著走走看', p: TMV ? '拖下面的圓盤，或點一下地面。' : '按住右下的向上鍵，往前走。' },
     { h: '打開探測器', p: '按下方的「探測器」鍵。' },
     { h: '跟著箭頭走', p: '走進前面發光的圈。' },
     { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
@@ -2951,7 +2960,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       document.body.appendChild(tmEl);
       tmEl.querySelector('.sdx-tmb').addEventListener('click', () => {
         try { ensureAudio(); A.init(); sfx.tap(); } catch (x) {}
-        if (tmN === 0) { S.tutOwn = true; } else if (tmN === 6) { S.tutDone = true; S.tutDoneAt = Date.now(); tutMark(); try { if (NET.on) netPost('/tutdone', { pid: NET.pid }); } catch (x) {} try { localStorage.setItem('tunein.tutdone', String(Date.now())); } catch (e) {} toTown({ tunein: 'tut', on: false }); toast('教學完成，去逛逛小鎮吧', 'ok', 2800); try { sessSave(); } catch (x) {} }
+        if (tmN === 0) { S.tutOwn = true; } else if (tmN === 6) { S.tutDone = true; S.tutDoneAt = Date.now(); tutMark(); try { if (NET.on) netPost('/tutdone', { pid: NET.pid }); } catch (x) {} try { localStorage.setItem('tunein.tutdone', String(Date.now())); } catch (e) {} toTown({ tunein: 'tut', on: false }); try { if (DETS.on) detSet(false); } catch (x) {} toast('完成！要找聲音再開探測器', 'ok', 3200); try { sessSave(); } catch (x) {} }
         tmN = null; tutTick();
       });
       const sk = document.createElement('button'); sk.type = 'button'; sk.className = 'btn btn-soft btn-block sdx-tms'; sk.textContent = '跳過教學'; tmEl.querySelector('.sdx-tmc').appendChild(sk);
@@ -3039,6 +3048,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [P42] 教學浮動提示：直接疊在小鎮畫面中間偏上（Ping 上方），大字，做完該步自動換；步驟 3 有箭頭提示列，不重複 */
   let coEl = null, coN = null, klEl = null, coOff = null;   /* [S293] coOff＝說明被玩家收起（該步驟內；25 秒沒進展自動再出現，或點下方「新手教學」卡叫回來） */
   function tutKeys(on) {   /* [P125] 教學步驟 1：標籤直接貼在兩組按鍵上方（左＝轉身，右＝前進／後退），不再用一段字解釋 */
+    on = false;   /* [S334] 名稱改用 CSS 常駐在按鍵下方 */
     if (!on) { if (klEl) klEl.forEach(e => { e.hidden = true; }); return; }
     const gs = $$('#dpad .dgrp'); if (gs.length < 2) return;
     if (!klEl) { klEl = ['轉身', '前進／後退'].map(t => { const e = document.createElement('div'); e.className = 'sdx-kl'; e.textContent = t; e.hidden = true; document.body.appendChild(e); return e; }); }
@@ -3047,7 +3057,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S291] 「跳過教學」改成正式按鈕：放在下方「新手教學」卡片右側（原本是提示框下的底線小字）。玩過的人才看得到（S113：第一次進來一定要走完） */
   let sbEl = null;
   function tutSkipBtn(i) {
-    const g = $('#guide'), gr = g && !g.hidden ? g.getBoundingClientRect() : null, show = !!gr && gr.width > 60 && gr.height > 20 && i >= 1 && i <= 5 && !(i === 4 && TN.on) && tutActive();   /* [S294] 第一次玩的人也看得到（按下去還會先確認） */
+    const g = $('#guide'), gr = g && !g.hidden ? g.getBoundingClientRect() : null, show0 = !!gr && gr.width > 60 && gr.height > 20 && ((i >= 1 && i <= 5) || (i === 0 && !!S.tutOwn && !document.body.classList.contains('talking') && !CINE.on)) && !(i === 4 && TN.on) && tutActive();
+    if (!show0) tutSkipBtn.t = 0; else if (!tutSkipBtn.t) tutSkipBtn.t = Date.now();
+    const show = show0 && Date.now() - tutSkipBtn.t > 2000;   /* [S294] 第一次玩的人也看得到（按下去還會先確認） */
     if (!show) { if (sbEl) sbEl.hidden = true; return; }
     if (!sbEl) { sbEl = document.createElement('button'); sbEl.type = 'button'; sbEl.className = 'sdx-skb'; sbEl.textContent = '跳過教學'; sbEl.setAttribute('aria-label', '跳過教學'); sbEl.hidden = true; document.body.appendChild(sbEl); sbEl.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} tutSkipAsk(); }); }
     sbEl.hidden = false; const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { sbEl.style.left = Math.round(r.left + 12) + 'px'; sbEl.style.top = Math.round(r.top + 70) + 'px'; }   /* [S331] 移到地圖左上角：不壓住下方卡片的說明 */
@@ -3089,6 +3101,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     bdEl.className = 'sdx-bd ' + (d.side === 'l' ? 'l' : 'r'); bdEl.querySelector('b').textContent = (d.who || '小鳥') + ' ' + d.dist + ' 公尺';
     bdEl.style.top = (r.top + r.height * .5) + 'px'; bdEl.style.left = d.side === 'l' ? (r.left + 10) + 'px' : 'auto'; bdEl.style.right = d.side === 'l' ? 'auto' : (innerWidth - r.right + 10) + 'px'; bdEl.hidden = false;
   }
+  let tdEl = null;
+  function tutDir(d) {   /* [S334] 「跟著箭頭走」時一定看得到箭頭 */
+    const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
+    if (d.vis || !r || r.width < 40 || !tutActive() || tutIdx() !== 3 || CINE.on || document.body.classList.contains('talking')) { if (tdEl) tdEl.hidden = true; return; }
+    if (!tdEl) { tdEl = document.createElement('div'); tdEl.setAttribute('role', 'status'); tdEl.innerHTML = '<i></i><b></b>'; document.body.appendChild(tdEl); }
+    tdEl.className = 'sdx-bd ' + (d.side === 'l' ? 'l' : 'r'); tdEl.querySelector('b').textContent = '聲音 ' + d.dist + ' 公尺';
+    tdEl.style.top = (r.top + r.height * .5) + 'px'; tdEl.style.left = d.side === 'l' ? (r.left + 10) + 'px' : 'auto'; tdEl.style.right = d.side === 'l' ? 'auto' : (innerWidth - r.right + 10) + 'px'; tdEl.hidden = false;
+  }
   function tutTick() {
     try {
       const act = tutActive(); document.body.classList.toggle('tut', act);
@@ -3100,7 +3120,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (S.tutHad && !S.tutPl && !TN.on && n === 0) { S.tutPl = true; TUTO.plAt = Date.now(); }   // 收過種子、口袋又空了＝種下去了
       let i = tutIdx();
       if (i === 0 && (GU.u.m || GU.u.q || GU.u.s || GU.u.plant || GU.u.run)) guReset();
-      { const nw = Date.now(), dt = Math.min(1, (nw - (TUTO.tk || nw)) / 1000); TUTO.tk = nw; if ((i === 1 || (i === 0 && S.tutOwn)) && (CTL.fwd > 0 || CTL.auto)) { TUTO.mvT += dt; if (TUTO.mvT >= 1.4) { S.tutMv = true; i = tutIdx(); } } }   /* [S331] 改用實際秒數：手機發熱變慢時，不會按很久還過不了 */   /* [S294] 走去找老闆時已經走過了，聽完老闆直接教探測器，不再重教一次「走走看」 */
+      { const nw = Date.now(), dt = Math.min(1, (nw - (TUTO.tk || nw)) / 1000); TUTO.tk = nw; if ((i === 1 || (i === 0 && S.tutOwn)) && (CTL.fwd > 0 || CTL.auto || (CTL.joy && CTL.fwd < 0))) { TUTO.mvT += dt; if (TUTO.mvT >= 1.4) { S.tutMv = true; i = tutIdx(); } } }   /* [S331] 改用實際秒數：手機發熱變慢時，不會按很久還過不了 */   /* [S294] 走去找老闆時已經走過了，聽完老闆直接教探測器，不再重教一次「走走看」 */
       document.body.setAttribute('data-tut', String(i));
       { const bd = $('#btnDet'); if (bd) bd.classList.toggle('sdx-wait', i < 2); }   /* [S290] 前兩步探測器還不能開：按鈕變淡，別讓新手以為能按 */
       tutModal((i === 0 && !S.tutOwn) || (i === 6 && !CINE.on && Date.now() - TUTO.plAt > 2800) ? i : null);   /* 完成卡等小鳥事件播完才出現 */ tutCoach(i); tutSkipBtn(i); tutKeys(i === 1 || (i === 0 && !!S.tutOwn && !document.body.classList.contains('talking') && !CINE.on));   /* [S53b] 轉身／前進後退標籤只在「走走看」那步顯示，不再殘留在找老闆與對話畫面 */ ownMark(i === 0 && !!S.tutOwn); birdMark(false);   /* [S331] 第 5 步種在哪裡小鳥都會飛來，不再指路到小鳥旁 */ renderGuide(); placeTalk(); splTick(i);
@@ -3242,6 +3262,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   window.addEventListener('message', e => {
     const d = e.data; if (!d) return;
     if (d.tunein === 'birdDir') { birdDir(d); return; }
+    if (d.tunein === 'tutDir') { tutDir(d); return; }
     if (d.tunein === 'cine') { CINE.on = !!d.on; document.body.classList.toggle('cine', CINE.on); clearTimeout(CINE.safe); if (CINE.on) CINE.safe = setTimeout(() => { CINE.on = false; document.body.classList.remove('cine'); }, 15000); return; }   /* 保險：過場最多 15 秒，小鎮沒回報結束也會自動解除，方向鍵不會一直被藏起來 */
     if (d.tunein === 'ferr') { try { window.__tlog && window.__tlog('town 錯誤 ' + d.n + ' ' + d.m); } catch (x) {} return; }
     if (d.tunein === 'dbg') { try { window.__tlog && window.__tlog('town ' + d.s); } catch (x) {} TOWN.sp = /sp=1/.test(d.s || ''); TOWN.t = Date.now(); return; }

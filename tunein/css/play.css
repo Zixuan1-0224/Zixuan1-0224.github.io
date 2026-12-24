@@ -3471,13 +3471,39 @@ body.tut[data-tut="1"] #dpad .dk[data-k="f"]{box-shadow:0 0 0 3px #EE6F80,0 0 0 
 @media (prefers-reduced-motion:reduce){body.tut[data-tut="1"] #dpad .dk[data-k="f"]{animation:none}}
 
 /* [S332] 試玩版移動（?move=touch）：方向鍵藏起來（保留版面，跑步鍵位置不動），畫面上一根手指操作 */
-body.tmove #dpad .dgrp{visibility:hidden}
-#tmPad{position:absolute;z-index:3;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+body.tmove #dpad .dgrp,body.ufull.tmove #mapWrap .dpad .dgrp{display:none !important}
+body.tmove #dpad,body.ufull.tmove #mapWrap .dpad{position:relative !important;height:120px !important;min-height:120px;overflow:visible !important}
+#tmPad{position:absolute;z-index:3;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #tmPad[hidden]{display:none}
-#tmPad i{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;opacity:0}
-#tmPad i.show{opacity:1}
-#tmPad .tm-ring{width:112px;height:112px;margin:-56px 0 0 -56px;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.9)}
-#tmPad .tm-knob{width:48px;height:48px;margin:-24px 0 0 -24px;background:#EE6F80;border:2px solid #fff}
+/* [S334] 下方移動圓盤：左邊說明、中間圓盤、右邊跑步鍵 */
+#tmStick{position:absolute;left:0;right:0;top:0;bottom:8px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .2s}
+#tmStick.off{opacity:0;pointer-events:none}
+#tmStick .tm-cap{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:calc(50% - 62px);margin:0;text-align:center;line-height:1.5;color:#1F1F1F;pointer-events:none}
+#tmStick .tm-cap b{display:block;font-size:14px;font-weight:700}
+#tmStick .tm-cap span{display:block;font-size:13px;color:#5C5361}
+#tmStick .tm-base{position:relative;width:104px;height:104px;border-radius:50%;background:#fff;border:1.5px solid rgba(31,31,31,.14);box-shadow:0 2px 10px rgba(50,64,86,.14);box-sizing:border-box}
+#tmStick .tm-base svg{position:absolute;left:-1.5px;top:-1.5px;width:104px;height:104px;fill:none;stroke:#5C5361;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#tmStick .tm-knob{position:absolute;left:29px;top:29px;width:44px;height:44px;border-radius:50%;background:#8CCBEF;box-shadow:0 2px 6px rgba(31,31,31,.2)}
+#tmStick .tm-base.on{border-color:#8CCBEF}
+body.tmove.tut[data-tut="0"] #tmStick:not(.off) .tm-base,body.tmove.tut[data-tut="1"] #tmStick:not(.off) .tm-base{box-shadow:0 0 0 3px #EE6F80,0 0 0 8px rgba(238,111,128,.28);animation:tmBreath 1.2s ease-in-out infinite}
+@keyframes tmBreath{50%{box-shadow:0 0 0 3px #EE6F80,0 0 0 14px rgba(238,111,128,.08)}}
+@media (prefers-reduced-motion:reduce){body.tmove.tut[data-tut] #tmStick .tm-base{animation:none !important}}
+body.tmove #dpad>#runBtn{position:absolute !important;right:calc(25% - 80px);top:50%;margin:-28px 0 0 !important;z-index:1}
+/* [S334] 原本的方向鍵：名稱常駐在下方 */
+body:not(.tmove) #dpad .dgrp{position:relative;transform:translateY(-7px)}
+body:not(.tmove) #dpad .dgrp::after{position:absolute;left:0;right:0;top:calc(100% + 1px);text-align:center;font-size:12px;font-weight:700;line-height:14px;white-space:nowrap;color:#5C5361;pointer-events:none}
+body:not(.tmove) #dpad .dgrp:first-of-type::after{content:"左右轉彎"}
+body:not(.tmove) #dpad .dgrp:last-of-type::after{content:"後退／前進"}
+/* [S334] 矮螢幕：圓盤縮小，讓出遊戲畫面 */
+@media (max-height:700px){
+body.tmove #dpad,body.ufull.tmove #mapWrap .dpad{height:96px !important;min-height:96px}
+#tmStick .tm-base,#tmStick .tm-base svg{width:88px;height:88px}
+#tmStick .tm-knob{left:23px;top:23px;width:40px;height:40px}
+}
+/* [S334] 出現順序：教學收尾不搶話；解鎖卡開著時只留它要指的那顆鍵 */
+body.tut[data-tut="6"] #guide,body.tut[data-tut="4"] #guide,body.eggwait #guide{visibility:hidden}
+body.fi-on #guide .tkb{visibility:visible}
+body.fi-on .sdx-sh{visibility:hidden}
 body.tmove .sdx-kl{display:none !important}
 /* [S333] 功能解鎖小教學卡 */
 .sdx-fi{position:fixed;inset:0;z-index:96;overflow:hidden}
