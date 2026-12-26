@@ -1504,6 +1504,7 @@ function mkFrame(n, now, dt) {
   if (!vis) return;
   const e0 = Math.min(1, (now - n.mT) / 500), e = 1 + 2.70158 * Math.pow(e0 - 1, 3) + 1.70158 * Math.pow(e0 - 1, 2);
   const wp = new THREE.Vector3(); n.m.getWorldPosition(wp);
+  if (me && me.obj && cam.position.distanceTo(wp) < cam.position.distanceTo(me.obj.position) - 1) { n.m.scale.set(.001, .001, 1); return; }   /* [S336] 「？」比 Ping 還靠近鏡頭時收起來，不然會放大蓋住 Ping */
   const dist = cam.position.distanceTo(wp), ds = 1 + Math.max(0, dist - 4) * .05, w = Math.sin(now / 1000 * 5), sc = n.obj.scale.x || 1;
   n.m.scale.set((1 + .02 * w) * 1.28 * ds * Math.max(.001, e) / sc, (1 - .02 * w) * 1.28 * ds * Math.max(.001, e) / sc, 1);
   if (e0 >= .9 && now - (n.mPuff || 0) > 700) { n.mPuff = now; const b = mkFxSprite(MKFX.soft, 0xFFC7DB, .12 + Math.random() * .08); Object.assign(b.userData, { t: now, life: 1300, p0: wp.clone().add(new THREE.Vector3((Math.random() - .5) * .6, -.2, 0)), vx: (Math.random() - .5) * .3, vy: .5 }); }
@@ -3652,6 +3653,15 @@ function qmFrame(now) {   /* [S180] 靠近能說話的 Blip／實驗一號：頭
   const n = nearId ? palOf(nearId) : null, want = n && n.obj && !TK.on ? qmEntry(n) : null;
   QM.list.forEach(e => { e.m.visible = e === want && e.obj.visible !== false; if (e.m.visible) mkFrame(e, now, dt); else e.mShown = false; });
 }
+/* [S336] 居民擋在鏡頭和 Ping 中間（或鏡頭鑽進身體）時，只有這一幀不畫他；畫完馬上還原，碰撞、對話、剔除都不受影響 */
+const OCC = [];
+function occHide() {
+  OCC.length = 0; if (!me || !me.obj || camOverride || (shot && performance.now() < shot.until)) return;
+  const cx = cam.position.x, cz = cam.position.z, dx = me.obj.position.x - cx, dz = me.obj.position.z - cz, L2 = dx * dx + dz * dz || 1;
+  NPCS.forEach(n => { const o = n.obj; if (!o || !o.visible || n.kind === 'frog') return; const ox = o.position.x - cx, oz = o.position.z - cz, r = n.r || 1.2, k = (ox * dx + oz * dz) / L2;
+    if (Math.hypot(ox, oz) < r + 2 || (k > 0 && k < .8 && Math.hypot(ox - dx * k, oz - dz * k) < r + .6)) { o.visible = false; OCC.push(o); } });
+}
+function occShow() { while (OCC.length) OCC.pop().visible = true; }
 function checkNear() {
   let best = null, bd = 1e9;
   NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = d < 16; if (d < bd) { bd = d; best = n; } });
@@ -3797,7 +3807,7 @@ function frameBody(now) {
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
   { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (mv && (!IS_TOUCH || (fr % 3) === 0)) || !sun.shadow.map || (fr % SH.n) === 0; }
-  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; renderer.render(scene, cam); PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
+  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; try { occHide(); } catch (e) {} renderer.render(scene, cam); try { occShow(); } catch (e) {} PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 

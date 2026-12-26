@@ -3529,3 +3529,14 @@ body.fi-on #gdChip,body.fi-on #toast,body.fi-on #guide{visibility:hidden}
 .sdx-bd i svg{width:18px;height:18px}
 /* [S335] 解鎖卡開著時，其他提示先讓開 */
 body.fi-on .sdx-bd,body.fi-on .sdx-pf,body.fi-on #lisChip,body.fi-on .sdx-co{visibility:hidden}
+
+/* [S336] 跑版修正 */
+/* 星星卡播放時，方向鍵與提示卡先讓位（不移動版面），卡片不透明、在最上層 */
+body:has(.sdx-res) #dpad,body:has(.sdx-res) #guide,body:has(.sdx-res) .sdx-bd{visibility:hidden}
+.sdx-res{z-index:60;background:#fff !important}
+.sdx-res em{white-space:nowrap}
+/* iOS 26 Safari 用畫面最上緣的固定元素決定狀態列顏色：固定放一條頁面底色，遮罩關掉後不會停在灰紫色 */
+#stTint{position:fixed;left:0;right:0;top:0;height:max(12px,env(safe-area-inset-top,0px));background:#F7F3EF;z-index:2147483000}
+/* 紅點回到右上角（觸控範圍的 inset 把它拉到左上） */
+.tkb.sdx-new.sdx-new::after{inset:auto !important;top:-2px !important;right:-2px !important}
+.tn-sub{text-wrap:balance}
