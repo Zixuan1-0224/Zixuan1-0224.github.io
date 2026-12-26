@@ -2909,6 +2909,54 @@ function plantEvents(list) {
 /* ═════════ [T14] 我的 Ping、其他玩家 ═════════ */
 let me = null; const others = {}, plantObjs = {};
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+/* [S341] 鏡頭防擋：Ping 和鏡頭之間被樹幹、房子擋住時，鏡頭沿原方向拉近，離開後慢慢退回（原本是整面變網點格子，像材質壞掉）。網址加 ?camfit=0 可關閉
+   省電做法：每個物件只在 Ping 靠近時算一次「鏡頭高度範圍內的橢圓外框」並記住，之後只做 2D 幾何判斷（不打模型射線） */
+const CF = { on: new URLSearchParams(location.search).get('camfit') !== '0', k: 1, want: 1, t: 0, ms: 0, list: [], n: -1 };
+const CF_MIN = .55;  /* 最近拉到原本距離的幾成（.55 ≈ 3.6 公尺），太小 Ping 會塞滿畫面 */
+const CF_DROP = 1;   /* 拉近時鏡頭同時壓低的幅度（公尺），越小越接近俯視 */
+const CF_V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function cfList() {   /* 會擋路的物件清單（樹葉有鏤空，不算遮擋） */
+  CF.n = SOLIDS.length; CF.list = []; const m = new THREE.Matrix4(), sp = new THREE.Sphere();
+  for (const o of SOLIDS) {
+    if (o.material && o.material.map && o.material.map === T.treeleaf) continue;
+    o.updateWorldMatrix(true, false); const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
+      const w = o.matrixWorld.clone(); if (o.isInstancedMesh) { o.getMatrixAt(i, m); w.multiply(m); }
+      sp.copy(g.boundingSphere).applyMatrix4(w); CF.list.push({ g, w, x: sp.center.x, z: sp.center.z, R: sp.radius, f: undefined });
+    }
+  }
+}
+function cfFoot(e) {   /* 高度 1.2～3.6 公尺（鏡頭視線經過的範圍）內的外框 */
+  const p = e.g.attributes.position, ix = e.g.index, n = ix ? ix.count : p.count; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, top = 0;
+  for (let j = 0; j + 2 < n; j += 3) {
+    for (let k = 0; k < 3; k++) CF_V[k].fromBufferAttribute(p, ix ? ix.getX(j + k) : j + k).applyMatrix4(e.w);
+    const [a, b, c] = CF_V, hi = Math.max(a.y, b.y, c.y); if (hi < 1.2 || Math.min(a.y, b.y, c.y) > 3.6) continue;
+    x0 = Math.min(x0, a.x, b.x, c.x); x1 = Math.max(x1, a.x, b.x, c.x); z0 = Math.min(z0, a.z, b.z, c.z); z1 = Math.max(z1, a.z, b.z, c.z); top = Math.max(top, hi);
+  }
+  e.f = x1 < x0 ? null : { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rx: Math.max(.05, (x1 - x0) / 2), rz: Math.max(.05, (z1 - z0) / 2), top };
+}
+function camFit(now, dt, fx, fz) {
+  if (!CF.on || !SOLIDS.length) return 1;
+  if (now - CF.t > 100) { CF.t = now; const t0 = performance.now(), hits = [], near = [], ox = me.x, oz = -me.z;
+    if (CF.n !== SOLIDS.length) cfList();
+    for (const e of CF.list) { if (Math.hypot(e.x - ox, e.z - oz) > e.R + CFG.camBack + 1) continue; if (e.f === undefined) cfFoot(e); if (e.f) near.push(e.f); }
+    for (const s of [0, -.45, .45]) {   /* 中、左、右三條視線：兩條以上被擋才算，燈柱這種細的東西不會讓鏡頭忽近忽遠 */
+      const dx = (me.x - fx * CFG.camBack + fz * s) - ox, dz = -(me.z - fz * CFG.camBack - fx * s) - oz; let best = 2;
+      for (const f of near) {
+        const px = (ox - f.x) / f.rx, pz = (oz - f.z) / f.rz, ux = dx / f.rx, uz = dz / f.rz, c = px * px + pz * pz - 1, b = px * ux + pz * uz;
+        let t = 0;
+        if (c < 0) { if (b >= 0) continue; }   /* Ping 在外框內（例如站在屋簷下）：鏡頭往物件中心退才算擋住 */
+        else { const a = ux * ux + uz * uz, disc = b * b - a * c; if (disc < 0) continue; t = (-b - Math.sqrt(disc)) / a; if (t < 0 || t > 1.05) continue; }
+        if (t < best && f.top >= 1.3 + (CFG.camHeight - 1.3) * t) best = t;
+      }
+      if (best < 2) hits.push(best);
+    }
+    hits.sort((a, b) => a - b); CF.want = hits.length > 1 ? Math.max(CF_MIN, Math.min(1, hits[1] - .1)) : 1;
+    CF.ms = performance.now() - t0;
+  }
+  CF.k += (CF.want - CF.k) * (1 - Math.exp(-dt * (CF.want < CF.k ? 9 : 2.5)));   /* 拉近快、退回慢 */
+  return CF.k;
+}
 
 /* ═════════ [T15] 輸入：play.html 的方向鍵用 postMessage 傳進來；電腦測試可用方向鍵 ═════════ */
 const ctl = { fwd: 0, turn: 0 };
@@ -3751,7 +3799,7 @@ function propCull(mp) {
     else if (ch.userData.__pcul && d < R - 6) { ch.visible = true; ch.userData.__pcul = false; }
   }
 }
-window.__dbg = { scene, renderer, cam, PF, get me() { return me; }, ctl, react: (c, x, z, m) => townReact(c, x, z, m), get shot() { return shot; }, camPos, camLook, MUSH, ACT, FISH, MSING, WATER, PONDF, rxFind };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
+window.__dbg = { CF, scene, renderer, cam, PF, get me() { return me; }, ctl, react: (c, x, z, m) => townReact(c, x, z, m), get shot() { return shot; }, camPos, camLook, MUSH, ACT, FISH, MSING, WATER, PONDF, rxFind };   /* [S9] 除錯用：在瀏覽器 Console 量每幀繪製量（不影響遊戲） */
 let PAUSED = false;   /* [S3] 結算頁／離場卡／選 Ping 頁用不到 3D：手機叫我暫停，不畫圖、不輪詢，省電也不發燙（回到探索再繼續） */
 const DTS = { v: 0 };
 const LOCK = { on: IS_TOUCH && !/[?&]lock=0/.test(location.search), at: 0 };   /* [S328] 手機一開始就鎖 30 fps（少畫一半）：以前要玩滿 4 分鐘才鎖，前 4 分鐘滿速跑 60 fps 就先熱起來了；鎖了還跑不到 27 fps 才會自動解除 */   /* [S97] 幀率鎖定：實測約 38 fps 且忽快忽慢（隔 1～2 幀才換一張），不如固定每 2 個螢幕幀畫一張（30 fps、間隔一致），看起來順很多 */
@@ -3806,7 +3854,11 @@ function frameBody(now) {
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
-  const target = U(me.x - fx * CFG.camBack, CFG.camHeight, me.z - fz * CFG.camBack), look = U(me.x + fx * CFG.camLookAhead, 1.2, me.z + fz * CFG.camLookAhead);
+  const cf = camFit(now, dt, fx, fz), back = CFG.camBack * cf, high = CFG.camHeight - (1 - cf) * CF_DROP;
+  /* 拉近後調整視線角度，讓 Ping 留在畫面同一個高度（cf = 1 時和原本完全一樣） */
+  const pa0 = Math.atan2(CFG.camHeight - .8, CFG.camBack) - Math.atan2(CFG.camHeight - 1.2, CFG.camBack + CFG.camLookAhead);
+  const lookY = high - (back + CFG.camLookAhead) * Math.tan(Math.atan2(high - .8, back) - pa0);
+  const target = U(me.x - fx * back, high, me.z - fz * back), look = U(me.x + fx * CFG.camLookAhead, lookY, me.z + fz * CFG.camLookAhead);
   if (!camPos.lengthSq()) { camPos.copy(target); camLook.copy(look); }
   const k = 1 - Math.exp(-dt * 10); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
   if (shot && now < shot.until) { if (shot.pf) shot.pf(shot.p); const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.lf ? shot.lf() : shot.l, sk); }
