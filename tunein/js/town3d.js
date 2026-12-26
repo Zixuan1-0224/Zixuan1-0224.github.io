@@ -1032,9 +1032,9 @@ function buildWater(W) {
   }
   { const pos = [], col = [], idx = [], top = new THREE.Color('#EBC884'), bot = new THREE.Color('#D9BD83');
     for (const w of walls) { const b0 = pos.length / 3; for (const q of w) { pos.push(q[0], 0, -q[1], q[0], WY - .1, -q[1]); col.push(top.r, top.g, top.b, bot.r, bot.g, bot.b); }
-      for (let i = 0; i < w.length - 1; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();   /* [S150] 岸壁原本沒有法線 → 受光材質算出全黑，河邊才會有一條黑帶 */
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }   /* [S80g] 岸壁改受光：下雨／夜晚不再是一條發亮的黃線 */
+      for (let i = 0; i < w.length - 1; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a, a + 2, a + 1, a + 1, a + 2, a + 3); } }   /* 每一面正反各一組三角形（配 FrontSide） */
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 1 : 0), 3));   /* [S340] 岸壁法線一律朝上：背光那一側原本算成全黑（河邊、池塘邊一圈黑帶） */
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide })); m.frustumCulled = false; scene.add(m); }   /* [S80g] 岸壁改受光：下雨／夜晚不再是一條發亮的黃線 */
   mk(0, WY, wmat, 1);
   const wood = new THREE.MeshLambertMaterial({ color: '#C99B6D' }), bg = new THREE.BoxGeometry(1, 1, 1);
   const bModel = !!(W.bridgeModel && W.bridgeModel.length > 3 && M.bridge);   /* [S96] 新橋模型（models/bridge.glb）；載不到就退回方塊橋 */
