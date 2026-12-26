@@ -1778,6 +1778,16 @@ function spotPoof(o) {
   const r = mkFxSprite(MKFX.ring, base, 1.5); Object.assign(r.userData, { t: now, life: 650, ring: true, p0: p.clone() });
   for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + Math.random() * .6, v = .7 + Math.random() * .9, s = mkFxSprite(MKFX.soft, cols[i % 4], .26 + Math.random() * .22); Object.assign(s.userData, { t: now, life: 650 + Math.random() * 350, p0: p.clone(), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + Math.random() * .8, gr: .5 }); }
 }
+/* [S339] 兩人抓同一顆：正在調頻的人不打斷、一樣收得到；其他人看到它被收走要知道原因 */
+let SPOTTUNE_ID = ''; const SHARED = {};
+function spotTakenByOther(id) {
+  const o = spotGet(id); if (!o || o.got) return;
+  if (SPOTTUNE && SPOTTUNE_ID === id) { SHARED[id] = 1; post({ tunein: 'spotShared', id }); return; }
+  const saw = DET.on && !o.lost && (o.vis || 0) > .3; spotLost(id); if (saw) post({ tunein: 'spotGone', id });
+}
+function sharedRelease(id) {   /* 關掉面板或走開後保留 15 秒，還可以回來抓；超過才讓它消失 */
+  clearTimeout(SHARED['t' + id]); SHARED['t' + id] = setTimeout(() => { const o = spotGet(id); if (!SHARED[id] || (SPOTTUNE && SPOTTUNE_ID === id)) return; delete SHARED[id]; if (o && !o.got) spotLost(id); }, 15000);
+}
 function spotLost(id) { const o = spotGet(id); if (!o || o.got) return; try { spotPoof(o); } catch (e) {} o.lost = true; o.relocAt = performance.now() + (((SPOT.cfg && SPOT.cfg.relocDelay) || 10) * 1000); o.g.visible = false; o.shown = false; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); }
 /* [S77u] 聲音點徽章貼圖（tunein/spotico/*.png，與 Unity Resources/SoundIcons 同圖）；down4→sea、odd4→odd，其他同名 */
 const SPOT_ICO_REV = 7;   /* 換圖時＋1，避免手機吃到舊快取 */
@@ -1997,7 +2007,7 @@ function sndSend() {
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
 }
-addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOT.list.forEach(o => { if (o.hop) { o.hop = null; try { o.g.position.copy(U(o.x, 0, o.z)); o.trail.forEach(q => { q.visible = false; }); } catch (e) {} } });   /* [S279] 中斷逃跑時，畫面位置對齊判定位置 */ } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') spotTake(d.id); if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
+addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOTTUNE_ID = d.id || SPOT.nid; else if (SHARED[SPOTTUNE_ID]) sharedRelease(SPOTTUNE_ID); if (SPOTTUNE) SPOT.list.forEach(o => { if (o.hop) { o.hop = null; try { o.g.position.copy(U(o.x, 0, o.z)); o.trail.forEach(q => { q.visible = false; }); } catch (e) {} } });   /* [S279] 中斷逃跑時，畫面位置對齊判定位置 */ } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') { delete SHARED[d.id]; spotTake(d.id); } if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
@@ -3374,7 +3384,7 @@ function applyState(j) {
   try { if (Array.isArray(j.unlock)) { if (!j.unlock.length && UNL.size && j.round !== applyState._r) UNL.clear(); j.unlock.forEach(k => UNL.add(k)); applyState._r = j.round; } } catch (e) {}
   try { spotAdopt(j.spots); } catch (e) {}
   /* [S77z12] 自動單人／多人：多人時別人收走的聲音點，我這邊也消失（過幾秒在別處重生）；單人（multi＝0）完全不受影響 */
-  try { if (Array.isArray(j.spotFx)) { const mx = j.spotFx.reduce((m, f) => Math.max(m, f.n || 0), 0); if (applyState._fx == null) applyState._fx = mx; else { j.spotFx.forEach(f => { if ((f.n || 0) > applyState._fx && f.multi && f.pid && f.pid !== PID) { try { spotLost(f.id); } catch (e) {} } }); applyState._fx = Math.max(applyState._fx, mx); } } } catch (e) {}
+  try { if (Array.isArray(j.spotFx)) { const mx = j.spotFx.reduce((m, f) => Math.max(m, f.n || 0), 0); if (applyState._fx == null) applyState._fx = mx; else { j.spotFx.forEach(f => { if ((f.n || 0) > applyState._fx && f.multi && f.pid && f.pid !== PID) { try { spotTakenByOther(f.id); } catch (e) {} } }); applyState._fx = Math.max(applyState._fx, mx); } } } catch (e) {}
   if (j.now) SRVOFF = j.now - Date.now();
   if (j.residents) RES = j.residents;
   try { if (!BLIP_FAST) applyBlip(j.blip); } catch (e) { console.warn('blip', e); }   /* [S11] 快速通道 /blip 能用就只聽它，兩條線交錯送舊位置會讓 Blip 來回跳 */
