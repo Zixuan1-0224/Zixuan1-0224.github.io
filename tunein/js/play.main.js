@@ -2046,7 +2046,16 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (!pause && Object.keys(S.got || {}).length) DETS.en = Math.max(0, DETS.en - dt / DET_FULL * (mv ? 1 : .4));
       if (DETS.en <= .2 && DETS.en > 0 && !DETS.lowW) { DETS.lowW = 1; try { toast('探測器快沒電了', '', 2200); dtEl(494, 494, .08, .1); dtEl(392, 392, .08, .2, .12); } catch (x) {} }
       if (DETS.en <= 0) { detSet(false); toast('探測器沒電，先充一下', '', 2600); } } else if (!DETS.on) DETS.en = Math.min(1, DETS.en + dt / DET_RECH); } else DETS.en = 1;
-    detLabel(); } catch (e) {} }
+    detIdle(now); detLabel(); } catch (e) {} }
+  /* [S337] ② 開著但人停著 45 秒 → 幫忙關。調頻中、聽得到聲音、對話、演出、教學中、還沒收過任何聲音（第一次要讓 Blip 能來幫忙）都不算 */
+  const DET_IDLE_MS = 45000;
+  function detIdle(now) { try {
+    const busy = !DETS.on || !S.tutDone || tutActive() || TN.on || DETS.near || CINE.on || EVD_BUSY() || document.body.classList.contains('talking') || CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r || CTL.fwd || CTL.turn || !Object.keys(bookGet()).length;
+    const d = DETS.info && DETS.info.d >= 0 ? DETS.info.d : null, moved = d != null && DETS.lastD != null && Math.abs(d - DETS.lastD) >= 2; if (d != null) DETS.lastD = d;
+    if (busy || moved) { DETS.still = now; return; }
+    if (now - (DETS.still || now) > DET_IDLE_MS) { detSet(false); toast('停太久了，探測器先幫你關掉', '', 2600); } } catch (e) {} }
+  /* [S337] ③ 切到別的 App 或鎖螢幕 → 關掉（省電、手機不發熱） */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (DETS.on && S.tutDone && !tutActive() && !TN.on) { detSet(false, true); DETS.hidOff = 1; } } else if (DETS.hidOff) { DETS.hidOff = 0; setTimeout(() => toast('剛剛離開，探測器幫你關了', '', 2400), 500); } });
   function bandSet(i) { DETS.band = i; DETS.info = null; toTown({ tunein: 'band', v: i }); sfx.tap(); tnClose(); detLabel(); if (DETS.on) detHint(); }
   // [P28c] 探測器音效：開著時有「嘀…」掃描聲（越靠近聲音越密）；進入聽得到的範圍有「叮叮叮」偵測提示；靠到可調頻有確認聲。音量改 vol 參數
   function dtTone(f1, f2, vol, dur, delay) {
@@ -2279,18 +2288,19 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { navigator.vibrate && navigator.vibrate(20); } catch (x) {}
   }
   function tnDone() {
-    if (!TN.on) return; const sp = TN.sp, es0 = (performance.now() - TN.t0) / 1000, fl0 = (TNC.fail && TNC.fail[sp.id]) | 0, tut0 = tutActive(); const sd = seedsGet(); sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); toTown({ tunein: 'spotTake', id: sp.id }); tnClose(); try { if (S.tutDone && DETS.en != null) { DETS.en = Math.min(1, DETS.en + .25); DETS.lowW = 0; } } catch (x) {}   /* [S323] 收到聲音補 25% 電：找到＝獎勵，探測器不會越找越沒電 */
+    if (!TN.on) return; const sp = TN.sp, es0 = (performance.now() - TN.t0) / 1000, fl0 = (TNC.fail && TNC.fail[sp.id]) | 0, tut0 = tutActive(); const sd = seedsGet(); sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); toTown({ tunein: 'spotTake', id: sp.id }); tnClose(); const offd = !tut0 && S.tutDone && DETS.on; if (offd) detSet(false, true);   /* [S337] ① 找到了＝任務完成，自動收起（不疊關機音在收到音效上） */
+    try { if (S.tutDone && DETS.en != null) { DETS.en = Math.min(1, DETS.en + .25); DETS.lowW = 0; } } catch (x) {}   /* [S323] 收到聲音補 25% 電：找到＝獎勵，探測器不會越找越沒電 */
     TNC.cool[sp.id] = Date.now() + 180000; if (TNC.near === sp.id) TNC.near = null; TNC.n = (TNC.n | 0) + 1; cuePlay(sp.k);
     try { const cb = ((TNC.lastAt && Date.now() - TNC.lastAt < 150000) ? (TNC.combo | 0) : 0) + 1; if (cb >= 2) [0, 4, 7, 12].slice(0, Math.min(cb, 4)).forEach((st, i) => dtTone(523 * Math.pow(2, st / 12), 523 * Math.pow(2, st / 12), .09, .45, .1 + i * .07)); } catch (x) {}   /* [S82] 連續收集：音符疊成和弦（連 4 個＝完整的音） */ if (!tut0) { FI.wait = Date.now() + 4000; setTimeout(() => tnResult(sp, es0, fl0), 350); } try { bookAdd(sp.id); } catch (x) {} seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
-    if (sp.egg) { if (tut0) { document.body.classList.add('eggwait'); setTimeout(() => document.body.classList.remove('eggwait'), 6000); } setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), tut0 ? 2300 : 3800); } else toast('收下了：' + sp.name, 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
+    if (sp.egg) { if (tut0) { document.body.classList.add('eggwait'); setTimeout(() => document.body.classList.remove('eggwait'), 6000); } setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), tut0 ? 2300 : 3800); } else toast('收下了：' + sp.name + (offd ? '，探測器收起' : ''), 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
     try { trayRender(); } catch (e) {}
   }
-  function detSet(on) {
+  function detSet(on, quiet) {
     if (on && tutActive() && tutIdx() < 2) { try { toast('先走走看，等等再教你', 'warn', 2200); } catch (x) {} return; }   /* [S290] 按了要有回應，不能悶不吭聲 */   /* [S282] 教學前兩步（找老闆、走走看）還不能開探測器，輪到「打開探測器」那步才開放 */
-    const wasOn = DETS.on; DETS.on = on; try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.until = Date.now() + DET_ON_MS; try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
+    const wasOn = DETS.on; DETS.on = on; try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.still = Date.now();   /* [S337] 開機時重新計算「停了多久」 */ try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
     if (on) { try { localStorage.setItem('tunein.det1', '1'); const bp = $('#btnDet'); bp && bp.classList.remove('sdx-pulse'); } catch (e) {} }
     toTown({ tunein: 'det', on }); clearTimeout(DETS.wd);
-    if (!on) { if (wasOn) dtOff(); try { clearTimeout(DETS.tm); tnClose(); spotHint(false); clearTimeout(hintTm); } catch (x) {} return; }
+    if (!on) { if (wasOn && !quiet) dtOff(); try { clearTimeout(DETS.tm); tnClose(); spotHint(false); clearTimeout(hintTm); } catch (x) {} return; }
     DETS.t0 = Date.now(); DETS.info = null; DETS.near = false; DETS.lowW = 0;
     try { ensureAudio(); } catch (x) {} try { detHint(); } catch (x) {} try { clearTimeout(hintTm); dtOn(); DETS.tm = setTimeout(dtScan, 800); } catch (x) {}   /* [S135] 每一步各自保護：任何一步出錯，不會害探測器停在半開狀態 */
     /* [S135] 看門狗：開了 1.2 秒還沒收到 3D 畫面回報（訊息掉了／畫面正忙）→ 重送，最多 3 次 */
