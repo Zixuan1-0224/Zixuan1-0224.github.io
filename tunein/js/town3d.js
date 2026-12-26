@@ -1758,7 +1758,7 @@ const spotPost = (o, first) => { try { api('/spot', { method: 'POST', headers: {
 function spotAdopt(list) {   /* P71：以伺服器的位置為準，所有手機和 Unity 看到同一批聲音點 */
   if (!list || !SPOT.list.length) return; const now = performance.now();
   list.forEach(s => { const o = spotGet(s.id); if (!o || (TUT.on && o.sp.id === TUT.id)) return; if (o.hop || SPOTTUNE || SPOT.nid === o.sp.id || (SPOT.pend && SPOT.pend.id === o.sp.id) || now < (o.fleeAt || 0) + 3000) return;   /* [S279] 剛逃跑（或正靠近／調頻）的點不聽伺服器的舊座標：不然逃完又被拉回原位、狀態被清掉，看起來就是判定亂掉 */
-  if (Math.hypot(o.x - s.x, o.z - s.z) > .8) { o.x = s.x; o.z = s.z; o.g.position.copy(U(s.x, 0, s.z)); o.shown = false; o.born = now; o.life = spotLife(); if (SPOT.nid === o.sp.id) SPOT.nid = ''; } });
+  if (Math.hypot(o.x - s.x, o.z - s.z) > .8) { o.x = s.x; o.z = s.z; o.g.position.copy(U(s.x, 0, s.z)); o.shown = false; o.born = now; o.life = spotLife(); } });
 }
 function spotLife() { const l = (SPOT.cfg && SPOT.cfg.life) || [150, 240]; return (l[0] + Math.random() * (l[1] - l[0])) * 1000; }
 function spotRelocate(o, now) {
@@ -1876,11 +1876,12 @@ const FLEE_D = 4.6, REACH_BOX = 1.5;
    ② 只有「玩家還在追」才逃：探測器開著、朝它走滿 0.25 秒、距離 < 4.6 m、走得到。
    ③ 玩家已經進入「靠近」(3.5 m 內，或手機已顯示可調頻／正在調頻) ＝ 抓住了，一律不再逃。
    ④ 逃跑中 (hop) 與跳完後 1.6 秒內不會再逃。 */
+function catchR(o, R) { return o.flee > 0 ? 5 : R; }   /* [S338] 逃過一次的聲音：5 公尺就能抓（原 3.5） */
 function spotCaught(o, d) { return SPOTTUNE || d < 3.5 || SPOT.nid === o.sp.id || (SPOT.pend && SPOT.pend.id === o.sp.id); }
 function shyLeft(o) {
   /* [S330] 第一顆不逃；超過 90 秒沒收到新聲音，也不再逃 */
   { const c = Object.keys(SPOT.got || {}).length, n = performance.now(); if (c !== SPOT.easeN) { SPOT.easeN = c; SPOT.easeT = n; } if (!c || n - SPOT.easeT > 90000) return false; }
-  if (o.shyMax == null) o.shyMax = 1; return (o.flee || 0) < o.shyMax; }
+  return !(o.flee > 0); }   /* [S338] 一律只逃一次：逃過＝累了，下次靠近就抓得到 */
 function spotReach(ox, oz) {
   /* [S316] 靠近了收不到：原本只檢查「Ping 腳下→聲音點」一條直線，擦到房子角、河灣就判成走不到（永遠不跳調頻）。現在直線被擋時，再試從身體左右各 1.3 公尺出發的兩條線，任一條通就算走得到；2.4 公尺內一律算走得到 */
   const dx = ox - me.x, dz = oz - me.z, d = Math.hypot(dx, dz); if (d < 2.4) return true;
@@ -1905,7 +1906,7 @@ function spotHop(o, now) {
     const dpl = Math.hypot(x - me.x, z - me.z); if (dpl < FLEE_D + 2.4 || dpl > 12) continue;   /* [S279] 落點離玩家 7～12 m：不會逃到旁邊就又「靠近」，也不會逃出探測範圍(14 m)消失 */
     if (!(inTown(o.sp, x, z, maxR) && spotFree(x, z) && !waterBlocked(x, z) && spotReach(x, z))) continue;   /* [S274] 逃到的地方玩家一定要走得到（隔河／牆就不跳），否則靠近了也收不到 */
     o.hop = { x0: o.x, z0: o.z, t0: now, dur: 1600 }; o.x = x; o.z = z; o.flee = (o.flee || 0) + 1; o.fleeAt = now + 1600; o.shown = true; o.t0 = now - 800;
-    try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); return true; }
+    try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); post({ tunein: 'spotHop', id: o.sp.id }); return true; }
   o.fleeAt = now + 1500; return false;
 }
 function spotFrame(now) {
@@ -1930,7 +1931,7 @@ function spotFrame(now) {
     if (show && !o.hop && !o.got && !SPOTTUNE && headOk && o.rch !== false && d < FLEE_D && shyLeft(o) && !spotCaught(o, d) && now > (o.fleeAt || 0)) spotHop(o, now);
     const near = Math.max(0, Math.min(1, 1 - d / H)), pu = (now / 900 + o.x) % 1;
     if (!o.shown) { o.shown = true; o.t0 = now; if (now - (o.fxAt || 0) > 9000) { o.fxAt = now; try { evFx('appear', o.x, o.z); } catch (e) {} } } const age = (now - o.t0) / 1000, pop = age < .7 ? 1 + Math.sin(Math.min(1, age / .7) * Math.PI * 2.2) * Math.exp(-age * 4) * .6 - Math.exp(-age * 6) : 1;   // 彈出來：由小變大、彈兩下
-    const spr = o.g.userData.spr, hop = d < R ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
+    const spr = o.g.userData.spr, hop = d < catchR(o, R) ? Math.abs(Math.sin(now / 260)) * .35 : 0;   // 靠近就開心地跳
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
     { const w = Math.sin(now / 330 + o.x * 1.7) * .045; spr.scale.x *= 1 + w; spr.scale.y *= 1 - w; }   /* [S77w] 果凍般軟軟地呼吸 */
@@ -1957,7 +1958,7 @@ function spotFrame(now) {
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
     o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .75; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .5;
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
-    if (show && !o.hop && (o.rch !== false || SPOT.nid === o.sp.id) && d < (SPOT.nid === o.sp.id ? R + 1.8 : R) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
+    if (show && !o.hop && !o.got && (o.rch !== false || SPOT.nid === o.sp.id || (o.flee > 0 && d < R)) && d < catchR(o, R) + (SPOT.nid === o.sp.id ? 1.8 : 0) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
   { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
     if (holdHop || want === SPOT.nid) SPOT.pend = null;

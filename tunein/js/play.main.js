@@ -1758,6 +1758,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     try { closeSheet(); clearInterval(S.settleTimer); clearInterval(S.leaveTimer); } catch (x) {}
     try { document.querySelectorAll('.toast').forEach(e => { e.hidden = true; }); } catch (x) {}   /* [S300] 原本 remove() 會把唯一的 #toast 整個刪掉 → 新一輪開始後所有提示條都報錯、再也不會出現；改成只隱藏 */
     try { localStorage.removeItem('tunein.seeds'); } catch (x) {}
+    try { TNC.cool = {}; TNC.near = null; TNC.fail = {}; tnClose(); } catch (x) {}   /* [S338] 上一輪收過的聲音，下一輪要能再收（原本還鎖 3 分鐘） */
     try { localStorage.removeItem('tunein.sess'); } catch (x) {}
     try { const fr = $('#uFrame'); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ tunein: 'reset' }, '*'); } catch (x) {}
     try { TUTO.go = 0; TUTO.ack = 0; } catch (x) {}
@@ -2114,7 +2115,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     tnCv = tnEl.querySelector('canvas'); document.body.appendChild(tnEl);
     tnEl.querySelector('.tn-tap').addEventListener('pointerdown', e => { e.preventDefault(); tnTap(); });
     tnEl.querySelector('input').addEventListener('input', () => { if (TN.on && TN.probe && TN.mode === 'tap') tnWrong(); });   /* [S82] 摸索收法：用錯的操作會被記下來 */
-    tnEl.querySelector('.tn-x').addEventListener('click', () => { const id = TN.id; tnClose(); if (id) TNC.cool[id] = Date.now() + 6000; detHint(); });
+    tnEl.querySelector('.tn-x').addEventListener('click', () => { const id = TN.id; tnClose(); if (id) TNC.cool[id] = Date.now() + 3000; detHint(); });
     return tnEl;
   }
   /* 訊號線：不清楚＝亂抖的灰線，越清楚越整齊、越偏粉紅；鎖定＝穩穩的粉紅正弦；點節奏時振幅跟著心跳跳 */
@@ -2190,7 +2191,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tnTap() {
     if (TN.on && TN.mode !== 'tap') { tnWrong(); return; }   /* [S82] 不是點節奏的聲音：點了沒反應 */
-    if (!TN.on || TN.mode !== 'tap') return; const t = performance.now(), last = TN.nb - TN.iv, d = Math.min(Math.abs(t - last), Math.abs(TN.nb - t)), win = Math.min(280, TN.iv * .45);   /* [S89g] 容錯加寬（原 ±190ms／30%）：手機點擊有延遲，原本很難點中 */
+    if (!TN.on || TN.mode !== 'tap') return; const t = performance.now(), last = TN.nb - TN.iv, d = Math.min(Math.abs(t - last), Math.abs(TN.nb - t)), win = (t - TN.t0 > 15000 && t - (TN.pulse || 0) > 300) ? TN.iv : Math.min(280, TN.iv * .45);   /* [S338] 15 秒後不挑節拍，點了就算 */   /* [S89g] 容錯加寬（原 ±190ms／30%）：手機點擊有延遲，原本很難點中 */
     if (d <= win) { TN.hits++; TN.pulse = t; tnReveal(); dtTone(880 + TN.hits * 110, 880 + TN.hits * 110, .08, .12); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
     else { TN.shake = t;   /* [S89g] 點偏了不再扣分 */ dtTone(300, 240, .05, .12); }
   }
@@ -2204,23 +2205,23 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     } else {
       if (TN.hopAt && now >= TN.hopAt) { TN.base = Math.max(.15, Math.min(.85, TN.base + (Math.random() < .5 ? -1 : 1) * (.18 + Math.random() * .12))); TN.hopAt = now + T.hop * 1000 * (.8 + Math.random() * .4); dtTone(900, 700, .05, .2); }   // 頻率突然跳一下，要重新追
       const target = Math.max(.1, Math.min(.9, TN.base + T.amp * Math.sin(now / 1000 * T.spd + TN.ph))), v = inp.value / 1000, diff = Math.abs(v - target);
+      if (es > 15 && TN.hopAt) TN.hopAt = 0; const help = tutActive() ? 1 : Math.min(4, 1 + Math.max(0, es - 15) / 6);   /* [S338] 抓到了就一定收得到：15 秒後命中範圍逐漸放大（最多 4 倍），不再跳頻 */
       let hh; if (mode === 'follow') { hh = Math.max(T.h * 1.6, .07); TN.c = Math.max(0, 1 - diff / .25); tnEl.style.setProperty('--fv', target.toFixed(3)); }
       else { hh = T.h * (1 + Math.min(.6, Math.max(0, es - 20) / (T.time || 40))); TN.c = Math.max(0, 1 - diff / (tutActive() ? .3 : .2)); }   /* 前 20 秒不放寬；曲線變陡，只有真的接近才會清楚 */
-      ok = diff <= hh;
+      ok = diff <= hh * help;
       if (T.decoy && mode === 'dial') { if (TN.dc == null || TN.dcFor !== TN.base) { TN.dcFor = TN.base; TN.dc = TN.base < .5 ? TN.base + .34 : TN.base - .34; } TN.c = Math.max(TN.c, .72 * Math.max(0, 1 - Math.abs(v - TN.dc) / .1)); }   // [P28] 假的清楚位置
       TN.hold = ok ? TN.hold + dt : Math.max(0, TN.hold - dt * 1.5);
-      const hd = (TNC.n | 0) < 3 || ((TNC.fail && TNC.fail[TN.id]) | 0) > 0;
+      const hd = es > 15 || (TNC.n | 0) < 3 || ((TNC.fail && TNC.fail[TN.id]) | 0) > 0;
       hint = mode === 'follow' ? (ok ? '' : '跟著發亮的光點移動！') : (TN.c > .5 ? '接近了，慢慢轉' : hd ? (v < target ? '往右移一點 →' : '← 往左移一點') : '移動滑桿，找到聲音訊號。');
     }
     if (TN.probe) { if (mode !== 'tap' && TN.c > .5) tnReveal(); else hint = mode === 'tap' ? '好像有規律的心跳聲…' : mode === 'follow' ? '有個東西在飄，抓不住…' : '移動滑桿，找到聲音訊號。'; }   /* [S82] 摸索中的提示：只描述感覺，不講操作 */
     { const ic = tnEl.querySelector('.tn-ico svg'); tnEl.style.setProperty('--p', Math.round(Math.min(1, TN.hold / T.hold) * 360) + 'deg'); if (ic) { ic.style.filter = 'blur(' + ((1 - TN.c) * (1 - TN.c) * 6).toFixed(1) + 'px)'; ic.style.opacity = (.35 + .65 * TN.c).toFixed(2); } }   /* 進度＝圖示外圈；圖示越清楚越不模糊 */
-    const left = T.time ? T.time - es : 99;
-    tnEl.querySelector('.sdx-tn-t').textContent = (mode !== 'tap' && ok) ? '穩住…' : left < 8 ? '聲音快要消失了！' : hint;
+    tnEl.querySelector('.sdx-tn-t').textContent = (mode !== 'tap' && ok) ? '穩住…' : hint;
     tnWave(TN.c, now, ok && mode !== 'tap' ? true : (mode === 'tap' && TN.hits >= TN.need));
     try { const sl = TSND.sl['sp_' + TN.id]; if (sl && sl.f) { sl.f.frequency.setTargetAtTime(tnLp(TN.c), AC.currentTime, .05); sl.g.gain.setTargetAtTime(tnGain(TN.c) * (1 - .3 * Math.pow(1 - TN.c, 1.2) * (.5 + .5 * Math.sin(now / 260))), AC.currentTime, .05); }
       if (TN.ng) { TN.ng.gain.setTargetAtTime(tnNoise(TN.c), AC.currentTime, .05); if (TN.nbp) TN.nbp.frequency.setTargetAtTime(tnNoiseF(TN.c), AC.currentTime, .08); } } catch (e) {}
     if (mode === 'tap' ? TN.hits >= TN.need : TN.hold >= T.hold) { tnDone(); return; }
-    if (left <= 0) { tnFlee(); return; }
+    
     TN.raf = requestAnimationFrame(tnLoop);
   }
   /* [S77z21] 收集完成的成就卡：1–3 顆星（看速度與有沒有失敗）、連續收集、圖鑑進度 */
@@ -2392,7 +2393,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   setInterval(() => { if (FC.ask && Date.now() - FC.askT > 4000) { FC.ask = ''; try { fcRender(); } catch (e) {} } try { if (FC.cur && FC.cur.id >= 0) fcRender(); } catch (e) {} }, 700);
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'plantNear') { if (!FC.cur || FC.cur.id !== d.id) FC.ask = ''; FC.cur = d.id >= 0 ? d : null; try { fcRender(); } catch (x) {} } });
   window.addEventListener('message', e => {
-    const d = e.data; if (d && d.tunein === 'detInfo') { DETS.info = d; const hr = (CODEX.cfg && CODEX.cfg.hear) || 14; if (DETS.on && d.left > 0 && d.d >= 0) { if (d.d <= hr && !DETS.near) { DETS.near = true; dtFound(); } else if (d.d > hr + 3) DETS.near = false; } detHint(); return; } if (!d || d.tunein !== 'spotNear') return; TNC.near = d.on ? d.id : null; clearTimeout(TNC.offTm); if (d.on && DETS.on) tnOpen(d.id); else if (TN.on) { TNC.offTm = setTimeout(() => { if (TNC.near || !TN.on) return; const oid = TN.id; tnClose(); if (oid) TNC.cool[oid] = Math.max(TNC.cool[oid] || 0, Date.now() + 1500); detHint(); }, 1200); } else detHint();   /* [S172] 調頻中走出一點點距離不立刻關：離開超過 1.2 秒才關，關掉後 1.5 秒內不會又彈出來（原本在邊界會開開關關＋嗶嗶震動） */
+    const d = e.data; if (d && d.tunein === 'detInfo') { DETS.info = d; const hr = (CODEX.cfg && CODEX.cfg.hear) || 14; if (DETS.on && d.left > 0 && d.d >= 0) { if (d.d <= hr && !DETS.near) { DETS.near = true; dtFound(); } else if (d.d > hr + 3) DETS.near = false; } detHint(); return; } if (d && d.tunein === 'spotHop') { toast('它跳走了！再靠近一次就抓得到', '', 2600); return; } if (!d || d.tunein !== 'spotNear') return; TNC.near = d.on ? d.id : null; clearTimeout(TNC.offTm); if (d.on && DETS.on) tnOpen(d.id); else if (TN.on) { TNC.offTm = setTimeout(() => { if (TNC.near || !TN.on) return; const oid = TN.id; tnClose(); if (oid) TNC.cool[oid] = Math.max(TNC.cool[oid] || 0, Date.now() + 1500); detHint(); }, 1200); } else detHint();   /* [S172] 調頻中走出一點點距離不立刻關：離開超過 1.2 秒才關，關掉後 1.5 秒內不會又彈出來（原本在邊界會開開關關＋嗶嗶震動） */
   });
   const TSND = { sl: {}, rain: null, out: null, t: 0 };
   /* [S72] 一輪結束／再玩一次／3D 小鎮停止回報時：把所有還在循環的聲音（收集聲音的花、雨聲、合奏、風浪底）一次關乾淨，不會有「叮叮叮」留著。
