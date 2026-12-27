@@ -3261,6 +3261,8 @@ async function actPoll() {
     const rows = rowsU.slice(); const nU = rowsU.filter(r => r[0] === 'exp1').length;
     if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);
     else if (nU < 7) { const tmp = []; expLocal(tmp, now); tmp.filter(t => !rowsU.some(r => r[0] === 'exp1' && Math.hypot(r[2] - t[2], r[4] - t[4]) < 8)).slice(0, 10 - nU).forEach(t => rows.push(t)); }   /* [S97] Unity 只回報 1～3 隻時，網頁補到 6 隻（補的避開 Unity 那幾隻 8 公尺內），兩邊都看得到好幾隻 */   /* [S90] Unity 沒帶實驗一號（沒開 Unity）時，網頁自己放 4 隻小範圍閒晃，不再整個消失 */
+    if (rowsU.some(r => r[0] === 'chick' || r[0] === 'rooster')) { ACT.chkU = now; chkDrop(true); }   /* [S351] 小雞備援 */
+    else if (!ACT.chkU || now - ACT.chkU > 3500) { chkDrop(false); chkLocal(rows, now); }
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]), trN = Math.PI - r[5] * Math.PI / 180; const sn = o.sn || (o.sn = []), ls = sn[sn.length - 1];
@@ -3308,6 +3310,28 @@ function expLocal(rows, now) {
         if (!blipOpen(nx, nz, .5) && blipOpen(e.x, e.z, .5)) { for (let k = 0; k < 8; k++) { const a2 = Math.random() * 6.283, r2 = 2 + Math.random() * 4, ux = e.x + Math.cos(a2) * r2, uz = e.z + Math.sin(a2) * r2; if (blipSegOpen(e.x, e.z, ux, uz, .5)) { e.tx = ux; e.tz = uz; break; } } e.mv = 0; e.wait = .4; }   /* [S310] 前面有樹／建築／石頭／水：停一下、換一個走得到的目標，不穿過去 */
         else { e.x = nx; e.z = nz; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } } }
     rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]);
+  });
+}
+/* [S351] 網頁自己的公雞＋小雞（備援）：Unity 沒開／沒回報時，牠們在原本的雞窩附近散步（座標＝Unity ChickenFamily），Unity 一回報就讓位。欄位同 /actors 第 1～9 欄 */
+const CHKL = { list: null, t: 0, home: [35.4, -29.8] };
+function chkDrop(local) { ACT.map.forEach((o, id) => { if ((o.k !== 'chick' && o.k !== 'rooster') || (id.indexOf(':w') > 0) !== local) return; scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); }); }
+function chkLocal(rows, now) {
+  const hx = CHKL.home[0], hz = CHKL.home[1];
+  if (!CHKL.list) CHKL.list = [[0, 0], [-.25, .9], [.25, 1.45], [-.25, 2], [.25, 2.55]].map((p, i) => ({ k: i ? 'chick' : 'rooster', id: 'w' + i, x: hx + p[0], z: hz + p[1], tx: hx, tz: hz, ry: 180, wait: 1.5, mv: 0 }));
+  const dt = CHKL.t ? Math.min(.6, (now - CHKL.t) / 1000) : .2; CHKL.t = now;
+  CHKL.list.forEach((e, i) => {
+    e.mv = 0;
+    if (!i) {   /* 公雞：在雞窩 4.5 公尺內走走停停，前面有東西就換方向 */
+      const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
+      if (e.wait > 0) e.wait -= dt;
+      else if (d < .3) { const a = Math.random() * 6.283, r = 1.5 + Math.random() * 3; e.tx = hx + Math.cos(a) * r; e.tz = hz + Math.sin(a) * r; e.wait = 2 + Math.random() * 3; }
+      else { const st = Math.min(d, .8 * dt), nx = e.x + dx / d * st, nz = e.z + dz / d * st;
+        if (!blipOpen(nx, nz, .5) && blipOpen(e.x, e.z, .5)) { e.tx = hx; e.tz = hz; e.wait = .6; } else { e.x = nx; e.z = nz; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
+    } else {   /* 小雞：排隊跟著前一隻 */
+      const p = CHKL.list[i - 1], dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+      if (d > .75) { const st = Math.min(d - .75, Math.min(2.2, d * 1.4) * dt); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = st > .02 ? 1 : 0; }
+    }
+    rows.push([e.k, e.id, e.x, groundY(e.x, e.z), e.z, e.ry, i ? .44 : 1.45, e.mv, 0]);
   });
 }
 setInterval(actPoll, 200);   /* [S202] 以前 0.4 秒才取一次位置、卻只落後 0.3 秒＝一半的畫面沒有下一筆可補間，小雞走走停停像一格一格；改 0.2 秒取一次、落後 0.45 秒（伺服器叫手機放慢時也還有緩衝） */
