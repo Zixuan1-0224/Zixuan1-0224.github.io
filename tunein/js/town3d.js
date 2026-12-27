@@ -1975,18 +1975,42 @@ function spotFrame(now) {
     else if (!DET.on) { SPOT.pend = null; SPOT.nid = ''; post({ tunein: 'spotNear', on: false, id: '', type: '', k: '' }); try { detAnim(me && me.obj, 'end'); } catch (e) {} }
     else { const P = SPOT.pend; if (!P || P.id !== want) SPOT.pend = { id: want, t: now }; else if (now - P.t >= (want ? 150 : 450)) { SPOT.pend = null; SPOT.nid = want; post({ tunein: 'spotNear', on: !!want, id: want, type: best ? best.type : '', k: best ? best.k : '' }); try { detAnim(me && me.obj, want ? 'hold' : 'end'); } catch (e) {} } } }   /* [S203] 靠近要站穩 0.15 秒、離開要超過 0.45 秒才切換；它跳走的 1.1 秒內不變 */
 }
-/* [S331] 教學邊界看得見：靠近時在地上畫一排珊瑚色小球（只畫玩家面前那一段） */
+/* [S376] 教學邊界：一排浮在草地上的半透明小泡泡，快走到邊界才淡淡浮出來（大小兩組＝只畫 2 次，手機不吃力） */
 const TRING = { m: null };
+function tringTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const f = g.createRadialGradient(32, 32, 6, 32, 32, 29); f.addColorStop(0, 'rgba(255,255,255,.08)'); f.addColorStop(.75, 'rgba(255,255,255,.38)'); f.addColorStop(1, 'rgba(255,255,255,.7)');
+  g.fillStyle = f; g.beginPath(); g.arc(32, 32, 29, 0, 6.29); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(22, 21, 7, 4.5, -.7, 0, 6.29); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function tringMake() {
+  const map = tringTex(), tint = [new THREE.Color('#FFD3E6'), new THREE.Color('#CDECFF'), new THREE.Color('#FFFFFF')];
+  return [{ n: 20, size: .68, off: 0 }, { n: 19, size: .38, off: .5 }].map(q => {
+    const geo = new THREE.BufferGeometry(), col = new Float32Array(q.n * 4);
+    for (let i = 0; i < q.n; i++) { const e = (i - (q.n - 1) / 2) / (q.n / 2), c = tint[(i + (q.off ? 1 : 0)) % 3]; col.set([c.r, c.g, c.b, Math.max(0, 1 - e * e)], i * 4); }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.n * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    const m = new THREE.Points(geo, new THREE.PointsMaterial({ map, size: q.size, vertexColors: true, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return { m, n: q.n, off: q.off };
+  });
+}
 setInterval(() => {
   try {
-    const dx = me && TUT.on ? me.x - TUT.cx : 0, dz = me && TUT.on ? me.z - TUT.cz : 0;
-    if (!(me && TUT.on && Math.hypot(dx, dz) > TUT.R - 14)) { if (TRING.m) TRING.m.visible = false; return; }
-    const N = 30; if (!TRING.m) { TRING.m = new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xEE6F80 }), N); TRING.m.frustumCulled = false; scene.add(TRING.m); }
-    const o = new THREE.Object3D(), a0 = Math.atan2(dx, dz), da = 1.1 / TUT.R;
-    for (let i = 0; i < N; i++) { const a = a0 + (i - (N - 1) / 2) * da, x = TUT.cx + Math.sin(a) * TUT.R, z = TUT.cz + Math.cos(a) * TUT.R; o.position.copy(U(x, groundY(x, z) + .3, z)); o.updateMatrix(); TRING.m.setMatrixAt(i, o.matrix); }
-    TRING.m.instanceMatrix.needsUpdate = true; TRING.m.visible = true;
+    const dx = me && TUT.on ? me.x - TUT.cx : 0, dz = me && TUT.on ? me.z - TUT.cz : 0, d = Math.hypot(dx, dz), near = me && TUT.on ? Math.min(1, (d - (TUT.R - 11)) / 7) : 0;
+    if (!(near > 0) || document.hidden) { if (TRING.m) TRING.m.forEach(q => { q.m.visible = false; }); return; }
+    if (!TRING.m) TRING.m = tringMake();
+    const a0 = Math.atan2(dx, dz), step = 1.5 / TUT.R, t = performance.now() / 1000;
+    TRING.m.forEach(q => {
+      const p = q.m.geometry.attributes.position, base = Math.round(a0 / step);   /* 角度對齊固定格子：玩家走動時泡泡待在原地，不跟著滑 */
+      for (let i = 0; i < q.n; i++) {
+        const k = base + i - (q.n >> 1), a = (k + q.off) * step, h = ((k * 37 + (q.off ? 11 : 0)) % 7 + 7) % 7 / 7, r = TUT.R + (h - .5) * .8, x = TUT.cx + Math.sin(a) * r, z = TUT.cz + Math.cos(a) * r;
+        const v = U(x, groundY(x, z) + (q.off ? .75 + h * .7 : .3 + h * .3) + Math.sin(t * 1.5 + k * 1.7 + q.off * 4) * .12, z); p.setXYZ(i, v.x, v.y, v.z);
+      }
+      p.needsUpdate = true; q.m.material.opacity = near * .85; q.m.visible = true;
+    });
   } catch (e) {}
-}, 200);
+}, 66);
 window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, spotReach, boxes, get SM() { return SM; }, get me() { return me; } };
 function sndSend() {
   const l = [];
@@ -3588,6 +3612,7 @@ const OWNER_INTRO = [
   '老闆：用你的探測器就能找到它們。把聲音收集起來，再種成花，小鎮就會慢慢熱鬧起來。'
 ];
 const TK = { on: false, id: '', lines: [], i: 0, cnt: {} };
+const TALKED = {};   /* [S376] 這次聊過的居民 */
 let CTX = { seeds: 0, pl: 0, tut: 0, ow: 0, gt: [] };   /* [S15] 手機頁回報的進度：居民依此說「下一步該做什麼」 */
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'ctx') { CTX = { seeds: d.seeds | 0, pl: d.pl | 0, tut: d.tut | 0, ow: d.ow | 0, gt: Array.isArray(d.gt) ? d.gt : [] }; RX.sel = String(d.sel || ''); if (!RX.sel) RX.key = ''; } });
 function cutTxt(text, mx) {   /* [S185] 對話分頁：只在「。！？」整句結束處換頁；一頁最多兩句（合計 ≤ 30 字）；單句超過 42 字才在逗號處分成幾頁（每頁 ≤ 24 字），太短的尾巴併回前一頁 */
@@ -3708,6 +3733,7 @@ function talkStart(id) {
   const n = NPCS.find(x => x.id === id) || palOf(id); if (!n) return;
   if (Math.hypot(n.x - me.x, n.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '再靠近一點才能說話' }); return; }   /* [S160] 所有對話都要在 NPC 附近才能開始（含過期的按鈕、Blip／實驗一號） */
   if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
+   TALKED[id] = 1; if (n.m) n.m.visible = false;
    TK.on = true; TK.id = id; TK.x = n.x; TK.z = n.z; TK.g = n.pal ? n.obj : null; TK.picked = ''; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
   if (!n.pal && !(id === 'flower' && CTX.ow) && !CTX.tut) { try { const gr = nmemGreet(id); if (gr) TK.lines = splitLines([gr]).concat(TK.lines); } catch (e) {} }
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
@@ -3800,7 +3826,7 @@ function qmEntry(n) {   /* [S180] Blip／實驗一號頭上的「？」：跟花
 }
 function qmFrame(now) {   /* [S180] 靠近能說話的 Blip／實驗一號：頭上浮出跟花店老闆一樣的「？」，走遠或對話中就收起 */
   if (!scene) return; const dt = Math.min(.1, (now - (QM.last || now)) / 1000); QM.last = now;
-  const n = nearId ? palOf(nearId) : null, want = n && n.obj && !TK.on ? qmEntry(n) : null;
+  const want = null;   /* [S376] Blip／實驗一號：靠近時已經有「聊聊」鈕，不再同時掛「？」 */
   QM.list.forEach(e => { e.m.visible = e === want && e.obj.visible !== false; if (e.m.visible) mkFrame(e, now, dt); else e.mShown = false; });
 }
 /* [S336] 居民擋在鏡頭和 Ping 中間（或鏡頭鑽進身體）時，只有這一幀不畫他；畫完馬上還原，碰撞、對話、剔除都不受影響 */
@@ -3814,7 +3840,7 @@ function occHide() {
 function occShow() { while (OCC.length) OCC.pop().visible = true; }
 function checkNear() {
   let best = null, bd = 1e9;
-  NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = d < 16; if (d < bd) { bd = d; best = n; } });
+  NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.m.visible = !TK.on && !TALKED[n.id] && d < (n.m.visible ? 16 : 14) && d > CFG.talkRange + (n.m.visible ? .3 : 1.5); if (d < bd) { bd = d; best = n; } });
   palList().forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < bd) { bd = d; best = n; } });   /* [S80a] Blip／實驗一號（要先收集過聲音才算） */
   let id = best && bd < CFG.talkRange ? best.id : '';
   if (nearId && id !== nearId) { const cur = NPCS.find(n => n.id === nearId) || palList().find(n => n.id === nearId); if (cur) { const cd = Math.hypot(cur.x - me.x, cur.z - me.z); if (cd < CFG.talkRange + 2 && (!id || bd > cd - 1.5)) id = nearId; } }   /* [S80g] 遲滯：已在對話範圍內，要走出 +2 公尺才算離開，換人要近 1.5 公尺以上才換 → 邊界不再一直閃 */
