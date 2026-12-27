@@ -2063,17 +2063,40 @@ function birdMarkFrame(now) {
     const on = NPCS.find(x => x.id === 'flower'); if (!on || now - BMARK.t < 150) return; BMARK.t = now;
     const p0 = U(on.x, 2.3, on.z), d0 = Math.hypot(me.x - on.x, me.z - on.z); cam.updateMatrixWorld();
     const rel0 = p0.clone().applyMatrix4(cam.matrixWorldInverse), v0 = p0.clone().project(cam);
+    if (!FOUND.done.owner && d0 < 10) {
+      const w = U(on.x, 4.2, on.z); if (on.m) { on.m.getWorldPosition(w); w.y += .9; }
+      const q = w.clone().project(cam);
+      if (rel0.z < 0 && (d0 < 5 || (Math.abs(q.x) < .85 && Math.abs(q.y) < .92))) foundShow('owner', '找到花店老闆了！', w, on.x, on.z, now);
+    }
     post({ tunein: 'birdDir', vis: d0 < 8 || (rel0.z < 0 && Math.abs(v0.x) < .85 && Math.abs(v0.y) < .85), ang: dirAng(on.x, on.z), dist: Math.round(d0), who: '老闆' }); return;
   }
-  if (!BIRD_LBL) birdLabel(0);
-  const p = U(BIRD_HOME.x, 2.3, BIRD_HOME.z); BIRD_LBL.position.copy(p);
-  { const d0 = Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z); if (d0 < 14 && !BMARK.did) { BMARK.did = true; BMARK.until = now + 3500; }   /* [P121] 標籤只在第一次靠近時出現 3.5 秒，不常駐 */
-    BIRD_LBL.visible = now < (BMARK.until || 0); BIRD_LBL.userData.until = BMARK.until || 0; }
-  const dist = Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z), k = Math.min(4.4, Math.max(1.8, dist * .16)); BIRD_LBL.scale.set(k, k * .3, 1);
+  const p = U(BIRD_HOME.x, 2.3, BIRD_HOME.z), dist = Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z);
   if (now - BMARK.t < 150) return; BMARK.t = now;
   cam.updateMatrixWorld(); const rel = p.clone().applyMatrix4(cam.matrixWorldInverse), v = p.clone().project(cam);
   const vis = rel.z < 0 && Math.abs(v.x) < .85 && Math.abs(v.y) < .85;
+  if (!FOUND.done.bird && vis && dist < 13) foundShow('bird', '找到小鳥了！', U(BIRD_HOME.x, 2.9, BIRD_HOME.z), BIRD_HOME.x, BIRD_HOME.z, now);
   post({ tunein: 'birdDir', vis, ang: dirAng(BIRD_HOME.x, BIRD_HOME.z), dist: Math.round(dist) });
+}
+/* [S373] 找到重要角色：頭上跳出「找到○○了！」名牌＋提示音（每次開頁各一次） */
+const FOUND = { done: {}, cur: null };
+function foundShow(key, text, pos, x, z, now) {
+  if (FOUND.done[key]) return; FOUND.done[key] = 1; foundEnd();
+  const c = document.createElement('canvas'); c.width = 420; c.height = 104; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,.97)'; g.strokeStyle = '#3E2A5A'; g.lineWidth = 5; g.beginPath(); g.roundRect(6, 6, 408, 68, 34); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(194, 74); g.lineTo(210, 96); g.lineTo(226, 74); g.fill(); g.stroke(); g.fillRect(197, 68, 26, 8);
+  g.fillStyle = g.strokeStyle = '#EE6F80'; g.lineJoin = 'round'; g.lineWidth = 6; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 9 : 19; g[i ? 'lineTo' : 'moveTo'](48 + Math.cos(a) * r, 41 + Math.sin(a) * r); }
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#3E2A5A'; g.font = '700 34px "Noto Sans TC",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 232, 42);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.renderOrder = 14; sp.position.copy(pos); sp.scale.set(.01, .01, 1); scene.add(sp);
+  FOUND.cur = { sp, x, z, t0: now }; post({ tunein: 'found', who: key });
+}
+function foundEnd() { const f = FOUND.cur; if (!f) return; scene.remove(f.sp); f.sp.material.map.dispose(); f.sp.material.dispose(); FOUND.cur = null; }
+function foundFx(now) {
+  const f = FOUND.cur; if (!f) return; const t = now - f.t0; if (t > 3600 || cineOn) { foundEnd(); return; }
+  const d = me ? Math.hypot(me.x - f.x, me.z - f.z) : 10, k = Math.min(4.2, Math.max(1.8, d * .26)), p = Math.min(1, t / 360), s = p < 1 ? p * (2 - p) + Math.sin(p * Math.PI) * .18 : 1;
+  f.sp.scale.set(k * s, k * s * 104 / 420, 1); f.sp.material.opacity = t > 3200 ? (3600 - t) / 400 : 1;
 }
 let BIRD_LBL = null;
 function birdLabel(until) {
@@ -2089,6 +2112,7 @@ function birdLabel(until) {
   BIRD_LBL.position.copy(U(BIRD_HOME.x, 2.9, BIRD_HOME.z)); BIRD_LBL.visible = true; BIRD_LBL.userData.until = until;
 }
 function birdFx(now) {
+  foundFx(now);
   if (BIRD_LBL && BIRD_LBL.visible && now > BIRD_LBL.userData.until) BIRD_LBL.visible = false;
   if (!B.phase) return; const t = (now - B.t0) / 1000;
   if (B.phase === 1 && t > 1.3) {   // 星星環
@@ -2735,12 +2759,12 @@ function onGrassHere(x, z) { try { if (onPathT(x, z, 24)) return false; if (WATE
 function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會怎樣 */
   if (me && !onGrassHere(me.x, me.z)) return { ok: 0, g: 0, text: '這裡不是草地，走到草地上再種' };
   const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
-  if (sk === 'bird') { if (!me) return null; return Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z) <= 10 ? { ok: 1, site: '小鳥旁', text: '這裡可以種花！小鳥會飛過來' } : { ok: 0, site: '小鳥旁', text: '這顆要種在小鳥旁，小鳥才聽得到。' }; }   /* [S367] 鳥聲也要種在小鳥旁 */ if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
+  if (sk === 'bird') { if (!me) return null; return Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z) <= 10 ? { ok: 1, site: '小鳥旁', text: '這裡可以種花！小鳥會飛過來' } : { ok: 0, site: '小鳥旁', text: TUT.on ? '這顆要種在小鳥旁，小鳥才聽得到。' : '這裡沒有反應，看看地圖。' }; }   /* [S367] 鳥聲也要種在小鳥旁 */ if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
   if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會有特效，也會加入合奏。' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
   if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會開心跳', mush: '蘑菇會跳過來' }[cat]) };
-  return { ok: 0, site: SITE, text: '這顆要種在' + SITE + '，' + ({ mtn: '山', fish: '魚', chick: '小雞', mush: '蘑菇' }[cat]) + '才聽得到。' };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
+  return { ok: 0, site: SITE, text: '這裡沒有反應，看看地圖。' };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, g: h.g === 0 ? 0 : 1, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
@@ -3578,7 +3602,7 @@ function cutTxt(text, mx) {   /* [S185] 對話分頁：只在「。！？」整�
 function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([\s\S]*)$/.exec(l); if (!m) { o.push(l); return; } cutTxt(m[2], 22).forEach(t => o.push(m[1] + '：' + t)); }); return o; }
 function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
   const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家附近' : '水邊';
-  if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！按「種花」，種在' + near + '吧。';
+  if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！打開地圖，找地方種花吧。';
   if (!CTX.pl) return nm + '：想找聲音嗎？打開下方的探測器，照著方向走吧！';
   return '';
 }

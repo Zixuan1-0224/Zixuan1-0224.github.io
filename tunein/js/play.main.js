@@ -701,7 +701,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (TN.on) return say('把聲音調清楚', '慢慢拖滑桿，停在最清楚的地方。');
       if (DETS.on && tnResting()) return say('聲音休息一下', '等幾秒，它就會回來。');
       if (n >= POCKET) return say('口袋滿了', '找個地方按「種花」，把聲音種回小鎮。');
-      if (n > 0) return say('把聲音種回小鎮', '走到想種的地方，按「種花」。');
+      if (n > 0) return say('把聲音種回小鎮', '打開地圖看看種哪裡。');
       const I = DETS.info;
       if (DETS.on && I && I.left <= 0 && I.locked > 0) return say('找居民聊聊', '居民可能知道其他聲音在哪裡。');
       if (DETS.on) {
@@ -802,7 +802,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const FI_LIST = [
     { k: 'det', q: '#btnDet', h: '探測器', p: '按下去找聲音，嗶聲越快就越近。', when: () => true },
     { k: 's', q: '.tkb[data-open="s"]', h: '遇到朋友了', p: '點這顆鍵打招呼，就能交換聲音。', go: '打開看看', when: () => guNear() || frtFriends() || !!(NET.me || {}).gt || notiList().length > 0 },
-    { k: 'plant', q: '.sdx-go.big', h: '種花', p: '走到種子指定的地方，再按這顆鍵。', when: () => seedsGet().length > 0 },
+    { k: 'plant', q: '.sdx-go.big', h: '種花', p: '按這顆鍵，把聲音種回小鎮。', when: () => seedsGet().length > 0 },
     { k: 'm', q: '.tkb[data-open="m"]', h: '小鎮地圖', p: '看看哪些地方可以種花。', go: '打開看看', when: () => seedsGet().length > 0 || (S.planted || []).length > 0 },
     { k: 'run', q: '#runBtn', h: '跑步', p: '點一下開始跑，再點一下變回走路。', when: () => true },
     { k: 'q', q: '.tkb[data-open="q"]', h: '聲音圖鑑', p: '收過的聲音都在這裡。', go: '打開看看', when: () => Object.keys(bookGet()).length >= 3 }
@@ -1704,7 +1704,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const PG = [   // Blip 的開場說明（只講目標；操作步驟改成在小鎮畫面上隨時提示，見 coachTick）
       ['嗨，我是 Blip', '這個顏色很適合你的 Ping。小鎮太安靜了。'],
       ['我們一起讓它熱鬧起來', '打開下方的「探測器」找聲音。收到聲音後，按下「種花」。'],
-      ['種在哪裡會有反應？', '種花時，我會告訴你。']
+      ['種在哪裡會有反應？', '打開地圖看看。']
     ];
     { const g = PG[st - 1]; top = '<div class="tpg tin">' + head + '<div class="tblipw">' + BLIP_FLAT('tblip') + '</div><div class="bub small l-house tbub"><b>Blip</b><p class="tq2">' + g[0] + '</p><p class="tl">' + (g[1].match(/[^。！？]+[。！？]/g) || [g[1]]).map(x => '<span>' + x + '</span>').join('') + '</p></div></div>'; bot = dots + (st === 3 ? '<button class="btn btn-ink btn-block" data-act="go" type="button">一起出發</button>' : nxt('繼續')) + (st === 3 ? '' : skip); }
     el.innerHTML = '<div class="jpage"><div class="join-top how-top">' + top + '</div><div class="join-bottom">' + bot + '</div></div>';
@@ -1832,7 +1832,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     el.classList.toggle('open', !!TR.open);
     if (!TR.open) { const h0 = '<button type="button" class="sdx-go big' + (sd.length ? '' : ' empty') + '" data-open="1" aria-label="種花，口袋裡有 ' + sd.length + ' 個聲音"><span class="dl-t"><svg class="dl-i" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5.8" r="3"/><circle cx="18" cy="10.3" r="3"/><circle cx="15.7" cy="17.3" r="3"/><circle cx="8.3" cy="17.3" r="3"/><circle cx="6" cy="10.3" r="3"/></g><circle cx="12" cy="12" r="2.4" fill="#FFF8EC"/></svg>種花</span>' + (sd.length ? '<b class="dl-n" aria-hidden="true">' + sd.length + '</b>' : '') + '</button>'; if (TR.h !== h0) { TR.h = h0; el.innerHTML = h0; } el.hidden = false; return; }
     const k0 = TR.sel >= 0 && sd[TR.sel] ? sd[TR.sel].k : '', rb = (S.rs || []).filter(r => k0 && r.met && !r.done && (r.want || []).includes(k0) && !(r.got || []).includes(k0)).map(r => '<button type="button" class="sdx-go res" data-at="resident" data-res="' + r.id + '">給' + r.name + '</button>').join('');
-    const plFull = (S.planted || []).length >= PLANT_CAP, eh = plFull ? '<p class="sdx-env no" role="status">這一輪已經種滿 ' + PLANT_CAP + ' 朵了</p>' : (TR.sel >= 0 && ENVH.k === k0 && Date.now() - ENVH.t < 9000) ? '<p class="sdx-env ' + (ENVH.ok ? 'ok' : 'no') + '" role="status">' + ENVH.text + '</p>' : '', h = '<div class="sdx-hd"><b>種在小鎮</b><span>' + (TR.sel >= 0 ? '選好了，種下去' : '選一顆聲音') + '</span></div>' + eh + '<div class="sdx-seeds">' + sd.map((s, i) => '<button type="button" class="sdx-seed" data-i="' + i + '" aria-pressed="' + (TR.sel === i) + '">' + seedDot(s.k) + SNAME[s.k] + '<small class="sdx-at">' + (SITEK[s.k] ? '種在' + SITEK[s.k] : '草地都行') + '</small></button>').join('') + '</div><div class="sdx-acts"><button type="button" class="sdx-go main' + (TR.sel >= 0 && ENVH.k === k0 && ENVH.site && !ENVH.ok ? ' far' : '') + '" data-at="' + (TR.sel >= 0 && ENVH.k === k0 && ENVH.site && !ENVH.ok ? 'guide' : 'ground') + '"' + (TR.sel >= 0 && !plFull && !(ENVH.g === 0 && ENVH.k === k0 && Date.now() - ENVH.t < 9000) ? '' : ' disabled') + '>' + (TR.sel >= 0 && ENVH.k === k0 && ENVH.site && !ENVH.ok ? '去' + ENVH.site + '種' : '種在這裡') + '</button>' + rb + '<button type="button" class="sdx-go ghost" data-open="1">收起</button></div>';
+    const plFull = (S.planted || []).length >= PLANT_CAP, eh = plFull ? '<p class="sdx-env no" role="status">這一輪已經種滿 ' + PLANT_CAP + ' 朵了</p>' : (TR.sel >= 0 && ENVH.k === k0 && Date.now() - ENVH.t < 9000) ? '<p class="sdx-env ' + (ENVH.ok ? 'ok' : 'no') + '" role="status">' + ENVH.text + '</p>' : '', h = '<div class="sdx-hd"><b>種在小鎮</b><span>' + (TR.sel >= 0 ? '選好了，種下去' : '選一顆聲音') + '</span></div>' + eh + '<div class="sdx-seeds">' + sd.map((s, i) => '<button type="button" class="sdx-seed" data-i="' + i + '" aria-pressed="' + (TR.sel === i) + '">' + seedDot(s.k) + SNAME[s.k] + '</button>').join('') + '</div><div class="sdx-acts"><button type="button" class="sdx-go main' + (TR.sel >= 0 && ENVH.k === k0 && ENVH.site && !ENVH.ok ? ' far' : '') + '" data-at="' + (TR.sel >= 0 && ENVH.k === k0 && ENVH.site && !ENVH.ok ? 'guide' : 'ground') + '"' + (TR.sel >= 0 && !plFull && !(ENVH.g === 0 && ENVH.k === k0 && Date.now() - ENVH.t < 9000) ? '' : ' disabled') + '>' + (TR.sel >= 0 && ENVH.k === k0 && ENVH.site && !ENVH.ok ? (tutActive() ? '去' + ENVH.site + '種' : '看地圖') : '種在這裡') + '</button>' + rb + '<button type="button" class="sdx-go ghost" data-open="1">收起</button></div>';
     if (TR.h !== h) { TR.h = h; el.innerHTML = h; }
     el.hidden = false;
   }
@@ -1860,7 +1860,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (ENVH.g === 0 && ENVH.k === (sd[TR.sel] && sd[TR.sel].k) && Date.now() - ENVH.t < 9000 && gb.getAttribute('data-at') !== 'resident') { toast('這裡不是草地，走到草地上再種', 'info', 2200); return; }   /* [S80g] 花只能種在草地 */
     if ((S.planted || []).length >= PLANT_CAP && gb.getAttribute('data-at') !== 'resident') { toast('這一輪種滿 ' + PLANT_CAP + ' 朵了', 'info', 2600); return; }
     if (tutActive() && gb.getAttribute('data-at') !== 'resident' && (TUTO.birdFar || gb.getAttribute('data-at') === 'guide')) { TR.open = false; TR.sel = -1; trayRender(); toast('跟著箭頭走到小鳥旁', 'info', 2600); return; }   /* [S367] 教學中不開地圖，跟箭頭走 */
-    if (gb.getAttribute('data-at') === 'guide') { try { mapOpen(); toast('地圖上標了「' + (ENVH.site || '可以種') + '」的位置，走到那裡再種', 'info', 3000); } catch (x) {} return; }   /* [S97] 還沒到指定地點：不種，改叫 Blip 帶路 */
+    if (gb.getAttribute('data-at') === 'guide') { try { mapOpen(); toast('走到地圖上的標記再種。', 'info', 3000); } catch (x) {} return; }   /* [S97] 還沒到指定地點：不種，改叫 Blip 帶路 */
     const s = sd[TR.sel], n = Math.max(0, SKEY.indexOf(s.k)); if (TR.busy) return; TR.busy = true; gb.disabled = true; const gt = gb.textContent; gb.textContent = '種下中…';
     const j = await netPost('/plant', { pid: NET.pid, rh: n % 3, pt: ((n / 3) | 0) % 3, wt: ((n / 9) | 0) % 3, q: .8, tr: STOK[s.k] || SNAME[s.k] || '', sn: SNAME[s.k] || '', sk: s.k, fine: s.l === 'f' ? 1 : 0, at: gb.getAttribute('data-at'), res: gb.getAttribute('data-res') || '' }, 8000);   /* [S314] 種花等久一點（8 秒）：人多時伺服器忙，4 秒就放棄會變成「沒種成功」 */
     if (j && j.ok) { try { S.planted.push({ id: 'sd' + Date.now(), name: SNAME[s.k] || '', k: s.k, q: .8, cls: 'flower', at: gb.getAttribute('data-at') || 'ground', res: gb.getAttribute('data-res') || '' }); ctxSend(); } catch (x) {}   /* [S61] 用種子盤種的花也要算進「種下」（結算頁以前永遠是 0） */
@@ -1904,7 +1904,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     { const IN = 12, T0 = r.top + 8, mn = document.getElementById('myName'), ch = document.getElementById('chip');   /* [P131] 畫面上緣同一列：名字（左）／進度點（中）／倒數（右），左右邊距統一 12px */
       if (mn && !mn.hidden) { mn.style.position = 'fixed'; mn.style.left = (r.left + IN) + 'px'; mn.style.top = T0 + 'px'; mn.style.right = 'auto'; mn.style.margin = '0'; mn.style.zIndex = 6; }
       if (ch) { ch.style.top = T0 + 'px'; ch.style.right = (innerWidth - r.right + IN) + 'px'; ch.style.left = 'auto'; } }
-    { const rb = runBtn(), on = U.m === 1 && S.started && !S.ended && S.screen === 'explore' && !bdOn && !CINE.on && (typeof runOpen !== 'function' || runOpen()); if (rb.hidden === on) rb.hidden = !on; const dpr = $('#dpad'), pm = matchMedia('(orientation:portrait) and (max-width:600px)').matches;
+    { const rb = runBtn(), on = U.m === 1 && S.started && !S.ended && S.screen === 'explore' && !CINE.on && (typeof runOpen !== 'function' || runOpen()); if (rb.hidden === on) rb.hidden = !on; const dpr = $('#dpad'), pm = matchMedia('(orientation:portrait) and (max-width:600px)').matches;
       if (pm && dpr) { if (rb.parentNode !== dpr) { const gs = dpr.querySelectorAll('.dgrp'); if (gs.length >= 2) dpr.insertBefore(rb, gs[1]); else dpr.appendChild(rb); rb.style.left = ''; rb.style.top = ''; } }   /* [S80b] 直拿：奔跑鍵直接放進方向鍵列的兩組按鍵中間，靠版面置中，不再用 JS 量位置（網址列收合／畫面變動時會跑位） */
       else { if (rb.parentNode !== document.body) document.body.appendChild(rb); rb.style.left = (r.left + 12) + 'px'; rb.style.top = (r.bottom - 150) + 'px'; } } /* [S19] 直拿：走路鈕併入方向鍵列中間，小鎮畫面上不再有按鈕 */
     const br = document.getElementById('bandRow'); if (br) { br.style.left = 'auto'; br.style.right = Math.max(6, innerWidth - r.right + 10) + 'px'; br.style.top = (r.top + r.height * .34) + 'px'; }
@@ -2016,7 +2016,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=442&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=443&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2568,7 +2568,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const GDE = { on: 0, auto: 0, lastAuto: 0, tx: '' };
   function mapNudge() { try { const b = document.querySelector('.tkb[data-open="m"]'); if (!b) return; b.classList.add('nudge'); setTimeout(() => b.classList.remove('nudge'), 5200); } catch (x) {} }   /* [S189] 地圖鈕閃一下：小鎮裡不立紅色標記，改引導去看地圖 */
   function guideAsk(off, auto) {
-    if (!off && ENVH.site && Date.now() - ENVH.t < 15000 && !ENVH.ok) { if (auto) { if (!$('#sheet').hidden || (typeof MP !== 'undefined' && MP.on)) return; toast('打開右上角的地圖，看「' + ENVH.site + '」在哪裡', 'info', 3200); mapNudge(); GDE.lastAuto = Date.now(); } else { mapOpen(); } return; }   /* [S189] 需要特定地點的聲音：不叫 Blip 帶路、小鎮裡也不標記，直接引導去看地圖（地圖上標了所有可以種的地方） */
+    if (!off && ENVH.site && Date.now() - ENVH.t < 15000 && !ENVH.ok) { if (auto) { if (!$('#sheet').hidden || (typeof MP !== 'undefined' && MP.on)) return; toast('打開右上角的地圖找地方。', 'info', 3200); mapNudge(); GDE.lastAuto = Date.now(); } else { mapOpen(); } return; }   /* [S189] 需要特定地點的聲音：不叫 Blip 帶路、小鎮裡也不標記，直接引導去看地圖（地圖上標了所有可以種的地方） */
     try { const fr = $('#uFrame'); if (!fr || !fr.contentWindow) return; const sd = seedsGet(); const sel = (TR.sel >= 0 && sd[TR.sel]) ? sd[TR.sel].k : (sd[0] ? sd[0].k : '');
       fr.contentWindow.postMessage(off ? { tunein: 'guide', off: 1 } : { tunein: 'guide', sel, auto: auto ? 1 : 0 }, '*'); if (auto) GDE.lastAuto = Date.now(); } catch (x) {}
   }
@@ -3368,6 +3368,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   setInterval(() => { try { if (NET.pid && S.started && !TOWN.sp) uPid(); } catch (x) {} }, 1500);
   window.addEventListener('message', e => {
     const d = e.data; if (!d) return;
+    if (d.tunein === 'found') { try { if (sfx.got) sfx.got(); if (navigator.vibrate) navigator.vibrate(60); } catch (x) {} return; }
     if (d.tunein === 'birdDir') { birdDir(d); return; }
     if (d.tunein === 'tutDir') { tutDir(d); return; }
     if (d.tunein === 'cine') { CINE.on = !!d.on; document.body.classList.toggle('cine', CINE.on); clearTimeout(CINE.safe); if (CINE.on) CINE.safe = setTimeout(() => { CINE.on = false; document.body.classList.remove('cine'); }, 15000); return; }   /* 保險：過場最多 15 秒，小鎮沒回報結束也會自動解除，方向鍵不會一直被藏起來 */
