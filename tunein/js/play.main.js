@@ -1908,7 +1908,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const br = document.getElementById('bandRow'); if (br) { br.style.left = 'auto'; br.style.right = Math.max(6, innerWidth - r.right + 10) + 'px'; br.style.top = (r.top + r.height * .34) + 'px'; }
     document.body.classList.toggle('talkon', !!($('#t3talk') && !$('#t3talk').hidden));
     try { placeTalk(); } catch (e) {}
-    { if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const rs = document.documentElement.style; rs.setProperty('--tkR', Math.round(innerWidth - r.right + 12) + 'px'); rs.setProperty('--tkT', Math.round(r.top + 8 + 32 + 8) + 'px'); } }   /* [S24] 位置存成 CSS 變數：任務列重畫時圖鑑鈕不會先跳回預設位置再跳回來 */   /* [S22] 圖鑑／好友鈕：右緣與倒數膠囊對齊（12px 內縮），在其正下方 8px */
+    { if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const rs = document.documentElement.style; rs.setProperty('--tkR', Math.round(innerWidth - r.right + 12) + 'px'); rs.setProperty('--tkT', Math.round(r.top + 8 + 36 + 8) + 'px'); } }   /* [S24] 位置存成 CSS 變數：任務列重畫時圖鑑鈕不會先跳回預設位置再跳回來 */   /* [S22] 圖鑑／好友鈕：右緣與倒數膠囊對齊（12px 內縮），在其正下方 8px */
     { const uq = $('#uq'), fc = $('#flwCard'); if (matchMedia('(orientation:portrait) and (max-width:600px)').matches) { const fo = !!(fc && !fc.hidden); if (fo) { try { fcPlace(); } catch (e) {} } if (uq) { uq.style.visibility = fo ? 'hidden' : ''; } } }   /* [S287] 附近玩家小卡的位置只由 placeUq 決定（原本這裡也算一次，兩個公式差約 8px，輪流蓋掉＝一直上下跳） */   /* [S20] 一次只出一個提示：好友卡出現時收起「說話」鈕 */   /* [S19b] 直拿：「跟○○說話」鈕固定在小鎮畫面底部（原本掉到方向鍵上） */
   }
   /* [S79] 重疊裁判：浮在小鎮畫面上的元件只要互相蓋到，就把優先度低的暫時藏起來（對話卡＞提示＞調音＞通知＞說話鈕＞教學提示＞進度點＞Blip＞倒數＞名字） */
@@ -3125,7 +3125,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const show = show0 && Date.now() - tutSkipBtn.t > 2000;   /* [S294] 第一次玩的人也看得到（按下去還會先確認） */
     if (!show) { if (sbEl) sbEl.hidden = true; return; }
     if (!sbEl) { sbEl = document.createElement('button'); sbEl.type = 'button'; sbEl.className = 'sdx-skb'; sbEl.textContent = '跳過教學'; sbEl.setAttribute('aria-label', '跳過教學'); sbEl.hidden = true; document.body.appendChild(sbEl); sbEl.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} tutSkipAsk(); }); }
-    sbEl.hidden = false; const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { sbEl.style.left = Math.round(r.left + 12) + 'px'; sbEl.style.top = Math.round(r.top + 70) + 'px'; }   /* [S331] 移到地圖左上角：不壓住下方卡片的說明 */
+    sbEl.hidden = false; const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { sbEl.style.left = Math.round(r.left + 12) + 'px'; sbEl.style.top = Math.round(r.top + 8 + 36 + 8) + 'px'; }   /* [S331] 移到地圖左上角：不壓住下方卡片的說明 */
   }
   /* [S288] 教學中途跳過：玩過的人才看得到；按下去先問一次（誤觸代價高），確認才跳 */
   let skEl = null;

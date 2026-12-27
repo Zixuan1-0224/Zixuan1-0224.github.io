@@ -3617,3 +3617,14 @@ html body .sdx-sh .sdx-tx{text-align:center;justify-items:center}
 html body .sdx-sh .sdx-tx b,html body .sdx-sh .sdx-cl,html body .sdx-bd b{color:inherit !important;opacity:1}
 html body .sdx-sh .sdx-cl{max-width:18em}
 html body .sdx-sh.sdx-ok .sdx-tx b{color:#D9FFC8 !important}
+
+/* [S365] 上緣四個標籤：兩排、左右各內縮 12px、同高 36px、同一種白底 */
+@media (orientation:portrait) and (max-width:600px){
+  html body.ufull #t3hud .t3p,html body.ufull #myName,html body.ufull #chip,html body.ufull #dockbar>#guide .tk-top .tk-dots,html body .sdx-skb{height:36px !important;min-height:36px !important;box-sizing:border-box;padding:0 14px !important;margin:0 !important;border:0 !important;border-radius:999px;box-shadow:0 2px 10px rgba(17,17,17,.16) !important;font-size:15px !important;line-height:1}
+  html body.ufull #t3hud .t3p,html body.ufull #myName,html body.ufull #chip:not(.low),html body.ufull #dockbar>#guide .tk-top .tk-dots,html body .sdx-skb{background:rgba(255,255,255,.95) !important;color:#1F1F1F !important}
+  html body.ufull #dockbar>#guide .tk-top .tk-dots{align-items:center}
+  html body.ufull #dockbar>#guide .tk-top .tk-dots b{font-size:15px !important;line-height:1}
+  html body.ufull #dockbar>#guide .tk-top .tk-btns:empty{display:none !important}   /* 空的按鈕列會多佔 8px，讓進度點沒對齊右緣 */
+  html body .sdx-skb{transform:none !important}
+  html body .sdx-skb::after{content:"";position:absolute;inset:-4px}
+}
