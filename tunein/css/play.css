@@ -3500,7 +3500,8 @@ body.tmove #dpad,body.ufull.tmove #mapWrap .dpad{height:118px !important;min-hei
 #tmStick{left:calc(50% - 56px);width:112px;height:118px;padding-top:8px}
 #tmStick .tm-base{width:92px;height:92px}
 #tmStick .tm-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
-body.tmove #dpad>#runBtn{left:calc(50% - 118px);top:44px}
+body.tmove #dpad>#runBtn{left:calc(50% - 118px);top:26px}   /* [S362] 兩顆鍵中心對齊（原本底部貼平） */
+body.tmove #dpad>#runBtn::after{top:calc(100% + 22px)}   /* 兩個字仍在同一排 */
 }
 /* [S334] 出現順序：教學收尾不搶話；解鎖卡開著時只留它要指的那顆鍵 */
 body.tut[data-tut="6"] #guide,body.tut[data-tut="4"] #guide,body.eggwait #guide{visibility:hidden}
