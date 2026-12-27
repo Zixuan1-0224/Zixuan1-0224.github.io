@@ -3542,3 +3542,13 @@ body:has(.sdx-res) #dpad,body:has(.sdx-res) #guide,body:has(.sdx-res) .sdx-bd{vi
 /* 紅點回到右上角（觸控範圍的 inset 把它拉到左上） */
 .tkb.sdx-new.sdx-new::after{inset:auto !important;top:-2px !important;right:-2px !important}
 .tn-sub{text-wrap:balance}
+
+/* [S350] 排版與觸控複查：離開彈窗按鈕間距、返回鍵不被切、取名頁觸控區 44px、矮螢幕調頻卡縮小、結果卡小字加大 */
+#sheetBody>.xs{display:grid;gap:12px}
+#sheetBody>.xs .xs-t{margin:0 0 4px;font-size:15px;line-height:1.6;text-wrap:balance}
+.jpage .jprev{top:2px;left:0}
+#jp2 .pname input{height:44px}
+#jp2 .ccol{padding:0 14px}
+#jp2 .ccol #ccH{height:44px;border:solid transparent !important;border-width:11px 0 !important;border-radius:11px / 22px;background-clip:padding-box !important}
+@media (max-height:640px){#sheet #sheetBody .tstage{margin:2px auto 4px;padding:6px 0 4px}#sheet #sheetBody .tstage .tblip2{height:78px}}
+#s-settle .fin-desc{font-size:15px;line-height:1.6;text-wrap:pretty}
