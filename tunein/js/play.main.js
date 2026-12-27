@@ -2010,7 +2010,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=433&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=434&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2725,9 +2725,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const MVQ = new URLSearchParams(location.search).get('move');
   const TMV = MVQ !== 'keys';   /* [S346] 預設＝一顆圓形移動鍵（走路＋轉身）＋旁邊奔跑鍵；?move=keys 回到四顆方向鍵；?move=disc 另外開「點地面走路」試玩 */
   const TAPW = MVQ === 'disc';
-  function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); if (CTL.joy) { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } }
+  function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); CTL.mx = CTL.my = 0; if (CTL.joy) { if (T3) { CTL.fwd = CTL.spd; CTL.turn = 0; CTL.mx = CTL.joy.x; CTL.my = CTL.joy.y; }   /* [S347] 360 度：往哪推就往哪走（方向交給小鎮畫面算） */ else { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } } }
   function ctlSend() {   // 網路慢時不堆請求：上一個還沒回來就先記著，回來後只送最新的按法
-    if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn, spd: CTL.spd }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
+    if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn, spd: CTL.spd, mx: CTL.mx || 0, my: CTL.my || 0 }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
     if (!NET.on || !NET.pid) return; const sg = CTL.fwd + ',' + CTL.turn + ',' + CTL.lk + CTL.cf + CTL.bk, nw = Date.now();
     const holding = CTL.fwd !== 0 || CTL.turn !== 0; if (sg === CTL.sig && nw - (CTL.ls || 0) < (holding ? 200 : 600) * (NET.pk || 1)) return; const chg = sg !== CTL.sig; CTL.sig = sg; CTL.ls = nw;   // 沒在按鍵就 0.6 秒才報一次，兩支手機同時連時伺服器不被塞滿
     if (CTL.busy && !chg) { CTL.again = true; return; }   // 按鍵有變就馬上送（不排隊）；只有心跳才等上一個回來
@@ -2751,23 +2751,24 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     }, 800);
   }
 
-  /* ═════════ [S346] 圓形移動鍵：往上＝前進、往下＝後退、左右＝原地轉身、斜推＝邊走邊轉 ═════════ */
+  /* ═════════ [S347] 圓形移動鍵：360 度，往哪推就往哪走（?t3=0 串流模式仍用前後／轉身） ═════════ */
   function stickCalc(dx, dy, R) {
     const m = Math.min(1, Math.hypot(dx, dy) / R); if (m < .22) return { f: 0, t: 0 };
     const a = Math.atan2(dx, -dy) * 180 / Math.PI, aa = Math.abs(a);   // 0＝正上，±180＝正下
     const f = aa <= 68 ? 1 : aa >= 112 ? -1 : 0;   // 左右兩側＝原地轉身
     const side = Math.min(aa, 180 - aa);   // 離正上／正下幾度；20 度內當直走，不會越走越歪
     const t = side <= 20 ? 0 : Math.sign(a) * Math.min(1, (side - 20) / 55) * Math.min(1, (m - .22) / .6);
-    return { f, t: Math.round(t * 20) / 20 };
+    const r = v => Math.round(v * 50) / 50, d = Math.hypot(dx, dy) || 1;
+    return { f, t: Math.round(t * 20) / 20, x: r(dx / d), y: r(-dy / d) };   // x、y＝推的方向（360 度）
   }
   function mvInit() {
     document.body.classList.add('tmove');
     const pad = document.createElement('div'); pad.id = 'tmPad'; pad.hidden = true; pad.setAttribute('aria-hidden', 'true');
-    const zone = document.createElement('div'); zone.id = 'tmStick'; zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', '移動鍵：上下走路，左右轉身');
-    zone.innerHTML = '<div class="tm-base"><svg viewBox="0 0 112 112" aria-hidden="true"><path d="M49 17l7-7 7 7M49 95l7 7 7-7M17 49l-7 7 7 7M95 49l7 7-7 7"/></svg><i class="tm-knob"></i></div><span class="tm-cap">走路・轉身</span>';
+    const zone = document.createElement('div'); zone.id = 'tmStick'; zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', '移動鍵：往哪推就往哪走');
+    zone.innerHTML = '<div class="tm-base"><i class="tm-knob"></i></div><span class="tm-cap">移動</span>';
     const base = zone.firstChild, knob = base.lastChild; let g = null, p = null, dlgOn = false, live = false, last = '';
     const toTown = o => { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} };
-    const setJoy = v => { const k = v ? v.f + ',' + v.t : ''; if (k === last && !!CTL.joy === !!v) return; last = k; CTL.joy = v; ctlCalc(); ctlSend(); };
+    const setJoy = v => { const k = v ? v.f + ',' + v.t + ',' + v.x + ',' + v.y : ''; if (k === last && !!CTL.joy === !!v) return; last = k; CTL.joy = v; ctlCalc(); ctlSend(); };
     const joyEnd = () => { g = null; knob.style.transform = ''; base.classList.remove('on'); last = ''; if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
     const move = e => {
       const R = base.offsetWidth * .3; let dx = e.clientX - g.x, dy = e.clientY - g.y; const v = stickCalc(dx, dy, R);
@@ -2972,7 +2973,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
   const TUTS = [   /* [S287] 每步只留一句完整的話，不堆說明 */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '試著走走看', p: TMV ? '把下面的圓鍵往上推。' : '按住右下的向上鍵，往前走。' },
+    { h: '試著走走看', p: TMV ? '推下面的圓鍵，走走看。' : '按住右下的向上鍵，往前走。' },
     { h: '打開探測器', p: '按下方的「探測器」鍵。' },
     { h: '跟著箭頭走', p: '走進前面發光的圈。' },
     { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },

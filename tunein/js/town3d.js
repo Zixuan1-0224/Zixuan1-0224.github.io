@@ -2959,8 +2959,8 @@ function camFit(now, dt, fx, fz) {
 }
 
 /* ═════════ [T15] 輸入：play.html 的方向鍵用 postMessage 傳進來；電腦測試可用方向鍵 ═════════ */
-const ctl = { fwd: 0, turn: 0 };
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
+const ctl = { fwd: 0, turn: 0, mx: 0, my: 0 };   // mx、my＝[S347] 圓鍵推的方向（畫面右、畫面上）
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; ctl.mx = +d.mx || 0; ctl.my = +d.my || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
 const CTLDBG = { n: 0, hit: 0, last: '' };   /* 除錯用：記收到方向訊息幾次；網址有 debug=1 時，手機頁會顯示小鎮目前的狀態 */
 const held = {};
 addEventListener('keydown', e => { held[e.key] = 1; }); addEventListener('keyup', e => { held[e.key] = 0; });
@@ -3051,6 +3051,18 @@ function tapAuto(dt) {
   if (TAP.mk) TAP.mk.scale.setScalar(1 + .14 * Math.sin(performance.now() / 160));
   return [go ? TAP.spd : 0, Math.max(-1, Math.min(1, err / .4)) * 1.25];
 }
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const stickOn = () => !!(ctl.fwd && (ctl.mx || ctl.my));
+/* [S347] 鏡頭方向和 Ping 朝向分開：往上推鏡頭跟在背後；往左右推 Ping 橫著走、鏡頭不轉；往下推 Ping 朝鏡頭走過來（鏡頭不甩到另一邊） */
+function camYawStep(dt) {
+  if (me.camYaw == null) me.camYaw = me.yaw;
+  const d = wrapA(me.yaw - me.camYaw);
+  if (stickOn()) { me.camYaw += d * (1 - Math.exp(-dt * 1.6 * Math.max(0, Math.cos(d)))); return me.camYaw; }
+  if (me.free && Math.abs(wrapA(me.yaw - me.freeYaw)) < .02) return me.camYaw;   // 放開手指：鏡頭停在原地
+  if (me.free) { me.free = false; me.ret = true; }   // 別的事情轉了 Ping（對話、調音、走過去）→ 鏡頭滑回背後
+  if (me.ret) { me.camYaw += d * (1 - Math.exp(-dt * 6)); if (Math.abs(d) < .03) me.ret = false; } else me.camYaw = me.yaw;
+  return me.camYaw;
+}
 const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬間起停（較不頓），約 0.08 秒內加速／減速 */
 function step(dt) {
   if (typeof TK !== 'undefined' && TK.on) { tapStop(); me.moving = false; SM.f = SM.t = 0; return; }
@@ -3058,8 +3070,14 @@ function step(dt) {
   SM.tgt = f0;
   if (f0 > 1.05 && SM.f > .05 && SM.f < f0) SM.f = f0; else if (f0 > .05 && f0 <= 1.05 && SM.f > 1.05) SM.f = f0; else SM.f += (f0 - SM.f) * (f0 > 1.05 && f0 > SM.f ? ksR : ks);   /* [S216] 走↔跑立刻切換：已經在走時按跑＝直接到跑速、跑中放掉跑＝直接回走速（原本要約 0.35 秒慢慢加速／減速） */ SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
   const f = SM.f, t = SM.t;
-  me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt;
-  const sp = f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0;
+  let turnK = 1;
+  if (stickOn()) {   /* [S347] 往哪推就往哪走：目標方向＝鏡頭方向＋推的角度，Ping 快速轉過去 */
+    if (me.camYaw == null || (!me.free && !me.ret)) me.camYaw = me.yaw;
+    const want = me.camYaw + Math.atan2(ctl.mx, ctl.my);
+    me.yaw += wrapA(want - me.yaw) * (1 - Math.exp(-Math.min(dt, .1) * 14)); me.free = true; me.ret = false; me.freeYaw = me.yaw;
+    turnK = .35 + .65 * Math.max(0, Math.cos(wrapA(want - me.yaw)));   // 掉頭時先放慢，不會繞一大圈
+  } else me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt;
+  const sp = turnK * (f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0);
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
     const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipPing }] : [];
@@ -3853,7 +3871,7 @@ function frameBody(now) {
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
   // 鏡頭（Unity CameraFollow）：在 Ping 後方 6.5 公尺、高 3.5 公尺，看向前方 3.5 公尺、高 1.2 公尺
-  const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
+  const cy = camYawStep(dt), fx = Math.sin(cy), fz = Math.cos(cy);
   const cf = camFit(now, dt, fx, fz), back = CFG.camBack * cf, high = CFG.camHeight - (1 - cf) * CF_DROP;
   /* 拉近後調整視線角度，讓 Ping 留在畫面同一個高度（cf = 1 時和原本完全一樣） */
   const pa0 = Math.atan2(CFG.camHeight - .8, CFG.camBack) - Math.atan2(CFG.camHeight - 1.2, CFG.camBack + CFG.camLookAhead);
