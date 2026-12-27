@@ -3609,3 +3609,11 @@ body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
 
 /* [S363] 對話氣泡左右留白縮小，整句比較不會被拆成兩行 */
 .dlg .dlg-bub{padding-left:10px !important;padding-right:10px !important}
+
+/* [S364] 聲音方向：只顯示文字（不要白底、箭頭，看起來才不像按鈕） */
+html body.ufull .sdx-sh,html body.tut .sdx-sh,html body .sdx-sh,html body .sdx-sh.sdx-ok,html body .sdx-bd{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;min-width:0 !important;min-height:0 !important;color:#fff !important;text-shadow:0 1px 2px rgba(20,24,40,.95),0 0 6px rgba(20,24,40,.8),0 0 14px rgba(20,24,40,.55);pointer-events:none}
+html body .sdx-sh .sdx-ar,html body .sdx-bd i{display:none !important}
+html body .sdx-sh .sdx-tx{text-align:center;justify-items:center}
+html body .sdx-sh .sdx-tx b,html body .sdx-sh .sdx-cl,html body .sdx-bd b{color:inherit !important;opacity:1}
+html body .sdx-sh .sdx-cl{max-width:18em}
+html body .sdx-sh.sdx-ok .sdx-tx b{color:#D9FFC8 !important}

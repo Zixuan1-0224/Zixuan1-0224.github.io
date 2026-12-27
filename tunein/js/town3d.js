@@ -1582,7 +1582,7 @@ function hudSend() {
 }
 
 /* ═════════ [P103] 線索台詞：Blip（靠近時輪播）＋釣魚的青蛙（碼頭附近出聲），文字全來自 sound_spots.json ═════════ */
-const VOICE = { npc: null, bi: 0, fi: 0, tB: 0, tF: 0, fishC: null };
+const VOICE = { npc: null, bi: 0, fi: 0, tB: 0, tF: 0, fishC: null, found: 0, act: 0 };
 /* [S12] 天氣心情：用天氣種類＋手機傳來的真實資料（濕度 rh、氣溫 at、風 wd）選台詞；回傳依序要試的心情 key */
 function wxMoods() {
   let e = {}; try { e = (window.parent && window.parent.__env) || {}; } catch (x) {}
@@ -1636,7 +1636,7 @@ const BCX_POOL = {
   got: ['哇，你收到了！它聽起來好像在笑。', '又一個！你的耳朵越來越靈了。', '把它種下去，小鎮也會給你一些回應喔！'],
   night: ['晚上的聲音比較小，要靠近一點才聽得清楚。', '你看，路燈亮起來了。'],
   bridge: ['橋下面有水聲，你聽到了嗎？', '慢慢走，橋會輕輕響。'],
-  detOn: ['探測器打開了，我也豎起耳朵一起聽！', '箭頭指向哪裡，聲音就在那個方向。'],
+  detOn: ['探測器打開了，我也豎起耳朵一起聽！', '照著方向走，就能找到聲音。'],
   idle: ['不用走動也能聽到聲音，試著停下來、閉上眼睛聽聽看。', '要打開探測器嗎？我陪你一起找。', '今天的小鎮好安靜，我們到處走走，找找聲音吧！'],
   tap: ['在這！我在聽。', '嘿，怎麼戳我啦～要不要一起去找聲音？', '我的耳朵動了一下，附近好像有東西。']
 };
@@ -1663,11 +1663,11 @@ function voiceTick() {
     else BLIP.loc = '';
     blipBub();
   }
-  // [P109] 靜靜聽：探測器關著、站著不動 4 秒，會「隱約」聽到最近聲音的方向（不給距離、不給精確位置）＝關著也有事可做；每 14 秒最多一次，說 5 秒
-  if (me.moving || DET.on || TUT.on || TK.on) VOICE.still = now; else if (now - (VOICE.still || (VOICE.still = now)) > 4000 && now - (VOICE.tQ || 0) > 14000) {
+  // [S364] 靜靜聽：探測器關著時平常不透露聲音位置；只有 90 秒沒收到聲音、或 45 秒沒任何動作，才「隱約」說一次方向（不給距離），每 60 秒最多一次
+  if (!VOICE.found) VOICE.found = now; if (!VOICE.act || me.moving || DET.on || TUT.on || TK.on || document.hidden) VOICE.act = now; if (!DET.on && !TUT.on && !TK.on && (now - VOICE.found > 90000 || now - VOICE.act > 45000) && now - (VOICE.tQ || 0) > 60000) {
     let nb = null; try { const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x;
       SPOT.list.forEach(o => { if (o.got || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (d < 60 && (!nb || d < nb.d)) nb = { d, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; }); } catch (e) {}
-    if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; VOICE.tQ = now; VOICE.nQ = now; VOICE.npc = { who: '靜靜聽', text: '隱約聽到' + D[k] + '好像有聲音……打開探測器找找看吧！' }; }
+    if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; VOICE.tQ = now; VOICE.nQ = now; VOICE.npc = { who: '靜靜聽', text: '隱約聽到' + D[k] + '好像有聲音。' }; }
   }
   if (VOICE.nQ && now - VOICE.nQ > 5000) { VOICE.nQ = 0; if (VOICE.npc && VOICE.npc.who === '靜靜聽') VOICE.npc = null; }
   // 青蛙：站在釣魚碼頭 7 公尺內
@@ -1865,7 +1865,7 @@ function townFxFrame(now, dt) {
   B.set(TOWNFX.x, TOWNFX.z, age, Math.max(0, 1 - age / 3.6) * (TOWNFX.amp || 1));
 }
 function spotTake(id) {
-  const o = spotGet(id); if (!o || o.got) return; o.hop = null; o.got = true; o.tk = performance.now(); SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
+  const o = spotGet(id); if (!o || o.got) return; o.hop = null; o.got = true; o.tk = performance.now(); VOICE.found = o.tk; SPOT.got[id] = Date.now(); spotSave(); try { if (o.sp && o.sp.k) UNL.add(o.sp.k); } catch (e) {}
   try { townCelebrate(o, performance.now()); } catch (e) { console.error('townCelebrate', e); }
   try { detAnim(me && me.obj, 'found'); } catch (e) {} DF.pulse = 1;   /* [S205] 收下聲音：Ping 轉一圈→開心 */
   try { spotEvent(o); } catch (e) {}   /* [S77u] 事件從聲音點發生 */
@@ -2787,7 +2787,7 @@ function guideStop() {
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
   const g = guideCompute(sel); if (!g) return;
-  if (g.spot) {   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
+  if (g.spot) { if (auto && !DET.on) return;   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
     try { const n = nearestSpot(); if (n && (!auto || performance.now() - HT.say > 60000)) { HT.say = performance.now(); htSet(n.s); post({ tunein: 'hintSay', text: '聲音在你的' + spotWhere(n.s) }); } } catch (e) {} return;
   }   /* [S107] 探測器沒開：不立光柱、不畫光點 */
   GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '', cat: g.cat || '' }); GD.tk = 0;
@@ -2959,8 +2959,8 @@ function camFit(now, dt, fx, fz) {
 }
 
 /* ═════════ [T15] 輸入：play.html 的方向鍵用 postMessage 傳進來；電腦測試可用方向鍵 ═════════ */
-const ctl = { fwd: 0, turn: 0, mx: 0, my: 0 };   // mx、my＝[S347] 圓鍵推的方向（畫面右、畫面上）
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; ctl.mx = +d.mx || 0; ctl.my = +d.my || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
+const ctl = { fwd: 0, turn: 0, mx: 0, my: 0, sw: 0, gid: 0, spin: 0 };   // mx、my＝[S347] 圓鍵推的方向（畫面右、畫面上）
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; ctl.mx = +d.mx || 0; ctl.my = +d.my || 0; ctl.sw = +d.sw || 0; ctl.gid = +d.gid || 0; ctl.spin = +d.spin || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
 const CTLDBG = { n: 0, hit: 0, last: '' };   /* 除錯用：記收到方向訊息幾次；網址有 debug=1 時，手機頁會顯示小鎮目前的狀態 */
 const held = {};
 addEventListener('keydown', e => { held[e.key] = 1; }); addEventListener('keyup', e => { held[e.key] = 0; });
@@ -3061,6 +3061,11 @@ function camYawStep(dt) {
 }
 /* [S354] 圓鍵：上直走、左右轉彎（推越偏轉越快）、往下拉＝面向不變倒退走（取代 S349 的掉頭）。回傳速度倍率 */
 function stickSteer(dt) {
+  if (ctl.gid && ctl.gid !== me.sgid) { me.sgid = ctl.gid; me.yaw0 = me.yaw; }
+  if (ctl.spin && ctl.gid) {   // [S364] 繞圈：面向跟著手指走，繞一圈角色也轉一圈（小步走）
+    const df = me.yaw0 + ctl.sw - me.yaw; me.yaw += Math.atan2(Math.sin(df), Math.cos(df)) * Math.min(1, dt * 12);
+    return .45;
+  }
   if (ctl.fwd < 0) {   // 倒退：往左下推就往左後方退；正下方 20 度內直直退
     const x = Math.abs(ctl.mx) < .34 ? 0 : ctl.mx, k = x * Math.abs(x);
     me.yaw -= k * 1.4 * dt;
@@ -3557,7 +3562,7 @@ function splitLines(ls) { const o = []; ls.forEach(l => { const m = /^(.+?)：([
 function ctxLine(id) {   /* [S15] 玩家不知道下一步時，來問居民就一定有答案 */
   const nm = (NPC_WHO[id] || NPC_WHO.flower)[1], near = id === 'flower' ? '我旁邊' : id === 'house' ? '我家附近' : '水邊';
   if (CTX.seeds > 0) return nm + '：口袋裡有聲音了！按「種花」，種在' + near + '吧。';
-  if (!CTX.pl) return nm + '：想找聲音嗎？打開下方的探測器，跟著箭頭走吧！';
+  if (!CTX.pl) return nm + '：想找聲音嗎？打開下方的探測器，照著方向走吧！';
   return '';
 }
 /* [S7] 對話不一次全講完：第一次只打招呼＋賣關子；之後每找他一次才說一條線索，並引誘去找別的居民 */
@@ -3580,7 +3585,7 @@ setInterval(() => { try {
   if (s.got || s.lost || now - HT.t0 > 240000 || Math.hypot(s.x - HT.px, s.z - HT.pz) > 3) { HT.s = null; return; }   /* 收走、消失、換地方、太久都不追 */
   const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < 14) { HT.s = null; return; }
   if (d < HT.minD) { HT.minD = d; return; }
-  if (d > HT.minD + 22 && d > 30 && now - HT.last > 25000) { HT.last = now; HT.minD = d; post({ tunein: 'hintSay', drift: 1, text: '偏了喔，聲音在' + spotWhere(s).replace(/約.*$/, '') }); }
+  if (DET.on && d > HT.minD + 22 && d > 30 && now - HT.last > 25000) { HT.last = now; HT.minD = d; post({ tunein: 'hintSay', drift: 1, text: '偏了喔，聲音在' + spotWhere(s).replace(/約.*$/, '') }); }
 } catch (e) {} }, 1000);
 function dirLine(id) {
   try {
