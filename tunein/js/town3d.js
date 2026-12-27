@@ -3059,14 +3059,14 @@ function camYawStep(dt) {
   me.camYaw += wrapA(me.yaw - me.camYaw) * (1 - Math.exp(-Math.min(dt, .1) * 7));
   return me.camYaw;
 }
-/* [S349] 圓鍵＝方向盤：上直走、左右轉彎（推越偏轉越快）、往下拉掉頭一次再往前走。回傳速度倍率 */
-const PADSTEER = { left: 0, dir: 1, back: false };
+/* [S354] 圓鍵：上直走、左右轉彎（推越偏轉越快）、往下拉＝面向不變倒退走（取代 S349 的掉頭）。回傳速度倍率 */
 function stickSteer(dt) {
-  const a = Math.atan2(ctl.mx, ctl.my), aa = Math.abs(a);
-  if (!PADSTEER.back && aa > 2.36) { PADSTEER.back = true; PADSTEER.left = Math.PI; PADSTEER.dir = ctl.mx < 0 ? -1 : 1; }
-  else if (PADSTEER.back && aa < 1.75) { PADSTEER.back = false; PADSTEER.left = 0; }
-  if (PADSTEER.left > 0) { const r = Math.min(PADSTEER.left, 5 * dt); me.yaw += PADSTEER.dir * r; PADSTEER.left -= r; return .2; }
-  const x = !PADSTEER.back && Math.abs(ctl.mx) < .2 && ctl.my > 0 ? 0 : ctl.mx, k = x * Math.abs(x);
+  if (ctl.fwd < 0) {   // 倒退：往左下推就往左後方退；正下方 20 度內直直退
+    const x = Math.abs(ctl.mx) < .34 ? 0 : ctl.mx, k = x * Math.abs(x);
+    me.yaw -= k * 1.4 * dt;
+    return 1 - .3 * Math.abs(k);
+  }
+  const x = Math.abs(ctl.mx) < .2 && ctl.my > 0 ? 0 : ctl.mx, k = x * Math.abs(x);
   me.yaw += k * 2.1 * dt;   // 推到正側面＝每秒約 120 度
   return 1 - .55 * Math.abs(k);
 }
@@ -3079,7 +3079,7 @@ function step(dt) {
   const f = SM.f, t = SM.t;
   let turnK = 1;
   if (stickOn()) turnK = stickSteer(Math.min(dt, .1));
-  else { PADSTEER.back = false; PADSTEER.left = 0; me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt; }
+  else { me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt; }
   const sp = turnK * (f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0);
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
@@ -3877,7 +3877,7 @@ function frameBody(now) {
   if (me.obj.userData.mixer) {
     me.run = (SM.tgt || 0) > 1.05 && SM.f > .05;   /* [S216] 看「按的是跑還是走」，不再等平滑後的數值過門檻（會慢半拍） */   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
-    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
+    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(SM.f < -.05 ? -ua.ts : ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
     me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {} try { detFace(me.obj, dt); } catch (e) {} try { if (me.moving && SM.f > .2) detTrail(me.obj, CFG.walkSpeed * Math.min(1.7, SM.f), dt); } catch (e) {}
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);

@@ -2010,7 +2010,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=436&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=437&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2725,7 +2725,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const MVQ = new URLSearchParams(location.search).get('move');
   const TMV = MVQ !== 'keys';   /* [S346] 預設＝一顆圓形移動鍵（走路＋轉身）＋旁邊奔跑鍵；?move=keys 回到四顆方向鍵；?move=disc 另外開「點地面走路」試玩 */
   const TAPW = MVQ === 'disc';
-  function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); CTL.mx = CTL.my = 0; if (CTL.joy) { if (T3) { CTL.fwd = CTL.spd; CTL.turn = 0; CTL.mx = CTL.joy.x; CTL.my = CTL.joy.y; }   /* [S347] 360 度：往哪推就往哪走（方向交給小鎮畫面算） */ else { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } } }
+  function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); CTL.mx = CTL.my = 0; if (CTL.joy) { if (T3) { const g = .55 + .45 * (CTL.joy.p == null ? 1 : CTL.joy.p); CTL.fwd = CTL.joy.y < -.5 ? -g * (lis ? .7 : 1) : CTL.spd * g; CTL.turn = 0;   /* [S354] 下拉＝倒退（不能跑）；推一點走得慢，推到底才全速 */ CTL.mx = CTL.joy.x; CTL.my = CTL.joy.y; }   /* [S347] 360 度：往哪推就往哪走（方向交給小鎮畫面算） */ else { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } } }
   function ctlSend() {   // 網路慢時不堆請求：上一個還沒回來就先記著，回來後只送最新的按法
     if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn, spd: CTL.spd, mx: CTL.mx || 0, my: CTL.my || 0 }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
     if (!NET.on || !NET.pid) return; const sg = CTL.fwd + ',' + CTL.turn + ',' + CTL.lk + CTL.cf + CTL.bk, nw = Date.now();
@@ -2759,7 +2759,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const side = Math.min(aa, 180 - aa);   // 離正上／正下幾度；20 度內當直走，不會越走越歪
     const t = side <= 20 ? 0 : Math.sign(a) * Math.min(1, (side - 20) / 55) * Math.min(1, (m - .22) / .6);
     const r = v => Math.round(v * 50) / 50, d = Math.hypot(dx, dy) || 1;
-    return { f, t: Math.round(t * 20) / 20, x: r(dx / d), y: r(-dy / d) };   // x、y＝推的方向（360 度）
+    return { f, t: Math.round(t * 20) / 20, x: r(dx / d), y: r(-dy / d), p: Math.round(Math.min(1, (m - .22) / .6) * 10) / 10 };   // x、y＝推的方向（360 度）
   }
   function mvInit() {
     document.body.classList.add('tmove');
@@ -2768,7 +2768,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     zone.innerHTML = '<div class="tm-base"><i class="tm-knob"></i></div><span class="tm-cap">移動</span>';
     const base = zone.firstChild, knob = base.lastChild; let g = null, p = null, dlgOn = false, live = false, last = '';
     const toTown = o => { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} };
-    const setJoy = v => { const k = v ? v.f + ',' + v.t + ',' + v.x + ',' + v.y : ''; if (k === last && !!CTL.joy === !!v) return; last = k; CTL.joy = v; ctlCalc(); ctlSend(); };
+    const setJoy = v => { const k = v ? v.f + ',' + v.t + ',' + v.x + ',' + v.y + ',' + v.p : ''; if (k === last && !!CTL.joy === !!v) return; last = k; CTL.joy = v; ctlCalc(); ctlSend(); };
     const joyEnd = () => { g = null; knob.style.transform = ''; base.classList.remove('on'); last = ''; if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
     const move = e => {
       const R = base.offsetWidth * .3; let dx = e.clientX - g.x, dy = e.clientY - g.y; const v = stickCalc(dx, dy, R);
@@ -2895,12 +2895,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     };
     step();
   }
+  /* [S354] 對話頭像：實驗一號／Blip 用自己的臉（漸層 id 另取名，避免跟藏起來的「聊聊」卡撞名而畫成空白） */
+  const dlgFace = (id, n) => id === 'exp1' ? EXP1_FLAT('dlg-face').replace(/x1([be])/g, 'x1d$1') : id === 'blip' ? BLIP_HEAD('dlg-face') : n.icon ? icon(n.icon) : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V15h-.5A2.5 2.5 0 0 1 5 12.5z" fill="currentColor"/></svg>';
   window.addEventListener('message', e => {   // 對話中的一句
     const d = e.data; if (!d || d.tunein !== 'dlgLine') return;
     const n = N[d.id] || (d.id === 'frog' ? { icon: 'water', cls: 'river' } : {}), last = d.i >= d.n - 1, cls = n.cls || (d.id === 'blip' ? 'blip' : d.id === 'exp1' ? 'exp1' : 'flower'), own = d.id === 'flower' && !S.tutDone && !S.tutHi;   /* [S48] own＝教學前老闆說世界觀 */
     S.talkOn = true; if (TPUB.who !== d.id) talkPub(d.id, d.x, d.z);
     const prog = d.n > 1 ? '<span class="dlg-dots" role="img" aria-label="第 ' + (d.i + 1) + ' 句，共 ' + d.n + ' 句">' + Array.from({ length: d.n }, (_, k) => '<i class="' + (k === d.i ? 'on' : k < d.i ? 'dn' : '') + '"></i>').join('') + '</span>' : '';   /* [P44] 對話卡：說話的人、頁數文字、一個氣泡、一顆按鈕 */
-    openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><span class="ico">' + (n.icon ? icon(n.icon) : '') + '</span><b>' + escH(d.who) + '</b>' + prog + CLOSE + '</div>' +
+    openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><span class="ico">' + dlgFace(d.id, n) + '</span><b>' + escH(d.who) + '</b>' + prog + CLOSE + '</div>' +
       '<div class="dlg-bub">' + nbDlg(d.text) + '</div>' + (Array.isArray(d.ch) && d.ch.length ? '<div class="dlg-ch" role="group" aria-label="你想">' + d.ch.map(c => '<button type="button" class="dlg-opt" data-pk="' + escH(c.k) + '">' + escH(c.t) + '</button>').join('') + '</div>' : '') + '<button class="dlg-go' + (Array.isArray(d.ch) && d.ch.length ? ' alt' : '') + '" type="button" id="dlgNext">' + (last ? (own ? '開始教學' : (Array.isArray(d.ch) && d.ch.length ? '先這樣，我去找' : '好，我去找')) : '繼續') + '</button>' + (own && !last && !tutFirst() ? '<button class="btn-text dlg-skip" type="button" id="dlgSkip">跳過</button>' : '') + '</div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); } catch (x) {}
     { const sk = $('#dlgSkip'); if (sk) sk.addEventListener('click', () => { try { ensureAudio(); sfx.tap(); } catch (x) {} try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'talkStop' }, '*'); } catch (x) {} S.tutHi = true; S.talkOn = false; try { closeSheet(); } catch (x) {} try { sessSave(); } catch (x) {} try { tutTick(); } catch (x) {} }); }   /* [S48] 跳過世界觀：直接進教學 */
@@ -2982,7 +2984,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   ];
   const MVL = [   /* [S353] 移動分三步教，一次只學一件事 */
     { h: '往前走', p: '把圓鍵往上推。' },
-    { h: '轉個彎', p: '左右推轉彎，往下拉回頭。' },
+    { h: '轉個彎', p: '左右推轉彎，往下拉倒退。' },
     { h: '跑跑看', p: '點「奔跑」開始跑，再點一下變回走路。' }
   ];
   const mvLesson = i => TMV && !S.tutMv && TUTO.sub < 3 && (i === 1 || (i === 0 && !!S.tutOwn));
@@ -3168,6 +3170,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function tutTick() {
     try {
+      if (TUTO.runOff && !CTL.joy) { TUTO.runOff = 0; CTL.run = false; const rb = $('#runBtn'); if (rb) { rb.classList.remove('on'); rb.setAttribute('aria-pressed', 'false'); } ctlCalc(); ctlSend(); }   /* [S354] 一直開著跑很難控制：教學跑完就收回 */
       const act = tutActive(); document.body.classList.toggle('tut', act);
       if (!act) { if (!TUTO.t0) TUTO.t0 = Date.now(); if (S.started && TUTO.go < 40 && (S.tutDone || S.tutOwn || S.tutHi || Date.now() - TUTO.t0 > 12000)) { TUTO.go++; toTown({ tunein: 'appearGo' }); }   /* [S53b] 教學還沒開始（歡迎卡還在）先不讓 Ping 出現，按「去找老闆」才出現＋播出現動畫（原本卡片後面就偷偷出現了） */ if (TUTO.on) { TUTO.on = false; tutModal(null); } { const bd = $('#btnDet'); if (bd) bd.classList.remove('sdx-wait'); } tutCoach(null); tutSkipBtn(-1); tutKeys(false); splTick(-1); document.body.removeAttribute('data-tut'); document.body.removeAttribute('data-mvl'); return; }
       if (!TUTO.on) { TUTO.on = true; TUTO.ack = 0; }
@@ -3186,7 +3189,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
             if (moving) TUTO.all += dt;
             if (TUTO.sub === 0) { if (CTL.auto || (j && j.y > .7) || (!j && CTL.fwd > 0)) TUTO.subT += dt; if (TUTO.subT >= 1.2 || TUTO.all >= 4) { TUTO.sub = 1; TUTO.subT = 0; TUTO.all = 0; } }
             else if (TUTO.sub === 1) { if ((j && (Math.abs(j.x) > .6 || j.y < -.7)) || CTL.turn) TUTO.subT += dt; if ((TUTO.subT >= .6 && !j) || TUTO.all >= 8) { TUTO.sub = 2; TUTO.subT = 0; TUTO.all = 0; } }
-            else if (TUTO.sub === 2) { if (CTL.run) { TUTO.subT += moving ? dt : dt * .2; if (TUTO.subT >= .8) { TUTO.sub = 3; FI.seen.run = 1; fiSave(); } } else if (TUTO.all >= 8) TUTO.sub = 3; if (TUTO.sub === 3) { S.tutMv = true; i = tutIdx(); } }
+            else if (TUTO.sub === 2) { if (CTL.run) { TUTO.subT += moving ? dt : dt * .2; if (TUTO.subT >= .8) { TUTO.sub = 3; TUTO.runOff = 1; FI.seen.run = 1; fiSave(); } } else if (TUTO.all >= 8) TUTO.sub = 3; if (TUTO.sub === 3) { S.tutMv = true; i = tutIdx(); } }
           }
         }
         if (mvLesson(i)) document.body.setAttribute('data-mvl', String(TUTO.sub)); else document.body.removeAttribute('data-mvl'); }

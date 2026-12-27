@@ -3571,3 +3571,11 @@ body.tmove.tut[data-mvl="1"] #tmStick .tm-base:not(.on) .tm-knob{animation:mvDem
 body.tmove.tut[data-tut][data-mvl="2"] #tmStick:not(.off) .tm-base:not(.on){animation:none;box-shadow:0 6px 16px rgba(110,70,100,.14)}
 body.tmove.tut[data-mvl="2"] #dpad>#runBtn:not(.on){box-shadow:0 0 0 3px #EE6F80;animation:tmBreath 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){body.tmove.tut[data-mvl] #tmStick .tm-knob,body.tmove.tut[data-mvl] #dpad>#runBtn{animation:none !important}body.tmove.tut[data-mvl="2"] #dpad>#runBtn:not(.on){box-shadow:0 0 0 3px #EE6F80}}
+
+/* [S354] 對話卡：關閉鍵固定靠右上（沒有頁數點點時，原本會黏在名字旁邊）；實驗一號／Blip 頭像放大填滿圓 */
+.dlg .dlg-who b+.icon-btn{margin-left:auto}
+.dlg .dlg-who .ico .dlg-face{width:92%;height:92%}
+/* [S354] 首頁網點、星星鋪滿整個螢幕四周（原本被頁面留白切掉一圈） */
+#jp1::after,#jp1 .sky{position:fixed;inset:0;width:100%;height:100%}
+/* [S355] 首頁時，最上緣的狀態列色條退到背景後面，網點和星星才不會被切平 */
+body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
