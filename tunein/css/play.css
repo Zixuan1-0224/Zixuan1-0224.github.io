@@ -3579,3 +3579,7 @@ body.tmove.tut[data-mvl="2"] #dpad>#runBtn:not(.on){box-shadow:0 0 0 3px #EE6F80
 #jp1::after,#jp1 .sky{position:fixed;inset:0;width:100%;height:100%}
 /* [S355] 首頁時，最上緣的狀態列色條退到背景後面，網點和星星才不會被切平 */
 body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
+
+/* [S356] 首頁配色跟她的 TUNE IN 原稿一致（珊瑚、粉、薄荷、淡紫、藍紫） */
+#jp1::after{background-image:radial-gradient(#BFBDFF 1.5px,transparent 1.8px)}
+#jp1 .scene .zz{fill:#F26879}
