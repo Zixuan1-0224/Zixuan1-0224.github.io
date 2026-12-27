@@ -666,7 +666,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* ═════════ [P08] 主要任務、進度、筆記 ═════════ */
   function noteCount(id) { return S.notes.filter(n => n.f === id).length; }
   const MAP_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';   /* [S116] 地圖鍵圖示 */
-  const walkTip = () => '用方向鍵走到對方旁邊。';
+  const walkTip = () => '走到對方旁邊。';
   /* ═════════ [S139] 交朋友微教學：基礎教學做完、場上有其他玩家時自動出現（3 步，可略過，完成 +1 交流記號）。
      0 找到朋友（走近）→ 1 打招呼（按「♪ 打招呼」）→ 2 聽三個音照著按 → 成為朋友。人數掉回 1 人就暫停、不重來；完成／略過記在這支手機（localStorage tunein.frt） ═════════ */
   const FRT = { st: (() => { try { return localStorage.getItem('tunein.frt') || ''; } catch (e) { return ''; } })(), step: 0, last: -1 };
@@ -759,7 +759,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (!idle) { guNudge(''); GU.since = GU.mv = now; return; }
       if (NET.acc && !GU.acc && now - (S.tutDoneAt || 0) > 6000) { GU.acc = 1; toast('小鎮第 ' + NET.acc.day + ' 天，大家已種下 ' + NET.acc.total + ' 個聲音。', 'info', 4200); }
       const n = seedsGet().length, t = taskNow(), key = t.h + '|' + n + '|' + (DETS.on ? 1 : 0), d = DETS.on && DETS.info && DETS.info.d >= 0 ? DETS.info.d : null;
-      if (CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r) GU.mv = now;
+      if (CTL.joy || CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r) GU.mv = now;
       if (key !== GU.key) { GU.key = key; GU.since = now; GU.said = 0; GU.best = d; }
       else if (d != null && (GU.best == null || d < GU.best - 2)) { GU.best = d; GU.since = now; GU.said = 0; }   /* 有在靠近＝有進展，不打擾 */
       const wait = now - GU.since;
@@ -2043,7 +2043,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function detTick() { try { const now = Date.now(), dt = Math.min(1, (now - (DETS.lt || now)) / 1000); DETS.lt = now; if (DETS.en == null) DETS.en = 1;
     if (S.tutDone) { if (DETS.on && !TN.on) {
       /* [S323] 探測器耗電重新設計：①28 秒滿電（原 18）②站著不動只耗 40%，走動才全耗；③對話、事件演出、教學中不耗電 ④剩 20% 先輕輕提醒一次，再沒電才自動關（不是突然斷掉）。收到聲音會補電（見 tnDone） */
-      const mv = !!(CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r), pause = document.body.classList.contains('talking') || CINE.on || EVD_BUSY();
+      const mv = !!(CTL.joy || CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r), pause = document.body.classList.contains('talking') || CINE.on || EVD_BUSY();
       if (!pause && Object.keys(S.got || {}).length) DETS.en = Math.max(0, DETS.en - dt / DET_FULL * (mv ? 1 : .4));
       if (DETS.en <= .2 && DETS.en > 0 && !DETS.lowW) { DETS.lowW = 1; try { toast('探測器快沒電了', '', 2200); dtEl(494, 494, .08, .1); dtEl(392, 392, .08, .2, .12); } catch (x) {} }
       if (DETS.en <= 0) { detSet(false); toast('探測器沒電，先充一下', '', 2600); } } else if (!DETS.on) DETS.en = Math.min(1, DETS.en + dt / DET_RECH); } else DETS.en = 1;
@@ -2722,7 +2722,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 手機方向鍵 → 伺服器 /input → Unity：這位玩家的 Ping 由 Unity 管（和鍵盤一樣：上下前後、左右轉身）。
      看 Unity 全螢幕時每 0.25 秒送一次心跳（沒按也送 0），離開時通知伺服器，並把地圖上的 Ping 放到 Unity 裡最後的位置。 */
   const CTL = { held: {}, fwd: 0, turn: 0, hb: 0, lk: Date.now() % 100000, cf: Date.now() % 100000, bk: Date.now() % 100000 };   // lk 鎖定／cf 確認／bk 返回：按一下加 1
-  const TMV = new URLSearchParams(location.search).get('move') === 'disc';   /* [S332] 試玩版：網址加 ?move=touch＝點地面走路＋拖動圓盤（四顆方向鍵藏起來） */
+  const MVQ = new URLSearchParams(location.search).get('move');
+  const TMV = MVQ !== 'keys';   /* [S346] 預設＝一顆圓形移動鍵（走路＋轉身）＋旁邊奔跑鍵；?move=keys 回到四顆方向鍵；?move=disc 另外開「點地面走路」試玩 */
+  const TAPW = MVQ === 'disc';
   function ctlCalc() { const lis = DETS.on && S.tutDone; CTL.fwd = ((CTL.held.f ? (CTL.run && !lis ? 1.7 : 1) : 0) - (CTL.held.b ? 1 : 0)) * (lis ? .7 : 1);   /* [P108] 探測器開著＝側耳聆聽，只能慢慢走、不能跑：趕路先關、到了再開 */ CTL.turn = (CTL.held.r ? 1 : 0) - (CTL.held.l ? 1 : 0); CTL.spd = lis ? .7 : (CTL.run ? 1.7 : 1); if (CTL.joy) { CTL.fwd = CTL.joy.f > 0 ? CTL.joy.f * CTL.spd : CTL.joy.f * (lis ? .7 : 1); CTL.turn = CTL.joy.t; } }
   function ctlSend() {   // 網路慢時不堆請求：上一個還沒回來就先記著，回來後只送最新的按法
     if (T3) { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'ctl', fwd: CTL.fwd, turn: CTL.turn, spd: CTL.spd }, '*'); } catch (e) {} return; }   // Three.js 小鎮：方向鍵直接傳給畫面，不經過 Unity
@@ -2749,41 +2751,52 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     }, 800);
   }
 
-  /* ═════════ [S334] 試玩版移動（?move=touch）：下方圓盤走路＋小鎮畫面點一下走過去。圓盤在畫面外，不擋視野 ═════════ */
+  /* ═════════ [S346] 圓形移動鍵：往上＝前進、往下＝後退、左右＝原地轉身、斜推＝邊走邊轉 ═════════ */
+  function stickCalc(dx, dy, R) {
+    const m = Math.min(1, Math.hypot(dx, dy) / R); if (m < .22) return { f: 0, t: 0 };
+    const a = Math.atan2(dx, -dy) * 180 / Math.PI, aa = Math.abs(a);   // 0＝正上，±180＝正下
+    const f = aa <= 68 ? 1 : aa >= 112 ? -1 : 0;   // 左右兩側＝原地轉身
+    const side = Math.min(aa, 180 - aa);   // 離正上／正下幾度；20 度內當直走，不會越走越歪
+    const t = side <= 20 ? 0 : Math.sign(a) * Math.min(1, (side - 20) / 55) * Math.min(1, (m - .22) / .6);
+    return { f, t: Math.round(t * 20) / 20 };
+  }
   function mvInit() {
-    const R = 44, DEAD = .2;
     document.body.classList.add('tmove');
     const pad = document.createElement('div'); pad.id = 'tmPad'; pad.hidden = true; pad.setAttribute('aria-hidden', 'true');
-    const zone = document.createElement('div'); zone.id = 'tmStick'; zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', '移動圓盤');
-    zone.innerHTML = '<p class="tm-cap"><b>拖圓盤走路</b><span>或點地面</span></p><div class="tm-base"><svg viewBox="0 0 104 104" aria-hidden="true"><path d="M44 17l8-8 8 8M44 87l8 8 8-8M17 44l-8 8 8 8M87 44l8 8-8 8"/></svg><i class="tm-knob"></i></div>';
-    const base = zone.lastChild, knob = base.lastChild; let g = null, p = null, dlgOn = false, live = false;
+    const zone = document.createElement('div'); zone.id = 'tmStick'; zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', '移動鍵：上下走路，左右轉身');
+    zone.innerHTML = '<div class="tm-base"><svg viewBox="0 0 112 112" aria-hidden="true"><path d="M49 17l7-7 7 7M49 95l7 7 7-7M17 49l-7 7 7 7M95 49l7 7-7 7"/></svg><i class="tm-knob"></i></div><span class="tm-cap">走路・轉身</span>';
+    const base = zone.firstChild, knob = base.lastChild; let g = null, p = null, dlgOn = false, live = false, last = '';
     const toTown = o => { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} };
-    const joyEnd = () => { g = null; base.style.transform = ''; knob.style.transform = ''; base.classList.remove('on'); if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
+    const setJoy = v => { const k = v ? v.f + ',' + v.t : ''; if (k === last && !!CTL.joy === !!v) return; last = k; CTL.joy = v; ctlCalc(); ctlSend(); };
+    const joyEnd = () => { g = null; knob.style.transform = ''; base.classList.remove('on'); last = ''; if (CTL.joy) { CTL.joy = null; ctlCalc(); ctlSend(); } };
     const move = e => {
-      let dx = e.clientX - g.x, dy = e.clientY - g.y; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+      const R = base.offsetWidth * .3; let dx = e.clientX - g.x, dy = e.clientY - g.y; const v = stickCalc(dx, dy, R);
+      const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
       knob.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
-      const nx = dx / R, ny = dy / R, cut = v => Math.abs(v) < DEAD ? 0 : (Math.abs(v) - DEAD) / (1 - DEAD) * Math.sign(v);
-      const t = cut(nx) * .85; let f = -cut(ny); if (f < 0) f = (-ny > -.6 || Math.abs(nx) > Math.abs(ny)) ? 0 : -1; else if (f > 0) f = .5 + .5 * f;
-      CTL.joy = { f, t }; ctlCalc(); ctlSend();
+      setJoy(v.f || v.t ? v : null);
     };
     zone.addEventListener('pointerdown', e => {
       if (g || !live) return; e.preventDefault(); try { zone.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {}
-      const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      const inside = Math.hypot(e.clientX - cx, e.clientY - cy) <= r.width / 2 + 4;   /* 按在圓盤上：直接按箭頭就會走；按在旁邊：圓盤移到拇指下 */
-      g = { id: e.pointerId, x: inside ? cx : e.clientX, y: inside ? cy : e.clientY };
-      if (!inside) base.style.transform = 'translate(' + Math.round(e.clientX - cx) + 'px,' + Math.round(e.clientY - cy) + 'px)';
-      base.classList.add('on'); toTown({ tunein: 'tapStop' }); move(e);
+      const r = base.getBoundingClientRect(); g = { id: e.pointerId, x: r.left + r.width / 2, y: r.top + r.height / 2 };   /* 位置固定：按哪個方向就往哪走 */
+      base.classList.add('on'); if (TAPW) toTown({ tunein: 'tapStop' }); move(e);
     });
     zone.addEventListener('pointermove', e => { if (g && e.pointerId === g.id) move(e); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => zone.addEventListener(t, e => { if (g && e.pointerId === g.id) joyEnd(); }));
-    pad.addEventListener('pointerdown', e => { if (p) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {} p = e.pointerId; });
-    const up = e => {   /* 手指滑了一下也算點：放開的位置就是目的地 */
-      if (p === null || e.pointerId !== p) return; p = null; if (e.type !== 'pointerup') return;
-      const r = pad.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) return;
-      ctlCalc(); toTown({ tunein: 'tap', x, y, spd: CTL.spd });
-    };
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, up));
-    [pad, zone].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
+    /* iOS 多指時偶爾吃掉 pointerup → 有新觸控時，確認還有手指壓在移動鍵上，沒有就放開 */
+    document.addEventListener('touchstart', e => { if (g && e.touches && ![...e.touches].some(t => t.target && t.target.closest && t.target.closest('#tmStick'))) joyEnd(); }, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && g) joyEnd(); });
+    window.addEventListener('blur', () => { if (g) joyEnd(); });
+    zone.addEventListener('contextmenu', e => e.preventDefault());
+    if (TAPW) {
+      pad.addEventListener('pointerdown', e => { if (p !== null) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} try { ensureAudio(); } catch (x) {} p = e.pointerId; });
+      const up = e => {   /* 手指滑了一下也算點：放開的位置就是目的地 */
+        if (p === null || e.pointerId !== p) return; p = null; if (e.type !== 'pointerup') return;
+        const r = pad.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) return;
+        ctlCalc(); toTown({ tunein: 'tap', x, y, spd: CTL.spd });
+      };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, up));
+      pad.addEventListener('contextmenu', e => e.preventDefault());
+    }
     window.addEventListener('message', e => {
       const d = e.data; if (!d) return;
       if (d.tunein === 'dlg') dlgOn = !!d.on;
@@ -2791,11 +2804,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     });
     setInterval(() => {
       const f = $('#uFrame'); if (!f) return;
-      if (pad.previousElementSibling !== f) f.after(pad);
+      if (TAPW && pad.previousElementSibling !== f) f.after(pad);
       const dp = $('#dpad'); if (dp && zone.parentNode !== dp) dp.appendChild(zone);
       const sx = $('#s-explore'), on = !f.hidden && document.body.classList.contains('ufull') && S.screen === 'explore' && !S.ended && !dlgOn && !document.body.classList.contains('talking') && !FI.k && !(sx && sx.classList.contains('sdx-pre')) && !(typeof CINE !== 'undefined' && CINE.on);
       live = on; zone.classList.toggle('off', !on);
       if (!on) { if (g) joyEnd(); if (!pad.hidden) { pad.hidden = true; p = null; toTown({ tunein: 'tapStop' }); } return; }
+      if (!TAPW) return;
       pad.hidden = false;
       const r = f.getBoundingClientRect(), pp = (pad.offsetParent || document.body).getBoundingClientRect();
       pad.style.left = (r.left - pp.left) + 'px'; pad.style.top = (r.top - pp.top) + 'px'; pad.style.width = r.width + 'px'; pad.style.height = r.height + 'px';
@@ -2958,7 +2972,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
   const TUTS = [   /* [S287] 每步只留一句完整的話，不堆說明 */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '試著走走看', p: TMV ? '拖下面的圓盤，或點一下地面。' : '按住右下的向上鍵，往前走。' },
+    { h: '試著走走看', p: TMV ? '把下面的圓鍵往上推。' : '按住右下的向上鍵，往前走。' },
     { h: '打開探測器', p: '按下方的「探測器」鍵。' },
     { h: '跟著箭頭走', p: '走進前面發光的圈。' },
     { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
