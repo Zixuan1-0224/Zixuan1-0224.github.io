@@ -3562,3 +3562,12 @@ body.tmove #dpad>#runBtn{left:calc(50% - 84px)}
 body.tmove:not(.lk-run) #dpad:has(>#runBtn:not([hidden])) #tmStick{left:calc(50% - 18px)}
 }
 @media (prefers-reduced-motion:reduce){#tmStick{transition:opacity .2s}}
+
+/* [S353] 移動教學：圓鍵自己示範怎麼推（不加箭頭），第三步改由奔跑鍵呼吸提示 */
+@keyframes mvDemoUp{0%,15%,100%{transform:translate(0,0)}55%,75%{transform:translate(0,-50%)}}
+@keyframes mvDemoSide{0%,50%,100%{transform:translate(0,0)}25%{transform:translate(-50%,0)}75%{transform:translate(50%,0)}}
+body.tmove.tut[data-mvl="0"] #tmStick .tm-base:not(.on) .tm-knob{animation:mvDemoUp 1.6s ease-in-out infinite}
+body.tmove.tut[data-mvl="1"] #tmStick .tm-base:not(.on) .tm-knob{animation:mvDemoSide 2.4s ease-in-out infinite}
+body.tmove.tut[data-tut][data-mvl="2"] #tmStick:not(.off) .tm-base:not(.on){animation:none;box-shadow:0 6px 16px rgba(110,70,100,.14)}
+body.tmove.tut[data-mvl="2"] #dpad>#runBtn:not(.on){box-shadow:0 0 0 3px #EE6F80;animation:tmBreath 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){body.tmove.tut[data-mvl] #tmStick .tm-knob,body.tmove.tut[data-mvl] #dpad>#runBtn{animation:none !important}body.tmove.tut[data-mvl="2"] #dpad>#runBtn:not(.on){box-shadow:0 0 0 3px #EE6F80}}
