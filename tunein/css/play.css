@@ -3583,3 +3583,6 @@ body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
 /* [S356] 首頁配色跟她的 TUNE IN 原稿一致（珊瑚、粉、薄荷、淡紫、藍紫） */
 #jp1::after{background-image:radial-gradient(#BFBDFF 1.5px,transparent 1.8px)}
 #jp1 .scene .zz{fill:#F26879}
+
+/* [S360] 首頁網點墊在最底層，不壓到星星 */
+#jp1::after{z-index:-2}
