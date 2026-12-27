@@ -3668,11 +3668,10 @@ html body .sdx-tmc{padding-bottom:20px}
 html body .sdx-tmc:has(>.btn-text.sdx-tms:not([hidden])){padding-bottom:6px}   /* 「跳過教學？」卡：上下留白一致 */
 body[data-screen="join"] #main{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}   /* 卡片和按鈕的陰影原本左右被裁成直線 */
 
-/* ═════ [S376] 直拿：小鎮畫面左右貼齊螢幕、上下留白收窄（按鍵仍在畫面外，不蓋畫面） ═════ */
+/* ═════ [S377] 直拿：小鎮畫面四角同一圓角，左右跟下面的卡片對齊（留邊 10），上下留白收窄 ═════ */
 @media (orientation:portrait) and (max-width:600px){
-  body.ufull #main{margin-inline:-10px !important;padding:max(12px,env(safe-area-inset-top,0px)) 10px 0 !important}   /* main 會裁掉超出的部分，所以它自己先撐到螢幕邊 */
-  body.ufull #mapWrap,body.ufull #mapWrap.ufull{margin-inline:-10px !important;border-radius:0 !important}
-  body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{border-radius:0 !important}   /* 下緣圓角改由 town3d.html 自己畫，不用裁切畫面 */
-  body.ufull #mapWrap .dpad{padding-left:24px !important;padding-right:24px !important}
+  body.ufull #main{padding:calc(max(12px,env(safe-area-inset-top,0px)) + 4px) 0 0 !important}   /* 跟 #stTint 遮色條留 4px，貼太緊上圓角會出黑邊 */
+  body.ufull #mapWrap,body.ufull #mapWrap.ufull{border-radius:28px !important}
+  body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{border-radius:28px !important}
   body.ufull .dockbar{margin-top:8px !important;margin-bottom:max(10px,env(safe-area-inset-bottom,0px)) !important}
 }
