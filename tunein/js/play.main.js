@@ -2108,7 +2108,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function spotHint(on, txt) {
     if (!spotHintEl) { spotHintEl = document.createElement('div'); spotHintEl.className = 'sdx-sh'; spotHintEl.setAttribute('role', 'status'); document.body.appendChild(spotHintEl); }
     if (!on || (document.body.classList.contains('tut') && /收完/.test(txt || ''))) { spotHintEl.classList.remove('show'); return; }   /* 教學中只留引路箭頭，不顯示「聲音都收完了」 */
-    spotHintEl.textContent = txt; delete spotHintEl.dataset.dk; placeTop(spotHintEl); spotHintEl.classList.add('show');
+    spotHintEl.classList.remove('sdx-arw', 'sdx-ok'); spotHintEl.textContent = txt; delete spotHintEl.dataset.dk; placeTop(spotHintEl); spotHintEl.classList.add('show');
   }
   let tnEl = null, tnCv = null;
   const TNC = { cool: {}, near: null };   // cool＝聲音溜走後的冷卻（id→可再試的時間）、near＝目前站在哪個聲音旁
@@ -2324,7 +2324,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const a = Math.abs(I.ang), side = I.ang >= 0 ? '右' : '左'; ang = I.ang; ok = a < .35; const way = ok ? '前面' : a > 2.6 ? '後面' : side + '邊';   /* [S364] 不畫箭頭，方向直接用字 */
       txt = I.d <= 6 ? (I.shy === 2 ? '<b>它躲開了</b>' : I.shy === 1 ? '<b>它很怕生</b>' : '<b>快去收！</b>') : '<b>' + way + ' ' + I.d + ' 公尺</b>' + (I.clue && I.clue !== '小鎮的某處有聲音' ? '<small class="sdx-cl">' + nbDlg(String(I.clue).split(/[，。！？,.!?]/)[0].slice(0, 12)) + '</small>' : '');   /* [S95] 遠的時候帶一句線索，不只有方向和距離 */   /* [S89e] 羅盤式：箭頭＋距離，不再寫「向左轉／約 N 公尺」兩行句子（怎麼做統一寫在下方提示） */
     }
-    el.classList.toggle('sdx-ok', ok);
+    el.classList.toggle('sdx-ok', ok); el.classList.toggle('sdx-arw', ang !== null);
+    try { if (tutActive() && (bdOn || ownOn || (tutIdx() === 3 && (!I || (ang !== null && I.d > 6))))) { el.classList.remove('show'); return; } } catch (e) {}   /* [S374] 教學的方向提示出現時，探測器提示條讓位，畫面上只留一個方向 */
     /* [S103] 走路抖動：iframe 每 120ms 送一次 detInfo，原本每次都重寫 innerHTML（→ MutationObserver → Intl.Segmenter 斷詞 → 版面重算），和 3D 畫面搶同一條主執行緒。文字沒變時只轉箭頭，不碰 DOM 結構 */
     const dk = (ang === null ? 'n|' : 'a|') + txt, nowT = performance.now();
     if (el.dataset.dk === dk && el.firstChild) { const ar = el.firstChild; if (ang !== null && ar.style) ar.style.transform = 'rotate(' + ang.toFixed(2) + 'rad)'; if (nowT - (el._pt || 0) > 1000) { el._pt = nowT; placeTop(el); } }
@@ -3173,7 +3174,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S335] 方向提示不放畫面側邊：固定在 3D 畫面下緣正中間，箭頭轉向目標，文字直接說前後左右 */
   function dirPill(el, d, who) {
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null;
-    if (!el) { el = document.createElement('div'); el.className = 'sdx-bd'; el.setAttribute('role', 'status'); el.hidden = true; el.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 8h-4.500v10h-5V11H5z" fill="currentColor"/></svg></i><b></b>'; document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.className = 'sdx-bd'; el.setAttribute('role', 'status'); el.hidden = true; el.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor"/></svg></i><b></b>'; document.body.appendChild(el); }
     if (!r || r.width < 40) { el.hidden = true; return el; }
     const a = Math.round(d.ang || 0), w = Math.abs(a) <= 35 ? '前面' : Math.abs(a) >= 145 ? '後面' : a > 0 ? '右邊' : '左邊', txt = who + '在' + w + '・' + d.dist + ' 公尺';
     el.firstChild.style.transform = 'rotate(' + a + 'deg)';
