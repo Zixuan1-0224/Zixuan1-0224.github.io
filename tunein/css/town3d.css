@@ -12,13 +12,3 @@ canvas{display:block;width:100%;height:100%}
 #load[hidden]{display:none}
 #bar{width:180px;height:8px;border-radius:8px;background:#E4DCD2;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:#8E7CC3;border-radius:8px;transition:width .2s}
-/* [S379] 「找到○○了！」名牌 */
-#foundTag{position:fixed;left:0;top:0;z-index:4;pointer-events:none;white-space:nowrap;padding-bottom:10px;will-change:transform}
-#foundTag span{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 18px;border:2px solid #3E2A5A;border-radius:999px;background:#FFF;color:#3E2A5A;font:700 17px/1 "jf-full","jf-openhuninn","PingFang TC","Microsoft JhengHei",sans-serif;animation:foundPop .36s ease-out}
-#foundTag span::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;background:#FFF;border:solid #3E2A5A;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#foundTag svg{width:20px;height:20px;fill:#EE6F80;stroke:#EE6F80;stroke-width:2;stroke-linejoin:round}
-#foundTag em{font-style:normal}
-#foundTag.under{padding:10px 0 0}
-#foundTag.under span::after{bottom:auto;top:-7px;transform:rotate(225deg)}
-@keyframes foundPop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){#foundTag span{animation:none}}

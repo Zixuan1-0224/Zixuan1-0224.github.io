@@ -2103,27 +2103,15 @@ function birdMarkFrame(now) {
 }
 /* [S373] 找到重要角色：頭上跳出「找到○○了！」名牌＋提示音（每次開頁各一次） */
 const FOUND = { done: {}, cur: null };
-function foundShow(key, text, pos, x, z, now) {   /* [S379] 改用網頁文字疊在畫面上：畫在 3D 裡會跟著低解析度變糊 */
+function foundShow(key, text, pos, x, z, now) {   /* [S380] 畫面上不再跳名牌：文字交給下方任務卡，3D 裡只在腳下擴散一圈光環指出是誰 */
   if (FOUND.done[key]) return; FOUND.done[key] = 1; foundEnd();
-  const el = document.createElement('div'); el.id = 'foundTag'; el.setAttribute('role', 'status');
-  el.innerHTML = '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7l-5.6 3.1 1.3-6.2L3 9.3l6.3-.7z"/></svg><em></em></span>';
-  el.querySelector('em').textContent = text; el.style.visibility = 'hidden'; document.body.appendChild(el);
-  FOUND.cur = { key, el, pos: pos.clone(), foot: U(x, 0, z), x, z, t0: now, w: 0, h: 0 }; post({ tunein: 'found', who: key });
+  const rings = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.8, 48), new THREE.MeshBasicMaterial({ color: '#FFE27A', transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.copy(U(x, .14, z)); m.renderOrder = 3; scene.add(m); return m; });
+  FOUND.cur = { key, rings, t0: now }; post({ tunein: 'found', who: key });
 }
-function foundEnd() { const f = FOUND.cur; if (!f) return; f.el.remove(); FOUND.cur = null; }
-const FOUND_P = new THREE.Vector3();
+function foundEnd() { const f = FOUND.cur; if (!f) return; f.rings.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); FOUND.cur = null; }
 function foundFx(now) {
-  const f = FOUND.cur; if (!f) return; const t = now - f.t0; if (t > 3600 || cineOn) { foundEnd(); return; }
-  cam.updateMatrixWorld(); FOUND_P.copy(f.pos).applyMatrix4(cam.matrixWorldInverse); const front = FOUND_P.z < 0; FOUND_P.copy(f.pos).project(cam);
-  const show = front && Math.abs(FOUND_P.x) < 1.15 && Math.abs(FOUND_P.y) < 1.3;
-  f.el.style.visibility = show ? 'visible' : 'hidden'; if (!show) return;
-  if (!f.w) { f.w = f.el.offsetWidth; f.h = f.el.offsetHeight; }
-  const x = Math.min(innerWidth - f.w / 2 - 8, Math.max(f.w / 2 + 8, (FOUND_P.x + 1) / 2 * innerWidth));
-  let y = (1 - FOUND_P.y) / 2 * innerHeight; const under = y - f.h < 100;   /* 頭上會撞到上方按鈕時，改放腳下（不蓋臉） */
-  if (under) { FOUND_P.copy(f.foot).project(cam); y = (1 - FOUND_P.y) / 2 * innerHeight + f.h + 4; }
-  y = Math.min(innerHeight - 8, Math.max(f.h + 100, y)); f.el.classList.toggle('under', under);
-  f.el.style.transform = 'translate(' + Math.round(x - f.w / 2) + 'px,' + Math.round(y - f.h) + 'px)';
-  if (t > 3200) f.el.style.opacity = (3600 - t) / 400;
+  const f = FOUND.cur; if (!f) return; const t = now - f.t0; if (t > 2800 || cineOn) { foundEnd(); return; }
+  f.rings.forEach((m, i) => { const q = (t - i * 450) / 1900, on = q > 0 && q < 1; m.visible = on; if (!on) return; m.scale.setScalar(1 + q * .7); m.material.opacity = (1 - q) * .95; });
 }
 let BIRD_LBL = null;
 function birdLabel(until) {
@@ -3845,11 +3833,11 @@ const HUD_P = new THREE.Vector3();
 function underHud(n) {   /* [S379] 「？」會被畫面上緣切掉、或鑽到左右兩排按鈕底下時先不顯示 */
   n.m.getWorldPosition(HUD_P); HUD_P.y += 1.06; HUD_P.project(cam); if (HUD_P.z > 1) return false;   /* 圖示最上緣 */
   const x = (HUD_P.x + 1) / 2, y = (1 - HUD_P.y) / 2 * innerHeight, on = n.m.visible;
-  return y < (on ? 4 : 12) || (y < (on ? 90 : 100) && (x < .33 || x > .54));
+  return y < (on ? 4 : 12) || (y < (on ? 90 : 100) && (x < .33 || (x > .54 && !TUT.on && !BMARK.on)));
 }
 function checkNear() {
   let best = null, bd = 1e9;
-  NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.want = !TK.on && !TALKED[n.id] && d < (n.want ? 16 : 14) && d > CFG.talkRange + (n.want ? .3 : 1.5); n.m.visible = n.want && !(n.id === 'flower' && FOUND.cur && FOUND.cur.key === 'owner') && !underHud(n); if (d < bd) { bd = d; best = n; } });
+  NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); n.want = !TK.on && !TALKED[n.id] && d < (n.want ? 16 : 14) && d > CFG.talkRange + (n.want ? .3 : 1.5); n.m.visible = n.want && !underHud(n); if (d < bd) { bd = d; best = n; } });
   palList().forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < bd) { bd = d; best = n; } });   /* [S80a] Blip／實驗一號（要先收集過聲音才算） */
   let id = best && bd < CFG.talkRange ? best.id : '';
   if (nearId && id !== nearId) { const cur = NPCS.find(n => n.id === nearId) || palList().find(n => n.id === nearId); if (cur) { const cd = Math.hypot(cur.x - me.x, cur.z - me.z); if (cd < CFG.talkRange + 2 && (!id || bd > cd - 1.5)) id = nearId; } }   /* [S80g] 遲滯：已在對話範圍內，要走出 +2 公尺才算離開，換人要近 1.5 公尺以上才換 → 邊界不再一直閃 */

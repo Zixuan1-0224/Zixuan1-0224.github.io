@@ -3675,3 +3675,16 @@ body[data-screen="join"] #main{margin-left:-12px;margin-right:-12px;padding-left
   body.ufull #uFrame,body.ufull #mapWrap.ufull #uFrame{border-radius:28px !important}
   body.ufull .dockbar{margin-top:8px !important;margin-bottom:max(10px,env(safe-area-inset-bottom,0px)) !important}
 }
+
+/* ═════ [S380] 上方少放東西：教學中不顯示「聲音 n／N」，步驟數移進下方任務卡；找到角色的提示也放任務卡 ═════ */
+html body.tut #chip{display:none !important}
+body.tut #guide{position:relative}
+html body.tut.ufull #dockbar>#guide .tk-top{position:absolute !important;left:auto !important;right:12px !important;top:6px !important;pointer-events:none}
+html body.tut.ufull #dockbar>#guide .tk-top .tk-dots{height:auto !important;min-height:0 !important;padding:0 !important;background:none !important;box-shadow:none !important}
+html body.tut.ufull #dockbar>#guide .tk-top .tk-dots i{display:none !important}
+html body.tut.ufull #dockbar>#guide .tk-top .tk-dots b{font-size:12px !important;line-height:1 !important;margin:0 !important;opacity:.6}
+html body.tut.ufull #dockbar>#guide.tk-found,html body.ufull #dockbar>#guide.tk-found{background:#FFF0B3 !important}
+html body #guide .tk-main.found{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:center !important;gap:8px !important;animation:okPop .5s cubic-bezier(.22,1,.36,1) both}
+html body #guide .tk-main.found .tk-h{display:block !important;flex:none !important;width:auto !important;margin:0 !important;white-space:nowrap !important}
+#guide .tk-star{width:22px;height:22px;flex:none;fill:#EE6F80;stroke:#EE6F80;stroke-width:2;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){html body #guide .tk-main.found{animation:none}}
