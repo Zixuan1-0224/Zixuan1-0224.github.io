@@ -3053,15 +3053,22 @@ function tapAuto(dt) {
 }
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const stickOn = () => !!(ctl.fwd && (ctl.mx || ctl.my));
-/* [S347] 鏡頭方向和 Ping 朝向分開：往上推鏡頭跟在背後；往左右推 Ping 橫著走、鏡頭不轉；往下推 Ping 朝鏡頭走過來（鏡頭不甩到另一邊） */
+/* [S349] 鏡頭永遠跟在 Ping 背後（轉彎、迴轉都平滑跟上），前面看得到、不會側著走 */
 function camYawStep(dt) {
   if (me.camYaw == null) me.camYaw = me.yaw;
-  const d = wrapA(me.yaw - me.camYaw);
-  if (stickOn()) { me.camYaw += d * (1 - Math.exp(-dt * 1.6 * Math.max(0, Math.cos(d)))); return me.camYaw; }
-  if (me.free && Math.abs(wrapA(me.yaw - me.freeYaw)) < .02) return me.camYaw;   // 放開手指：鏡頭停在原地
-  if (me.free) { me.free = false; me.ret = true; }   // 別的事情轉了 Ping（對話、調音、走過去）→ 鏡頭滑回背後
-  if (me.ret) { me.camYaw += d * (1 - Math.exp(-dt * 6)); if (Math.abs(d) < .03) me.ret = false; } else me.camYaw = me.yaw;
+  me.camYaw += wrapA(me.yaw - me.camYaw) * (1 - Math.exp(-Math.min(dt, .1) * 7));
   return me.camYaw;
+}
+/* [S349] 圓鍵＝方向盤：上直走、左右轉彎（推越偏轉越快）、往下拉掉頭一次再往前走。回傳速度倍率 */
+const PADSTEER = { left: 0, dir: 1, back: false };
+function stickSteer(dt) {
+  const a = Math.atan2(ctl.mx, ctl.my), aa = Math.abs(a);
+  if (!PADSTEER.back && aa > 2.36) { PADSTEER.back = true; PADSTEER.left = Math.PI; PADSTEER.dir = ctl.mx < 0 ? -1 : 1; }
+  else if (PADSTEER.back && aa < 1.75) { PADSTEER.back = false; PADSTEER.left = 0; }
+  if (PADSTEER.left > 0) { const r = Math.min(PADSTEER.left, 5 * dt); me.yaw += PADSTEER.dir * r; PADSTEER.left -= r; return .2; }
+  const x = !PADSTEER.back && Math.abs(ctl.mx) < .2 && ctl.my > 0 ? 0 : ctl.mx, k = x * Math.abs(x);
+  me.yaw += k * 2.1 * dt;   // 推到正側面＝每秒約 120 度
+  return 1 - .55 * Math.abs(k);
 }
 const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬間起停（較不頓），約 0.08 秒內加速／減速 */
 function step(dt) {
@@ -3071,12 +3078,8 @@ function step(dt) {
   if (f0 > 1.05 && SM.f > .05 && SM.f < f0) SM.f = f0; else if (f0 > .05 && f0 <= 1.05 && SM.f > 1.05) SM.f = f0; else SM.f += (f0 - SM.f) * (f0 > 1.05 && f0 > SM.f ? ksR : ks);   /* [S216] 走↔跑立刻切換：已經在走時按跑＝直接到跑速、跑中放掉跑＝直接回走速（原本要約 0.35 秒慢慢加速／減速） */ SM.t += (t0 - SM.t) * ks; if (!f0 && Math.abs(SM.f) < .03) SM.f = 0; if (!t0 && Math.abs(SM.t) < .03) SM.t = 0;
   const f = SM.f, t = SM.t;
   let turnK = 1;
-  if (stickOn()) {   /* [S347] 往哪推就往哪走：目標方向＝鏡頭方向＋推的角度，Ping 快速轉過去 */
-    if (me.camYaw == null || (!me.free && !me.ret)) me.camYaw = me.yaw;
-    const want = me.camYaw + Math.atan2(ctl.mx, ctl.my);
-    me.yaw += wrapA(want - me.yaw) * (1 - Math.exp(-Math.min(dt, .1) * 14)); me.free = true; me.ret = false; me.freeYaw = me.yaw;
-    turnK = .35 + .65 * Math.max(0, Math.cos(wrapA(want - me.yaw)));   // 掉頭時先放慢，不會繞一大圈
-  } else me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt;
+  if (stickOn()) turnK = stickSteer(Math.min(dt, .1));
+  else { PADSTEER.back = false; PADSTEER.left = 0; me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt; }
   const sp = turnK * (f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0);
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
