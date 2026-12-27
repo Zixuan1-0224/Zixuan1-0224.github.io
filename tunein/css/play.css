@@ -3552,3 +3552,13 @@ body:has(.sdx-res) #dpad,body:has(.sdx-res) #guide,body:has(.sdx-res) .sdx-bd{vi
 #jp2 .ccol #ccH{height:44px;border:solid transparent !important;border-width:11px 0 !important;border-radius:11px / 22px;background-clip:padding-box !important}
 @media (max-height:640px){#sheet #sheetBody .tstage{margin:2px auto 4px;padding:6px 0 4px}#sheet #sheetBody .tstage .tblip2{height:78px}}
 #s-settle .fin-desc{font-size:15px;line-height:1.6;text-wrap:pretty}
+
+/* [S352] 奔跑＋移動整組置中（她說偏一邊）；奔跑還沒解鎖時圓鍵自己在正中央，解鎖時一起滑開 */
+#tmStick{transition:opacity .2s,left .3s ease}
+body.tmove #dpad>#runBtn{left:calc(50% - 90px)}
+body.tmove:not(.lk-run) #dpad:has(>#runBtn:not([hidden])) #tmStick{left:calc(50% - 26px)}
+@media (max-height:700px){
+body.tmove #dpad>#runBtn{left:calc(50% - 84px)}
+body.tmove:not(.lk-run) #dpad:has(>#runBtn:not([hidden])) #tmStick{left:calc(50% - 18px)}
+}
+@media (prefers-reduced-motion:reduce){#tmStick{transition:opacity .2s}}
