@@ -204,7 +204,7 @@
     if (document.querySelector('.sdx-tm:not([hidden]):not(.out)')) { clearTimeout(toast.w); toast.wn = (toast.wn || 0) + 1; if (toast.wn < 12) toast.w = setTimeout(() => toast(t, k, ms, force), 700); else toast.wn = 0; return; } toast.wn = 0;   /* [S361] 大視窗開著：關掉後再說 */
     if (window.__fiHold) { window.__fiQ = [t, k, ms, force]; return; }   /* [S335] 解鎖卡開著：等它關掉再說 */
     toast.last = [t, k, ms, force]; toast.at = Date.now();
-    el.className = 'toast ' + k; el.innerHTML = '<i class="ti">' + (k === 'ok' ? '✓' : k === 'warn' ? '!' : '♪') + '</i><span></span>'; el.lastChild.innerHTML = nb(t); el.hidden = true; void el.offsetWidth; el.hidden = false;
+    el.className = 'toast ' + k; el.innerHTML = '<i class="ti">' + (k === 'ok' ? '✓' : k === 'warn' ? '!' : '♪') + '</i><span></span>'; el.lastChild.innerHTML = (String(t).match(/[^。！？]*[。！？]+[」』）]?|[^。！？]+$/g) || [t]).map(nb).join('<br>'); el.hidden = true; void el.offsetWidth; el.hidden = false;
     try { if (navigator.vibrate) navigator.vibrate(k === 'ok' ? [30, 40, 30] : k === 'warn' ? [70] : [15]); } catch (e) {}
     if (k === 'ok') sfx.got(); else if (k === 'warn') sfx.oops(); else sfx.tap();
     document.body.classList.add('toasting'); clearTimeout(toast.t); toast.t = setTimeout(() => { el.classList.add('out'); document.body.classList.remove('toasting'); setTimeout(() => { el.hidden = true; }, 260); }, ms || 2600);
@@ -685,7 +685,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!FRT.st && frtFriends() && S.tutDone) { frtSet('done'); return null; }   /* 以前就有朋友：不用再教 */
     if (!frtOn()) return null;
     const n = frtStep(); FRT.step = n;
-    return [{ h: '小鎮有朋友', p: '往他走近一點' }, { h: '打招呼', p: '打個招呼就能交換聲音：點右上角「朋友」。' }, { h: '聽三個音', p: '等對方回覆，再照著順序按出相同的音。' }][n];
+    return [{ h: '小鎮有朋友', p: '往他走近一點。' }, { h: '打招呼', p: '點右上角的「朋友」。' }, { h: '聽三個音', p: '等對方回覆，再照著順序按出相同的音。' }][n];
   }
   setInterval(() => { try { const on = frtOn(); if (on) { const k = frtStep(); if (k !== FRT.last) { FRT.last = k; renderGuide(); uqUpdate(); } } else if (FRT.last !== -1) { FRT.last = -1; renderGuide(); uqUpdate(); } } catch (e) {} }, 700);
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-frskip]'); if (b) frtSkip(); });
@@ -757,7 +757,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const sh = $('#sheet'), idle = U.m === 1 && S.started && !S.ended && S.tutDone && S.screen === 'explore' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(sh && !sh.hidden) && !(MP && MP.on) && !FI.k;
       const now = Date.now();
       if (!idle) { guNudge(''); GU.since = GU.mv = now; return; }
-      if (NET.acc && !GU.acc && now - (S.tutDoneAt || 0) > 6000) { GU.acc = 1; toast('小鎮第 ' + NET.acc.day + ' 天，大家已種下 ' + NET.acc.total + ' 個聲音。', 'info', 4200); }
+      if (NET.acc && !GU.acc && now - (S.tutDoneAt || 0) > 6000) { GU.acc = 1; toast('小鎮第 ' + NET.acc.day + ' 天。大家種下了 ' + NET.acc.total + ' 個聲音。', 'info', 4200); }
       const n = seedsGet().length, t = taskNow(), key = t.h + '|' + n + '|' + (DETS.on ? 1 : 0), d = DETS.on && DETS.info && DETS.info.d >= 0 ? DETS.info.d : null;
       if (CTL.joy || CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r) GU.mv = now;
       if (key !== GU.key) { GU.key = key; GU.since = now; GU.said = 0; GU.best = d; }
@@ -1527,7 +1527,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     WXK = wk; WXO = w; const el = $('#wx'); if (el) { el.textContent = WX_ICON[w.kind]; el.hidden = false; el.setAttribute('aria-label', '天氣：' + (w.label || '')); }
     toTown({ tunein: 'weather', kind: w.kind, lv: w.lv });
     let seen = ''; try { seen = sessionStorage.getItem('tunein.wx') || ''; } catch (e) {}
-    if (S.started && !S.ended && seen !== w.kind) { try { sessionStorage.setItem('tunein.wx', w.kind); } catch (e) {} toast('Blip：' + WX_SAY[w.kind] + (WXA.say() ? '　' + WXA.say() : ''), 'info'); }
+    if (S.started && !S.ended && seen !== w.kind) { try { sessionStorage.setItem('tunein.wx', w.kind); } catch (e) {} const wt = 'Blip：' + WX_SAY[w.kind], ws = WXA.say(); toast(wt, 'info', 3200); if (ws) setTimeout(() => { if (toast.last && toast.last[0] === wt) toast('Blip：' + ws + '。', 'info', 3000); }, 3600); }
   }
   /* [P128] 真實資料決定今天有哪些聲音：伺服器 spotOff＝今天休息的聲音點；圖鑑／結算頁顯示「今天沒有」和原因；開場 Blip 說一句 */
   function spotOffSync(o) {

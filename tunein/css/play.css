@@ -1128,7 +1128,7 @@ body.ufull .dk{height:64px}
 .tk-main{align-items:center}
 @media (max-height:700px){#jp2{padding-top:44px}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){#jp2{padding-top:0}}
-#pnmCnt{font-size:14px;font-weight:700;color:var(--muted);min-width:2.6em;text-align:right;padding-right:4px}
+#pnmCnt{font-size:14px;font-weight:700;color:var(--muted);min-width:2.6em;text-align:right;padding-right:0}
 .mychip{display:flex;align-items:center;gap:6px;max-width:34vw;padding:5px 12px;border-radius:999px;background:var(--white);box-shadow:var(--hs);font-size:14px;font-weight:700;color:var(--ink);flex:none}
 .mychip[hidden]{display:none}
 .mychip i{width:12px;height:12px;border-radius:50%;background:var(--rose);flex:none}
@@ -3638,7 +3638,32 @@ html body .sdx-sh.sdx-sh.sdx-ok .sdx-ar{background:#2E7D3E;color:#fff}
   html body .sdx-skb::after{content:"";position:absolute;inset:-4px}
 }
 
-/* [S366] 種子分兩行：名字＋要種在哪（兩顆並排放得下，不用左右滑） */
-body.ufull #seedTray.open .sdx-seed{display:grid;grid-template-columns:auto auto;column-gap:8px;align-content:center;align-items:center;height:56px;min-height:56px;padding:0 12px;border-radius:20px;text-align:left;font-size:15px;line-height:1.3;white-space:nowrap}
-body.ufull #seedTray.open .sdx-seed .sdx-dot{grid-row:1/3;margin:0}
-body.ufull #seedTray.open .sdx-seed .sdx-at{grid-column:2;font-size:14px;font-weight:700;opacity:.65}
+/* [S375] 種子膠囊只剩名字：一行、上下左右置中（原本兩行排版讓字偏上） */
+body.ufull #seedTray.open .sdx-seed{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;min-height:48px;padding:0 16px;border-radius:999px;font-size:15px;line-height:1.3;white-space:nowrap}
+body.ufull #seedTray.open .sdx-seed .sdx-dot{margin:0}
+
+/* [S375] 圓角元件：左右留白一致、上下留白一致；多人時不擠版 */
+@media (orientation:portrait) and (max-width:600px){
+  body.tmove:not(.tut) #tmStick .tm-base{width:92px;height:92px}   /* 原本 104px 放不進 100px 高度，下緣被切掉 */
+  body.tmove:not(.tut) #tmStick .tm-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+}
+html body .sdx-sh.sdx-sh.sdx-arw,html body .sdx-bd.sdx-bd{padding:6px 14px !important}
+html body .sdx-sh.sdx-sh .sdx-ar,html body .sdx-bd.sdx-bd i{width:32px !important;height:32px !important}
+html body .sdx-fic{padding:20px}
+html body .sdx-fic:has(>.sdx-tms:not([hidden])){padding-bottom:6px}   /* 「知道了」本身有 44px 觸控高度，看起來的下方留白才會等於上方 */
+.qn,#sheetBody .qn{padding:12px}
+body.ufull .dockbar #btnDet.sdx-det.on{padding:0 10px 4px !important}
+body.lk-plant #seedTray#seedTray .sdx-go.sdx-go[data-open="1"]{padding:0 34px 0 10px !important;background-position:calc(50% + 39px) center !important}
+body.lk-det #btnDet#btnDet.sdx-det{padding:0 34px 0 10px !important;background-position:calc(50% + 48px) center !important}
+#jp2 .ccol #ccH::-webkit-slider-thumb{margin-top:-4px}
+#sheet.dlgmode.xsmode #sheetBody{padding-bottom:16px}
+#sheetBody .xsc>.xsr{margin-top:-6px}
+html body #guide:has(.tk-skip){position:relative}
+html body #guide .tk-skip{position:absolute;top:0;right:4px;margin:0;min-height:44px}
+body.ufull #dockbar #seedTray.open,body.ufull #seedTray.open{padding-top:12px !important}
+/* 句尾全形「。」右半邊是空白，置中的字看起來會偏左：往右補一點 */
+body.ufull:not(.tut) #guide .tk-main .tk-p,.sdx-fic .sdx-tmp{padding-left:.28em}
+html body .toast{padding-left:12px;padding-right:8px}
+html body .sdx-tmc{padding-bottom:20px}
+html body .sdx-tmc:has(>.btn-text.sdx-tms:not([hidden])){padding-bottom:6px}   /* 「跳過教學？」卡：上下留白一致 */
+body[data-screen="join"] #main{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}   /* 卡片和按鈕的陰影原本左右被裁成直線 */
