@@ -3586,3 +3586,22 @@ body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
 
 /* [S360] 首頁網點墊在最底層，不壓到星星 */
 #jp1::after{z-index:-2}
+
+/* [S361] 遊戲畫面往下、往兩側加大（直拿手機）；移動鍵仍在畫面下方，不蓋住畫面 */
+@media (orientation:portrait) and (max-width:600px){
+  body.ufull{padding-left:10px !important;padding-right:10px !important}
+  body.ufull #main{padding:calc(env(safe-area-inset-top,0px) + 4px) 0 0 !important}
+  body.ufull #mapWrap.ufull{margin-bottom:0 !important}
+  body.ufull #mapWrap .dpad{padding:6px 14px 0 !important}
+  body.tmove:not(.tut) #tmStick{height:100px !important;padding-top:6px !important}
+  body.tmove:not(.tut) #mapWrap #dpad{height:100px !important;min-height:0 !important}
+  body.tmove:not(.tut) #tmStick .tm-cap,body.tmove:not(.tut) #dpad>#runBtn::after{display:none}
+  body.tmove:not(.tut) #dpad>#runBtn{top:24px !important}
+  body.ufull .dockbar{margin-top:4px !important}
+}
+/* [S361] 走到教學邊界：同一張提示卡變成原因 */
+#guide.sdx-wallhit .tk-main{animation:sdxShake .45s ease}
+#guide.sdx-wallhit{outline:3px solid #EE6F80;outline-offset:2px;border-radius:18px}
+@keyframes sdxShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#sp92r[data-say]:not([data-say=""])::after{content:attr(data-say);position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:#1F1F1F;color:#fff;font-size:15px;font-weight:700;line-height:1.3;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#guide.sdx-wallhit .tk-main{animation:none}}
