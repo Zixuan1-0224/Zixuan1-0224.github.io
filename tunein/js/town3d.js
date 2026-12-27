@@ -1855,7 +1855,7 @@ function spotGet(id) { return SPOT.list.find(o => o.sp.id === id); }
 function spotSave() { try { localStorage.setItem('tunein.codex', JSON.stringify(SPOT.got)); } catch (e) {} }
 /* ═════════ [P116] 收到聲音時「小鎮自己動」：以聲音點為中心，一道輕輕的彈跳波往外傳（草、花、樹、房子、Ping 依距離先後彈一下），不放任何貼圖粒子；找到越多，草越愛搖 ═════════ */
 const TOWNFX = { t0: -1e9, x: 0, z: 0, n: 0 }; window.__tfx = TOWNFX;
-function townCount() { try { return Math.min(7, Object.keys(SPOT.got).filter(k => k !== 's01').length); } catch (e) { return 0; } }
+function townCount() { try { return Math.min(7, Object.keys(SPOT.got).length); } catch (e) { return 0; } }
 let EVLIFT = { until: 0 };   /* [S176] 事件播放時整個小鎮短暫提亮 */
 function townGlow() { const nk = Math.min(1, Math.max(0, 1 - TOD.day)), el = Math.max(0, Math.min(1, (EVLIFT.until - performance.now()) / 1200)); return { sat: townCount() * .02, gain: nk * .55 + nk * el * .9 };   /* [S176] 夜晚整體提亮（只有晚上）；事件中再多提亮 */ }
 function townCelebrate(o, now) { TOWNFX.amp = 1; TOWNFX.t0 = now; TOWNFX.x = o.g.position.x; TOWNFX.z = o.g.position.z; }
@@ -2735,12 +2735,12 @@ function onGrassHere(x, z) { try { if (onPathT(x, z, 24)) return false; if (WATE
 function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會怎樣 */
   if (me && !onGrassHere(me.x, me.z)) return { ok: 0, g: 0, text: '這裡不是草地，走到草地上再種' };
   const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
-  if (sk === 'bird') return { ok: 1, text: '小鳥會飛來停一下' }; if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
+  if (sk === 'bird') { if (!me) return null; return Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z) <= 10 ? { ok: 1, site: '小鳥旁', text: '這裡可以種花！小鳥會飛過來' } : { ok: 0, site: '小鳥旁', text: '這顆要種在小鳥旁，小鳥才聽得到。' }; }   /* [S367] 鳥聲也要種在小鳥旁 */ if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
   if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會有特效，也會加入合奏。' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
   if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會開心跳', mush: '蘑菇會跳過來' }[cat]) };
-  return { ok: 0, site: SITE, text: '這裡' + ({ mtn: '離山太遠了，山聽不到這個聲音。', fish: '離河太遠了，魚聽不到這個聲音。', chick: '離小雞太遠了，牠聽不到這個聲音。', mush: '離蘑菇太遠了，牠們聽不到這個聲音。' }[cat]) };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
+  return { ok: 0, site: SITE, text: '這顆要種在' + SITE + '，' + ({ mtn: '山', fish: '魚', chick: '小雞', mush: '蘑菇' }[cat]) + '才聽得到。' };   /* [S116] 只說原因；去哪裡由按鈕、引路和地圖負責 */
 }
 setInterval(() => { try { if (!RX.sel || !me || document.hidden || PAUSED) return; const h = rxEnvHint(RX.sel); if (!h) return; const k = RX.sel + '|' + h.text, now = performance.now(); if (k !== RX.key || now - RX.tk > 4000) { RX.key = k; RX.tk = now; post({ tunein: 'envhint', k: RX.sel, ok: h.ok, g: h.g === 0 ? 0 : 1, text: h.text, site: h.site || '' });   /* [S97] site＝這顆聲音指定的種植地點（沒指定＝空） */ } } catch (e) {} }, 600);
 /* ═════════ [S88] Blip 帶路：手機按 Blip（或口袋有聲音卻還沒種）→ Blip 跑到你身邊走在前面，地上畫出一排流動的光點，目標處立一根光柱；
@@ -2760,6 +2760,7 @@ function rxBadge(cat) {   /* [S124] 種花地點的圓形圖標（和地圖上�
 }
 function guideCompute(sel) {
   if (!me) return null;
+  if (sel === 'bird') { const d = Math.hypot(BIRD_HOME.x - me.x, BIRD_HOME.z - me.z); return d <= 10 ? { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '就是這裡！現在種就有反應' } : { ok: 0, tx: BIRD_HOME.x, tz: BIRD_HOME.z, d, txt: '往 ' + rxArrow(BIRD_HOME.x - me.x, BIRD_HOME.z - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到小鳥旁邊種', lab: '小鳥旁', cat: 'bird' }; }
   if (sel) {
     const ent = TRK.find(x => x[1] === sel), tr = ent ? ent[0] : (sel === 'bird' ? '鳥' : sel === 'rain' ? '雨' : ''), cat = rxCat(tr);
     if (cat) {
@@ -2887,7 +2888,8 @@ function mapPosts(full) {
   const sk = MAPS.sel || RX.sel;
   if (sk) {
     const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
-    if (!cat) o.zone = { any: 1 };
+    if (sk === 'bird') o.zone = { cat: 'bird', site: '小鳥旁', inr: Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z) <= 10 ? 1 : 0, rg: 10, c: [S2(BIRD_HOME.x, BIRD_HOME.z).concat([10])] };
+    else if (!cat) o.zone = { any: 1 };
     else { const R = rxFind(cat, me.x, me.z), site = { mtn: '山邊', fish: '水邊', chick: '小雞旁', mush: '蘑菇旁' }[cat], rg = RX_RANGE[cat];
       o.zone = { cat, site, inr: R.inr.length ? 1 : 0, rg, c: cat === 'mtn' ? MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r + rg)])) : cat === 'fish' ? WATER.ponds.map(q => S2(q.x, q.z).concat([Math.round(Math.max.apply(null, q.r) + rg)])) : R.items.slice(0, 6).map(t => S2(t.x, t.z).concat([rg])) }; }
   }
@@ -3056,24 +3058,26 @@ const stickOn = () => !!(ctl.fwd && (ctl.mx || ctl.my));
 /* [S349] 鏡頭永遠跟在 Ping 背後（轉彎、迴轉都平滑跟上），前面看得到、不會側著走 */
 function camYawStep(dt) {
   if (me.camYaw == null) me.camYaw = me.yaw;
-  me.camYaw += wrapA(me.yaw - me.camYaw) * (1 - Math.exp(-Math.min(dt, .1) * 7));
+  me.camYaw += wrapA(me.yaw - me.camYaw) * (1 - Math.exp(-Math.min(dt, .1) * 5));
   return me.camYaw;
 }
 /* [S354] 圓鍵：上直走、左右轉彎（推越偏轉越快）、往下拉＝面向不變倒退走（取代 S349 的掉頭）。回傳速度倍率 */
 function stickSteer(dt) {
   if (ctl.gid && ctl.gid !== me.sgid) { me.sgid = ctl.gid; me.yaw0 = me.yaw; }
-  if (ctl.spin && ctl.gid) {   // [S364] 繞圈：面向跟著手指走，繞一圈角色也轉一圈（小步走）
-    const df = me.yaw0 + ctl.sw - me.yaw; me.yaw += Math.atan2(Math.sin(df), Math.cos(df)) * Math.min(1, dt * 12);
-    return .45;
-  }
-  if (ctl.fwd < 0) {   // 倒退：往左下推就往左後方退；正下方 20 度內直直退
-    const x = Math.abs(ctl.mx) < .34 ? 0 : ctl.mx, k = x * Math.abs(x);
-    me.yaw -= k * 1.4 * dt;
-    return 1 - .3 * Math.abs(k);
-  }
-  const x = Math.abs(ctl.mx) < .2 && ctl.my > 0 ? 0 : ctl.mx, k = x * Math.abs(x);
-  me.yaw += k * 2.1 * dt;   // 推到正側面＝每秒約 120 度
-  return 1 - .55 * Math.abs(k);
+  if (ctl.spin && ctl.gid) { me.tk = 0; me.spinTo = me.yaw0 + ctl.sw; spinStep(dt); return .45; }   // [S364] 繞圈：繞一圈角色也轉一圈
+  me.spinTo = null;
+  /* [S366] 轉向放柔：死區加大、推一半只微轉、最快每秒約 80 度、起步漸進 */
+  const back = ctl.fwd < 0, dead = back ? .34 : (ctl.my > 0 ? .25 : 0), ax = Math.abs(ctl.mx);
+  const raw = ax <= dead ? 0 : Math.sign(ctl.mx) * Math.pow((ax - dead) / (1 - dead), 1.6);
+  me.tk = (me.tk || 0) + (raw - (me.tk || 0)) * (1 - Math.exp(-dt * 9));
+  const k = me.tk;
+  me.yaw += (back ? -1.1 : 1.4) * k * dt;
+  return 1 - (back ? .3 : .45) * Math.abs(k);
+}
+function spinStep(dt) {   /* [S366] 面向追著手指畫的角度，限制最高轉速；手放開後繼續轉到畫到的角度 */
+  const df = me.spinTo - me.yaw, m = 3.2 * dt;
+  me.yaw += Math.max(-m, Math.min(m, df * Math.min(1, dt * 10)));
+  if (Math.abs(df) < .02 || Math.abs(df) > 13) me.spinTo = null;
 }
 const SM = { f: 0, t: 0 };   /* [S53b] 輸入緩動：按下／放開不再瞬間起停（較不頓），約 0.08 秒內加速／減速 */
 function step(dt) {
@@ -3084,7 +3088,7 @@ function step(dt) {
   const f = SM.f, t = SM.t;
   let turnK = 1;
   if (stickOn()) turnK = stickSteer(Math.min(dt, .1));
-  else { me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt; }
+  else { me.tk = 0; if (t || (me.lockUntil || 0) > performance.now()) me.spinTo = null; else if (me.spinTo != null) spinStep(Math.min(dt, .1)); me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt; }
   const sp = turnK * (f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0);
   if (sp) {
     let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;

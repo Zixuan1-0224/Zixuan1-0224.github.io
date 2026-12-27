@@ -3628,3 +3628,8 @@ html body .sdx-sh.sdx-ok .sdx-tx b{color:#D9FFC8 !important}
   html body .sdx-skb{transform:none !important}
   html body .sdx-skb::after{content:"";position:absolute;inset:-4px}
 }
+
+/* [S366] 種子分兩行：名字＋要種在哪（兩顆並排放得下，不用左右滑） */
+body.ufull #seedTray.open .sdx-seed{display:grid;grid-template-columns:auto auto;column-gap:8px;align-content:center;align-items:center;height:56px;min-height:56px;padding:0 12px;border-radius:20px;text-align:left;font-size:15px;line-height:1.3;white-space:nowrap}
+body.ufull #seedTray.open .sdx-seed .sdx-dot{grid-row:1/3;margin:0}
+body.ufull #seedTray.open .sdx-seed .sdx-at{grid-column:2;font-size:14px;font-weight:700;opacity:.65}
