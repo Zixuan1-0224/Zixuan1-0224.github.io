@@ -2961,8 +2961,8 @@ function camFit(now, dt, fx, fz) {
 }
 
 /* ═════════ [T15] 輸入：play.html 的方向鍵用 postMessage 傳進來；電腦測試可用方向鍵 ═════════ */
-const ctl = { fwd: 0, turn: 0, mx: 0, my: 0, sw: 0, gid: 0, spin: 0 };   // mx、my＝[S347] 圓鍵推的方向（畫面右、畫面上）
-addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; ctl.mx = +d.mx || 0; ctl.my = +d.my || 0; ctl.sw = +d.sw || 0; ctl.gid = +d.gid || 0; ctl.spin = +d.spin || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
+const ctl = { fwd: 0, turn: 0, mx: 0, my: 0, sw: 0, gid: 0, spin: 0, fm: 0 };   // mx、my＝[S347] 圓鍵推的方向（畫面右、畫面上）
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'jump') { try { playJump(me && me.obj); } catch (x) {} return; } if (d && d.tunein === 'tap') { tapGo(+d.x, +d.y, +d.spd || 1); return; } if (d && d.tunein === 'tapStop') { tapStop(); return; } if (d && d.tunein === 'ctl') { if (d.spd) TAP.spd = +d.spd; ctl.fwd = +d.fwd || 0; ctl.turn = +d.turn || 0; ctl.mx = +d.mx || 0; ctl.my = +d.my || 0; ctl.sw = +d.sw || 0; ctl.gid = +d.gid || 0; ctl.spin = +d.spin || 0; ctl.fm = +d.fm || 0; CTLDBG.n++; if (ctl.fwd || ctl.turn) CTLDBG.hit = performance.now(); } });
 const CTLDBG = { n: 0, hit: 0, last: '' };   /* 除錯用：記收到方向訊息幾次；網址有 debug=1 時，手機頁會顯示小鎮目前的狀態 */
 const held = {};
 addEventListener('keydown', e => { held[e.key] = 1; }); addEventListener('keyup', e => { held[e.key] = 0; });
@@ -3058,11 +3058,22 @@ const stickOn = () => !!(ctl.fwd && (ctl.mx || ctl.my));
 /* [S349] 鏡頭永遠跟在 Ping 背後（轉彎、迴轉都平滑跟上），前面看得到、不會側著走 */
 function camYawStep(dt) {
   if (me.camYaw == null) me.camYaw = me.yaw;
-  me.camYaw += wrapA(me.yaw - me.camYaw) * (1 - Math.exp(-Math.min(dt, .1) * 5));
+  const d = Math.min(dt, .1), df = wrapA(me.yaw - me.camYaw);
+  if (ctl.fm && stickOn()) me.camYaw += ctl.fm === 2 ? df * (1 - Math.exp(-d * 3)) : Math.sin(df) * 1.1 * d;   /* [S368] 推哪走哪：鏡頭只慢慢帶；朝鏡頭走時不翻轉 */
+  else if (!ctl.fm || performance.now() - (me.freeT || 0) > 600) me.camYaw += df * (1 - Math.exp(-d * (ctl.fm ? 2.5 : 5)));   /* 放開一下子後才回到背後 */
   return me.camYaw;
 }
 /* [S354] 圓鍵：上直走、左右轉彎（推越偏轉越快）、往下拉＝面向不變倒退走（取代 S349 的掉頭）。回傳速度倍率 */
+function freeSteer(dt) {   /* [S368] 試玩 ?move=free：面向＝鏡頭方向＋手指方向，幾乎立刻轉過去 */
+  me.spinTo = null; me.tk = 0; me.freeT = performance.now();
+  if (me.camYaw == null) me.camYaw = me.yaw;
+  if (ctl.fm === 2) { if (Math.abs(ctl.mx) > .25) me.yaw -= 1.1 * ctl.mx * dt; return 1; }
+  const df = wrapA(me.camYaw + Math.atan2(ctl.mx, ctl.my) - me.yaw), m = 9 * dt;
+  me.yaw += Math.max(-m, Math.min(m, df * (1 - Math.exp(-dt * 16))));
+  return 1;
+}
 function stickSteer(dt) {
+  if (ctl.fm) return freeSteer(dt);
   if (ctl.gid && ctl.gid !== me.sgid) { me.sgid = ctl.gid; me.yaw0 = me.yaw; }
   if (ctl.spin && ctl.gid) { me.tk = 0; me.spinTo = me.yaw0 + ctl.sw; spinStep(dt); return .45; }   // [S364] 繞圈：繞一圈角色也轉一圈
   me.spinTo = null;
