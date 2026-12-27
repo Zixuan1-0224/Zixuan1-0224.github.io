@@ -3139,12 +3139,14 @@ async function api(path, opt) {
 }
 /* [S72] 多人防護：伺服器在 /state 的 pk 欄位回報「建議輪詢倍率」（人多或伺服器忙時 1→3），所有輪詢間隔乘上它；人少時 pk＝1，和以前完全一樣 */
 let PK = 1; const DUE = {}; function due(k, base) { const n = performance.now(); if (n - (DUE[k] || 0) < base * PK - 40) return false; DUE[k] = n; return true; }
-let lastPost = 0, inflight = false, lastDt = 0;
+let lastPost = 0, inflight = false, lastDt = 0, lastM = -1, lastH = 0;
 function postMove(now) {
   const dtNow = DET.on ? 1 : 0;   /* [S289] 探測器開關一變就馬上送，別人那邊才會立刻收放 */
-  if (!PID || inflight || (now - lastPost < 250 * PK && dtNow === lastDt)) return; lastPost = now; lastDt = dtNow; inflight = true;
+  const mNow = !me.moving ? 0 : SM.f < 0 ? 3 : (SM.tgt || 0) > 1.05 ? 2 : 1;   /* [S369] 0 站著／1 走／2 跑／3 倒退 */
+  const turned = now - lastPost >= 140 && Math.abs(wrapA(me.yaw - lastH)) > .25;
+  if (!PID || inflight || (now - lastPost < 250 * PK && dtNow === lastDt && mNow === lastM && !turned)) return; lastPost = now; lastDt = dtNow; lastM = mNow; lastH = me.yaw; inflight = true;
   const [mx, my] = worldToMap(me.x, me.z);
-  api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1), dt: dtNow }) }).finally(() => { inflight = false; });
+  api('/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: PID, x: +mx.toFixed(1), y: +my.toFixed(1), dt: dtNow, m: mNow, h: +Math.atan2(-Math.cos(me.yaw) * 290, Math.sin(me.yaw) * 320).toFixed(2) }) }).finally(() => { inflight = false; });
 }
 
 /* [S3/S71] 聲音花共用幾何（S71 起＝喇叭花）：key＝尺寸；body＝彎莖＋兩片心形葉（頂點色），bell＝漏斗花冠（頂點色＝深淺，乘上玩家色），wave＝聲波圈，ring＝腳下光環。花冠獨立一個 mesh，播放時才能一張一合 */
