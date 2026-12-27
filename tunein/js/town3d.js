@@ -3609,7 +3609,7 @@ function talkPick(k) {
 }
 function talkShow() {
   const m = /^(.+?)：(.*)$/.exec(TK.lines[TK.i]) || ['', '', TK.lines[TK.i]];
-  if (EMBED) { post({ tunein: 'dlgLine', id: TK.id, who: SPK[m[1]] || m[1], text: m[2], i: TK.i, n: TK.lines.length, ch: TK.i >= TK.lines.length - 1 ? talkChoices(TK.id) : null }); return; }   // 手機頁用自己的對話卡（有「繼續」按鈕），這裡不畫
+  if (EMBED) { post({ tunein: 'dlgLine', x: TK.x, z: TK.z, id: TK.id, who: SPK[m[1]] || m[1], text: m[2], i: TK.i, n: TK.lines.length, ch: TK.i >= TK.lines.length - 1 ? talkChoices(TK.id) : null }); return; }   // 手機頁用自己的對話卡（有「繼續」按鈕），這裡不畫
   document.getElementById('dn').textContent = SPK[m[1]] || m[1]; document.getElementById('dt').textContent = m[2];
   document.getElementById('dk').textContent = TK.i < TK.lines.length - 1 ? '點一下繼續' : '點一下結束';
 }
@@ -3617,7 +3617,7 @@ function talkStart(id) {
   const n = NPCS.find(x => x.id === id) || palOf(id); if (!n) return;
   if (Math.hypot(n.x - me.x, n.z - me.z) > CFG.talkRange + 2) { post({ tunein: 'hintSay', text: '再靠近一點才能說話' }); return; }   /* [S160] 所有對話都要在 NPC 附近才能開始（含過期的按鈕、Blip／實驗一號） */
   if (TK.on) talkEnd(false);   // 上一段沒結束（例如對話中被重置）：先收掉再重開，不會卡住
-   TK.on = true; TK.id = id; TK.g = n.pal ? n.obj : null; TK.picked = ''; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
+   TK.on = true; TK.id = id; TK.x = n.x; TK.z = n.z; TK.g = n.pal ? n.obj : null; TK.picked = ''; TK.lines = id === 'flower' && CTX.ow ? splitLines(OWNER_INTRO.slice()) : splitLines(n.pal ? palLines(id) : visitLines(id)); TK.i = 0;
   if (!n.pal && !(id === 'flower' && CTX.ow) && !CTX.tut) { try { const gr = nmemGreet(id); if (gr) TK.lines = splitLines([gr]).concat(TK.lines); } catch (e) {} }
   ctl.fwd = 0; ctl.turn = 0; me.moving = false;
   const dx = n.x - me.x, dz = n.z - me.z, d = Math.hypot(dx, dz) || 1; me.yaw = Math.atan2(dx, dz); if (id !== 'frog' && !n.pal) n.obj.rotation.y = Math.PI - Math.atan2(-dx, -dz);
