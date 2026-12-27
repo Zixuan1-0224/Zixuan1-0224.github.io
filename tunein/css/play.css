@@ -3194,7 +3194,7 @@ body.ufull .dockbar #btnDet[aria-pressed="true"],body.ufull .dockbar #btnDet.on{
 
 
 /* [S227] 字級：對話字級依螢幕寬縮放（390→19px、360→17.6px、320→17px，全部對話同一級）；收聲音頁大字、教學大字降一級 */
-:root{--dlg-fs:clamp(17px,4.9vw,19px)}
+:root{--dlg-fs:clamp(16px,4.6vw,18px)}   /* [S363] 16 個字要能排成一行 */
 #s-listen #lText{font-size:clamp(22px,3.4svh,28px) !important}
 #s-teach .tpg .tq{font-size:28px}
 
@@ -3591,7 +3591,7 @@ body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
 /* [S361] 遊戲畫面往下、往兩側加大（直拿手機）；移動鍵仍在畫面下方，不蓋住畫面 */
 @media (orientation:portrait) and (max-width:600px){
   body.ufull{padding-left:10px !important;padding-right:10px !important}
-  body.ufull #main{padding:calc(env(safe-area-inset-top,0px) + 4px) 0 0 !important}
+  body.ufull #main{padding:calc(max(12px,env(safe-area-inset-top,0px)) + 10px) 0 0 !important}   /* [S363] 要讓開 #stTint 遮色條，不然圓角被切掉 */
   body.ufull #mapWrap.ufull{margin-bottom:0 !important}
   body.ufull #mapWrap .dpad{padding:6px 14px 0 !important}
   body.tmove:not(.tut) #tmStick{height:100px !important;padding-top:6px !important}
@@ -3606,3 +3606,6 @@ body:has(#s-join:not([hidden]) #jp1:not([hidden])) #stTint{z-index:0}
 @keyframes sdxShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 #sp92r[data-say]:not([data-say=""])::after{content:attr(data-say);position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:#1F1F1F;color:#fff;font-size:15px;font-weight:700;line-height:1.3;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){#guide.sdx-wallhit .tk-main{animation:none}}
+
+/* [S363] 對話氣泡左右留白縮小，整句比較不會被拆成兩行 */
+.dlg .dlg-bub{padding-left:10px !important;padding-right:10px !important}

@@ -192,7 +192,7 @@
     const sen = s.split(/(?<=[。！？!?][」』）)]*)\s*/).map(x => x.trim()).filter(Boolean), out = []; let cur = '';
     sen.forEach(x => {
       if (x.length > HARD) { if (cur) { out.push(cur); cur = ''; } const parts = []; let c2 = ''; x.split(/(?<=[，、；：,;])/).forEach(y => { if (c2 && (c2 + y).length > 24) { parts.push(c2); c2 = y; } else c2 += y; }); if (c2) parts.push(c2); if (parts.length > 1 && parts[parts.length - 1].length < 6) { parts[parts.length - 2] += parts.pop(); } parts.forEach(q => out.push(q)); return; }
-      if (cur && (cur + x).length > GOAL) { out.push(cur); cur = x; } else cur += x; });
+      if (cur && ((cur + x).length > GOAL || (cur.length > 5 && (cur.length > 14 || x.length > 14)))) { out.push(cur); cur = x; } else cur += x; });   /* [S363] 長句自己一頁；兩個短句才放同一頁 */
     if (cur) out.push(cur);
     return out.map(x => x.replace(/[，、,；;：:]+$/, '')).filter(Boolean);
   }
