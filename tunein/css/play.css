@@ -3488,7 +3488,7 @@ body.tmove.tut[data-tut="0"] #tmStick:not(.off) .tm-base,body.tmove.tut[data-tut
 body.tmove #dpad>#runBtn{position:absolute !important;left:calc(50% - 128px);right:auto;top:62px;margin:0 !important;z-index:1}
 body.tmove #dpad>#runBtn,body.ufull.tmove #dpad>#runBtn{border:0;background:#FCFCFC;box-shadow:0 6px 16px rgba(110,70,100,.14)}
 body.tmove #dpad>#runBtn.on,body.ufull.tmove #dpad>#runBtn.on{background:#F8B3D0;box-shadow:0 6px 16px rgba(110,70,100,.14)}
-body.tmove #dpad>#runBtn::after{content:"奔跑";position:absolute;left:-3px;right:-3px;top:calc(100% + 4px);font-size:12px;line-height:14px;font-weight:700;color:#5C5361;pointer-events:none}
+/* [S382] 不放小字 */
 /* [S334] 原本的方向鍵：名稱常駐在下方 */
 body:not(.tmove) #dpad .dgrp{position:relative;transform:translateY(-7px)}
 body:not(.tmove) #dpad .dgrp::after{position:absolute;left:0;right:0;top:calc(100% + 1px);text-align:center;font-size:12px;font-weight:700;line-height:14px;white-space:nowrap;color:#5C5361;pointer-events:none}
@@ -3501,7 +3501,7 @@ body.tmove #dpad,body.ufull.tmove #mapWrap .dpad{height:118px !important;min-hei
 #tmStick .tm-base{width:92px;height:92px}
 #tmStick .tm-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
 body.tmove #dpad>#runBtn{left:calc(50% - 118px);top:26px}   /* [S362] 兩顆鍵中心對齊（原本底部貼平） */
-body.tmove #dpad>#runBtn::after{top:calc(100% + 22px)}   /* 兩個字仍在同一排 */
+/* [S382] 不放小字 */
 }
 /* [S334] 出現順序：教學收尾不搶話；解鎖卡開著時只留它要指的那顆鍵 */
 body.tut[data-tut="6"] #guide,body.tut[data-tut="4"] #guide,body.eggwait #guide{visibility:hidden}

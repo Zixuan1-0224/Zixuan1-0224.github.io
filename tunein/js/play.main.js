@@ -2795,7 +2795,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     document.body.classList.add('tmove');
     const pad = document.createElement('div'); pad.id = 'tmPad'; pad.hidden = true; pad.setAttribute('aria-hidden', 'true');
     const zone = document.createElement('div'); zone.id = 'tmStick'; zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', '移動鍵：往哪推就往哪走');
-    zone.innerHTML = '<div class="tm-base"><i class="tm-knob"></i></div><span class="tm-cap">移動</span>';
+    zone.innerHTML = '<div class="tm-base"><i class="tm-knob"></i></div>';
     const base = zone.firstChild, knob = base.lastChild; let g = null, p = null, dlgOn = false, live = false, last = '';
     const toTown = o => { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage(o, '*'); } catch (e) {} };
     let JOYN = Date.now() % 100000;
@@ -3026,7 +3026,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const MVL = [   /* [S353] 移動分三步教，一次只學一件事 */
     { h: '往前走', p: '把圓鍵往上推。' },
     { h: '轉個彎', p: MVF ? '往哪推就往哪走，往正下拉倒退。' : '左右推轉彎，往下拉倒退。' },
-    { h: '跑跑看', p: '點「奔跑」開始跑，再點一下變回走路。' }
+    { h: '跑跑看', p: '點小人鍵開始跑，再點一下走路。' }
   ];
   const mvLesson = i => TMV && !S.tutMv && TUTO.sub < 3 && (i === 1 || (i === 0 && !!S.tutOwn));
   const runOpen = () => !tutActive() || !!S.tutMv || TUTO.sub >= 2;   /* [S353] 奔跑鍵在移動教學第三步就開放 */
