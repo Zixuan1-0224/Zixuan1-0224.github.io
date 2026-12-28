@@ -2224,6 +2224,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function tnLoop(now) {
     if (!TN.on) return; const dt = Math.min(.1, (now - TN.last) / 1000); TN.last = now; const T = TN.T, mode = TN.mode, inp = tnEl.querySelector('input'), es = (now - TN.t0) / 1000; let ok = false, hint = '';
     if (mode === 'tap') {
+      if (now - TN.nb > TN.iv * 2) TN.nb = now;   /* [S386] 切出去再回來：不要一次補播幾百聲節拍 */
       while (now >= TN.nb) { TN.pulse = TN.nb; dtTone(520, 520, .035, .07); TN.nb += TN.iv; }
       TN.cs += (TN.hits / TN.need * .95 - TN.cs) * Math.min(1, dt * 5); TN.c = TN.cs; TN.hold = TN.hits; T.hold = TN.need; ok = TN.hits >= TN.need;
       hint = TN.hits >= 2 ? '繼續！' + TN.hits + '／' + TN.need : TN.hits > 0 ? '跟上了 ' + TN.hits + '／' + TN.need : '跟著心跳點';
@@ -2744,6 +2745,29 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     window.addEventListener('error', e => add('錯誤 ' + (e.message || '')));
     window.addEventListener('unhandledrejection', e => add('錯誤 ' + ((e.reason && e.reason.message) || e.reason)));
     window.__tlog = add;
+    /* [S386] 黑盒子：每秒存一次「狀態＋最後幾次點擊」（只存在這支手機）。當機重開後，網址加 ?debug=1 看上一次停在哪 */
+    const KEY = 'tunein.box', HANG = 'tunein.hang';
+    const rd = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    const hms = t => new Date(t).toLocaleTimeString('zh-TW', { hour12: false });
+    const prev = rd(KEY);
+    if (prev && !prev.end) { try { localStorage.setItem(HANG, JSON.stringify(prev)); } catch (e) {} }   // 上一次沒有正常離開＝當掉或被強制關閉：另外留一份
+    const rec = { t0: Date.now(), t: Date.now(), end: 0, st: '', perf: '', taps: [], log: LOG };
+    const get = (k, f) => { try { const v = f(); return v ? k + '=' + v + ' ' : ''; } catch (e) { return ''; } };
+    const save = () => { rec.t = Date.now(); rec.st = get('教學完', () => S.tutDone ? 1 : '') + get('對話', () => S.talkOn ? 1 : '') + get('調頻', () => TN.on ? TN.mode : '') + get('清單開', () => TR.open ? 1 : '') + get('引導', () => GDE.on ? 1 : '') + get('本輪結束', () => S.ended ? 1 : ''); try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) {} };
+    const name = el => { if (!el || !el.tagName) return '?'; const c = typeof el.className === 'string' ? el.className.trim().split(/\s+/)[0] : ''; return el.tagName.toLowerCase() + (el.id ? '#' + el.id : c ? '.' + c : ''); };
+    const tap = (e, w) => { rec.taps.push(hms(Date.now()) + ' ' + w + name(e.target)); if (rec.taps.length > 6) rec.taps.shift(); save(); };
+    document.addEventListener('pointerdown', e => tap(e, ''), true);
+    window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'perf') rec.perf = '畫質lv' + d.lv + ' fps' + d.fps; });
+    window.addEventListener('pagehide', () => { rec.end = 1; save(); });
+    document.addEventListener('visibilitychange', () => { rec.end = document.hidden ? 1 : 0; save(); });
+    setInterval(() => { try { const f = document.querySelector('iframe'), d = f && f.contentDocument; if (d && !d.__box) { d.__box = 1; d.addEventListener('pointerdown', e => tap(e, '小鎮 '), true); } } catch (e) {} save(); }, 1000);
+    if (dbg) {
+      const h = rd(HANG), b = document.createElement('pre');
+      b.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99;margin:0;max-width:92vw;font:12px/1.5 monospace;background:rgba(17,17,17,.9);color:#fff;padding:8px;border-radius:10px;white-space:pre-wrap;pointer-events:none';
+      b.textContent = h ? '上次沒正常結束 ' + hms(h.t0) + '–' + hms(h.t) + '（' + Math.round((h.t - h.t0) / 60000) + ' 分鐘）\n狀態：' + (h.st || '一般走動') + ' ' + (h.perf || '') + '\n最後點擊：\n' + (h.taps || []).join('\n') + '\n紀錄：\n' + (h.log || []).join('\n') : '沒有當機紀錄';
+      const put = () => { document.body.appendChild(b); setTimeout(() => b.remove(), 30000); };   // 30 秒後收掉，才不會一直擋畫面
+      if (document.body) put(); else addEventListener('DOMContentLoaded', put);
+    }
     if (dbg) add('除錯紀錄已開啟');
   })();
   /* 手機方向鍵 → 伺服器 /input → Unity：這位玩家的 Ping 由 Unity 管（和鍵盤一樣：上下前後、左右轉身）。
