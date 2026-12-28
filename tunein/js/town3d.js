@@ -1577,7 +1577,7 @@ let hudKey = '';
 function hudSend() {
   if (!EMBED || !me) return;
   const nm = g => ({ n: (g.userData && g.userData.nm) || '', c: (g.userData && g.userData.nmc) || '' });
-  const o = { tunein: 'hud', me: nm(me.obj), others: Object.keys(others).map(k => nm(others[k].obj)).filter(x => x.n), blip: BLIP && BLIP.obj.visible ? BLIP.say || '' : '', npc: VOICE.npc || null };
+  const o = { tunein: 'hud', me: nm(me.obj), others: Object.keys(others).map(k => nm(others[k].obj)).filter(x => x.n), blip: BLIP && BLIP.obj.visible && !RIT.on ? BLIP.say || '' : '', npc: VOICE.npc || null };
   const k = JSON.stringify(o); if (k === hudKey) return; hudKey = k; post(o);
 }
 
@@ -1642,7 +1642,7 @@ const BCX_POOL = {
 };
 function blipPick(key) { const L = BCX_POOL[key]; if (!L) return ''; BCX.i[key] = (BCX.i[key] || 0) + 1; return L[(BCX.i[key] - 1) % L.length]; }
 function blipCtx(now, force) {
-  if (!BLIP || !BLIP.obj.visible || BLIP.srv || !me) return '';
+  if (!BLIP || !BLIP.obj.visible || BLIP.srv || !me || RIT.on) return '';
   if (!force && now - BCX.last < 14000) return '';
   const moved = Math.hypot(me.x - BCX.mx, me.z - BCX.mz); if (moved > .5) { BCX.mx = me.x; BCX.mz = me.z; BCX.mvT = now; }
   const gotN = SPOT.list ? SPOT.list.filter(o => o.got).length : 0; let key = '';
@@ -1656,7 +1656,7 @@ function blipCtx(now, force) {
 function voiceTick() {
   if (!me) return; const now = performance.now();
   try { const q = blipCtx(now, false); if (q) { BLIP.loc = q; BLIP.locT = now; VOICE.tB = now + 1500; blipBub(); } } catch (e) {}
-  if (BLIP && BLIP.obj.visible) {   // Blip：離 6 公尺內，每 7 秒換一句，說 5 秒
+  if (BLIP && BLIP.obj.visible && !RIT.on) {   // Blip：離 6 公尺內，每 7 秒換一句，說 5 秒
     const d = Math.hypot(BLIP.x - me.x, BLIP.z - me.z);
     if (BLIP.srv) BLIP.loc = '';
     else if (d < 6) { if (now - VOICE.tB > 7000) { VOICE.tB = now; const L = voicePool('blip'); if (L.length) { const q = L[VOICE.bi++ % L.length]; BLIP.loc = EMBED ? q[0] : q[1]; BLIP.locT = now; if (q[2]) SPOT.heard[q[2]] = now; } } else if (BLIP.loc && now - VOICE.tB > 5000) BLIP.loc = ''; }
@@ -2895,11 +2895,12 @@ function guideFrame(dt) {
   const b = GD.gb; if (b) {
     b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), al = show ? lead : 1.6;
     if (!b.gT || now - b.gT > 350) {
-      b.gT = now; const C = [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]], at = q => [me.x + ux * q[0] - uz * q[1], me.z + uz * q[0] + ux * q[1]]; let pick = null;
+      b.gT = now; const C = show && dd < 7 ? [[0, 3.8], [0, -3.8], [-2, 2.8], [-2, -2.8]] : [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]], at = q => [me.x + ux * q[0] - uz * q[1], me.z + uz * q[0] + ux * q[1]]; let pick = null;
       for (const q of C) { const w = at(q); if (blipOpen(w[0], w[1], 1.2) && blipSegOpen(b.x, b.z, w[0], w[1], CFG.blipR + .15)) { pick = w; break; } }   /* [S283] 目標要空曠，而且從現在位置走過去沿途也要空（不穿牆） */
       if (!pick) { for (const q of C) { const w = at(q); if (blipOpen(w[0], w[1], 1.2)) { pick = w; b.x = w[0]; b.z = w[1]; b.appear = 0; b.stk = 0; break; } } }   /* [S283] 繞不過去：直接在玩家附近空曠處「出現」，不硬穿過去 */
       b.goal = pick || b.goal || [b.x, b.z];
     }
+    const as = blipAside(b.goal[0], b.goal[1], b); if (as) b.goal = as; if (b.tag) b.tag.visible = !RIT.on;
     const px = b.goal[0], pz = b.goal[1], ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
     if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } try { blipPush(b); } catch (e) {}
     if (!b.sT || now - b.sT > 1200) {   /* [S283] 卡住偵測：1.2 秒想走卻幾乎沒動 → 重挑目標；連續兩次還卡住 → 在空曠處重新出現 */
@@ -2908,7 +2909,7 @@ function guideFrame(dt) {
     }
     b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
     b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); const u = b.obj.userData; if (u.mixer) { setAnim(b.obj, b.mv ? 'walk' : 'idle'); u.mixer.update(dt); }
-    guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
+    if (!RIT.on) guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
   }
 }
 addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'guide') return; try { if (d.off) guideStop(); else guideStart(String(d.sel || ''), !!d.auto); } catch (x) { console.warn(x); } });
@@ -3469,7 +3470,7 @@ function applyBlip(b) {
   BLIP.srv = String(b.say || ''); blipBub();   // [P103] Unity 有說話就用 Unity 的；沒有就用靠近時的本地線索台詞
 }
 function blipBub() {
-  if (!BLIP) return; const say = BLIP.srv || BLIP.loc || '';
+  if (!BLIP) return; const say = RIT.on ? '' : BLIP.srv || BLIP.loc || '';
   if (say !== BLIP.say) {   // 說話泡泡：奶油底（Unity WorldTags Blip bubble），高 2.5 m
     BLIP.say = say; const u = BLIP.obj.userData;
     if (u.bub) { BLIP.obj.remove(u.bub); u.bub.material.map.dispose(); u.bub.material.dispose(); u.bub = null; }
@@ -3489,17 +3490,31 @@ function stepSfx(now) {
     if (mv > .004) { q.acc += mv; if (q.acc >= 1.5) { q.acc = 0; const d = Math.hypot(o.x - me.x, o.z - me.z), g = Math.max(0, 1 - d / 16) * .5; if (g > .03) post({ tunein: 'step', v: g }); } }
   }
 }
+function blipAside(x, z, cur) {   /* [S387] 交換聲音／收集聲音時，Blip 站到旁邊（回傳要去的位置；不用讓就回 null） */
+  if (!me) return null; let cx = me.x, cz = me.z, fx, fz, R;
+  if (RIT.on) { const o = others[RIT.pid]; if (!o) return null; fx = o.x - me.x; fz = o.z - me.z; cx = (me.x + o.x) / 2; cz = (me.z + o.z) / 2; R = 6.5; }
+  else if (DET.on) { fx = Math.sin(me.yaw); fz = Math.cos(me.yaw); R = 4.5; }
+  else return null;
+  if (Math.hypot(x - cx, z - cz) >= R) return null;
+  const L = Math.hypot(fx, fz) || 1; let nx = -fz / L, nz = fx / L; if ((cur.x - cx) * nx + (cur.z - cz) * nz < 0) { nx = -nx; nz = -nz; }
+  return [cx + nx * R, cz + nz * R];
+}
 function blipFrame(dt) {
   if (!BLIP || !BLIP.init || !BLIP.obj.visible) return;
   if (BLIP.mvCur && BLIP.vx !== undefined && performance.now() - BLIP.lt < 220) { BLIP.tx += BLIP.vx * dt; BLIP.tz += BLIP.vz * dt; }
-  const a = Math.min(1, dt * 10); BLIP.x += (BLIP.tx - BLIP.x) * a; BLIP.z += (BLIP.tz - BLIP.z) * a;
-  let d = BLIP.tyaw - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
+  const as = blipAside(BLIP.tx, BLIP.tz, BLIP); let walkY = null;
+  if (as || BLIP.back) {   /* [S387] 用走的過去／走回來，不瞬間跳位置 */
+    const gx = as ? as[0] : BLIP.tx, gz = as ? as[1] : BLIP.tz, ex = gx - BLIP.x, ez = gz - BLIP.z, ed = Math.hypot(ex, ez), st = Math.min(ed, dt * 5);
+    if (ed > .05) { BLIP.x += ex / ed * st; BLIP.z += ez / ed * st; }
+    BLIP.back = !!as || ed > .6; if (ed > .4) walkY = Math.atan2(ex, ez);
+  } else { const a = Math.min(1, dt * 10); BLIP.x += (BLIP.tx - BLIP.x) * a; BLIP.z += (BLIP.tz - BLIP.z) * a; }
+  let d = (walkY === null ? BLIP.tyaw : walkY) - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
   try { blipPush(BLIP); } catch (e) {}   /* [S283] Unity 來的位置經過外插＋平滑，轉角會切進模型：顯示前一律推出建築／樹／石頭／Ping 外 */
   BLIP.obj.position.copy(U(BLIP.x, 0, BLIP.z)); BLIP.obj.rotation.y = Math.PI - BLIP.yaw;
   /* [S11b] 走／停動畫加遲滯：Unity 回報的 mv 常在 0／1 之間快速跳，每跳一次動畫就 reset 重播＝畫面閃。要連續 .4 秒都是同一種才換 */
   const nw = performance.now(); if (BLIP.mvCur === undefined) BLIP.mvCur = BLIP.mv;
   if (BLIP.mv !== BLIP.mvCur) { if (!BLIP.mvChg) BLIP.mvChg = nw; else if (nw - BLIP.mvChg > 400) { BLIP.mvCur = BLIP.mv; BLIP.mvChg = 0; } } else BLIP.mvChg = 0;
-  const u = BLIP.obj.userData; if (u.mixer) { setAnim(BLIP.obj, BLIP.mvCur ? 'walk' : 'idle'); u.mixer.update(dt); }
+  const u = BLIP.obj.userData; if (u.mixer) { setAnim(BLIP.obj, BLIP.mvCur || walkY !== null ? 'walk' : 'idle'); u.mixer.update(dt); }
 }
 let RES = null;
 const PERFQ = /[?&]perf=1/.test(location.search), FAKE_N = Math.min(150, +((location.search.match(/[?&]fake=(\d+)/) || [])[1]) || 0), FK = [];

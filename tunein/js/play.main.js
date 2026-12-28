@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (window.__toFrame) return;   /* [S387] 正在轉到平板版面：這一頁不連線 */
   /* [S251] 柔化總輸出：所有接到喇叭（destination）的聲音——合成音效、背景音樂、小鎮音樂、腳步聲——一律先經過一條「舒適鏈」：
      3.2kHz 小凹（最刺耳的存在感頻段 −3dB）→ 5kHz 以上高頻架（−6dB）→ 9kHz 低通 → 軟壓限（防爆音、不突然大聲）。
      不改個別音量；想更柔改 CMF 的數字（gain 越負越柔、lp 越低越悶）。離線分析用的 OfflineAudioContext 不套用。 */
@@ -736,7 +737,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function guSave() { try { localStorage.setItem('tunein.ui', JSON.stringify(GU.u)); } catch (e) {} }
   const guNew = k => GU.fresh[k] ? ' sdx-new' : '';
   function guOpen(k) { if (!GU.u[k]) { GU.u[k] = 1; GU.fresh[k] = 1; guSave(); } }
-  function guReset() { try { localStorage.removeItem('tunein.ui'); localStorage.removeItem('tunein.ungate'); localStorage.removeItem('tunein.intro'); FI.seen = {}; } catch (e) {} GU.u = {}; GU.fresh = {}; }
+  function guReset() { try { if (localStorage.getItem('tunein.ungate') === '1') { localStorage.removeItem('tunein.keyintro4'); localStorage.removeItem('tunein.frt'); FRT.st = ''; KI.done = false; } } catch (e) {} try { localStorage.removeItem('tunein.ui'); localStorage.removeItem('tunein.ungate'); localStorage.removeItem('tunein.intro'); FI.seen = {}; } catch (e) {} GU.u = {}; GU.fresh = {}; }
   function guNear() { try { return NET.mx != null && (NET.list || []).some(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40); } catch (e) { return false; } }
   function guUnlock() {
     try {
@@ -2036,7 +2037,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=450&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=451&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -3191,7 +3192,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!tutActive()) return;
     if (!skEl) {
       skEl = document.createElement('div'); skEl.className = 'sdx-tm sdx-sk'; skEl.setAttribute('role', 'dialog'); skEl.setAttribute('aria-modal', 'true'); skEl.hidden = true;
-      skEl.innerHTML = '<div class="sdx-tmc"><h3 class="sdx-tmh">跳過教學？</h3><p class="sdx-tmp">跳過後，直接開始探索。</p><button type="button" class="btn btn-ink btn-block" data-k="no">繼續教學</button><button type="button" class="btn-text sdx-tms" data-k="yes">跳過</button></div>';
+      skEl.innerHTML = '<div class="sdx-tmc"><h3 class="sdx-tmh">跳過教學？</h3><p class="sdx-tmp">跳過後，功能全部打開。</p><button type="button" class="btn btn-ink btn-block" data-k="no">繼續教學</button><button type="button" class="btn-text sdx-tms" data-k="yes">跳過</button></div>';
       document.body.appendChild(skEl);
       skEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; try { sfx.tap(); } catch (x) {} skEl.hidden = true; if (b.getAttribute('data-k') === 'yes') tutSkipDo(); });
     }
@@ -3199,10 +3200,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     skEl.hidden = false;
   }
   function tutSkipDo() {
-    try { localStorage.removeItem('tunein.ungate'); } catch (e) {} FI.seen.run = 1; fiSave();   /* [S367] 跳過＝跳過教學，不是一次全開：功能照樣用到才出現 */
+    /* [S387] 跳過＝當作已經學過：功能全部打開，之後不再跳「新功能」卡、按鍵說明、交朋友教學（取代 S367 的逐步解鎖） */
+    try { localStorage.setItem('tunein.ungate', '1'); localStorage.setItem('tunein.keyintro4', '1'); } catch (e) {}
+    try { if (FI.k) fiClose(false); FI_LIST.forEach(it => { if (it.k !== 'hi') FI.seen[it.k] = 1; }); fiSave(); } catch (e) {}
+    try { ['m', 'q', 'plant', 'run', 's', 'mapSeen'].forEach(k => { GU.u[k] = 1; }); GU.fresh = {}; guSave(); $$('.sdx-new').forEach(b => b.classList.remove('sdx-new')); KI.done = true; } catch (e) {}
     S.tutHi = S.tutMv = S.tutHad = S.tutPl = true; S.tutDone = true; S.tutDoneAt = Date.now(); tutMark();
     try { if (NET.on) netPost('/tutdone', { pid: NET.pid, skip: 1 }); } catch (x) {} try { toTown({ tunein: 'tut', on: false }); } catch (x) {}
-    try { if (TN.on) tnClose(); } catch (x) {} toast('已跳過教學，開始探索吧', 'ok', 2800); try { sessSave(); } catch (x) {} tmN = null; tutTick();
+    try { if (TN.on) tnClose(); } catch (x) {} toast('功能全開了，開始探索吧', 'ok', 2800); try { sessSave(); } catch (x) {} tmN = null; tutTick();
+    try { if (!FRT.st) frtSet('off'); lkTick(); } catch (e) {}   /* 'off'＝不教交朋友，但第一次交到朋友的獎勵照給 */
   }
   function tutCoach() { if (coEl) coEl.hidden = true; coN = null; }   /* [S331] 浮動說明泡泡拿掉：關掉後就不知道要做什麼；改成固定寫在下方卡片 */
   /* [P55] 教學種花步驟：小鳥在哪裡——畫面內＝小鳥頭上出現標籤；畫面外＝邊緣出現方向提示 */
