@@ -59,6 +59,7 @@ const U = (x, y, z) => new THREE.Vector3(x, y, -z);      // Unity → Three（z 
 const C = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const SUN_COL = C(1, .96862745, .91764706).multiplyScalar(1.3);                    // Directional Light：顏色 × 強度 1.3
 const SUN_DIR = new THREE.Vector3(-0.643, 0.669, 0.371).normalize();               // 旋轉 (42°, 60°, 0) → 光來的方向（Unity z 取負後）
+const SH_R = new THREE.Vector3(), SH_V = new THREE.Vector3(), SH_UP = new THREE.Vector3(0, 1, 0);   // [S381] 影子對齊用
 const HOR = C(.894, .945, .937), SKY_TOP = C(.361, .678, .922), SKY_MID = C(.725, .867, .933), SKY_GND = C(.659, .812, .722);   // Sky_Pink.mat
 const TINT_SAT = 1.6;   /* Ping 染色飽和度：要和 Unity Player_Toon 的 _TintSat、選色頁預覽（play.main.js SOFT.sat）一致 */
 const UN = {   // 環境光：Unity 用天空做 SH；這裡用天空三色近似（天頂／中段／地面）
@@ -1614,8 +1615,8 @@ function npcPool(name) {
   const C = SPOT.cfg || {}, sp = C.spots || [], hello = C._npc_hello && C._npc_hello[name], out = [];
   const mine = SPOT.list.filter(o => o.sp.npc === name && !o.got && !o.lost && spotAct(o));
   const known = mine.filter(o => SPOT.heard[o.sp.id]), unk = mine.filter(o => !SPOT.heard[o.sp.id]);
-  known.forEach(o => out.push([(o.sp.clue || '小鎮的某處有聲音') + '（從這裡看，在你' + spotWhere(o) + '）', '']));
-  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length) out.push(['我好像聽說附近有個聲音……先去問問 Blip 吧？', '']); }
+  known.forEach(o => { const c = o.sp.clue || '小鎮某處有聲音。', w = spotWhere(o); out.push([c + (/[。！？]$/.test(c) ? '' : '。') + (w ? '在你' + w + '。' : ''), '']); });
+  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length) out.push(['附近好像有聲音，去問問 Blip。', '']); }
   else { if (hello) out.push([hello, '']); }
   return out;
 }
@@ -1624,7 +1625,7 @@ function voicePool(kind) {
   if (kind === 'blip') {
     const chat = C._blip_chat || [], n = Object.keys(plantObjs).length, live = SPOT.list.filter(o => !o.got && !o.lost && spotAct(o)), nm = { '老鼠奶奶': '老鼠奶奶', '花店老闆': '花店老闆', '釣魚的青蛙': '釣魚的青蛙' };
     /* [S57] Blip 只說「聲音的樣子」＋指路給知道的人（還沒聽過的優先）；NPC 才知道在哪裡 */
-    const clue = live.filter(o => o.sp.npc !== 'Blip').sort((a, b) => (SPOT.heard[a.sp.id] ? 1 : 0) - (SPOT.heard[b.sp.id] ? 1 : 0)).map(o => { const s = o.sp, t = (s.blip || ('我剛剛聽到「' + s.name + '」……' + s.desc)) + '　' + (nm[s.npc] || '') + '好像知道在哪裡。'; return [t, s.bub || s.name, s.id]; });
+    const clue = live.filter(o => o.sp.npc !== 'Blip').sort((a, b) => (SPOT.heard[a.sp.id] ? 1 : 0) - (SPOT.heard[b.sp.id] ? 1 : 0)).map(o => { const s = o.sp, t = (s.bub || '聽到「' + s.name + '」了嗎？') + (nm[s.npc] ? '去問' + nm[s.npc] + '。' : ''); return [t, s.bub || s.name, s.id]; });
     const mood = n >= 6 ? [C._blip_lively] : n === 0 ? [C._blip_quiet] : [];
     return clue.concat(npcChat('Blip'), chat, mood).filter(Boolean).map(t => Array.isArray(t) ? t : [t, t]);   // [完整句, 頭頂短氣泡, 聲音點 id]
   }
@@ -1633,12 +1634,12 @@ function voicePool(kind) {
 /* [S97] Blip 依情境主動開口（不加按鈕）：每種情境各有一組句子輪流說、不重複；兩句之間至少隔 14 秒；點 Blip 本體立刻回一句最符合現在的話 */
 const BCX = { last: 0, i: {}, gotN: -1, mvT: 0, mx: 0, mz: 0, nightSaid: 0, bridgeSaid: 0 };
 const BCX_POOL = {
-  got: ['哇，你收到了！它聽起來好像在笑。', '又一個！你的耳朵越來越靈了。', '把它種下去，小鎮也會給你一些回應喔！'],
-  night: ['晚上的聲音比較小，要靠近一點才聽得清楚。', '你看，路燈亮起來了。'],
+  got: ['收到了！它好像在笑。', '又一個！耳朵越來越靈了。', '種下去，小鎮會回應喔！'],
+  night: ['晚上聲音小，靠近聽。', '路燈亮起來了。'],
   bridge: ['橋下面有水聲，你聽到了嗎？', '慢慢走，橋會輕輕響。'],
   detOn: ['探測器打開了，我也豎起耳朵一起聽！', '照著方向走，就能找到聲音。'],
-  idle: ['不用走動也能聽到聲音，試著停下來、閉上眼睛聽聽看。', '要打開探測器嗎？我陪你一起找。', '今天的小鎮好安靜，我們到處走走，找找聲音吧！'],
-  tap: ['在這！我在聽。', '嘿，怎麼戳我啦～要不要一起去找聲音？', '我的耳朵動了一下，附近好像有東西。']
+  idle: ['停下來，閉眼聽聽看。', '打開探測器，我陪你找。', '小鎮好安靜，去找聲音吧！'],
+  tap: ['在這！我在聽。', '嘿，怎麼戳我啦～', '附近好像有東西。']
 };
 function blipPick(key) { const L = BCX_POOL[key]; if (!L) return ''; BCX.i[key] = (BCX.i[key] || 0) + 1; return L[(BCX.i[key] - 1) % L.length]; }
 function blipCtx(now, force) {
@@ -3886,7 +3887,7 @@ function charCull() {
     if (!sk || ch === me.obj || (BLIP && ch === BLIP.obj)) continue;   /* [S11] Blip 自己有顯示／隱藏邏輯（applyBlip），不在這裡剔除，否則每 0.25 秒被叫出來又被藏起來＝閃爍 */
     const R = (ch.userData.__exp ? 48 : ch.children.length === 1 ? 52 : 78) * CHAR_K, d = Math.min(Math.hypot(ch.position.x - mp.x, ch.position.z - mp.z), Math.hypot(ch.position.x - cam.position.x, ch.position.z - cam.position.z));   /* [S185] 離玩家遠、但在鏡頭附近的角色也要畫：事件鏡頭跟著小雞／公雞跑到玩家 52 公尺外時，原本牠們被當成「太遠」藏起來，畫面只剩空草地 */ /* [S89c] 實驗一號 48m 外不畫 */
     if (d > R) { if (ch.visible) { ch.visible = false; ch.userData.__cul = true; } }
-    else if (ch.userData.__cul) { ch.visible = true; ch.userData.__cul = false; }
+    else if (ch.userData.__cul && d < R - 4) { ch.visible = true; ch.userData.__cul = false; }   /* [S381] 4 公尺緩衝：站在邊界不再忽隱忽現 */
   }
   if (IS_TOUCH) propCull(mp);
 }
@@ -3962,7 +3963,10 @@ function frameBody(now) {
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); pondMotionFrame(performance.now() / 1000); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
-  { const p = me.obj.position; sun.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
+  { const p = me.obj.position, c = sun.shadow.camera, tx = (c.right - c.left) / sun.shadow.mapSize.x, st = Math.max(1, Math.round(2 / tx)) * tx;   /* [S381] 影子範圍照光的方向、一次移動整數個陰影像素：原本照地面每 2 公尺跳一次，像素對不齊＝影子邊緣閃 */
+    SH_R.crossVectors(SH_UP, SUN_DIR).normalize(); SH_V.crossVectors(SUN_DIR, SH_R);
+    const q = a => Math.round((p.x * a.x + p.z * a.z) / st) * st, u = q(SH_R), v = q(SH_V); SH.cell = u + ',' + v;
+    sun.target.position.set(0, 0, 0).addScaledVector(SH_R, u).addScaledVector(SH_V, v).addScaledVector(SUN_DIR, q(SUN_DIR)); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 90); }
   UN.uTime.value = now / 1000; try { dustFrame(now); } catch (e) { DUST.n = 0; } try { evFxFrame(now); } catch (e) { EVT.list.length = 0; } updateGrass(me.x, me.z); grassChunkFrame(me.x, me.z); fxFrame(now, dt); try { fishFrame(dt, now); } catch (e) {} try { actFrame(dt); } catch (e) {} try { mushFrame(dt, performance.now()); } catch (e) {} try { pokeFrame(dt, performance.now()); } catch (e) {} weatherFx(dt); try { lampFrame(now); } catch (e) {} spotFrame(now, dt); try { townFxFrame(now, dt); } catch (e) { if (!window.__tfxErr) { window.__tfxErr = 1; console.error('townFxFrame', e); } } if (fr % 15 === 0) sndSend();
   try { treeLodFrame(); } catch (e) { TLOD.on = false; } try { puffFrame(now, dt); } catch (e) { PF.off = true; if (PF.pts) PF.pts.visible = false; }   /* [S9] 腳步白煙 */
   window.__sky.position.copy(cam.position); window.__skyMat.uniforms.t.value = WEA.cx;
@@ -3983,7 +3987,7 @@ function frameBody(now) {
   /* [S72] 陰影圖是最吃手機的一步（2048 的圖每幀重畫所有樹、花、角色）：幀率夠高（≥52）每幀畫；不夠高就隔一幀畫一次，角色陰影慢半拍但不明顯，整體約省 1/4 的繪製時間。?sh=1 回到每幀畫 */
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
-  { const tk = sun.target.position.x + ',' + sun.target.position.z, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (mv && (!IS_TOUCH || (fr % 3) === 0)) || !sun.shadow.map || (fr % SH.n) === 0; }
+  { const tk = SH.cell, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (mv && (!IS_TOUCH || (fr % 3) === 0)) || !sun.shadow.map || (fr % SH.n) === 0; }
   try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; try { occHide(); } catch (e) {} renderer.render(scene, cam); try { occShow(); } catch (e) {} PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }

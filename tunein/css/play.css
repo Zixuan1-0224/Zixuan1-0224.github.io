@@ -3511,18 +3511,20 @@ body.tmove .sdx-kl{display:none !important}
 /* [S333] 功能解鎖小教學卡 */
 .sdx-fi{position:fixed;inset:0;z-index:96;overflow:hidden}
 .sdx-fi[hidden]{display:none}
-.sdx-fir{position:absolute;border:3px solid #F8B3D0;background:transparent;padding:0;cursor:pointer;box-shadow:0 0 0 200vmax rgba(70,48,62,.5),0 0 18px rgba(243,170,177,.85)}
-.sdx-fic{position:absolute;left:50%;transform:translateX(-50%);width:min(320px,calc(100vw - 40px));box-sizing:border-box;display:grid;justify-items:center;gap:8px;padding:18px 20px 16px;border-radius:26px;background:#fff;box-shadow:0 12px 32px rgba(17,17,17,.18);text-align:center;animation:sdxFiIn .25s ease}
-.sdx-fie{font-size:14px;font-weight:700;color:#1F1F1F;background:var(--lemon);padding:2px 12px;border-radius:999px}
-.sdx-fii{width:56px;height:56px;border-radius:50%;background:var(--lilac);display:grid;place-items:center;color:var(--ink)}
+.sdx-fi{pointer-events:none}   /* [S381] 解鎖提示不蓋畫面、不擋操作 */
+.sdx-fir{position:absolute;border:3px solid #F8B3D0;background:transparent;padding:0;pointer-events:none;box-shadow:0 0 0 3px #fff,0 0 16px rgba(243,170,177,.9)}
+.sdx-fic{position:absolute;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;background:#fff;box-shadow:0 6px 20px rgba(17,17,17,.2);text-align:left;pointer-events:auto;animation:sdxFiIn .25s ease}
+.sdx-fii{flex:none;width:40px;height:40px;border-radius:50%;background:var(--lilac);display:grid;place-items:center;color:var(--ink)}
+.sdx-fit{flex:1;min-width:0}
+html body .sdx-fic .sdx-tmh{margin:0;font-size:16px;line-height:1.3;text-align:left}
+html body .sdx-fic .sdx-tmp{margin:2px 0 0;padding:0;font-size:14px;line-height:1.4;text-align:left}
+html body .sdx-fic .btn{flex:none;width:auto;min-width:0;min-height:44px;margin:0;padding:0 16px;font-size:14px}
+html body .sdx-fic .sdx-tms{flex:none;width:44px;height:44px;margin:0 -8px 0 -6px;padding:0;border:0;background:none;font-size:22px;line-height:1;color:#6B6670}
+html body .sdx-fic .sdx-tms[hidden]{display:none}
 .sdx-fii:empty{display:none}
-.sdx-fii svg{width:30px;height:30px}
+.sdx-fii svg{width:24px;height:24px}
 .sdx-fii svg.rw{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 body.fi-on #gdChip,body.fi-on #toast,body.fi-on #guide{visibility:hidden}
-.sdx-fic .sdx-tmp{margin:0 0 4px}
-.sdx-fic .btn{min-height:48px}
-.sdx-fic .sdx-tms{margin:0 auto}
-.sdx-fic .sdx-tms[hidden]{display:none}
 @keyframes sdxFiIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.sdx-fic{animation:none}}
 
@@ -3649,8 +3651,6 @@ body.ufull #seedTray.open .sdx-seed .sdx-dot{margin:0}
 }
 html body .sdx-sh.sdx-sh.sdx-arw,html body .sdx-bd.sdx-bd{padding:6px 14px !important}
 html body .sdx-sh.sdx-sh .sdx-ar,html body .sdx-bd.sdx-bd i{width:32px !important;height:32px !important}
-html body .sdx-fic{padding:20px}
-html body .sdx-fic:has(>.sdx-tms:not([hidden])){padding-bottom:6px}   /* 「知道了」本身有 44px 觸控高度，看起來的下方留白才會等於上方 */
 .qn,#sheetBody .qn{padding:12px}
 body.ufull .dockbar #btnDet.sdx-det.on{padding:0 10px 4px !important}
 body.lk-plant #seedTray#seedTray .sdx-go.sdx-go[data-open="1"]{padding:0 34px 0 10px !important;background-position:calc(50% + 39px) center !important}
@@ -3688,3 +3688,7 @@ html body #guide .tk-main.found{display:flex !important;flex-direction:row !impo
 html body #guide .tk-main.found .tk-h{display:block !important;flex:none !important;width:auto !important;margin:0 !important;white-space:nowrap !important}
 #guide .tk-star{width:22px;height:22px;flex:none;fill:#EE6F80;stroke:#EE6F80;stroke-width:2;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){html body #guide .tk-main.found{animation:none}}
+.sdx-tn .tn-sub:empty{display:none}   /* [S381] */
+
+/* [S381] 「種下」提示出現時，任務卡先讓位（不重疊） */
+body:has(.sdx-pf:not([hidden]):not(.ovh)) #guide{visibility:hidden}
