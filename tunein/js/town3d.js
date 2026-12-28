@@ -3496,6 +3496,7 @@ function blipFrame(dt) {
   let d = BLIP.tyaw - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
   try { blipPush(BLIP); } catch (e) {}   /* [S283] Unity 來的位置經過外插＋平滑，轉角會切進模型：顯示前一律推出建築／樹／石頭／Ping 外 */
   BLIP.obj.position.copy(U(BLIP.x, 0, BLIP.z)); BLIP.obj.rotation.y = Math.PI - BLIP.yaw;
+  BLIP.obj.children.forEach(c => { c.visible = !RIT.on; });   /* 交換聲音演出中先把 Blip 藏起來，不擋住兩位玩家 */
   /* [S11b] 走／停動畫加遲滯：Unity 回報的 mv 常在 0／1 之間快速跳，每跳一次動畫就 reset 重播＝畫面閃。要連續 .4 秒都是同一種才換 */
   const nw = performance.now(); if (BLIP.mvCur === undefined) BLIP.mvCur = BLIP.mv;
   if (BLIP.mv !== BLIP.mvCur) { if (!BLIP.mvChg) BLIP.mvChg = nw; else if (nw - BLIP.mvChg > 400) { BLIP.mvCur = BLIP.mv; BLIP.mvChg = 0; } } else BLIP.mvChg = 0;

@@ -736,7 +736,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function guSave() { try { localStorage.setItem('tunein.ui', JSON.stringify(GU.u)); } catch (e) {} }
   const guNew = k => GU.fresh[k] ? ' sdx-new' : '';
   function guOpen(k) { if (!GU.u[k]) { GU.u[k] = 1; GU.fresh[k] = 1; guSave(); } }
-  function guReset() { try { localStorage.removeItem('tunein.ui'); localStorage.removeItem('tunein.ungate'); localStorage.removeItem('tunein.intro'); FI.seen = {}; } catch (e) {} GU.u = {}; GU.fresh = {}; }
+  function guReset() { try { if (localStorage.getItem('tunein.ungate') === '1') { localStorage.removeItem('tunein.frt'); localStorage.removeItem('tunein.bandIntro'); localStorage.removeItem('tunein.keyintro4'); FRT.st = ''; } localStorage.removeItem('tunein.ui'); localStorage.removeItem('tunein.ungate'); localStorage.removeItem('tunein.intro'); FI.seen = {}; } catch (e) {} GU.u = {}; GU.fresh = {}; }
   function guNear() { try { return NET.mx != null && (NET.list || []).some(q => Math.hypot(q.x - NET.mx, q.y - NET.my) < 40); } catch (e) { return false; } }
   function guUnlock() {
     try {
@@ -2036,7 +2036,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=450&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=451&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -3198,8 +3198,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null; if (r && r.width > 40) { skEl.style.left = r.left + 'px'; skEl.style.top = r.top + 'px'; skEl.style.width = r.width + 'px'; skEl.style.height = r.height + 'px'; }
     skEl.hidden = false;
   }
+  /* 跳過教學：一次開放全部功能，解鎖卡／朋友教學／聽法說明都不再跳 */
+  function skipUnlockAll() {
+    try { localStorage.setItem('tunein.ungate', '1'); localStorage.setItem('tunein.bandIntro', '1'); localStorage.setItem('tunein.keyintro4', '1'); } catch (e) {}
+    fiClose(false); FI_LIST.forEach(it => { FI.seen[it.k] = 1; }); fiSave();
+    ['m', 'q', 's', 'plant', 'run'].forEach(k => { GU.u[k] = 1; delete GU.fresh[k]; }); GU.u.mapSeen = 1; guSave();
+    frtSet('skip');
+  }
   function tutSkipDo() {
-    try { localStorage.removeItem('tunein.ungate'); } catch (e) {} FI.seen.run = 1; fiSave();   /* [S367] 跳過＝跳過教學，不是一次全開：功能照樣用到才出現 */
+    skipUnlockAll();   /* 跳過教學＝已經會玩：功能全開、不再跳解鎖卡 */
     S.tutHi = S.tutMv = S.tutHad = S.tutPl = true; S.tutDone = true; S.tutDoneAt = Date.now(); tutMark();
     try { if (NET.on) netPost('/tutdone', { pid: NET.pid, skip: 1 }); } catch (x) {} try { toTown({ tunein: 'tut', on: false }); } catch (x) {}
     try { if (TN.on) tnClose(); } catch (x) {} toast('已跳過教學，開始探索吧', 'ok', 2800); try { sessSave(); } catch (x) {} tmN = null; tutTick();
