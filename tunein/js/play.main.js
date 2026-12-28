@@ -799,9 +799,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }, true);
   /* ═════════ [S333] 功能解鎖小教學：每個功能第一次用得到的當下跳一張卡。一次一張、每支手機只出現一次、不打斷對話／調頻／演出 ═════════ */
   const FI = { seen: (() => { try { return JSON.parse(localStorage.getItem('tunein.intro') || '{}') || {}; } catch (e) { return {}; } })(), k: null, el: null, t: null, at: 0 };
+  const hiFrom = () => { try { return NET.on && S.tutDone ? (NET.list || []).find(q => q.gt === NET.pid && !((NET.me || {}).fr || []).includes(q.pid)) || null : null; } catch (e) { return null; } };   /* [S383] 正在跟我打招呼的人 */
   const FI_LIST = [
+    { k: 'hi', q: '.tkb[data-open="s"]', h: '有人打招呼', p: '聽三個音，照著按。', go: '回應', urgent: 1, when: () => !!hiFrom(), act: () => { const q = hiFrom(); if (!q) return; grHide(q.pid); notiDrop(q.pid); greetPid(q.pid); } },
     { k: 'det', q: '#btnDet', h: '探測器', p: '按下去找聲音。', when: () => true },
     { k: 's', q: '.tkb[data-open="s"]', h: '遇到朋友了', p: '點它打招呼。', go: '打開', when: () => guNear() || frtFriends() || !!(NET.me || {}).gt || notiList().length > 0 },
+    { k: 'swap', q: '.tkb[data-open="s"]', h: '交換聲音', p: '和朋友各選一個聲音。', go: '打開', when: () => frtFriends() && (NET.list || []).length > 0 },
     { k: 'plant', q: '.sdx-go.big', h: '種花', p: '把聲音種回小鎮。', when: () => seedsGet().length > 0 },
     { k: 'm', q: '.tkb[data-open="m"]', h: '小鎮地圖', p: '看看哪裡能種。', go: '打開', when: () => seedsGet().length > 0 || (S.planted || []).length > 0 },
     { k: 'run', q: '#runBtn', h: '跑步', p: '點一下開始跑。', when: () => true },
@@ -811,21 +814,21 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function fiTarget(q) { const t = document.querySelector(q); if (!t || t.hidden) return null; const r = t.getBoundingClientRect(); return r.width > 20 && r.height > 20 && r.bottom <= innerHeight + 1 && getComputedStyle(t).visibility !== 'hidden' ? t : null; }
   function fiFree() { const sh = $('#sheet'); return U.m === 1 && S.started && !S.ended && S.tutDone && !tutActive() && S.screen === 'explore' && S.view === 'map' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(MP && MP.on) && !(sh && !sh.hidden) && !document.body.classList.contains('talking') && !document.querySelector('.sdx-tm:not([hidden])') && !document.querySelector('.sdx-res') && !document.querySelector('.sdx-seeds') && Date.now() > (FI.wait || 0) && Date.now() - (S.tutDoneAt || 0) > 300; }
   function fiWant() { return fiFree() && FI_LIST.some(it => !FI.seen[it.k] && it.when() && fiTarget(it.q)); }   /* [S336] 還有解鎖卡沒跳 */
-  function fiClose(done) { if (!FI.k) return; clearTimeout(FI.tm); if (done) { FI.seen[FI.k] = 1; fiSave(); FI.at = Date.now(); } FI.k = null; FI.t = null; FI.el.hidden = true; document.body.classList.remove('fi-on'); window.__fiHold = false; const q = window.__fiQ; window.__fiQ = null; if (q) setTimeout(() => toast(...q), 500); }
-  function fiAct(use) { const t = FI.t; try { ensureAudio(); sfx.tap(); } catch (x) {} fiClose(true); if (use && t) t.click(); }
+  function fiClose(done) { if (!FI.k) return; clearTimeout(FI.tm); if (done) { FI.seen[FI.k] = 1; if (FI.k === 'hi') FI.seen.s = 1; fiSave(); FI.at = Date.now(); } FI.k = null; FI.t = null; FI.el.hidden = true; document.body.classList.remove('fi-on'); window.__fiHold = false; const q = window.__fiQ; window.__fiQ = null; if (q) setTimeout(() => toast(...q), 500); }
+  function fiAct(use) { const t = FI.t, cur = FI_LIST.find(x => x.k === FI.k); try { ensureAudio(); sfx.tap(); } catch (x) {} fiClose(true); if (!use) return; if (cur && cur.act) cur.act(); else if (t) t.click(); }
   function fiPlace(t) {
     const r = t.getBoundingClientRect(), P = 6, ring = FI.el.firstChild, c = FI.el.lastChild, h = r.height + P * 2;
     ring.style.cssText = 'left:' + (r.left - P) + 'px;top:' + (r.top - P) + 'px;width:' + (r.width + P * 2) + 'px;height:' + h + 'px;border-radius:' + Math.round(Math.min(28, h / 2)) + 'px';
-    /* [S381] 提示放在下方任務卡的位置，不再蓋畫面中間；會壓到目標鍵時改放在鍵的上方 */
-    const ch = c.offsetHeight, g = $('#guide'), gq = g && !g.hidden ? g.getBoundingClientRect() : null, dk = $('#dockbar'), dq = dk && dk.getBoundingClientRect(), dt = dq && dq.height ? dq.top : innerHeight - 12;
-    let y = (gq && gq.height > 2 ? gq.bottom : dt - 8) - ch;
-    if (r.top - P < y + ch && r.bottom + P > y) y = r.top - P - 8 - ch;
-    c.style.top = Math.round(Math.max(12, y)) + 'px';
+    /* [S383] 卡片放在小鎮畫面正中間（一次只出這一張，其他提示讓位） */
+    const f = $('#uFrame'), fr = f && !f.hidden ? f.getBoundingClientRect() : null, mid = fr && fr.height > 100 ? fr.top + fr.height / 2 : innerHeight / 2;
+    const ch = c.offsetHeight, cw = c.offsetWidth; let y = Math.max(12, mid - ch / 2);
+    if (r.right > (innerWidth - cw) / 2 && r.left < (innerWidth + cw) / 2 && r.top - P < y + ch && r.bottom + P > y) y = r.top < mid ? r.bottom + P + 8 : r.top - P - 8 - ch;   /* 小手機：不蓋住要按的那顆鍵 */
+    c.style.top = Math.round(y) + 'px';
   }
   function fiShow(it, t) {
     if (!FI.el) {
       const el = document.createElement('div'); el.className = 'sdx-fi'; el.hidden = true;
-      el.innerHTML = '<button type="button" class="sdx-fir"></button><div class="sdx-fic" role="status"><span class="sdx-fii" aria-hidden="true"></span><div class="sdx-fit"><h3 class="sdx-tmh" id="fiH"></h3><p class="sdx-tmp"></p></div><button type="button" class="btn btn-ink" data-k="main"></button><button type="button" class="sdx-tms" data-k="ok" aria-label="先不要">×</button></div>';
+      el.innerHTML = '<button type="button" class="sdx-fir"></button><div class="sdx-fic" role="status"><span class="sdx-fii" aria-hidden="true"></span><div class="sdx-fit"><b class="sdx-fie">新功能</b><h3 class="sdx-tmh" id="fiH"></h3><p class="sdx-tmp"></p></div><button type="button" class="btn btn-ink" data-k="main"></button><button type="button" class="sdx-tms" data-k="ok" aria-label="先不要">×</button></div>';
       document.body.appendChild(el); FI.el = el;
       document.addEventListener('click', e => { if (FI.k && FI.t && FI.t.contains(e.target)) fiClose(true); }, true);   /* [S381] 直接按那顆鍵也算看過 */
       el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const it2 = FI_LIST.find(x => x.k === FI.k); fiAct(b.getAttribute('data-k') === 'main' && !!(it2 && it2.go)); });
@@ -833,7 +836,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const el = FI.el, svg = t.querySelector('svg'); FI.k = it.k; FI.t = t;
     el.querySelector('.sdx-fir').setAttribute('aria-label', it.h);
     el.querySelector('.sdx-fii').innerHTML = svg ? svg.outerHTML : '';
-    el.querySelector('.sdx-tmh').textContent = '新功能：' + it.h; el.querySelector('.sdx-tmp').textContent = it.p;
+    el.querySelector('.sdx-tmh').textContent = it.h; el.querySelector('.sdx-tmp').textContent = it.p;
     el.querySelector('[data-k="main"]').textContent = it.go || '知道了';
     el.querySelector('[data-k="ok"]').hidden = !it.go;
     el.hidden = false; if (document.body.classList.contains('toasting') && toast.last && Date.now() - (toast.at || 0) < 600) window.__fiQ = toast.last;   /* [S336] 只有剛跳出、還來不及看的通知才補播（以前看過的也重播一次） */ window.__fiHold = true; document.body.classList.add('fi-on'); fiPlace(t);
@@ -843,9 +846,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function fiTick() {
     try {
       if (tutActive()) { const i = tutIdx(), d = !FI.seen.det && i >= 2 && i <= 5, pl = !FI.seen.plant && i === 5; if (d) FI.seen.det = 1; if (pl) FI.seen.plant = 1; if (d || pl) fiSave(); }   /* 新手教學已經教過的不再跳 */
+      if (FI.k && FI.k !== 'hi' && !FI.seen.hi && hiFrom() && fiTarget('.tkb[data-open="s"]')) fiClose(false);
+      if (FI.k === 'hi' && !hiFrom()) { fiClose(false); return; }
       if (FI.k) { const t = FI.t && FI.t.isConnected ? FI.t : null, it = FI_LIST.find(x => x.k === FI.k), t2 = t || fiTarget(it.q); if (!fiFree() || !t2) { fiClose(false); return; } FI.t = t2; fiPlace(t2); return; }
-      if (!fiFree() || Date.now() - FI.at < 20000) return;   /* [S335] 解鎖的當下就跳；其他通知排在卡片後面 */
-      for (const it of FI_LIST) { if (FI.seen[it.k] || !it.when()) continue; const t = fiTarget(it.q); if (!t) continue; fiShow(it, t); return; }
+      if (!fiFree() || CTL.joy) return;   /* [S383] 手指還在推移動鍵就先不跳 */   /* [S335] 解鎖的當下就跳；其他通知排在卡片後面 */
+      for (const it of FI_LIST) { if (FI.seen[it.k] || !it.when() || (!it.urgent && Date.now() - FI.at < 20000)) continue; const t = fiTarget(it.q); if (!t) continue; fiShow(it, t); return; }
     } catch (e) {}
   }
 
