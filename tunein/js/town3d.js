@@ -61,9 +61,12 @@ const SUN_COL = C(1, .96862745, .91764706).multiplyScalar(1.3);                 
 const SUN_DIR = new THREE.Vector3(-0.643, 0.669, 0.371).normalize();               // 旋轉 (42°, 60°, 0) → 光來的方向（Unity z 取負後）
 const SH_R = new THREE.Vector3(), SH_V = new THREE.Vector3(), SH_UP = new THREE.Vector3(0, 1, 0);   // [S381] 影子對齊用
 const HOR = C(.894, .945, .937), SKY_TOP = C(.361, .678, .922), SKY_MID = C(.725, .867, .933), SKY_GND = C(.659, .812, .722);   // Sky_Pink.mat
+/* [S384] 各時段校色（清晨／中午／傍晚／夜晚，和 Unity 公螢幕比色） */
+const TOD_GK = [[-.236, -.284, -.392], [-.236, -.284, -.392], [.009, -.027, -.204], [.001, .069, .039], [.001, .069, .039], [.07, .003, -.11], [-.114, -.169, -.279], [-.236, -.284, -.392], [-.236, -.284, -.392]];
+const TOD_GP = [[-.011, -.214, -.307], [-.011, -.214, -.307], [.005, .028, .066], [-.194, .071, -.049], [-.194, .071, -.049], [-.081, -.158, .07], [-.039, -.192, -.156], [-.011, -.214, -.307], [-.011, -.214, -.307]];
 const TINT_SAT = 1.6;   /* Ping 染色飽和度：要和 Unity Player_Toon 的 _TintSat、選色頁預覽（play.main.js SOFT.sat）一致 */
 const UN = {   // 環境光：Unity 用天空做 SH；這裡用天空三色近似（天頂／中段／地面）
-  uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uFogK: { value: .2 }, uNight: { value: 0 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) },
+  uSun: { value: SUN_COL }, uTime: { value: 0 }, uWxDim: { value: 0 }, uFogK: { value: .2 }, uNight: { value: 0 }, uWind: { value: 0 }, uBn: { value: new THREE.Vector4(0, 0, -99, 0) }, uWxSat: { value: 0 }, uWxLift: { value: 0 }, uWxGain: { value: 0 }, uCl: { value: .66 }, uWxTint: { value: new THREE.Vector3(0, 0, 0) }, uGK: { value: new THREE.Vector3() }, uGP: { value: new THREE.Vector3() },
   uAmbU: { value: C(.60, .78, .90).multiplyScalar(.9) }, uAmbM: { value: C(.80, .89, .90).multiplyScalar(.9) }, uAmbD: { value: C(.66, .81, .72).multiplyScalar(.8) }
 };
 
@@ -71,7 +74,7 @@ const UN = {   // 環境光：Unity 用天空做 SH；這裡用天空三色近�
 const GLSL_COMMON = `
 uniform vec3 uSun, uAmbU, uAmbM, uAmbD;
 uniform float uTime, uWxDim, uWind, uCl, uWxSat, uWxLift, uWxGain, uFogK, uNight;
-uniform vec3 uWxTint;
+uniform vec3 uWxTint, uGK, uGP;
 float uLum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
 vec3 uAmb(vec3 n){ float y = n.y; return mix(uAmbD, mix(uAmbM, uAmbU, smoothstep(0.,1.,y)), smoothstep(-1.,0.,y)); }
 vec3 uSoftLight(vec3 b, vec3 s){ vec3 r1 = 2.*b*s + b*b*(1.-2.*s); vec3 r2 = sqrt(b)*(2.*s-1.) + 2.*b*(1.-s); return vec3(s.r<.5?r1.r:r2.r, s.g<.5?r1.g:r2.g, s.b<.5?r1.b:r2.b); }
@@ -98,6 +101,7 @@ vec3 uGrade(vec3 c){
   g = mix(g, g*vec3(.77,.89,1.22) + vec3(.004,.008,.03), uNight);   /* [S106] 手機實測草地 (55,104,91) 比 Unity (40,80,80) 綠 → 少綠多藍 */   /* [S104] 夜晚：整體偏青綠（照 Unity 截圖），不再橄欖灰 */
   g += (1. - g)*g*vec3(.95,.85,.80)*uWxGain*.55;   /* [P92] 陰／霧／雨天提亮（中間調拉高、亮部不爆）：實測網頁草地(80,113,85) vs Unity(140,173,124) */
   /* [P91] 加對比：畫面不再發白、發霧（暗處回到有層次的深綠，亮處維持明亮） */
+  g = (1. + uGK) * pow(max(g, vec3(0.)), 1. + uGP);   /* [S384] 依 Unity 公螢幕各時段錄影校色，數值在 TODK.GK／GP（存「和 1 的差」） */
   return pow(clamp(g, 0., 1.), vec3(2.2));
 }
 float uHash3(vec3 p){ p = fract(p*.3183099 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -125,7 +129,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, powerP
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.1 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = IS_TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   /* [S60] 手機用較省的陰影取樣 */
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;   /* [S384] 影子邊緣改平滑取樣 */   /* [S60] 手機用較省的陰影取樣 */
 scene.background = HOR;
 const cam = new THREE.PerspectiveCamera(55, 1, .3, 700);   // Unity 攝影機 FOV 55
 const sun = new THREE.DirectionalLight('#ffffff', 1); sun.castShadow = true;
@@ -257,12 +261,7 @@ const SHADOW_SAMPLE_SOFT = `
 float shAtt = 1.0;
 #if NUM_DIR_LIGHTS > 0 && NUM_DIR_LIGHT_SHADOWS > 0 && defined( USE_SHADOWMAP ) && !defined( NOSH )
   DirectionalLightShadow dls = directionalLightShadows[ 0 ];
-  float ign = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
-  float acc = 0.;
-  for (int k = 0; k < 4; k++) { float a = float(k)*2.39996323 + ign*6.2831853; float r = sqrt((float(k)+.5)/4.)*BLUR/92.;
-    vec4 sc = vDirectionalShadowCoord[ 0 ]; sc.xy += vec2(cos(a), sin(a))*r*sc.w;
-    acc += getShadow( directionalShadowMap[ 0 ], dls.shadowMapSize, dls.shadowIntensity, dls.shadowBias, dls.shadowRadius, sc ); }
-  shAtt = smoothstep(.2, .8, acc/4.);
+  shAtt = smoothstep(.05, .95, getShadow( directionalShadowMap[ 0 ], dls.shadowMapSize, dls.shadowIntensity, dls.shadowBias, dls.shadowRadius, vDirectionalShadowCoord[ 0 ] ));
 #endif
 vec3 Ld = directionalLights[ 0 ].direction;`;
 const BODY_SOFT = `vec3 outgoingLight;
@@ -2176,13 +2175,13 @@ function buildRain() {
 function rainTrigger() { if (!RAIN.mesh) return; RAIN.on = true; RAIN.t0 = performance.now(); RAIN.mesh.visible = true; post({ tunein: 'snd', ev: 'rain', on: true }); }
 /* [W03] 天氣（伺服器給 kind：clear／partly／cloud／fog／rain／wind＋lv 強度）：每種天氣各有自己的光線、天空、色調與動態，數值慢慢漸變。測試：town3d.html?wx=rain&lv=1 */
 const WX_BASE = { sun: SUN_COL.clone(), ambU: UN.uAmbU.value.clone(), ambM: UN.uAmbM.value.clone(), ambD: UN.uAmbD.value.clone() };
-const WX_PROF = {   // dim 變暗／sat 飽和度／tint 色偏／lift 霧白／sun 太陽強度(倍)／amb 環境光(倍)／cl 雲量門檻(越低雲越多)／wind 風／rain 雨／fog 霧罩／cs 雲速
-  clear:  { gain: .22, wg: 0, wf: 1, wr: 1, wc: 1, dim: .05,  sat: .97,   tint: [1, 1, 1],         lift: 0,   sun: .9,    amb: .96,    cl: .66, wind: .1,  rain: 0, fog: 0, cs: 1, top: C(.26, .56, .86), mid: C(.56, .74, .88), hor: C(.80, .89, .90) },
-  partly: { gain: .3, wg: 0.1, wf: 1, wr: 1, wc: 0.9, dim: .13, sat: .98,  tint: [1, 1, 1],        lift: 0,   sun: .93,   amb: 1, cl: .5,  wind: .2,  rain: 0, fog: 0, cs: 1.6, top: C(.40, .62, .86), mid: C(.68, .81, .90), hor: C(.87, .93, .94) },
-  cloud:  { gain: 1.1, wg: 0.4, wf: 0.9, wr: 1, wc: 0.4, dim: .12, sat: .88, tint: [-.02, -.01, .01], lift: .02, sun: .7,   amb: 1.2,  cl: .34, wind: .15, rain: 0, fog: 0, cs: 1, top: C(.58, .65, .72), mid: C(.74, .79, .83), hor: C(.84, .87, .88) },
-  fog:    { gain: 1.1, wg: 0.5, wf: 0.6, wr: 0.8, wc: 0.3, dim: .1,  sat: .84,  tint: [0, .01, .02],     lift: .04, sun: .72,   amb: 1.12, cl: .3,  wind: 0,   rain: 0, fog: 1, cs: .4, top: C(.76, .81, .83), mid: C(.83, .87, .88), hor: C(.9, .93, .93) },
-  rain:   { gain: 2.0, wg: 0.55, wf: 1.3, wr: 3, wc: 0.2, dim: .14, sat: .86, tint: [-.06, -.02, .04], lift: .02, sun: .72,   amb: 1.4,  cl: .3,  wind: .45, rain: 1, fog: 0, cs: 2, top: C(.4, .47, .56), mid: C(.55, .62, .68), hor: C(.7, .76, .79) },
-  wind:   { gain: .9, wg: 0, wf: 1.9, wr: 1, wc: 1.3, dim: .12,  sat: 1.0, tint: [-.01, .02, .04], lift: 0,   sun: .98,  amb: 1.08,    cl: .6,  wind: 1,   rain: 0, fog: 0, cs: 5, top: C(.3, .64, .95), mid: C(.68, .86, .95), hor: C(.86, .94, .95) }
+const WX_PROF = {   // [S384] 對齊 Unity WeatherFx：不再另外提亮、蓋霧白、加藍色環境光；天空三色與色偏用 Unity 的值
+  clear:  { gain: .22, wg: 0, wf: 1, wr: 1, wc: 1, dim: .05,  sat: .97,  tint: [1, 1, 1],       lift: 0, sun: .9,  amb: .96,  cl: .66, wind: .1,  rain: 0, fog: 0, cs: 1,   top: C(.26, .56, .86), mid: C(.56, .74, .88), hor: C(.80, .89, .90) },
+  partly: { gain: .22, wg: 0.1, wf: 1, wr: 1, wc: 0.9, dim: .08, sat: .96, tint: [1, 1, 1],       lift: 0, sun: .86, amb: .96,  cl: .5,  wind: .2,  rain: 0, fog: 0, cs: 1.6, top: C(.42, .66, .88), mid: C(.74, .85, .91), hor: C(.88, .93, .93) },
+  cloud:  { gain: .3, wg: 0.4, wf: 0.9, wr: 1, wc: 0.4, dim: .09, sat: .93, tint: [-.03, -.01, 0], lift: 0, sun: .8,  amb: 1.0,  cl: .34, wind: .15, rain: 0, fog: 0, cs: 1,   top: C(.64, .71, .78), mid: C(.78, .83, .87), hor: C(.87, .90, .91) },
+  fog:    { gain: .3, wg: 0.5, wf: 0.6, wr: 0.8, wc: 0.3, dim: .09, sat: .91, tint: [0, 0, 0],   lift: 0, sun: .8,  amb: 1.0,  cl: .3,  wind: 0,   rain: 0, fog: 1, cs: .4,  top: C(.76, .81, .83), mid: C(.83, .87, .88), hor: C(.9, .93, .93) },
+  rain:   { gain: .5, wg: 0.55, wf: 1.3, wr: 3, wc: 0.2, dim: .2, sat: .85, tint: [-.08, -.03, 0], lift: 0, sun: .7, amb: 1.1,  cl: .3,  wind: .45, rain: 1, fog: 0, cs: 2,   top: C(.50, .57, .66), mid: C(.65, .71, .76), hor: C(.78, .82, .84) },
+  wind:   { gain: .22, wg: 0, wf: 1.9, wr: 1, wc: 1.3, dim: .08, sat: .97, tint: [-.01, 0, 0],   lift: 0, sun: .9,  amb: .98,  cl: .6,  wind: 1,   rain: 0, fog: 0, cs: 5,   top: C(.30, .64, .95), mid: C(.68, .86, .95), hor: C(.86, .94, .95) }
 };
 const WEA = { kind: 'clear', lv: 1, snd: false, cx: 0, cur: null, tgt: null };
 function wxTarget(k, lv) {   // 強度 lv 調整：雨越大越暗越灰、風越強雲越快
@@ -2217,6 +2216,7 @@ function todUpdate() {
   let f = Math.min(1, Math.max(0, (h - TODK.H[i]) / (TODK.H[i + 1] - TODK.H[i]))); f = f * f * (3 - 2 * f);
   const L = a => a[i] + (a[i + 1] - a[i]) * f, LC = (a, o) => o.setRGB(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f);
   TOD.sun = L(TODK.S); TOD.amb = L(TODK.A); TOD.mix = L(TODK.M); TOD.dim = L(TODK.D); TOD.sat = L(TODK.Sa); TOD.day = L(TODK.Y);
+  { const V = (a, v) => v.set(a[i][0] + (a[i + 1][0] - a[i][0]) * f, a[i][1] + (a[i + 1][1] - a[i][1]) * f, a[i][2] + (a[i + 1][2] - a[i][2]) * f); V(TOD_GK, UN.uGK.value); V(TOD_GP, UN.uGP.value); }
   { const nk = 1 - TOD.day; TOD.sun = 1 - (1 - TOD.sun) * .85; TOD.amb = 1 - (1 - TOD.amb) * .75; TOD.dim *= .8;   /* [S104] 夜晚係數回到 Unity WeatherFx（.85／.75／.8）；髒的原因是色偏不是亮度 */   /* [S97] 係數跟 Unity WeatherFx 完全一致（太陽 .85／環境光 .75／變暗 .8），網頁夜晚不再比 Unity 亮 */   /* [S66] 夜晚太暗難辨識 → 夜感減弱：夜晚太陽≈.58、環境光≈.80、額外變暗 .09 */  TOD.sat = TOD.sat + .03 * nk;   /* [S103] 夜晚飽和度不再被壓低（壓低＝灰灰髒髒） */ }   /* [S54] 夜感再加強：夜晚太陽≈.41、環境光≈.70（原 .57／.80），月光偏藍；仍不太暗、飽和度維持（同 Unity WeatherFx） */   /* [S32] 夜感加強一點（效果 40%→62%），但仍不太暗：夜晚太陽≈.57、環境光≈.8 */   /* [S13b] 夜晚不要太暗、太濃：效果減弱到約一半，並多降一點飽和度 */
   LC(TODK.C, TOD.col); LC(TODK.Tn, TOD.tint); LC(TODK.Top, TOD.top); LC(TODK.Mid, TOD.mid); LC(TODK.Hor, TOD.hor);
   const e = Math.max(0, Math.sin(Math.PI * (h - 6) / 12)), x = Math.min(1, Math.max(0, TOD.day / .4)), dayK = x * x * (3 - 2 * x);   /* 太陽高度：白天 24°→54°，夜晚固定 30°；方位從東慢慢走到西 */
