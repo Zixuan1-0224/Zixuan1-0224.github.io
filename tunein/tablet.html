@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Tune In｜平板版（手機畫面）</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;          /* 黑底：後製時好裁切 */
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+    #phone {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 390px;              /* 模擬手機寬度 */
+      height: 844px;             /* 模擬手機高度 */
+      border: 0;
+      background: #fff;
+      transform-origin: center center;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="phone"
+          title="聲音小鎮"
+          allow="autoplay; fullscreen; microphone; accelerometer; gyroscope; vibrate"></iframe>
+
+  <script>
+    var phone = document.getElementById('phone');
+
+    // 保留網址後面的參數（例如房間代碼）
+    phone.src = 'play.html' + location.search + location.hash;
+
+    // 依平板大小等比例放大手機畫面
+    function fit() {
+      var scale = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+      phone.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+    }
+
+    window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', fit);
+    fit();
+  </script>
+</body>
+</html>
