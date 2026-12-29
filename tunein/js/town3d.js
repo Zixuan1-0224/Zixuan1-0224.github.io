@@ -2015,7 +2015,7 @@ setInterval(() => {
 window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, spotReach, boxes, get SM() { return SM; }, get me() { return me; } };
 function sndSend() {
   const l = [];
-  for (const k in plantObjs) { const q = plantObjs[k], key = sndKey(q.p.tr); if (!key || (q.p.pub === 0 && q.p.pid !== PID)) continue; const [wx, wz] = mapToWorld(q.p.x, q.p.y), d = Math.hypot(wx - me.x, wz - me.z), g = Math.pow(Math.max(0, 1 - d / 45), 2); if (g > .02) l.push({ id: +k, k: key, g: +g.toFixed(2), d }); }
+  for (const k in plantObjs) { const q = plantObjs[k], key = sndKey(q.p.tr); if (!key || (q.p.pub === 0 && q.p.pid !== PID)) continue; const [wx, wz] = mapToWorld(q.p.x, q.p.y), d = Math.hypot(wx - me.x, wz - me.z), g = Math.pow(Math.max(0, 1 - d / 45), 2); if (g > .02) l.push({ id: 'pl_' + k, k: key, g: +g.toFixed(2), d }); }
   if (DET.on) {
     const H = (SPOT.cfg && SPOT.cfg.hear) || 14, fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x, rl = Math.hypot(rx, rz) || 1;
     SPOT.list.forEach(o => {
@@ -2037,7 +2037,13 @@ addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunei
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
 const BIRD_HOME = { x: 1.84, z: .2 };   // Bird_Fin 在場景裡的位置（朝向 180°）
-const B = { partner: null, flock: [], t0: 0, phase: 0, stars: [], done: false };
+const B = { partner: null, flock: [], t0: 0, phase: 0, stars: [], done: false, pg: null, want: 0, next: null, tier: 1, go: [] };
+/* [S397] 事件升級：同一類聲音「種對地方」第 1／3／5 次 → 三級。次數直接從伺服器的花清單算（每輪自動歸零，中途加入的人也算得出來） */
+const EVUP = { bird: 0, chick: 0, fish: 0 };
+const CHKX = { list: [], want: 0, until: 0, face: null };   // 院子裡多出來的小雞
+const FSHX = { pool: null, run: [] };                       // 跟著跳的魚
+const BIRD_SKY = { dx: 3, dz: 1, r: 2.6, y: 3.8 };          // 第 3 級整群繞圈：中心相對鴿子原位（往花店外側）
+const BIRD_SPOTS = [[-1.4, -.6], [1.4, -.6], [-2.5, -1.7], [2.5, -1.5], [-1.1, -2.5], [1.2, -2.4]];
 function starTex() {
   const cols = ['#FA96CD', '#BAE6FD', '#FEF3C9'], out = [];
   cols.forEach(col => {
@@ -2053,20 +2059,102 @@ function starTex() {
 }
 let STAR_T = null;
 function buildBirds() {
-  if (!M.bird1) return; const p = actor('bird1'); p.add(shadowDisc(.5)); p.position.copy(U(BIRD_HOME.x, 0, BIRD_HOME.z)); p.rotation.y = 0; scene.add(p); B.partner = p; colliders.push({ x: BIRD_HOME.x, z: BIRD_HOME.z, r: .6 });
+  if (!M.bird1) return; const p = actor('bird1'); p.add(shadowDisc(.5)); p.traverse(m => { if (m.isSkinnedMesh) m.castShadow = false; }); p.position.copy(U(BIRD_HOME.x, 0, BIRD_HOME.z)); p.rotation.y = 0; scene.add(p); B.partner = p;
+  const col = { x: BIRD_HOME.x, z: BIRD_HOME.z, r: .5 }; colliders.push(col);
+  B.pg = { obj: p, x: BIRD_HOME.x, z: BIRD_HOME.z, col, wait: 1.5, tg: null, spd: .45, flap: 0, landed: true };
 }
-function birdSpawn(side) { const b = actor('bird2'); b.add(shadowDisc(.45)); b.visible = false; scene.add(b); const u = b.userData; if (u.acts.clip) { u.acts.clip.setLoop(THREE.LoopOnce, 1); u.acts.clip.clampWhenFinished = true; } return { obj: b, side }; }
+function birdSpawn(side) {
+  const b = actor('bird2'); b.add(shadowDisc(.45)); b.traverse(m => { if (m.isSkinnedMesh) m.castShadow = false; }); b.visible = false; scene.add(b);
+  return { obj: b, side, x: BIRD_HOME.x + side * 4, z: BIRD_HOME.z - 1, col: null, fl: null, wait: 2, tg: null, spd: .6, flap: 0, landed: false };
+}
+function birdLandSpot(i) {
+  const o = BIRD_SPOTS[i % BIRD_SPOTS.length];
+  for (const [dx, dz] of [[0, 0], [.8, 0], [-.8, 0], [0, -.8], [0, .8], [1.3, -1.2], [-1.3, -1.2]]) { const x = BIRD_HOME.x + o[0] + dx, z = BIRD_HOME.z + o[1] + dz; if (blipOpen(x, z, .35)) return [x, z]; }
+  return [BIRD_HOME.x + o[0], BIRD_HOME.z + o[1]];
+}
+function birdPlay(f, k) {
+  const u = f.obj.userData, A = u.acts; if (u.cur === k || !A[k]) return;
+  const a = A[k], p = A[u.cur]; a.reset().play(); if (p && p !== a) a.crossFadeFrom(p, .25, false); u.cur = k;
+}
+function birdColDrop(f) { if (!f.col) return; const i = colliders.indexOf(f.col); if (i >= 0) colliders.splice(i, 1); f.col = null; }
+function birdLanded(f) {
+  f.fl = null; f.landed = true; f.tg = null; f.wait = 1 + Math.random() * 2.5;
+  f.obj.visible = true; f.obj.position.copy(U(f.x, 0, f.z)); f.obj.rotation.y = 0; birdPlay(f, 'idle');
+  if (!f.col && f !== B.pg) { f.col = { x: f.x, z: f.z, r: .4 }; colliders.push(f.col); }
+}
+function birdTakeOff(f, now, delay, circle, sx, sy, sz, ex, ez, i) {
+  birdColDrop(f); f.landed = false; f.tg = null;
+  f.fl = { t0: now + delay, dur: circle ? 3800 : 2400, circle, sx, sy, sz, ex, ez, th: Math.PI * .5 + i * 1.05, on: false };
+}
+function birdFly(f, now) {
+  const F = f.fl, k = (now - F.t0) / F.dur; if (k < 0) return false;
+  if (!F.on) { F.on = true; const a = f.obj.userData.acts; if (a.clip) { a.clip.setLoop(THREE.LoopRepeat, Infinity); birdPlay(f, 'clip'); } }
+  const e = Math.min(1, k), ease = F.circle ? e * e * (3 - 2 * e) : 1 - (1 - e) * (1 - e), sm = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const w = F.circle ? sm(0, .3, e) * (1 - sm(.7, 1, e)) : 0, wy = F.circle ? sm(0, .12, e) * (1 - sm(.85, 1, e)) : 0;   // 先升高再往外、先回到上方再降落，才不會穿過矮牆
+  let x = F.sx + (F.ex - F.sx) * ease, z = F.sz + (F.ez - F.sz) * ease, y = F.sy * (1 - ease) * (1 - ease);
+  if (w) { const th = F.th + e * Math.PI * 2, ox = BIRD_HOME.x + BIRD_SKY.dx + Math.cos(th) * BIRD_SKY.r, oz = BIRD_HOME.z + BIRD_SKY.dz + Math.sin(th) * BIRD_SKY.r; x += (ox - x) * w; z += (oz - z) * w; }
+  if (wy) y += (BIRD_SKY.y - y) * wy;
+  const dx = x - f.x, dz = z - f.z; if (dx * dx + dz * dz > 1e-6) f.obj.rotation.y = Math.PI - Math.atan2(dx, dz);
+  f.x = x; f.z = z; f.obj.position.copy(U(x, y, z)); f.obj.visible = true;
+  if (e >= 1) { f.x = F.ex; f.z = F.ez; birdLanded(f); return true; }
+  return false;
+}
+/* 走動：花店附近挑一個走得到的點 → 走過去 → 停一下。不穿過模型，也不往玩家身上走 */
+function birdOpen(x, z, self) {
+  for (const c of colliders) if (c !== self.col && c.r > 0 && Math.hypot(c.x - x, c.z - z) < c.r + .25) return false;
+  for (const b of boxes) if (x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3) return false;
+  return !waterBlocked(x, z);
+}
+function birdPath(f, tx, tz) {
+  const d = Math.hypot(tx - f.x, tz - f.z), n = Math.max(1, Math.ceil(d / .35)), stuck = !birdOpen(f.x, f.z, f);   // 腳下被種花蓋住時，前 1 公尺先放行才走得出來
+  for (let i = 1; i <= n; i++) { if (stuck && d * i / n < 1) continue; if (!birdOpen(f.x + (tx - f.x) * i / n, f.z + (tz - f.z) * i / n, f)) return false; }
+  return true;
+}
+function birdStep(f, dt, now, rad) {
+  if (f.wait > 0) { f.wait -= dt; birdPlay(f, f.flap > now && f.obj.userData.acts.wing ? 'wing' : 'idle'); return; }
+  if (!f.tg) {
+    for (let i = 0; i < 10 && !f.tg; i++) { const a = Math.random() * 6.283, r = .6 + Math.random() * (rad - .6), tx = BIRD_HOME.x + Math.cos(a) * r, tz = BIRD_HOME.z + Math.sin(a) * r;
+      if (Math.hypot(tx - f.x, tz - f.z) > .7 && birdPath(f, tx, tz)) f.tg = [tx, tz]; }
+    if (!f.tg) { f.wait = 1; return; }
+  }
+  const dx = f.tg[0] - f.x, dz = f.tg[1] - f.z, d = Math.hypot(dx, dz);
+  if (d < .15) { f.tg = null; f.wait = 1.2 + Math.random() * 3; return; }
+  const st = Math.min(d, f.spd * dt), nx = f.x + dx / d * st, nz = f.z + dz / d * st;
+  if (me && Math.hypot(me.x - nx, me.z - nz) < 1.1 && Math.hypot(me.x - nx, me.z - nz) < Math.hypot(me.x - f.x, me.z - f.z)) { f.tg = null; f.wait = .4; return; }
+  if (!birdOpen(nx, nz, f) && birdOpen(f.x, f.z, f)) { f.tg = null; f.wait = .6; return; }
+  f.x = nx; f.z = nz; birdPlay(f, 'walk'); f.obj.position.copy(U(f.x, groundY(f.x, f.z), f.z));
+  let dr = Math.PI - Math.atan2(dx, dz) - f.obj.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); f.obj.rotation.y += dr * Math.min(1, dt * 8);
+}
+function birdWalkOne(f, dt, now, rad) {
+  if (f.fl) birdFly(f, now); else if (f.landed) birdStep(f, Math.min(dt, .1), now, rad);
+  if (f.col) { f.col.x = f.x; f.col.z = f.z; }
+  if (f.obj.visible && f.obj.userData.mixer && f.obj.position.distanceToSquared(cam.position) < 2500) f.obj.userData.mixer.update(dt);   // 遠處不更新動畫（省手機效能）
+}
+function birdWalkFrame(dt, now) {
+  if (B.pg) birdWalkOne(B.pg, dt, now, B.done && !TUT.on && !B.phase ? 7 : 1.8);   // 平常只在花店旁小範圍走；鳥事件後走更遠
+  for (const f of B.flock) birdWalkOne(f, dt, now, B.phase ? 3 : 7);
+}
 function birdTrigger(mine) {
-  if (B.phase || !M.bird2) return; B.done = true;   /* [S60] 只擋「正在演」；演完同一輪再種鳥叫還會再來一次（以前一輪只來一次，之後種鳥都沒反應） */ B.t0 = performance.now(); B.phase = 1; STAR_T = STAR_T || starTex();
-  B.flock.forEach(f => scene.remove(f.obj)); B.flock = [birdSpawn(-1), birdSpawn(1)];
+  if (!M.bird2) return; const tier = evTier('bird');
+  if (B.phase) { if (tier > B.tier) B.next = { mine: mine || !!(B.next && B.next.mine) }; return; }   // 正在演：級數變高就排下一場
+  B.done = true; B.t0 = performance.now(); B.phase = 1; B.tier = tier; B.mine = mine; STAR_T = STAR_T || starTex();
+  const want = tier * 2, old = B.flock.slice(); for (let i = old.length; i < want; i++) B.flock.push(birdSpawn(i % 2 ? 1 : -1));
+  B.go = B.flock.filter(f => !f.landed || tier === 3 || old.length >= want);   // 新鳥飛下來；沒有新鳥或第 3 級時，原本的鳥也一起飛起來
   if (mine) {
     /* [P121] 只看正面：鏡頭一律站在小鳥正前方（小鳥朝 Unity -z），被擋住就小角度偏一點，不再從側面或後面拍 */
-    let cx = BIRD_HOME.x, cz = BIRD_HOME.z - 6.5, ok = false;
-    for (const dist of [6.5, 5.2, 4]) { for (const ang of [0, .3, -.3, .55, -.55]) {
-      const x = BIRD_HOME.x + Math.sin(ang) * dist, z = BIRD_HOME.z - Math.cos(ang) * dist;
-      if (spotFree(x, z) && !rayBlocked(x, z, BIRD_HOME.x, BIRD_HOME.z)) { cx = x; cz = z; ok = true; break; } } if (ok) break; }
-    shot = { p: U(cx, 2.3, cz), l: U(BIRD_HOME.x, 1.25, BIRD_HOME.z), cine: true, until: B.t0 + 1300 + 2400 + 1000 + 2400 + 1800 };
+    const big = tier === 3, lx = BIRD_HOME.x + (big ? 1.8 : 0), lz = BIRD_HOME.z + (big ? .5 : 0);
+    let cx = lx, cz = lz - (big ? 10.5 : 6.5), ok = false;
+    for (const dist of big ? [10.5, 9, 7.5] : [6.5, 5.2, 4]) { for (const ang of [0, .3, -.3, .55, -.55]) {
+      const x = lx + Math.sin(ang) * dist, z = lz - Math.cos(ang) * dist;
+      if (spotFree(x, z) && !rayBlocked(x, z, lx, lz)) { cx = x; cz = z; ok = true; break; } } if (ok) break; }
+    shot = { p: U(cx, big ? 3.4 : 2.3, cz), l: U(lx, big ? 2.3 : 1.25, lz), cine: true, until: B.t0 + (big ? 9200 : 8900) };
   }
+}
+/* 中途加入：直接把已經來過的鳥放在地上，不重播演出 */
+function birdRestore() {
+  if (!B.want || B.phase || !M.bird2 || !B.pg) return;
+  for (let i = B.flock.length; i < B.want; i++) { const f = birdSpawn(i % 2 ? 1 : -1); [f.x, f.z] = birdLandSpot(i); birdLanded(f); B.flock.push(f); }
+  B.tier = B.want / 2; B.done = true; B.want = 0;
 }
 const BMARK = { on: false, t: 0, vis: null };
 const TDIR = { t: 0, on: false };
@@ -2130,6 +2218,7 @@ function birdLabel(until) {
 function birdFx(now) {
   foundFx(now);
   if (BIRD_LBL && BIRD_LBL.visible && now > BIRD_LBL.userData.until) BIRD_LBL.visible = false;
+  birdRestore();
   if (!B.phase) return; const t = (now - B.t0) / 1000;
   if (B.phase === 1 && t > 1.3) {   // 星星環
     B.phase = 2; post({ tunein: 'snd', ev: 'bird' });
@@ -2144,17 +2233,107 @@ function birdFx(now) {
       const r = u.r0 + u.sp * u.life * DK(k), up = .589 * tt * tt;
       s.position.copy(fp).addScaledVector(right, Math.cos(u.a) * r).add(new THREE.Vector3(0, 2 + Math.sin(u.a) * r + up, 0)); s.scale.setScalar(Math.max(.01, u.sz * 1.8 * szAt(k))); s.material.rotation = u.rot0 + u.w * tt; s.material.opacity = k < .45 ? 1 : 1 - (k - .45) / .55; });
   }
-  if (B.phase === 2 && t > 2.3) { B.phase = 3; B.flock.forEach((f, i) => { f.t0 = now + i * 300; f.sx = BIRD_HOME.x + f.side * 4; f.sz = BIRD_HOME.z - 1; f.ex = BIRD_HOME.x + f.side * 1.4; f.ez = BIRD_HOME.z - .6; const a = f.obj.userData.acts.clip; if (a) a.reset().play(); }); }
-  if (B.phase === 3) {
-    let all = true;
-    B.flock.forEach(f => { const k = (now - f.t0) / 2400; if (k < 0) { all = false; return; } f.obj.visible = true; const e = Math.min(1, k), ease = 1 - Math.pow(1 - e, 2);
-      const x = f.sx + (f.ex - f.sx) * ease, z = f.sz + (f.ez - f.sz) * ease, y = 6 * (1 - ease) * (1 - ease); f.obj.position.copy(U(x, y, z)); f.obj.rotation.y = Math.PI - Math.atan2(f.ex - f.sx, f.ez - f.sz);
-      if (k < 1) all = false; else if (!f.landed) { f.landed = true; const a = f.obj.userData.acts; if (a.clip) a.clip.stop(); if (a.idle) a.idle.reset().play(); f.obj.userData.cur = 'idle'; f.obj.position.y = 0; f.obj.rotation.y = 0; } });
-    if (all) { B.phase = 4; B.tEnd = now; }
+  if (B.phase === 2 && t > 2.3) {
+    B.phase = 3; const circle = B.tier === 3 || B.go.every(f => f.landed);
+    B.go.forEach((f, i) => {
+      const n = B.flock.indexOf(f), [ex, ez] = birdLandSpot(n);
+      if (f.landed) birdTakeOff(f, now, i * 180, circle, f.x, 0, f.z, ex, ez, i);
+      else birdTakeOff(f, now, i * 260, B.tier === 3, BIRD_HOME.x + f.side * (4 + (n >> 1)), 6, BIRD_HOME.z - 1, ex, ez, i);
+    });
+    if (B.tier === 3 && B.pg) { B.pg.tg = null; B.pg.wait = 3.5; B.pg.flap = now + 3500; }   // 灰鴿子在地上拍翅膀回應
+    if (B.tier > 1) rxSay([B.tier === 3 ? '整群鳥都來了！' : '鳥群變多了！'], BIRD_HOME.x, BIRD_HOME.z, true);
   }
-  if (B.phase === 4 && now - B.tEnd > 3000) { B.phase = 0; B.stars.forEach(s => scene.remove(s)); B.stars = []; }
+  if (B.phase === 3 && B.flock.every(f => !f.fl)) { B.phase = 4; B.tEnd = now; }
+  if (B.phase === 4 && now - B.tEnd > 2000) { B.phase = 0; B.stars.forEach(s => scene.remove(s)); B.stars = []; const nx = B.next; B.next = null; if (nx) birdTrigger(nx.mine); }
 }
-B.reset = () => { B.done = false; B.phase = 0; B.stars.forEach(s => scene.remove(s)); B.stars = []; B.flock.forEach(f => scene.remove(f.obj)); B.flock = []; shot = null; if (BIRD_LBL) BIRD_LBL.visible = false; };
+B.reset = () => {
+  B.done = false; B.phase = 0; B.next = null; B.want = 0; B.tier = 1; B.go = []; B.stars.forEach(s => scene.remove(s)); B.stars = [];
+  B.flock.forEach(f => { birdColDrop(f); scene.remove(f.obj); }); B.flock = []; shot = null; if (BIRD_LBL) BIRD_LBL.visible = false;
+  const p = B.pg; if (p) { p.x = BIRD_HOME.x; p.z = BIRD_HOME.z; p.tg = null; p.wait = 1.5; p.flap = 0; p.col.x = p.x; p.col.z = p.z; p.obj.position.copy(U(p.x, 0, p.z)); p.obj.rotation.y = 0; birdPlay(p, 'idle'); }
+  EVUP.bird = EVUP.chick = EVUP.fish = 0; try { evExtraReset(); } catch (e) {}
+};
+
+/* ═════════ [S397] 事件升級：小雞變多、魚接力跳 ═════════ */
+function evTier(cat) { const n = EVUP[cat] || 0; return n >= 5 ? 3 : n >= 3 ? 2 : 1; }
+function evCount(list) {
+  let bird = 0, chick = 0, fish = 0;
+  for (const p of list) {
+    const tr = String(p.tr || ''); if (/鳥/.test(tr)) { bird++; continue; }
+    const c = rxCat(tr); if (c !== 'chick' && c !== 'fish') continue;
+    try { const [x, z] = mapToWorld(p.x, p.y); if (c === 'chick') { if (Math.hypot(x - CHKL.home[0], z - CHKL.home[1]) <= RX_RANGE.chick + 5) chick++; } else if (rxFind('fish', x, z).inr.length) fish++; } catch (e) {}
+  }
+  EVUP.bird = bird; EVUP.chick = chick; EVUP.fish = fish;
+  CHKX.want = chick >= 5 ? 6 : chick >= 3 ? 3 : 0;
+}
+function chickCenter() { let c = null; ACT.map.forEach(o => { if (o.k === 'rooster' && o.init) c = [o.g.position.x, -o.g.position.z]; }); return c || CHKL.home; }
+function chickExtraAdd() {
+  const i = CHKX.list.length, c = chickCenter(), o = actSpawn(['chick']); if (!o) return false;
+  let x = c[0], z = c[1];
+  for (let k = 0; k < 14; k++) { const a = .5 + i * Math.PI / 3 + k * .45, r = 2.1 + (i % 2) * .9 + (k > 6 ? .7 : 0), tx = c[0] + Math.cos(a) * r, tz = c[1] + Math.sin(a) * r; if (blipOpen(tx, tz, .35)) { x = tx; z = tz; break; } if (!k) { x = tx; z = tz; } }
+  let s = .44 / o.gh; ACT.map.forEach(q => { if (q.k === 'chick' && q.init) s = q.g.scale.x; });
+  o.x = x; o.z = z; o.s = s; o.born = performance.now(); o.ph = -i * .9;
+  o.g.position.copy(U(x, groundY(x, z), z)); o.g.scale.setScalar(.01); o.g.visible = true;
+  o.g.rotation.y = CHKX.face ? Math.PI - Math.atan2(CHKX.face[0] - x, CHKX.face[1] - z) : Math.PI - Math.atan2(c[0] - x, c[1] - z);
+  o.col.x = x; o.col.z = z; o.col.r = .3; CHKX.list.push(o);
+  try { pokeFx(U(x, .5, z), 'chick', false); } catch (e) {}
+  return true;
+}
+function chickDrop() { const o = CHKX.list.pop(); if (!o) return; scene.remove(o.g); const i = colliders.indexOf(o.col); if (i >= 0) colliders.splice(i, 1); }
+/* 小雞事件：第 2 級多幾隻；第 3 級全部照位置排順序跳（波浪） */
+function chickUp(wx, wz, rr) {
+  CHKX.until = performance.now() + 10000; CHKX.face = [wx, wz];
+  const c = chickCenter(), wave = evTier('chick') === 3, all = [];
+  ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) <= rr) all.push(o); });
+  CHKX.list.forEach(o => { o.g.rotation.y = Math.PI - Math.atan2(wx - o.x, wz - o.z); all.push(o); });
+  if (wave) { all.sort((a, b) => Math.atan2(-a.g.position.z - c[1], a.g.position.x - c[0]) - Math.atan2(-b.g.position.z - c[1], b.g.position.x - c[0])); all.forEach((o, i) => { o.hph = o.ph = -i * .65; }); }
+}
+function chickExtraFrame(dt, now) {
+  if (CHKX.list.length > CHKX.want) chickDrop();
+  else if (CHKX.list.length < CHKX.want && now > (CHKX.next || 0)) { CHKX.next = now + (chickExtraAdd() ? 220 : 1500); }
+  for (const o of CHKX.list) {
+    const q = Math.min(1, (now - o.born) / 450), pop = q < 1 ? 1 + 2.7 * Math.pow(q - 1, 3) + 1.7 * Math.pow(q - 1, 2) : 1; o.g.scale.setScalar(Math.max(.01, o.s * pop));
+    const hp = now < CHKX.until, ac = o.acts.happy, base = groundY(o.x, o.z);
+    if (ac) { if (hp && !o.hOn) { o.hOn = true; ac.reset().play(); } else if (!hp && o.hOn) { o.hOn = false; ac.stop(); } }
+    o.g.position.y = hp ? base + Math.abs(Math.sin(now / 1000 * 8 + o.ph)) * o.gh * o.s * .3 : base;
+    if (o.hOn && o.mixer && o.g.position.distanceToSquared(cam.position) < 2500) o.mixer.update(dt);
+  }
+}
+function fishPool() {
+  if (FSHX.pool) return FSHX.pool;
+  const src = FISH.list.find(f => !f.cue && f.jump); if (!src) return null;
+  FSHX.pool = [0, 1, 2].map(() => {
+    const ud = src.g.userData; let g; src.g.userData = {}; try { g = SkeletonUtils.clone(src.g); } finally { src.g.userData = ud; }
+    g.traverse(o => { if (o.isMesh) { const old = o.material; o.material = unityMat(P_FISH, { map: old.map || null, color: new THREE.Color(1, 1, 1), transparent: false, opacity: 1, depthWrite: true }); o.renderOrder = 3; o.frustumCulled = false; } });
+    g.visible = false; g.scale.set(1, 1, 1); scene.add(g); const mx = new THREE.AnimationMixer(g), jp = mx.clipAction(src.jump.getClip()); jp.setLoop(THREE.LoopOnce, 1); jp.clampWhenFinished = true;
+    return { g, mx, jp };
+  });
+  return FSHX.pool;
+}
+/* 第 2 級：原本那條跳完，前後再接 2 條；第 3 級：最後多一條大魚。位置要在水裡、避開橋 */
+function fishShow(tier) {
+  if (tier < 2) return; const p = fishPool(); if (!p) return;
+  const t0 = FISH.jt, x0 = FISH.jx, z0 = FISH.jz, tx = FISH.jtx || 0, tz = FISH.jtz || 1, wy = FISH.list[0].wy;
+  const inW = (x, z, m) => waterDist(x, z) < -m && !(WATER.hz || []).some(b => Math.hypot(x - b.x, z - b.z) < Math.max(b.hx, b.hz) + 2);
+  const spec = [[450, -1.8, 1], [900, 1.8, 1]]; if (tier === 3) spec.push([1600, 0, 2.1]);
+  FSHX.run.forEach(r => { r.f.g.visible = false; });
+  FSHX.run = spec.map(([d, off, s], i) => { let x = x0 + tx * off, z = z0 + tz * off; if (!inW(x, z, .35)) { x = x0; z = z0; } return { f: p[i], t0: t0 + d, x, z, tx, tz, s, wy, dur: s > 1 ? 2100 : 1500, st: 0 }; });
+}
+function fishShowFrame(dt, now) {
+  if (!FSHX.run.length) return; let live = 0;
+  for (const r of FSHX.run) {
+    const k = (now - r.t0) / r.dur, g = r.f.g; if (k < 0) { live++; continue; } if (k >= 1) { g.visible = false; continue; } live++;
+    if (!r.st) { r.st = 1; g.scale.setScalar(r.s); r.f.jp.reset(); r.f.jp.timeScale = r.f.jp.getClip().duration / (r.dur / 1000); r.f.jp.play(); }
+    const len = 1.8 * r.s, base = r.wy - .8 * r.s, top = r.wy + (r.s > 1 ? 2.6 : 1.5), x = r.x + r.tx * len * (k - .5), z = r.z + r.tz * len * (k - .5);
+    g.position.set(x, base + (top - base) * Math.sin(k * Math.PI), -z); g.rotation.set((k - .5) * 1.4, Math.atan2(r.tx, -r.tz), 0, 'YXZ'); g.visible = !!WATER.on; r.f.mx.update(dt);
+    if (r.st === 1 && k >= .14) { r.st = 2; splashBurst(x, r.wy, -z, true); fishSnd(x, z, .6); }
+    if (r.st === 2 && k >= .84) { r.st = 3; splashBurst(x, r.wy, -z, true); fishSnd(x, z, 1); }
+  }
+  if (!live) FSHX.run = [];
+}
+function evExtraReset() {
+  CHKX.want = 0; CHKX.until = 0; CHKX.face = null; while (CHKX.list.length) chickDrop();
+  FSHX.run.forEach(r => { r.f.g.visible = false; }); FSHX.run = [];
+}
 
 /* ═════════ [T12] 太陽雨（Unity TownReactions）：白色短雨絲、輕微斜、落地冒水波圈，天色不變暗 ═════════ */
 const RAIN = { on: false, t0: 0, mesh: null, rings: [], ri: 0 };
@@ -2430,8 +2609,8 @@ function fxFrame(now, dt) {
   try { ritFrame(now, dt); } catch (e) { RIT.on = false; console.warn(e); }   /* [S166] 聲音交換儀式 */
   { const cn = !!(shot && shot.cine && now < shot.until); if (cn !== cineOn) { cineOn = cn; post({ tunein: 'cine', on: cn }); } }
   birdMarkFrame(now); tutDirFrame(now); birdFx(now); rainFx(now); appearFx(now); if (appearGo && !appearAsked && !meAppeared) ownTryAppear();
-  if (B.partner && B.partner.userData.mixer) B.partner.userData.mixer.update(dt);
-  B.flock.forEach(f => f.obj.userData.mixer.update(dt));
+  birdWalkFrame(dt, now);
+  try { chickExtraFrame(dt, now); fishShowFrame(dt, now); } catch (e) { console.warn('evup', e); }
 }
 /* 新種下的花 → 觸發事件（剛打開頁面時已存在的花不觸發；新的一輪＝花變少，事件重置） */
 let seenPlants = null, lastN = 0;
@@ -2762,9 +2941,10 @@ function townReact(cat, wx, wz, mine) {
   const ok = R.inr.length > 0; let lines;
   if (ok) {
     const T = R.inr.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3); lines = [RX_OKTXT[cat]];
-    if (cat === 'fish') { if (!(T[0] && T[0].pond && pondFishCue(wx, wz, mine ? 1300 : 0))) cueFireAt(wx, wz, 9); } else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
+    if (cat === 'fish') { const jt0 = FISH.jt; if (!(T[0] && T[0].pond && pondFishCue(wx, wz, mine ? 1300 : 0))) cueFireAt(wx, wz, 9); if (FISH.jt !== jt0) { try { fishShow(evTier('fish')); } catch (e) { console.warn('fishShow', e); } } } else if (cat === 'mtn') mountainSing(wx, wz); else if (cat === 'mush') mushLure(T.map(o => o.a).filter(Boolean), wx, wz);
     T.forEach((o, i) => { if (cat === 'mtn' && o.q && o.q.h) { const q = o.q, dd = Math.hypot(wx - q.x, wz - q.z) || 1, fk = (q.fx || 0) * (wx - q.x) + (q.fz || 0) * (wz - q.z) >= 0 ? 1 : -1; rxBeam(wx, wz, q.x + (q.fx || 0) * q.r * .9 * fk, q.z + (q.fz || 0) * q.r * .9 * fk, i * .15, cat, q.h * .7); } else rxBeam(wx, wz, o.x, o.z, i * .15, cat); });
-    if (cat === 'chick') { try { const tn = performance.now() + 10000, rr = Math.max(16, (RX_RANGE.chick || 0) + 2); ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) <= rr) o.hsUntil = tn; }); } catch (e) {} }   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
+    if (cat === 'chick') { try { const tn = performance.now() + 10000, rr = Math.max(16, (RX_RANGE.chick || 0) + 2); ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) <= rr) o.hsUntil = tn; }); chickUp(wx, wz, rr); } catch (e) {} }
+    if ((cat === 'chick' || cat === 'fish') && evTier(cat) > 1) lines = [cat === 'chick' ? (evTier(cat) === 3 ? '小雞排排跳！' : '小雞越來越多！') : (evTier(cat) === 3 ? '大魚跳出來了！' : '好多魚一起跳！')];   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
     if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
@@ -2940,9 +3120,10 @@ function mapPosts(full) {
 setInterval(() => { try { if (MAPS.on && !document.hidden) mapPosts(false); } catch (e) {} }, 400);
 addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapOn') return; MAPS.on = !!d.on; MAPS.sel = d.sel || ''; if (MAPS.on) { try { mapPosts(true); } catch (x) { console.warn(x); } } });
 function plantEvents(list) {
-  if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; return; }
+  if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; try { evCount(list); B.want = EVUP.bird ? evTier('bird') * 2 : 0; } catch (e) {} return; }
   if (list.length < lastN) B.reset();
   lastN = list.length;
+  if (list.some(p => !seenPlants.has(p.id))) { try { evCount(list); } catch (e) { console.warn(e); } }
   list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger();
     /* [S61] 水聲（水滴／冒泡泡／青蛙／水草…）種在河邊 12 公尺內 → 魚跳；種在別處沒反應（Unity 同規則） */
     /* [S77] 風／鐘／雲朵 種在山邊 → 山唱歌（小雞、蘑菇電報由 Unity 帶著跑，網頁靠 /actors 同步看到） */
