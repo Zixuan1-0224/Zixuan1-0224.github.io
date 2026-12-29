@@ -3257,7 +3257,7 @@ function mushRow(r, now) {
   if (!best) return; let st = MUSH.act.get(best);
   if (!st) { st = { x: best.t[1], y: best.t[2], z: best.t[3], ry: best.t[4] }; MUSH.act.set(best, st); }
   st.tx = r[2]; st.ty = r[3]; st.tz = r[4]; st.tr = r[5]; st.seen = now;
-  { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { const tt = ACT.tS || now; sn.push({ t: ls && tt <= ls.t ? ls.t + 1 : tt, x: r[2], y: r[3], z: r[4], r: r[5] }); if (sn.length > 8) sn.shift(); } }   /* [S185] 蘑菇也用快照補間 */
+  { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; const tt = ACT.tS || now; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { if (ls && ls.h > ls.t && ls.h < tt) sn.push({ t: ls.h, x: ls.x, y: ls.y, z: ls.z, r: ls.r }); const le = sn[sn.length - 1]; sn.push({ t: le && tt <= le.t ? le.t + 1 : tt, x: r[2], y: r[3], z: r[4], r: r[5] }); while (sn.length > 8) sn.shift(); } else ls.h = tt; }   /* [S185] 蘑菇也用快照補間 */
 }
 function mushFrame(dt, now) {
   if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 24), d = MUSH.tmpD, mm = MUSH.tmpM, rt = now - ACT.dl;
@@ -3268,10 +3268,11 @@ function mushFrame(dt, now) {
       if (rt >= sn[kk].t) { const L = sn[kk]; tx = L.x; ty = L.y; tz = L.z; trg = L.r; }
       else if (rt <= sn[0].t) { const L = sn[0]; tx = L.x; ty = L.y; tz = L.z; trg = L.r; }
       else { while (kk > 0 && sn[kk - 1].t > rt) kk--; const A = sn[kk - 1], B = sn[kk], u = (rt - A.t) / Math.max(1, B.t - A.t); let q = B.r - A.r; q = ((q + 540) % 360) - 180; tx = A.x + (B.x - A.x) * u; ty = A.y + (B.y - A.y) * u; tz = A.z + (B.z - A.z) * u; trg = A.r + q * u; }
-      const L2 = sn[sn.length - 1], P2 = sn[sn.length - 2]; if (P2 && L2.t > P2.t && now - L2.t < 700 && Math.hypot(L2.x - P2.x, L2.z - P2.z) / (L2.t - P2.t) * 1000 > .5) ty = a.t[2] + .24 * Math.abs(Math.sin(now / 150 + (a.ii || 0) * 1.7)); }
+      const L2 = sn[sn.length - 1], P2 = sn[sn.length - 2]; if (P2 && L2.t > P2.t && now - L2.t < ACT.dl + 250 && Math.hypot(L2.x - P2.x, L2.z - P2.z) / (L2.t - P2.t) * 1000 > .5) ty = a.t[2] + .24 * Math.abs(Math.sin(now / 150 + (a.ii || 0) * 1.7)); }
     if (st.hop) { const aa = (now - st.hop) / 1000; if (aa < .8) ty += Math.abs(Math.sin(aa * Math.PI * 2)) * (st.hopA || .35) * (1 - aa / .8); else st.hop = 0; }   /* [S195] 被戳／被走過：蹦一下 */
     let dr = trg - st.ry; dr = ((dr + 540) % 360) - 180;
-    st.x += (tx - st.x) * k; st.y += (ty - st.y) * k; st.z += (tz - st.z) * k; st.ry += dr * k;
+    let kx = k; if (lost || st.lure || !(st.sn && st.sn.length)) { const D = Math.hypot(tx - st.x, tz - st.z), vk = st.lure || 'home'; if (st.vk !== vk) { st.vk = vk; st.v = Math.max(3, D / 2.2); } kx = D > st.v * dt ? st.v * dt / D : 1; } else st.vk = null;   /* [S392] 用走的 */
+    st.x += (tx - st.x) * kx; st.y += (ty - st.y) * k; st.z += (tz - st.z) * kx; st.ry += dr * k;
     const done = lost && Math.hypot(st.x - tx, st.z - tz) < .01 && Math.abs(dr) < 1;
     if (done) { st.x = a.t[1]; st.y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; }
     if (!a.im) return; a.im.frustumCulled = false;
@@ -3319,7 +3320,8 @@ async function actPoll() {
   if (ACT.busy || document.hidden || PAUSED || !due('ac', 200 * Math.min(PK, 1.5) / PK)) return; ACT.busy = true;   /* [S192] 人多時伺服器會叫手機放慢（PK 最高 3）；小雞、蘑菇的位置最多放慢到 0.3 秒，不然補間會斷斷續續 */
   try {
     let j = null; try { j = await api('/actors'); } catch (e) {} const now = performance.now();   /* [S89] 伺服器連不上時也要放備援的實驗一號 */
-    const age = j && j.n && j.ut ? Math.max(0, Math.min(1200, j.n - j.ut)) : 0, tS = now - age; ACT.tS = tS;   /* [S187] 資料在伺服器放了多久＝age；快照時間扣掉它，才是 Unity 真正的時間，不受網路抖動影響 */
+    const age = j && j.n && j.ut ? Math.max(0, Math.min(1200, j.n - j.ut)) : 0, tS = now - age; ACT.tS = tS;
+    if (j && j.a) { const gap = now - (ACT.rx || now); ACT.rx = now; if (gap > 0 && gap < 1500) { const want = Math.min(1000, Math.max(450, gap + 250)); ACT.dl += want > ACT.dl ? Math.min(12, want - ACT.dl) : -Math.min(3, ACT.dl - want); } }   /* [S392] 網路慢就多緩衝一點，順了再慢慢縮回 */   /* [S187] 資料在伺服器放了多久＝age；快照時間扣掉它，才是 Unity 真正的時間，不受網路抖動影響 */
     const rowsU = ((j && j.a) || []); if (rowsU.some(r => r[0] === 'exp1')) ACT.expU = now; if (rowsU.length) ACT.uAny = now;   /* [S108] Unity 有在回報＝Unity 在跑 */
     const rows = rowsU.slice(); const nU = rowsU.filter(r => r[0] === 'exp1').length;
     if (!ACT.expU || now - ACT.expU > 3500) expLocal(rows, now);
@@ -3329,7 +3331,7 @@ async function actPoll() {
     rows.forEach(r => { if (r[0] === 'mush') { mushRow(r, now); return; } if (r[0] === 'mouse') { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn) { mn.tx = r[2]; mn.tz = r[4]; mn.mvU = r[7] ? 1 : 0; mn.home = Math.PI - r[5] * Math.PI / 180; mn.sync = now; } return; }   /* [S72] 老鼠奶奶在 Unity 會隨機走動（MouseWander），網頁照 Unity 即時位置走，不再站在固定點 */
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]), trN = Math.PI - r[5] * Math.PI / 180; const sn = o.sn || (o.sn = []), ls = sn[sn.length - 1];
-      if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; sn.push({ t: ls && tS <= ls.t ? ls.t + 1 : tS, x: p.x, y: p.y, z: p.z, r: trN }); if (sn.length > 8) sn.shift(); }   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
+      if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; else if (ls && ls.h > ls.t && ls.h < tS) sn.push({ t: ls.h, x: ls.x, y: ls.y, z: ls.z, r: ls.r }); const le = sn[sn.length - 1]; sn.push({ t: le && tS <= le.t ? le.t + 1 : tS, x: p.x, y: p.y, z: p.z, r: trN }); while (sn.length > 8) sn.shift(); } else ls.h = tS;   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
       o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; if (o.chk) o.hs = r.length > 8 ? (r[8] | 0) : 0; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
     ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
