@@ -1969,7 +1969,7 @@ function spotFrame(now) {
     o.halo.scale.setScalar(1 + Math.sin(now / 380 + o.z) * .12 + (d < R ? .4 : 0)); o.halo.material.opacity = .02 + near * .05;
     o.beam.material.opacity = .12 + near * .3; o.ring.scale.setScalar(1 + pu * 2.2); o.ring.material.opacity = (1 - pu) * .75; const p2 = (pu + .5) % 1; o.ring2.scale.setScalar(1 + p2 * 2.2); o.ring2.material.opacity = (1 - p2) * .5;
     if (o.vis < 1) { const ee = o.vis * o.vis * (3 - 2 * o.vis); o.halo.material.opacity *= ee; o.ring.material.opacity *= ee; o.ring2.material.opacity *= ee; }
-    if (show && !o.hop && !o.got && (o.rch !== false || SPOT.nid === o.sp.id || (o.flee > 0 && d < R)) && d < catchR(o, R) + (SPOT.nid === o.sp.id ? 1.8 : 0) && (!best || d < best.d)) best = { d, id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
+    if (show && !o.hop && !o.got && (o.rch !== false || SPOT.nid === o.sp.id || (o.flee > 0 && d < R)) && d < catchR(o, R) + (SPOT.nid === o.sp.id ? 1.8 : 0) && (!best || d - (SPOT.nid === o.sp.id ? 3 : 0) < best.e)) best = { d, e: d - (SPOT.nid === o.sp.id ? 3 : 0), id: o.sp.id, type: o.sp.type, k: o.sp.k };   /* [S172] 遲滯：進到 3.5 m 才算靠近，要走出 5.3 m 才算離開（原本剛好站在邊界，一直開開關關像當機） */
   });
   { const want = DET.on && best ? best.id : '', holdHop = SPOT.nid && SPOT.list.some(q => q.hop && q.sp.id === SPOT.nid);
     if (holdHop || want === SPOT.nid) SPOT.pend = null;
@@ -2014,23 +2014,28 @@ setInterval(() => {
 }, 66);
 window.__spot = { SPOT, DET, TUT, WATER, waterDist, onBridge, waterBlocked, spotReach, boxes, get SM() { return SM; }, get me() { return me; } };
 function sndSend() {
+  if (!DET.on) DET.lock = '';
   const l = [];
   for (const k in plantObjs) { const q = plantObjs[k], key = sndKey(q.p.tr); if (!key || (q.p.pub === 0 && q.p.pid !== PID)) continue; const [wx, wz] = mapToWorld(q.p.x, q.p.y), d = Math.hypot(wx - me.x, wz - me.z), g = Math.pow(Math.max(0, 1 - d / 45), 2); if (g > .02) l.push({ id: 'pl_' + k, k: key, g: +g.toFixed(2), d }); }
   if (DET.on) {
     const H = (SPOT.cfg && SPOT.cfg.hear) || 14, fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x, rl = Math.hypot(rx, rz) || 1;
+    /* [S398] 同時聽到兩個聲音：鎖定一個。已經在收音範圍的優先；否則指最近的，另一個要再近 3 公尺以上才換 */
+    { let near = null, cur = null, held = false;
+      SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const d = Math.hypot(o.x - me.x, o.z - me.z); if (!near || d < near.d) near = { o, d }; if (o.sp.id === DET.lock) cur = { d }; if (o.sp.id === SPOT.nid) held = true; });
+      DET.lock = held ? SPOT.nid : cur && cur.d - near.d < 3 ? DET.lock : near ? near.o.sp.id : ''; }
     SPOT.list.forEach(o => {
       if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz), Ha = H * 1.7, tt = Math.max(0, 1 - d / Ha), g = tt > 0 ? .05 + 1.1 * tt * tt : 0; if (g <= .02) return;
       const pan = d < .5 ? 0 : Math.max(-1, Math.min(1, ((dx * rx + dz * rz) / rl) / d));
-      l.push({ id: 'sp_' + o.sp.id, k: o.sp.k, g: +g.toFixed(2), d, pan: +pan.toFixed(2), lp: Math.round(500 + Math.max(0, 1 - d / H) * 9000) });
+      l.push({ id: 'sp_' + o.sp.id, k: o.sp.k, g: +g.toFixed(2), d, pan: +pan.toFixed(2), lp: Math.round(500 + Math.max(0, 1 - d / H) * 9000), lk: o.sp.id === DET.lock ? 1 : 0 });
     });
   }
   if (DET.on) {   // 探測器提示：最近那個還沒收的聲音點，方向（相對鏡頭，右為正）與距離
     let nb = null; const fw2 = new THREE.Vector3(); cam.getWorldDirection(fw2); const rx2 = -fw2.z, rz2 = fw2.x;
-    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (!nb || d < nb.d) nb = { d, shy: (o.flee || 0) > 0 ? 2 : shyLeft(o) ? 1 : 0, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
+    SPOT.list.forEach(o => { if (o.got || !spotAct(o) || bandOf(o) !== DET.band) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (o.sp.id === DET.lock) nb = { d, shy: (o.flee || 0) > 0 ? 2 : shyLeft(o) ? 1 : 0, clue: o.clue || o.sp.clue || '', ang: Math.atan2(dx * rx2 + dz * rz2, dx * fw2.x + dz * fw2.z) }; });
     const tPost = performance.now(); if (tPost - (DET.pt || 0) >= 220) { DET.pt = tPost;   /* [S97] 探測資訊每 0.12 秒送一次（以前每幀送，還每幀重算 5 次清單，手機走路會抖） */
     post({ tunein: 'detInfo', bn: [0, 1, 2].map(b => SPOT.list.filter(o => !o.got && spotAct(o) && bandOf(o) === b).length), locked: TUT.on ? 0 : SPOT.list.filter(o => !o.got && o.sp.gate && !SPOT.unl[o.sp.gate]).length, left: SPOT.list.filter(o => !o.got && spotAct(o)).length, d: nb ? Math.round(nb.d) : -1, shy: nb ? nb.shy : 0, ang: nb ? +nb.ang.toFixed(2) : 0, clue: nb ? nb.clue : '' }); }
   }
-  l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp }) => pan !== undefined ? { id, k, g, pan, lp } : { id, k, g }) });
+  l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp, lk }) => pan !== undefined ? { id, k, g, pan, lp, lk } : { id, k, g }) });
 }
 addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOTTUNE_ID = d.id || SPOT.nid; else if (SHARED[SPOTTUNE_ID]) sharedRelease(SPOTTUNE_ID); if (SPOTTUNE) SPOT.list.forEach(o => { if (o.hop) { o.hop = null; try { o.g.position.copy(U(o.x, 0, o.z)); o.trail.forEach(q => { q.visible = false; }); } catch (e) {} } });   /* [S279] 中斷逃跑時，畫面位置對齊判定位置 */ } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') { delete SHARED[d.id]; spotTake(d.id); } if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
