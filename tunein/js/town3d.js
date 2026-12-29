@@ -1551,7 +1551,7 @@ function buildFrog(L) {
     g.position.copy(U(FROG.x, 0, FROG.z)); FROG.rot = Math.PI - FROG.face; g.rotation.y = FROG.rot;
     const mx = new THREE.AnimationMixer(root); (M.frog.animations || []).forEach(a => { const k = /fishing/i.test(a.name) ? 'fish' : /happy/i.test(a.name) ? 'happy' : /talk/i.test(a.name) ? 'talk' : /gloomy/i.test(a.name) ? 'gloomy' : ''; if (k) FROG.acts[k] = mx.clipAction(a); });
     if (FROG.acts.fish) { FROG.acts.fish.play(); FROG.cur = 'fish'; }
-    FROG.g = g; FROG.mixer = mx; FROG.on = true; scene.add(g); colliders.push({ x: FROG.x, z: FROG.z, r: 1.2 }); NPCS.push({ id: 'frog', name: '釣魚的青蛙', x: FROG.x, z: FROG.z, kind: 'frog', h: 4, r: 1.2, obj: g, m: { visible: false } });   /* [S7] 青蛙也能對話：加進 NPC 名單（靠近出現「和青蛙說話」、對話卡、線索） */
+    FROG.g = g; FROG.mixer = mx; FROG.on = true; scene.add(g); colliders.push({ x: FROG.x, z: FROG.z, r: 1.2 }); NPCS.push({ id: 'frog', name: '釣魚的青蛙', x: FROG.x, z: FROG.z, kind: 'frog', h: 4, r: 1.2, obj: g, m: { visible: false, getWorldPosition: v => { g.getWorldPosition(v); v.y += 3; return v; } } });   /* [S7] 青蛙也能對話：加進 NPC 名單（靠近出現「和青蛙說話」、對話卡、線索） */
   } catch (e) { console.warn('frog', e); }
 }
 function frogPlay(k) { if (!FROG.acts[k] || FROG.cur === k) return; const a = FROG.acts[k], b = FROG.acts[FROG.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .5, false); FROG.cur = k; FROG.swAt = performance.now(); }   /* [S50] 混合 .25→.5 秒，換動作（尤其拿／放釣竿）不瞬間跳 */
@@ -3957,7 +3957,7 @@ function frameBody(now) {
   if (GATE && appearGo && !meAppeared && me && me.obj) { if (!WD.t) WD.t = now; if (now - WD.t > 5000) { WD.t = 0; if (!spawned) { try { pushOutSpawn(true); } catch (e) {} spawned = true; camPos.set(0, 0, 0); holdView(false); } meAppeared = true; appearAsked = true; try { pingAppear(me.obj, 200); } catch (e) { me.obj.scale.setScalar(1); } } } else if (meAppeared) WD.t = 0;   /* 保險：6 秒內出現流程沒完成（伺服器沒回等）就直接播出現動畫，Ping 不會一直隱形、方向鍵不會一直鎖住 */
   if (me && (me.lockUntil > now || RIT.on || (GATE && !meAppeared))) { ctl.fwd = 0; ctl.turn = 0; }
   if ((ctl.fwd || ctl.turn) && CTLDBG.hit && now - CTLDBG.hit > 1500) { ctl.fwd = 0; ctl.turn = 0; }   /* P62：放開的訊息漏掉時，1.5 秒沒收到心跳就自動停下，Ping 不會一直自己走 */
-  step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); checkNear();
+  step(dt); try { stuckGuard(dt); } catch (e) {} postMove(now); try { checkNear(); } catch (e) { if (fr % 300 === 0) console.warn('[near]', e); }   /* [S391] 找附近居民出錯也不能讓整個畫面停住 */
   me.gy = (me.gy || 0) + (groundY(me.x, me.z) - (me.gy || 0)) * (1 - Math.exp(-dt * 24));   /* [S77] 貼地平滑改成跟幀率無關 */ me.obj.position.copy(U(me.x, me.gy, me.z)); me.obj.rotation.y = Math.PI - me.yaw; try { frontFrame(dt, now); } catch (e) {}   // Three 的 z 取負：朝向 (sin, -cos)
   if (me.obj.userData.mixer) {
     me.run = (SM.tgt || 0) > 1.05 && SM.f > .05;   /* [S216] 看「按的是跑還是走」，不再等平滑後的數值過門檻（會慢半拍） */   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
