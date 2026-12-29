@@ -3773,11 +3773,11 @@ function applyState(j) {
     /* [S3] 效能：同尺寸的花共用同一份幾何（莖＋葉＋花心合併成一個、花瓣合併成一個），材質依顏色共用；
        一朵花從 14 個物件（14 份幾何＋14 個材質）降到 4 個物件、0 份新幾何，種得再多也不增加記憶體、移除也不會洩漏。畫面和之前完全一樣 */
     const fp = flowerShared(sz), pk = pcol.getHexString();
-    const bodyM = fp.bodyM, bellM = FLM['b' + pk] || (FLM['b' + pk] = mat(pcol, { vertexColors: true, side: THREE.DoubleSide })), ringM = FLM['r' + pk] || (FLM['r' + pk] = new THREE.MeshBasicMaterial({ color: pcol, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
+    const bodyM = fp.bodyM, bellM = FLM['b' + pk] || (FLM['b' + pk] = mat(pcol, { vertexColors: true, side: THREE.DoubleSide })), ringM = FLM['r' + pk] || (FLM['r' + pk] = new THREE.MeshBasicMaterial({ color: pcol, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     g.add(new THREE.Mesh(fp.body, bodyM)); const hl = new THREE.Mesh(fp.ring, ringM); hl.position.y = .05; g.add(hl);
     /* [S71] 喇叭花冠（播放時一張一合）＋兩圈從花口散開的聲波（每朵各自的材質，才能各自淡出；移除時一起釋放） */
     const bellMesh = new THREE.Mesh(fp.bell, bellM); bellMesh.position.y = .9 * sz; bellMesh.rotation.z = .22; g.add(bellMesh);
-    const wcol = pcol.clone().lerp(new THREE.Color('#FFFFFF'), .35), waves = [0, 1].map(() => { const wm = new THREE.Mesh(fp.wave, new THREE.MeshBasicMaterial({ color: wcol, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); wm.position.set(.1 * sz, 1.42 * sz, 0); wm.visible = false; g.add(wm); return wm; });
+    const wcol = pcol.clone().lerp(new THREE.Color('#FFFFFF'), .35), waves = [0, 1].map(() => { const wm = new THREE.Mesh(fp.wave, new THREE.MeshBasicMaterial({ color: wcol, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); wm.position.set(.1 * sz, 1.42 * sz, 0); wm.visible = false; g.add(wm); return wm; });
     g.add(shadowDisc(.45 * sz)); g.position.copy(U(wx, 0, wz)); g.scale.setScalar(.01); scene.add(g); plantObjs[p.id] = { obj: g, born: performance.now(), p, bell: bellMesh, waves, sz };
     /* 小鎮多了東西一定要有碰撞框：種下的花是圓形碰撞（半徑和 Unity SoundGarden 的 0.3 一樣）；種在腳下時把 Ping 往後推出去，不穿模 */
     const plc = { x: wx, z: wz, r: .3 }; colliders.push(plc); plantObjs[p.id].col = plc;
@@ -4061,7 +4061,8 @@ function qGov(now, dt) {
   if (++QG.warm < 45) return;   // [S9] 前 45 張（載入、編譯 shader）不算（原 90）
   QG.n++; if (!QG.t0) QG.t0 = now; if (now - QG.t0 < 1500) return;   // [S9] 每 1.5 秒量一次，用「真實」幀間隔（原本用被截斷的 dt，量不出真正多卡）
   const fps = QG.n * 1000 / (now - QG.t0); QG.t0 = 0; QG.n = 0; QG.fps = Math.round(fps);
-  if (LOCK.on && fps < 27 && !LOCK.fail) { LOCK.on = false; LOCK.fail = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 0 }); return; }   /* [S106] 鎖了還跑不到 27 fps＝鎖幀反而讓節奏忽 33／66 ms → 解除，改用降畫質 */
+  if (fps >= 27) QG.slow = 0;
+  if (LOCK.on && fps < 27 && !LOCK.fail) { if (!IS_TOUCH) { LOCK.on = false; LOCK.fail = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 0 }); return; } if (!QG.slow) { QG.slow = 1; return; } }   /* [S399] 手機一律保持鎖 30 fps：以前慢一次就永久解除，之後全速畫圖、越玩越燙。只有連續兩次都慢才往下降畫質 */   /* [S106] 鎖了還跑不到 27 fps＝鎖幀反而讓節奏忽 33／66 ms → 解除，改用降畫質 */
   if (!LOCK.on && !LOCK.fail && fps < 50 && fps >= 33 && !/[?&]lock=0/.test(location.search)) { LOCK.on = true; post({ tunein: 'perf', lv: QG.lv, fps: QG.fps, lock: 1 }); return; }   /* [S97] 先鎖 30 fps，下一輪再看夠不夠 */
   if (IS_TOUCH && !/[?&]heat=0/.test(location.search)) {   /* [S292] 手機玩到後段發燙卡住：量測時畫面物件數、貼圖、記憶體都不增長，問題是「同樣的重量連續畫很久」→ 手機過熱降頻。不等卡了才降，改依累計遊玩時間主動減載：4 分鐘起鎖 30 fps（少畫一半）、7 分鐘起畫質 lv2（陰影圖縮小、關光暈）、12 分鐘起 lv4（遠草、遠角色少畫） */
     const pm = (QG.play || 0) / 60000;
