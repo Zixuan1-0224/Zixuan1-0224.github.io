@@ -810,7 +810,7 @@ async function fishInit() {
       if (mouth && tl2) { const d = mouth.getWorldPosition(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; if (d.lengthSq() > 1e-8) inner.rotation.y = -Math.atan2(d.x, d.z); }
       else if (tl2) { const d = bb.getCenter(new THREE.Vector3()).sub(tl2.getWorldPosition(new THREE.Vector3())); d.y = 0; inner.rotation.y = d.lengthSq() > 1e-8 ? -Math.atan2(d.x, d.z) : 0; }   /* 沒有嘴巴骨頭（Fish02）：頭＝遠離尾巴骨頭的那端 */
       else inner.rotation.y = sz.x > sz.z ? -Math.PI / 2 : 0;
-      inner.scale.setScalar(1.9 / len);
+      inner.scale.setScalar(1.9 / len); g.userData.top = Math.max(.3, bb.max.y * 1.9 / len);   /* [S394] 魚的高度（原點到背頂），沉水用 */
       mixer = new THREE.AnimationMixer(root); md.g.animations.forEach(a => { if (/jump/i.test(a.name)) { jump = mixer.clipAction(a); jump.setLoop(THREE.LoopOnce, 1); jump.clampWhenFinished = true; } else if (/swim/i.test(a.name)) swim = mixer.clipAction(a); });
       if (swim) swim.play();
     } else {
@@ -930,11 +930,12 @@ function pondFishFrame(dt, now) {
     f.h += Math.max(-tr, Math.min(tr, df)); const sp = 1.0 * (1 - .7 * Math.min(1, ad / (Math.PI / 2))), dx = Math.sin(f.h), dz = Math.cos(f.h), nx = f.x + dx * sp * dt, nz = f.z + dz * sp * dt;
     const pend = f.jmp && now < f.jmp.t0; if (pend) { f.h -= Math.max(-tr, Math.min(tr, df)); } else if (ok(f, nx + dx * .8, nz + dz * .8)) { f.x = nx; f.z = nz; } else f.tg = null;
     if (f.mx) f.mx.update(dt);
-    const SUBP = -.6; let yy = f.wy + SUBP + Math.sin(now / 300 + f.ph) * .02, pit = 0;   /* [S271] 平常沉在水面下（深一點、半透明偏藍），只有被提示才跳出水面 */
-    if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj < 0) { /* [S268] 等鏡頭 */ } else if (kj >= 1) { f.jmp = null; if (f.jp && f.sw) { f.sw.reset().play(); f.jp.crossFadeTo(f.sw, .25, false); } } else { if (!f.jmp.st) { f.jmp.st = 1; if (f.jp) { f.jp.reset().play(); if (f.sw) f.sw.crossFadeTo(f.jp, .15, false); } } yy = f.wy + 1.7 * 4 * kj * (1 - kj) - .15; pit = (kj - .5) * 1.4;
+    const SUBP = -.6, TOP = f.g.userData.top, under = TOP ? f.wy - TOP * .45 - .08 : f.wy + SUBP; let yy = under + Math.sin(now / 300 + f.ph) * .02, pit = 0, lift = 0;   /* [S271] 平常沉在水面下（深一點、半透明偏藍），只有被提示才跳出水面 */
+    if (f.jmp) { const kj = (now - f.jmp.t0) / f.jmp.dur; if (kj < 0) { /* [S268] 等鏡頭 */ } else if (kj >= 1) { f.jmp = null; if (f.jp && f.sw) { f.sw.reset().play(); f.jp.crossFadeTo(f.sw, .25, false); } } else { if (!f.jmp.st) { f.jmp.st = 1; if (f.jp) { f.jp.reset().play(); if (f.sw) f.sw.crossFadeTo(f.jp, .15, false); } } lift = Math.max(0, Math.min(1, kj * 6, (1 - kj) * 6)); yy = under + (f.wy + 1.7 * 4 * kj * (1 - kj) - .15 - under) * lift; pit = (kj - .5) * 1.4 * lift;
       if (!f.jmp.ex && kj >= .14) { f.jmp.ex = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, .6); } catch (e) {} }   /* [S212] 衝出水面：水花＋噗通（原本池塘魚跳起來沒有水花也沒有聲音，看起來像沒跳） */
       if (!f.jmp.en && kj >= .86) { f.jmp.en = true; try { splashBurst(f.x, f.wy, -f.z, true); fishSnd(f.x, f.z, 1); } catch (e) {} } } }   /* [S196] 池塘魚被提示：跳出水面一圈再落下 */
     { const dp = Math.max(0, Math.min(1, (yy - (f.wy + SUBP) - Math.sin(now / 300 + f.ph) * .02) / -SUBP)); for (const m of f.mats) { m.color.setRGB(.58 + .42 * dp, .76 + .24 * dp, .88 + .12 * dp); } }
+    if (TOP) f.g.scale.y = .45 + .55 * lift;   /* [S394] 平常壓扁沉在水下，跳起來才恢復原形 */
     f.g.position.set(f.x, yy, -f.z); f.g.rotation.set(pit, Math.atan2(dx, -dz), 0, 'YXZ'); f.g.visible = !!WATER.on;
   }
 }
@@ -953,7 +954,7 @@ function fishFrame(dt, now) {
     if (f.i < 1.5 && f.dir < 0) { f.i = 1.5; f.dir = 1; } else if (f.i > n - 2.5 && f.dir > 0) { f.i = n - 2.5; f.dir = -1; }
     const i0 = Math.max(0, Math.min(n - 2, Math.floor(f.i))), u = Math.min(1, f.i - i0), A = R[i0], B = R[i0 + 1], x = A[0] + (B[0] - A[0]) * u, z = A[1] + (B[1] - A[1]) * u, hw = Math.max(.5, A[2] + (B[2] - A[2]) * u);
     const w = Math.sin(now / 1000 * .6 + f.ph) * .3 + f.off, px = x - tz * hw * .5 * w, pz = z + tx * hw * .5 * w;
-    let y = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012;
+    let y = f.wy + FSH.sub + Math.sin(now / 300 + f.ph) * .012; if (!f.cue && f.g.userData.top) { y = f.wy - f.g.userData.top * .45 - .08 + Math.sin(now / 300 + f.ph) * .012; f.g.scale.y = .45; }   /* [S394] 整隻在水面下（原本一大半浮出水面） */
     if (!jumping && f.cue) {   /* [S178] 事件觸發前不會有魚跳出水面：只有事件（cue）才跳 */ f.nj -= dt; if (f.nj <= 0 && fishJumpBlocked(f)) f.nj = .8; else if (f.nj <= 0) { f.jc = 0; f.nj = (6 + Math.random() * 8) * Math.max(.45, 1 - .08 * townCount()); f.ex = false; f.en = false; if (f.jump) { f.jump.reset().play(); if (f.swim) f.swim.crossFadeTo(f.jump, .15, false); } } }
     let air = 0;
     if (f.jc >= 0) {
@@ -964,11 +965,11 @@ function fishFrame(dt, now) {
     }
     if (f.mixer) f.mixer.update(dt);
     { const dp = Math.max(0, Math.min(1, (y - (f.wy + FSH.sub)) / -FSH.sub)), op = f.cue ? Math.min(1, air * 3) : 1; if (f.g.userData.mats) for (const m of f.g.userData.mats) { m.opacity = op; if (!f.cue) m.color.setRGB(.58 + .42 * dp, .76 + .24 * dp, .88 + .12 * dp); }   /* [S314] 完全在水下＝不透明、整隻染水色；跳出水面才慢慢恢復原色 */ f.shO = f.cue ? 1 : 1 - dp * .6; }   /* [S190] 事件魚在水裡只看得到一團深色影子（模型透明），跳出水面才現身、入水又變回影子；以前模型半透明在水下一直閃 */
-    f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = f.cue ? .5 * (1 - air * .6) : .3 * (f.shO == null ? 1 : f.shO) * (1 - air * .5); f.sh.visible = !!WATER.on;
+    f.sh.position.set(px, f.wy + .03, -pz); f.sh.rotation.z = f.g.rotation.y; f.sh.scale.set(.9 * (1 - air * .45), 1.7 * (1 - air * .45), 1); f.sh.material.opacity = f.cue ? .5 * (1 - air * .6) : .3 * (f.shO == null ? 1 : f.shO) * (1 - air * .5); f.sh.visible = !!WATER.on && f.cue;
     if (f.rt >= 0) { f.rt += dt / .9; const k = Math.min(1, f.rt); f.rg.visible = k < 1; f.rg.position.set(px, f.wy + .04, -pz); f.rg.scale.setScalar(.5 + k * 2.6); f.rg.material.opacity = (1 - k) * .85; if (k >= 1) f.rt = -1; } else f.rg.visible = false;
     f.g.position.set(px, y, -pz); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); f.g.visible = !!WATER.on;
     if (f.cue && !f.cuing) { f.g.visible = false; f.sh.visible = false; }
-    if (f.wl) { const k = 1 - Math.min(1, air * 3); f.wl.visible = !!WATER.on && k > .02 && !f.cue; f.wl.position.set(px, f.wy + .03, -pz); f.wl.rotation.y = f.yaw; f.wl.userData.m.opacity = .85 * k * (.8 + .2 * Math.sin(now / 420 + f.ph)); }   /* [S13c] 跳出水面時白線淡掉 */
+    if (f.wl) { const k = 1 - Math.min(1, air * 3); f.wl.visible = false && k > .02;   /* [S394] 魚在水下不該有水面白圈／尾波（切過魚身、忽隱忽現） */ f.wl.position.set(px, f.wy + .03, -pz); f.wl.rotation.y = f.yaw; f.wl.userData.m.opacity = .85 * k * (.8 + .2 * Math.sin(now / 420 + f.ph)); }   /* [S13c] 跳出水面時白線淡掉 */
   }
   try { cueFrame(now); rippleFrame(dt, now); } catch (e) { console.warn('cue', e); }
   splashFrame(dt, FISH.list.length ? FISH.list[0].wy : -.85);
