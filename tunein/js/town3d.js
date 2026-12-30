@@ -3684,8 +3684,8 @@ function expMood(o, dt) {
     if (d2 < 400) { o.mixer.update(dt); o.acc = 0; } else if (d2 < 2025) { o.acc = (o.acc || 0) + dt; if ((o.lf = (o.lf || 0) + 1) % 3 === 0) { o.mixer.update(o.acc); o.acc = 0; } } }
 }
 /* [S310] 實驗一號不穿過其他模型：每幀把牠推出樹／石頭／建築／路燈／居民／種下的花的碰撞範圍（Unity 回報的位置若穿進去，畫面上也會貼著邊緣滑過去）；別的角色（act）不算，免得互相推擠 */
-function exOut(g) {
-  const r = .5; let nx = g.position.x, nz = -g.position.z; const x0 = nx, z0 = nz;
+function exOut(g, rad) {
+  const r = rad || .5; let nx = g.position.x, nz = -g.position.z; const x0 = nx, z0 = nz;
   for (let pass = 0; pass < 2; pass++) {
     for (const c of colliders) { if (c.act || !(c.r > 0)) continue; const dx = nx - c.x, dz = nz - c.z, rr = c.r + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = c.x + dx / d * rr; nz = c.z + dz / d * rr; } }
     for (const bx of boxes) {
@@ -3699,7 +3699,7 @@ function exOut(g) {
 function actFrame(dt) {
   const t = 1 - Math.exp(-dt * 12);
   try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
-  ACT.map.forEach(o => { const g = o.g; const exA = o.vx || o.vz ? Math.min(.55, (performance.now() - (o.pt || 0)) / 1000) : 0;
+  ACT.map.forEach(o => { const g = o.g; if (o.sx || o.sz) { g.position.x -= o.sx; g.position.z -= o.sz; } const exA = o.vx || o.vz ? Math.min(.55, (performance.now() - (o.pt || 0)) / 1000) : 0;
     if (o.exp && o.init && TK.on && TK.id === 'exp1' && TK.g === g && me) { o.mv = 0; o.vx = 0; o.vz = 0; o.tx = g.position.x; o.tz = g.position.z; o.tr = Math.PI - Math.atan2(me.x - g.position.x, me.z + g.position.z); }   /* [S135] 跟實驗一號對話：停下腳步、轉身面向玩家（Unity 回報的位置／朝向在對話中不採用） */
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
     else { const frz = o.exp && TK.on && TK.id === 'exp1' && TK.g === g && me, px0 = g.position.x, pz0 = g.position.z;
@@ -3726,6 +3726,30 @@ function actFrame(dt) {
     else
     if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
       if (g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt); } });
+  try { chickUnstack(dt); } catch (e) {}
+}
+/* [S407] 小雞／公雞不互相穿模：照畫面上的實際身寬推開（小雞寬≈身高），只改顯示位置，不改 Unity／備援的原始位置。公雞不動，小雞讓開；順便推出花、樹、房子 */
+const CHKP = [], CHKQ = { position: { x: 0, z: 0 } };
+function chickPairs() {
+  for (let i = 0; i < CHKP.length; i++) for (let j = i + 1; j < CHKP.length; j++) {
+    const a = CHKP[i], b = CHKP[j]; let dx = b.x - a.x, dz = b.z - a.z; const min = a.r + b.r + .06, d2 = dx * dx + dz * dz; if (d2 >= min * min) continue;
+    let d = Math.sqrt(d2); if (d < 1e-3) { dx = Math.cos(i * 2.4 + j); dz = Math.sin(i * 2.4 + j); d = 0; } else { dx /= d; dz /= d; }
+    const over = min - d, wa = a.big === b.big ? .5 : a.big ? 0 : 1; a.x -= dx * over * wa; a.z -= dz * over * wa; b.x += dx * over * (1 - wa); b.z += dz * over * (1 - wa);
+  }
+}
+function chickUnstack(dt) {
+  CHKP.length = 0; const keep = Math.exp(-dt * 2.5);   /* 沿用上一幀的推開量（慢慢歸零）：左右順序固定，不會一閃一跳 */
+  const add = (o, x, z) => { const big = o.k === 'rooster'; CHKP.push({ o, big, rx: x, rz: z, x: x + (o.sx || 0) * keep, z: z + (o.sz || 0) * keep, r: Math.max(.04, o.gh * o.g.scale.x * (big ? .39 : .52)) }); };
+  ACT.map.forEach(o => { if ((o.k === 'chick' || o.k === 'rooster') && o.init) add(o, o.g.position.x, o.g.position.z); });
+  for (const o of CHKX.list) add(o, o.x, -o.z);
+  if (!CHKP.length) return;
+  for (let k = 0; k < 3; k++) chickPairs();
+  for (const q of CHKP) { if (q.big) continue; CHKQ.position.x = q.x; CHKQ.position.z = q.z; exOut(CHKQ, q.r); if (Math.hypot(CHKQ.position.x - q.x, CHKQ.position.z - q.z) < .6) { q.x = CHKQ.position.x; q.z = CHKQ.position.z; } }
+  for (let k = 0; k < 3; k++) chickPairs();
+  for (const q of CHKP) {
+    const o = q.o; let sx = q.x - q.rx, sz = q.z - q.rz; const m = Math.hypot(sx, sz); if (m > 1.2) { sx *= 1.2 / m; sz *= 1.2 / m; }
+    o.sx = sx; o.sz = sz; o.g.position.x = q.rx + sx; o.g.position.z = q.rz + sz; if (o.col) { o.col.x = o.g.position.x; o.col.z = -o.g.position.z; }
+  }
 }
 /* ---- Blip（粉紅貝雷帽兔子）：位置/朝向/說話由 Unity 經 server /state 的 blip 欄位同步 ---- */
 let BLIP_FAST = false;
