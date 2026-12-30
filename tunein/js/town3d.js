@@ -457,7 +457,39 @@ function pingTighten(g) {
     for (const t of c.tracks) { const f = t.name === 'Bone.position' ? .45 : t.name === 'Bone002.scale' ? .35 : 0; if (!f) continue;
       const v = t.values.slice(), n = v.length / 3; for (let q = 0; q < 3; q++) { let m = 0; for (let i = 0; i < n; i++) m += v[i * 3 + q]; m /= n; for (let i = 0; i < n; i++) v[i * 3 + q] = m + (v[i * 3 + q] - m) * f; } t.values = v; } }
 }
+/* [S408] 蘑菇跳躍動作（Unity 的 Hop／BigJump／DoubleHop）：骨架逐格矩陣存成一張小貼圖，instancing 的蘑菇各自用 aAnim 指定第幾格（不增加繪製次數、不用換模型） */
+const MUSHA = { d: null };
+async function loadMushAnim() {
+  try {
+    const r = await fetch('./models/mush_anim.json?v=1'); if (!r.ok) return; const j = await r.json(), bin = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), f = new Float32Array(bin(j.data).buffer); if (f.length !== j.rows * j.bones * 12) return;
+    const tex = new THREE.DataTexture(f, j.bones * 3, j.rows, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
+    MUSHA.d = { tex, clips: j.clips, stem: j.stem, idx: bin(j.stem.idx), wgt: bin(j.stem.wgt), rigid: j.rigid };
+  } catch (e) { console.warn('mush anim', e); }
+}
+function mushSkinAttrs(g) {   // 蕈柄＝原檔權重；蕈蓋、圓點、眼睛＝整塊跟著一根骨頭
+  const A = MUSHA.d, ms = []; g.traverse(o => { if (o.isMesh) ms.push(o); });
+  if (!ms.every(o => o.name === A.stem.name ? o.geometry.attributes.position.count === A.stem.count : A.rigid[o.name] !== undefined)) return false;   /* 模型換過、對不上＝不套動作，維持原樣 */
+  ms.forEach(o => { const n = o.geometry.attributes.position.count; let I = A.idx, W = A.wgt;
+    if (o.name !== A.stem.name) { I = new Uint8Array(n * 4); W = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { I[i * 4] = A.rigid[o.name]; W[i * 4] = 255; } }
+    o.geometry.setAttribute('mskI', new THREE.BufferAttribute(I, 4)); o.geometry.setAttribute('mskW', new THREE.BufferAttribute(W, 4, true)); });
+  return true;
+}
+function mushSkinMat(base, T) {
+  const head = 'uniform sampler2D uMsk; uniform vec3 uMskT;\nattribute vec4 mskI, mskW; attribute float aAnim;\nmat4 mskBone(float b, int row){ int x = int(b) * 3; vec4 r0 = texelFetch(uMsk, ivec2(x, row), 0), r1 = texelFetch(uMsk, ivec2(x + 1, row), 0), r2 = texelFetch(uMsk, ivec2(x + 2, row), 0); return mat4(vec4(r0.x, r1.x, r2.x, 0.), vec4(r0.y, r1.y, r2.y, 0.), vec4(r0.z, r1.z, r2.z, 0.), vec4(r0.w, r1.w, r2.w, 1.)); }\nmat4 mskRow(int row){ return mskBone(mskI.x, row) * mskW.x + mskBone(mskI.y, row) * mskW.y + mskBone(mskI.z, row) * mskW.z + mskBone(mskI.w, row) * mskW.w; }\nmat4 mskAt(float a){ int i = int(floor(a)); float f = a - floor(a); mat4 m = mskRow(i); if (f > .001) m = m * (1. - f) + mskRow(i + 1) * f; return m; }';
+  const hook = (sh, lit) => {
+    sh.uniforms.uMsk = { value: MUSHA.d.tex }; sh.uniforms.uMskT = { value: T };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + head);
+    if (lit) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aAnim > 0.) objectNormal = normalize(mat3(mskAt(aAnim)) * objectNormal);');
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aAnim > 0.) transformed = (mskAt(aAnim) * vec4(transformed - uMskT, 1.)).xyz + uMskT;');   // 放在最前面：原本的受力晃動接在後面
+  };
+  const m = base.clone(), bc = base.onBeforeCompile, key = base.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { bc.call(m, sh, r); hook(sh, true); }; m.customProgramCacheKey = () => key + '|msk';
+  const dp = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dp.onBeforeCompile = sh => hook(sh, false); dp.customProgramCacheKey = () => 'mskd'; m.userData.depth = dp;   // 影子也跟著動
+  return m;
+}
+
 async function loadModels() {
+  const pAnim = loadMushAnim();
   await registerAutoKinds();
   const names = Object.keys(MODELS).filter(k => !LATE.includes(k)), texs = [].concat(...Object.entries(TEXS).filter(([k]) => !LATE.includes(k)).map(e => e[1])); let n = 0; const tot = names.length + texs.length;
   /* [S215] 進度條改按「下載的位元組數」前進（原本要整個模型載完才算一格，慢網路會停在 0% 很久像當掉）：模型佔 85%、貼圖佔 15%，另外再用「完成個數」當下限 */
@@ -466,6 +498,7 @@ async function loadModels() {
   const tick = () => { n++; upd(); };
   await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''), e => { prog[k] = e.loaded || 0; upd(); })).then(g => { M[k] = g; done++; }).catch(e => { console.warn('model', k, e); }).then(tick)
     ).concat(texs.map(k => loadTex(k).then(t => { T[k] = t; }).then(tick))));
+  await pAnim;
   if (M.ping) try { pingTighten(M.ping); } catch (e) { console.warn('ping', e); }
   const miss = names.filter(k => !M[k]).concat(texs.filter(k => !T[k]));
   if (miss.length) {   /* 重試後還是缺：整頁自動重新載入一次（已存好的檔案會直接用），再不行才用備用造型 */
@@ -530,7 +563,12 @@ function instParts(parts, list, colors, cast) {   // parts: [{geometry, material
   groups.forEach(arr => {
     let cx = 0, cz = 0; arr.forEach(a => { cx += a.p.x; cz += a.p.z; }); cx /= arr.length; cz /= arr.length;
     parts.forEach(pt => {
-      const im = new THREE.InstancedMesh(pt.geometry, pt.material, arr.length);
+      let geo = pt.geometry;
+      if (pt.msk) {   // 每一區塊要有自己的 aAnim（其他頂點資料共用，不重複佔記憶體）
+        geo = new THREE.BufferGeometry(); for (const n in pt.geometry.attributes) geo.setAttribute(n, pt.geometry.attributes[n]); geo.setIndex(pt.geometry.index);
+        const an = new THREE.InstancedBufferAttribute(new Float32Array(arr.length), 1); an.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aAnim', an); arr.forEach(a => { a.anim = an; }); geo.computeBoundingSphere();
+      }
+      const im = new THREE.InstancedMesh(geo, pt.material, arr.length);
       arr.forEach((a, i) => { a.im = im; a.ii = i; a.pm = pt.m; d.position.copy(a.p); d.rotation.set(0, a.ry || 0, 0); d.scale.setScalar(a.s); d.updateMatrix(); mm.multiplyMatrices(d.matrix, pt.m); im.setMatrixAt(i, mm); if (colors) im.setColorAt(i, col.set(colors[a.i % colors.length])); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = !!cast; im.receiveShadow = true;
       if (pt.material.userData.depth) im.customDepthMaterial = pt.material.userData.depth;
@@ -610,12 +648,13 @@ function instSet(name, list, texKey, ground, cast) {
   const g = M[name].scene; g.updateMatrixWorld(true); lambertize(g, texKey, T[texKey]);
   const pre = new THREE.Matrix4();
   if (ground) { const b = new THREE.Box3().setFromObject(g); pre.makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); }   // 原點不在腳底的模型：置中、貼地
+  const msk = name === 'mush1' && MUSHA.d && ground && mushSkinAttrs(g);
   const parts = []; g.traverse(o => { if (o.isMesh) parts.push({ geometry: o.geometry, material: o.material, name: o.name, kind: name, m: new THREE.Matrix4().multiplyMatrices(pre, o.matrixWorld) }); });
   if (/^(mush|home)/.test(name) && parts.length > 1 && parts.every(pt => pt.material.map === parts[0].material.map && pt.material.color.equals(parts[0].material.color) && !!pt.geometry.attributes.color === !!parts[0].geometry.attributes.color && pt.material.type === parts[0].material.type)) {   /* [S76] 香菇一朵有 18 個零件、房子也有十幾個＝每個零件都是一次繪製：貼圖顏色都一樣的就合併成 1 個網格（看起來一樣，繪製次數大減） */
     try {
-      const f32 = geo => { const o = new THREE.BufferGeometry(); ['position', 'normal', 'uv'].forEach(n => { const at = geo.attributes[n]; if (!at) return; const ar = new Float32Array(at.count * at.itemSize); for (let i = 0; i < at.count; i++) { ar[i * at.itemSize] = at.getX(i); if (at.itemSize > 1) ar[i * at.itemSize + 1] = at.getY(i); if (at.itemSize > 2) ar[i * at.itemSize + 2] = at.getZ(i); } o.setAttribute(n, new THREE.BufferAttribute(ar, at.itemSize)); }); if (geo.index) o.setIndex(geo.index.clone()); return o; };
+      const f32 = geo => { const o = new THREE.BufferGeometry(); ['position', 'normal', 'uv', 'mskI', 'mskW'].forEach(n => { const at = geo.attributes[n]; if (!at) return; const ar = new Float32Array(at.count * at.itemSize); for (let i = 0; i < at.count; i++) { ar[i * at.itemSize] = at.getX(i); if (at.itemSize > 1) ar[i * at.itemSize + 1] = at.getY(i); if (at.itemSize > 2) ar[i * at.itemSize + 2] = at.getZ(i); } o.setAttribute(n, new THREE.BufferAttribute(ar, at.itemSize)); }); if (geo.index) o.setIndex(geo.index.clone()); return o; };
       const mg = mergeGeometries(parts.map(pt => { const g2 = f32(pt.geometry); g2.applyMatrix4(pt.m); return g2; }));
-      if (mg) { mg.computeBoundingSphere(); const mat = parts[0].material, kd = parts[0].kind; parts.length = 0; parts.push({ geometry: mg, material: mat, name: 'mush', kind: kd, m: new THREE.Matrix4() }); }
+      if (mg) { mg.computeBoundingSphere(); const mat = parts[0].material, kd = parts[0].kind; parts.length = 0; parts.push({ geometry: mg, material: msk ? mushSkinMat(mat, new THREE.Vector3().setFromMatrixPosition(pre)) : mat, msk, name: 'mush', kind: kd, m: new THREE.Matrix4() }); }
     } catch (e) { console.warn('香菇合併失敗，維持原樣', e); }
   }
   instParts(parts, list, null, cast);
@@ -3526,26 +3565,31 @@ function mushFrame(dt, now) {   /* [S403] 不再平移：不管目標從哪來�
         const straight = () => { const q = Math.min(1, (D > 8 ? 1.9 : D > 1.2 ? 1.45 : 1.15) / D); return [st.x + (tx - st.x) * q, st.z + (tz - st.z) * q]; };
         let n = !st.lure && !lost ? straight() : mushStep(st, tx, tz);   /* 跟 Unity 時路線由 Unity 決定（它自己會繞），這裡只負責跳 */
         if (!n && (st.fails = (st.fails || 0) + 1) >= 4) { if (lost && uni) n = straight(); else { st.bx = st.x; st.bz = st.z; if (st.lure) { st.lure.tx = st.x; st.lure.tz = st.z; } } }   /* 花旁邊到不了就停在原地；Unity 放回原位時直接跳過去 */
-        if (n) { st.h = { x0: st.x, z0: st.z, x1: n[0], z1: n[1], t0: now, d: 520 + (a.ii % 5) * 18 }; st.fails = 0; } else st.rest = now + 300;
+        const big = !!MUSHA.d && D > 4 && Math.random() < .35;   /* [S408] 路途遠時偶爾大跳（同 Unity；Unity 是超過 8 公尺，網頁收集距離較短改 4） */
+        if (n) { st.h = { x0: st.x, z0: st.z, x1: n[0], z1: n[1], t0: now, d: (520 + (a.ii % 5) * 18) * (big ? 1.6 : 1), big }; st.fails = 0; } else st.rest = now + 300;
       }
     }
-    let y = a.t[2], sy = 1;
-    if (st.h) { const h = st.h, p = Math.min(1, Math.max(0, (now - h.t0) / h.d)), T0 = .22, T1 = .8, hg = Math.max(.25, Math.min(.8, a.t[5] * .5));
+    let y = a.t[2], sy = 1, fr = 0; const AN = a.anim && MUSHA.d;   /* [S408] fr＝動作貼圖第幾格（0＝站好） */
+    if (st.h) { const h = st.h, p = Math.min(1, Math.max(0, (now - h.t0) / h.d)), T0 = h.big ? .3 : .22, T1 = h.big ? .78 : .8, hg = Math.max(.25, Math.min(.8, a.t[5] * .5)) * (h.big ? 1.5 : 1);
+      if (AN && p < 1) { const c = AN.clips[h.big ? 'BigJump' : 'Hop']; fr = c[0] + p * (c[1] - 1); }
       if (p < T0) sy = 1 - .24 * Math.sin(p / T0 * 1.5708);
       else if (p < T1) { const u = (p - T0) / (T1 - T0); st.x = h.x0 + (h.x1 - h.x0) * u; st.z = h.z0 + (h.z1 - h.z0) * u; y += 4 * u * (1 - u) * hg; sy = u < .15 ? .76 + .42 * u / .15 : 1.18 - .12 * (u - .15) / .85; }
       else { const q = (p - T1) / (1 - T1); st.x = h.x1; st.z = h.z1; sy = q < .4 ? 1.06 - .3 * q / .4 : .76 + .24 * (q - .4) / .6; }
       trg = Math.atan2(h.x1 - h.x0, h.z1 - h.z0) * 180 / Math.PI;
       if (p >= 1) { st.h = null; st.rest = now + 90 + (a.ii % 3) * 40; }
     }
+    if (AN) sy = 1 + (sy - 1) * .35;   /* 壓扁主要交給動作，避免兩層疊加（同 Unity） */
     st.y = y;
-    if (st.hop) { const aa = (now - st.hop) / 1000; if (aa < .8) y += Math.abs(Math.sin(aa * Math.PI * 2)) * (st.hopA || .35) * (1 - aa / .8); else st.hop = 0; }   /* [S195] 被戳／被走過：蹦一下 */
+    if (st.hop) { const aa = (now - st.hop) / 1000;   /* [S195] 被戳／被走過：蹦一下；[S408] 用 Unity 的 DoubleHop（連跳兩下） */
+      if (AN) { if (aa < 1) { const u = Math.min(1, Math.max(0, (aa * 2 - (aa < .5 ? 0 : 1) - .22) / .58)); y += 4 * u * (1 - u) * (st.hopA || .35); if (!st.h) { const c = AN.clips.DoubleHop; fr = c[0] + aa * (c[1] - 1); } } else st.hop = 0; }
+      else if (aa < .8) y += Math.abs(Math.sin(aa * Math.PI * 2)) * (st.hopA || .35) * (1 - aa / .8); else st.hop = 0; }
     let dr = trg - st.ry; dr = ((dr + 540) % 360) - 180; st.ry += dr * k;
     if (!st.h && Math.abs(st.x - (a.cx === undefined ? a.t[1] : a.cx)) + Math.abs(st.z - (a.cz === undefined ? a.t[3] : a.cz)) > .05) mushMoved(a, st.x, st.z);
     const done = lost && !st.h && !st.hop && Math.hypot(st.x - tx, st.z - tz) < .02 && Math.abs(dr) < 1 && (st.bx == null || Math.hypot(st.bx - a.t[1], st.bz - a.t[3]) < .3);   /* 搬走的不算結束，位置要一直留著 */
     if (done) { st.x = a.t[1]; st.y = y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; mushMoved(a, st.x, st.z); }
-    if (!a.im) return; const w = st.w; if (!done && w && Math.abs(w[0] - st.x) + Math.abs(w[1] - y) + Math.abs(w[2] - st.z) < .002 && Math.abs(w[3] - st.ry) < .2 && w[4] === sy) return; st.w = [st.x, y, st.z, st.ry, sy];   /* 站著沒動就不重寫 */
+    if (!a.im) return; const w = st.w; if (!done && w && Math.abs(w[0] - st.x) + Math.abs(w[1] - y) + Math.abs(w[2] - st.z) < .002 && Math.abs(w[3] - st.ry) < .2 && w[4] === sy && w[5] === fr) return; st.w = [st.x, y, st.z, st.ry, sy, fr];   /* 站著沒動就不重寫 */
     a.im.frustumCulled = false;
-    const sub = a.hide && (done || y < -.3), sc0 = sub ? 1e-4 : (a.s0 || a.s), sxz = 1 + (1 - sy) * .65; d.position.copy(U(st.x, y, st.z)); d.rotation.set(0, Math.PI - st.ry * Math.PI / 180, 0); d.scale.set(sc0 * sxz, sc0 * sy, sc0 * sxz); d.updateMatrix(); mm.multiplyMatrices(d.matrix, a.pm); a.im.setMatrixAt(a.ii, mm); a.im.instanceMatrix.needsUpdate = true; d.scale.setScalar(1);
+    const sub = a.hide && (done || y < -.3), sc0 = sub ? 1e-4 : (a.s0 || a.s), sxz = 1 + (1 - sy) * .65; d.position.copy(U(st.x, y, st.z)); d.rotation.set(0, Math.PI - st.ry * Math.PI / 180, 0); d.scale.set(sc0 * sxz, sc0 * sy, sc0 * sxz); d.updateMatrix(); mm.multiplyMatrices(d.matrix, a.pm); a.im.setMatrixAt(a.ii, mm); a.im.instanceMatrix.needsUpdate = true; d.scale.setScalar(1); if (a.anim) { a.anim.array[a.ii] = fr; a.anim.needsUpdate = true; }
     if (done) MUSH.act.delete(a);
   });
 }
