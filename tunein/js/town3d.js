@@ -514,10 +514,11 @@ const colliders = [];   // 圓形 {x, z, r}（Unity 座標）
 const boxes = [];       // 方形 {x0, x1, z0, z1}（Unity 座標）
 /* [P102] 實體網格防穿模：樹／石頭／長椅／房子／蘑菇／花店／起司屋的真實網格都放進 SOLIDS；移動前沿行進方向用射線（膝高、腰高）檢查，碰到就不往前（會沿牆滑）。?ray=0 關閉 */
 const SOLIDS = [], RAYC = new THREE.Raycaster(), RAYON = new URLSearchParams(location.search).get('ray') !== '0';
-function rayBlocked(x0, z0, x1, z1) {   // Unity 座標 → Three 座標（z 取負）
+function rayBlocked(x0, z0, x1, z1, skip) {   // Unity 座標 → Three 座標（z 取負）
   const dx = x1 - x0, dz = z1 - z0, dist = Math.hypot(dx, dz); if (dist < 1e-5) return false;
   const dir = new THREE.Vector3(dx / dist, 0, -dz / dist); RAYC.far = dist + .32; RAYC.near = 0;
-  for (const h of [.3, .8]) { RAYC.set(new THREE.Vector3(x0, h, -z0), dir); if (RAYC.intersectObjects(SOLIDS, false).length) return true; }
+  const list = skip ? SOLIDS.filter(o => !skip.has(o)) : SOLIDS;
+  for (const h of [.3, .8]) { RAYC.set(new THREE.Vector3(x0, h, -z0), dir); if (RAYC.intersectObjects(list, false).length) return true; }
   return false;
 }
 const chunks = [];      // 區塊：{mesh, cx, cz}
@@ -1668,7 +1669,7 @@ const BCX_POOL = {
 function blipPick(key) { const L = BCX_POOL[key]; if (!L) return ''; BCX.i[key] = (BCX.i[key] || 0) + 1; return L[(BCX.i[key] - 1) % L.length]; }
 function blipCtx(now, force) {
   if (!BLIP || !BLIP.obj.visible || BLIP.srv || !me || RIT.on) return '';
-  if (!force && now - BCX.last < 14000) return '';
+  if (!force && (EVC.shot || now - BCX.last < 14000)) return '';
   const moved = Math.hypot(me.x - BCX.mx, me.z - BCX.mz); if (moved > .5) { BCX.mx = me.x; BCX.mz = me.z; BCX.mvT = now; }
   const gotN = SPOT.list ? SPOT.list.filter(o => o.got).length : 0; let key = '';
   if (BCX.gotN >= 0 && gotN > BCX.gotN) key = 'got';
@@ -1690,7 +1691,7 @@ function voiceTick() {
   }
   // [S364][S401] 靜靜聽：探測器關著時不透露聲音位置；超過 2 分鐘沒收到聲音，才「隱約」說一次方向（不給距離），每 60 秒最多一次
   { const gap = VOICE.last ? now - VOICE.last : 0; VOICE.last = now; if (TUT.on) VOICE.found = now; else if (VOICE.found && (document.hidden || gap > 5000)) VOICE.found = Math.min(now, VOICE.found + gap); }
-  if (!VOICE.found) VOICE.found = now; if (!DET.on && !TUT.on && !TK.on && now - VOICE.found > HINT_WAIT && now - (VOICE.tQ || 0) > 60000) {
+  if (!VOICE.found) VOICE.found = now; if (!DET.on && !TUT.on && !TK.on && !EVC.shot && now - VOICE.found > HINT_WAIT && now - (VOICE.tQ || 0) > 60000) {
     let nb = null; try { const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x;
       SPOT.list.forEach(o => { if (o.got || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (d < 60 && (!nb || d < nb.d)) nb = { d, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; }); } catch (e) {}
     if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; VOICE.tQ = now; VOICE.nQ = now; VOICE.npc = { who: '靜靜聽', text: '隱約聽到' + D[k] + '好像有聲音。' }; }
@@ -2953,19 +2954,22 @@ function evShotTry() {
          }); if (!grp.length) grp.push(best);   /* [S265] 公雞＋所有小雞當一群取景：看向整群中心，距離依散開範圍加大 */
         getPos = () => { let sx = 0, sz = 0; grp.forEach(o => { sx += o.g.position.x; sz += -o.g.position.z; }); sx /= grp.length; sz /= grp.length; let r = 0; grp.forEach(o => { r = Math.max(r, Math.hypot(o.g.position.x - sx, -o.g.position.z - sz)); }); GRPR = r; return sm(sx, sz); }; } }
     if (cat === 'chick' && !getPos && T[0] && T[0].d > 1.5) { const tx0 = T[0].x, tz0 = T[0].z; getPos = () => [tx0, tz0]; }   /* [S314] 沒有 Unity 回報的小雞時，鏡頭改拍最近的公雞／小雞位置（原本退回只看花，畫面裡根本沒有雞） */
-    if (cat === 'mush') { const a0 = T[0] && T[0].a; if (a0) getPos = () => { const st = MUSH.act.get(a0); return sm(st ? st.x : a0.t[1], st ? st.z : a0.t[3]); }; }
+    if (cat === 'mush') { const a0 = T[0] && T[0].a; if (a0) { const grp = T.slice(0, 5).map(o => o.a).filter(a => a && Math.hypot(a.t[1] - a0.t[1], a.t[3] - a0.t[3]) < 7);   /* [S406] 跟整群（領頭那朵 7 m 內）的中心 */
+      getPos = () => { let sx = 0, sz = 0; grp.forEach(a => { const st = MUSH.act.get(a); sx += st ? st.x : a.t[1]; sz += st ? st.z : a.t[3]; }); return sm(sx / grp.length, sz / grp.length); }; } }
     try { if (me && me.obj) { me.obj.visible = false; EVC.hid = true; } } catch (e) {}
     if (getPos) {
       const p0 = getPos(); let ux = wx - p0[0], uz = wz - p0[1]; const L0 = Math.hypot(ux, uz); if (L0 > 1.5) { ux /= L0; uz /= L0; } else { ux = me.x - wx; uz = me.z - wz; const l2 = Math.hypot(ux, uz); if (l2 > .5) { ux /= l2; uz /= l2; } else { ux = 0; uz = 1; } }
-      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v); let angO = 0, kO = 1, chkT = 0;   /* [S322] 找視線的搜尋最多每 0.25 秒做一次（chkT／kO 記住上次結果），不再每幀最多 60 次射線 */ /* [S314] angO＝目前繞著動物轉的角度（被樹／房子擋住才換邊，不會每幀亂跳） */
+      const ch = cat === 'chick' ? .8 : .95, ez = v => v * v * (3 - 2 * v); let angO = 0, kO = 1, chkT = 0, angS = null, kS = 1, tS = 0; const skip = cat === 'mush' ? new Set(MUSH.items.map(a => a.im)) : null;   /* [S322] 找視線的搜尋最多每 0.25 秒做一次（chkT／kO 記住上次結果），不再每幀最多 60 次射線 */ /* [S314] angO＝目前繞著動物轉的角度（被樹／房子擋住才換邊，不會每幀亂跳） */
       pf = p => { const q = getPos(), tt = (performance.now() - (shot && shot.t0 || now)) / 1000, la = Math.hypot(wx - q[0], wz - q[1]);
         if (false && la > 1.8 && shot && shot.t0) shot.until = Math.min(shot.t0 + 15000, Math.max(shot.until, performance.now() + 2500));
         let dd = tt < 4.5 ? 11 + (6.5 - 11) * ez(tt / 4.5) : 6.5 + (9 - 6.5) * ez(Math.min(1, (tt - 4.5) / 3.5)), hh = cat === 'mush' ? 1.5 : ch;   /* [S273] 蘑菇鏡頭拉遠（原 7→3.2→5.8 m、離地 .95 會貼進蘑菇傘穿模）：11→6.5→9 m、離地 1.5 */
         if (cat === 'chick') { const bb = Math.max(5.2, 3.4 + GRPR * 1.5); dd = tt < 4.5 ? bb + 2.4 - 2.4 * ez(tt / 4.5) : bb + 1.2 * ez(Math.min(1, (tt - 4.5) / 3.5)); hh = 2.3 + GRPR * .15; }   /* [S292] 小雞改特寫：整群約 4～5 m 寬，原本鏡頭 9～15 m 遠（被樹擋再縮），小雞只佔畫面一小塊 → 約 5～8 m、從略遠推近，再微微拉開，高度 2.3 俯拍避開前景草 */
-        let x = q[0] + ux * dd, z = q[1] + uz * dd, okp = false;
-        { const nT = performance.now(); if (chkT && nT - chkT < 250) { const c0 = Math.cos(angO), s0 = Math.sin(angO); x = q[0] + (ux * c0 - uz * s0) * dd * kO; z = q[1] + (ux * s0 + uz * c0) * dd * kO; okp = true; }
-        else { chkT = nT; for (const off of [angO, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const c0 = Math.cos(off), s0 = Math.sin(off), vx = ux * c0 - uz * s0, vz = ux * s0 + uz * c0; for (const kk of [1, .8, .65]) { const d = dd * kk, xx = q[0] + vx * d, zz = q[1] + vz * d; if (spotFree(xx, zz) && !rayBlocked(xx, zz, q[0], q[1])) { x = xx; z = zz; angO = off; kO = kk; okp = true; break; } } if (okp) break; } } }   /* [S314] 鏡頭到動物之間不能有樹／房子擋住：被擋就繞著動物換個角度 */
-        if (!okp) for (let i = 0; i < 5 && !spotFree(x, z); i++) { dd = Math.max(cat === 'mush' ? 6 : 3, dd * .9); x = q[0] + ux * dd; z = q[1] + uz * dd; } p.copy(U(x, hh, z)); };
+        const nT = performance.now();   /* [S406] 原本：檢查失敗的那一幀用另一套位置，下一幀又跳回來＝畫面跳針 */
+        if (!chkT || nT - chkT >= 250) { chkT = nT; let okp = false;
+          for (const off of [angO, 0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) { const c0 = Math.cos(off), s0 = Math.sin(off), vx = ux * c0 - uz * s0, vz = ux * s0 + uz * c0; for (const kk of [1, .8, .65]) { const d = dd * kk, xx = q[0] + vx * d, zz = q[1] + vz * d; if (spotFree(xx, zz) && !rayBlocked(xx, zz, q[0], q[1], skip)) { angO = off; kO = kk; okp = true; break; } } if (okp) break; }   /* [S314] 鏡頭到動物之間不能有樹／房子擋住：被擋就繞著動物換個角度 */
+          if (!okp && angS === null) { const min = cat === 'mush' ? 6 : 3; for (let i = 0; i < 5 && !spotFree(q[0] + ux * dd * kO, q[1] + uz * dd * kO); i++) kO = Math.max(min / dd, kO * .9); } }
+        if (angS === null) { angS = angO; kS = kO; } else { const e = 1 - Math.exp(-Math.min(.1, (nT - tS) / 1000) * 2.5); angS += Math.atan2(Math.sin(angO - angS), Math.cos(angO - angS)) * e; kS += (kO - kS) * e; }
+        tS = nT; const c1 = Math.cos(angS), s1 = Math.sin(angS), x = q[0] + (ux * c1 - uz * s1) * dd * kS, z = q[1] + (ux * s1 + uz * c1) * dd * kS; p.copy(U(x, hh, z)); };
       lf = () => { const q = getPos(); return U(q[0], cat === 'chick' ? .5 : .45, q[1]); };
       cx = p0[0]; cz = p0[1]; dist = cat === 'chick' ? 7.6 : 10; camH = cat === 'chick' ? 2.4 : 1.5; dur = 9000; base = Math.atan2(ux, uz); po = { offs: [0], ks: [1], free: () => true };
     } else {   /* 找不到動物：退回「花的側面、看向花」的固定鏡頭 */
@@ -3066,7 +3070,7 @@ function guideStop() {
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
   const g = guideCompute(sel); if (!g) return;
-  if (g.spot) { if (auto && !DET.on) return; if (!hintOK()) { post({ tunein: 'hintSay', text: '打開探測器，我陪你找。' }); return; }   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
+  if (g.spot) { if (quiet || EVC.shot || (auto && !DET.on)) return; if (!hintOK()) { post({ tunein: 'hintSay', text: '打開探測器，我陪你找。' }); return; }   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
     try { const n = nearestSpot(); if (n && (!auto || performance.now() - HT.say > 60000)) { HT.say = performance.now(); htSet(n.s); post({ tunein: 'hintSay', text: '聲音在你的' + spotWhere(n.s) }); } } catch (e) {} return;
   }   /* [S107] 探測器沒開：不立光柱、不畫光點 */
   GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '', cat: g.cat || '' }); GD.tk = 0;
