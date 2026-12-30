@@ -437,6 +437,17 @@ async function registerAutoKinds() {
     if (ks.length) console.log('[auto kinds]', ks.filter(k => MODELS[k]).join(','), '缺檔：', ks.filter(k => !MODELS[k]).join(',') || '無');
   } catch (e) { console.warn('auto kinds', e); }
 }
+/* [S400] 走／跑時 Ping 看起來身體和腳、耳機、小手分開：載入時把身體下緣往下收、腳管加粗、耳機和小手往身體靠，走跑的彈跳和壓扁收小。只改網頁，模型檔不動 */
+function pingTighten(g) {
+  const K = { Cube009: [.91, 1, 0], Cube008: [.93, 1, 0], Cube001: [1, 1, 1], Cube005: [1.28, 1.28, 0], Cube007: [1.28, 1.28, 0] }, seen = new Set();   // [左右, 前後, 身體下緣往下拉]
+  g.scene.traverse(o => { const k = o.isMesh && K[o.name]; if (!k || seen.has(o.geometry)) return; seen.add(o.geometry);
+    const P = o.geometry.attributes.position, a = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i); a[i * 3] = P.getX(i) * k[0]; a[i * 3 + 1] = k[2] && y < -.3 ? -.3 + (y + .3) * 1.15 : y; a[i * 3 + 2] = P.getZ(i) * k[1]; }
+    o.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); o.geometry.boundingBox = null; o.geometry.boundingSphere = null; });
+  for (const c of g.animations) { if (!/^(walk|run)$/i.test(c.name)) continue;
+    for (const t of c.tracks) { const f = t.name === 'Bone.position' ? .55 : t.name === 'Bone002.scale' ? .35 : 0; if (!f) continue;
+      const v = t.values.slice(), n = v.length / 3; for (let q = 0; q < 3; q++) { let m = 0; for (let i = 0; i < n; i++) m += v[i * 3 + q]; m /= n; for (let i = 0; i < n; i++) v[i * 3 + q] = m + (v[i * 3 + q] - m) * f; } t.values = v; } }
+}
 async function loadModels() {
   await registerAutoKinds();
   const names = Object.keys(MODELS).filter(k => !LATE.includes(k)), texs = [].concat(...Object.entries(TEXS).filter(([k]) => !LATE.includes(k)).map(e => e[1])); let n = 0; const tot = names.length + texs.length;
@@ -446,6 +457,7 @@ async function loadModels() {
   const tick = () => { n++; upd(); };
   await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''), e => { prog[k] = e.loaded || 0; upd(); })).then(g => { M[k] = g; done++; }).catch(e => { console.warn('model', k, e); }).then(tick)
     ).concat(texs.map(k => loadTex(k).then(t => { T[k] = t; }).then(tick))));
+  if (M.ping) try { pingTighten(M.ping); } catch (e) { console.warn('ping', e); }
   const miss = names.filter(k => !M[k]).concat(texs.filter(k => !T[k]));
   if (miss.length) {   /* 重試後還是缺：整頁自動重新載入一次（已存好的檔案會直接用），再不行才用備用造型 */
     let tried = '0'; try { tried = sessionStorage.getItem('tunein.reload') || '0'; } catch (e) {}
@@ -1611,12 +1623,15 @@ function spotWhere(o) {
     return D[k] + '約 ' + (Math.max(1, Math.round(d / 10)) * 10) + ' 公尺';
   } catch (e) { return ''; }
 }
+/* [S401] 會透露聲音位置的話都先過這一關：探測器開著，或超過 HINT_WAIT 沒收到任何聲音（切到背景、教學中不算時間） */
+const HINT_WAIT = 120000;
+function hintOK() { return DET.on || (!!VOICE.found && performance.now() - VOICE.found > HINT_WAIT); }
 function npcPool(name) {
   const C = SPOT.cfg || {}, sp = C.spots || [], hello = C._npc_hello && C._npc_hello[name], out = [];
   const mine = SPOT.list.filter(o => o.sp.npc === name && !o.got && !o.lost && spotAct(o));
-  const known = mine.filter(o => SPOT.heard[o.sp.id]), unk = mine.filter(o => !SPOT.heard[o.sp.id]);
+  const known = hintOK() ? mine.filter(o => SPOT.heard[o.sp.id]) : [], unk = mine.filter(o => !SPOT.heard[o.sp.id]);
   known.forEach(o => { const c = o.sp.clue || '小鎮某處有聲音。', w = spotWhere(o); out.push([c + (/[。！？]$/.test(c) ? '' : '。') + (w ? '在你' + w + '。' : ''), '']); });
-  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length) out.push(['附近好像有聲音，去問問 Blip。', '']); }
+  if (!known.length) { if (hello) out.push([hello, '']); npcChat(name).forEach(x => out.push(x)); if (unk.length && hintOK()) out.push(['附近好像有聲音，去問問 Blip。', '']); }
   else { if (hello) out.push([hello, '']); }
   return out;
 }
@@ -1625,7 +1640,7 @@ function voicePool(kind) {
   if (kind === 'blip') {
     const chat = C._blip_chat || [], n = Object.keys(plantObjs).length, live = SPOT.list.filter(o => !o.got && !o.lost && spotAct(o)), nm = { '老鼠奶奶': '老鼠奶奶', '花店老闆': '花店老闆', '釣魚的青蛙': '釣魚的青蛙' };
     /* [S57] Blip 只說「聲音的樣子」＋指路給知道的人（還沒聽過的優先）；NPC 才知道在哪裡 */
-    const clue = live.filter(o => o.sp.npc !== 'Blip').sort((a, b) => (SPOT.heard[a.sp.id] ? 1 : 0) - (SPOT.heard[b.sp.id] ? 1 : 0)).map(o => { const s = o.sp, t = (s.bub || '聽到「' + s.name + '」了嗎？') + (nm[s.npc] ? '去問' + nm[s.npc] + '。' : ''); return [t, s.bub || s.name, s.id]; });
+    const clue = !hintOK() ? [] : live.filter(o => o.sp.npc !== 'Blip').sort((a, b) => (SPOT.heard[a.sp.id] ? 1 : 0) - (SPOT.heard[b.sp.id] ? 1 : 0)).map(o => { const s = o.sp, t = (s.bub || '聽到「' + s.name + '」了嗎？') + (nm[s.npc] ? '去問' + nm[s.npc] + '。' : ''); return [t, s.bub || s.name, s.id]; });
     const mood = n >= 6 ? [C._blip_lively] : n === 0 ? [C._blip_quiet] : [];
     return clue.concat(npcChat('Blip'), chat, mood).filter(Boolean).map(t => Array.isArray(t) ? t : [t, t]);   // [完整句, 頭頂短氣泡, 聲音點 id]
   }
@@ -1639,7 +1654,7 @@ const BCX_POOL = {
   bridge: ['橋下面有水聲，你聽到了嗎？', '慢慢走，橋會輕輕響。'],
   detOn: ['探測器打開了，我也豎起耳朵一起聽！', '照著方向走，就能找到聲音。'],
   idle: ['停下來，閉眼聽聽看。', '打開探測器，我陪你找。', '小鎮好安靜，去找聲音吧！'],
-  tap: ['在這！我在聽。', '嘿，怎麼戳我啦～', '附近好像有東西。']
+  tap: ['在這！我在聽。', '嘿，怎麼戳我啦～', '要一起找聲音嗎？']
 };
 function blipPick(key) { const L = BCX_POOL[key]; if (!L) return ''; BCX.i[key] = (BCX.i[key] || 0) + 1; return L[(BCX.i[key] - 1) % L.length]; }
 function blipCtx(now, force) {
@@ -1650,7 +1665,7 @@ function blipCtx(now, force) {
   if (BCX.gotN >= 0 && gotN > BCX.gotN) key = 'got';
   else if (force) key = DET.on ? 'detOn' : 'tap';
   else if (TOD.day < .3 && !BCX.nightSaid) { BCX.nightSaid = 1; key = 'night'; }
-  else if (typeof WATER !== 'undefined' && WATER.on && me.gy > .6 && now - BCX.bridgeSaid > 60000) { BCX.bridgeSaid = now; key = 'bridge'; }
+  else if (typeof WATER !== 'undefined' && WATER.on && me.gy > .6 && hintOK() && now - BCX.bridgeSaid > 60000) { BCX.bridgeSaid = now; key = 'bridge'; }
   else if (now - BCX.mvT > 20000) { BCX.mvT = now; key = 'idle'; }
   BCX.gotN = gotN; if (!key) return ''; BCX.last = now; return blipPick(key);
 }
@@ -1664,8 +1679,9 @@ function voiceTick() {
     else BLIP.loc = '';
     blipBub();
   }
-  // [S364] 靜靜聽：探測器關著時平常不透露聲音位置；只有 90 秒沒收到聲音、或 45 秒沒任何動作，才「隱約」說一次方向（不給距離），每 60 秒最多一次
-  if (!VOICE.found) VOICE.found = now; if (!VOICE.act || me.moving || DET.on || TUT.on || TK.on || document.hidden) VOICE.act = now; if (!DET.on && !TUT.on && !TK.on && (now - VOICE.found > 90000 || now - VOICE.act > 45000) && now - (VOICE.tQ || 0) > 60000) {
+  // [S364][S401] 靜靜聽：探測器關著時不透露聲音位置；超過 2 分鐘沒收到聲音，才「隱約」說一次方向（不給距離），每 60 秒最多一次
+  { const gap = VOICE.last ? now - VOICE.last : 0; VOICE.last = now; if (TUT.on) VOICE.found = now; else if (VOICE.found && (document.hidden || gap > 5000)) VOICE.found = Math.min(now, VOICE.found + gap); }
+  if (!VOICE.found) VOICE.found = now; if (!DET.on && !TUT.on && !TK.on && now - VOICE.found > HINT_WAIT && now - (VOICE.tQ || 0) > 60000) {
     let nb = null; try { const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x;
       SPOT.list.forEach(o => { if (o.got || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), d = Math.hypot(dx, dz); if (d < 60 && (!nb || d < nb.d)) nb = { d, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; }); } catch (e) {}
     if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; VOICE.tQ = now; VOICE.nQ = now; VOICE.npc = { who: '靜靜聽', text: '隱約聽到' + D[k] + '好像有聲音。' }; }
@@ -1874,7 +1890,7 @@ function spotTake(id) {
   post({ tunein: 'spotGot', id, n: Object.keys(SPOT.got).length, total: SPOT.list.length });
   try { api('/spotgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, pid: PID }) }); } catch (e) {}
 }
-function spotReset() { SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = true; o.relocAt = performance.now() + 400; o.hop = null; o.flee = 0; o.shown = false; o.seenOn = false; o.born = performance.now(); }); SPOT.nid = ''; }   /* [S77z11] 新的一輪：全部換新地方（以前原地復活，像是又出現同一個） */
+function spotReset() { VOICE.found = performance.now(); SPOT.unl = {}; SPOT.got = {}; SPOT.heard = {}; spotSave(); SPOT.list.forEach(o => { o.got = false; o.lost = true; o.relocAt = performance.now() + 400; o.hop = null; o.flee = 0; o.shown = false; o.seenOn = false; o.born = performance.now(); }); SPOT.nid = ''; }   /* [S77z11] 新的一輪：全部換新地方（以前原地復活，像是又出現同一個） */
 /* [S77w] 聲音怕生：探測器找到它之後，Ping「跑」著靠近（4.6 公尺內）它會嚇一跳、蹦蹦跳開（最多 3 次，之後累了不跑）；用「走」的慢慢靠近就不會嚇到它。Unity 讀伺服器位置，同步看到它跳開 */
 let SPOTTUNE = false;   /* [S199] 正在「讓聲音變清楚」＝已經抓住它，不准再逃 */
 const SHY_MAX = 1;   /* [S77z10] 只躲一次：以前最多 3 次，玩家追著跳來跳去、重複調頻，不知道為什麼 */
@@ -2472,7 +2488,8 @@ TOWNFX.fin = false; TOWNFX.nx = 0;
 addEventListener('message', e => {
   const d = e.data; if (!d || d.tunein !== 'blipAsk' || !me) return; const out = { tunein: 'blipAns', rid: d.rid, kind: d.kind, ok: 0 };
   try {
-    if (d.kind === 'hint') {
+    if (!hintOK()) out.wait = 1;
+    else if (d.kind === 'hint') {
       const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const rx = -fw.z, rz = fw.x; let nb = null;
       SPOT.list.forEach(o => { if (o.got || o.lost || !spotAct(o)) return; const dx = o.x - me.x, dz = -(o.z - me.z), dd = Math.hypot(dx, dz); if (!nb || dd < nb.d) nb = { d: dd, o, a: Math.atan2(dx * rx + dz * rz, dx * fw.x + dz * fw.z) }; });
       if (nb) { const D = ['前面', '右前方', '右邊', '右後方', '後面', '左後方', '左邊', '左前方'], k = ((Math.round(nb.a / (Math.PI / 4)) % 8) + 8) % 8; out.ok = 1; out.dir = D[k]; out.dist = Math.max(5, Math.round(nb.d / 5) * 5); out.sid = nb.o.sp.id; out.hab = nb.o.sp.hab || ''; }
@@ -3014,7 +3031,7 @@ function guideStop() {
 function guideStart(sel, auto, quiet) {
   if (!me) return; if (GD.on) guideStop();
   const g = guideCompute(sel); if (!g) return;
-  if (g.spot) { if (auto && !DET.on) return;   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
+  if (g.spot) { if (auto && !DET.on) return; if (!hintOK()) { post({ tunein: 'hintSay', text: '打開探測器，我陪你找。' }); return; }   /* [S157] 聲音點不再畫引導線／光柱：只用一句話說方向，自己走自己找（自動提醒 60 秒最多一次） */
     try { const n = nearestSpot(); if (n && (!auto || performance.now() - HT.say > 60000)) { HT.say = performance.now(); htSet(n.s); post({ tunein: 'hintSay', text: '聲音在你的' + spotWhere(n.s) }); } } catch (e) {} return;
   }   /* [S107] 探測器沒開：不立光柱、不畫光點 */
   GD.on = true; GD.spot = !!g.spot; GD.t0 = performance.now(); GD.sel = sel || ''; GD.auto = !!auto; GD.hold = 0; Object.assign(GD, { tx: g.tx, tz: g.tz, ok: g.ok, d: g.d, txt: g.txt, none: g.none, lab: g.lab || '', cat: g.cat || '' }); GD.tk = 0;
@@ -3853,6 +3870,7 @@ function dirLine(id) {
   try {
     const w = NPC_WHO[id]; if (!w || !SPOT.list.length || typeof me === 'undefined' || !me) return '';
     const n = nearestSpot(); if (!n) return '';
+    if (!hintOK()) return w[1] + '：打開探測器，慢慢走、仔細聽。';
     htSet(n.s);
     if (n.d < 28) return w[1] + '：聲音就在附近！打開探測器，慢慢走、仔細聽。';
     const pl = placeNear(n.s.x, n.s.z);

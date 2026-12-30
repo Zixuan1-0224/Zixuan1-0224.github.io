@@ -3698,3 +3698,16 @@ html body #guide .tk-main.found .tk-h{display:block !important;flex:none !import
 
 /* [S381] 「種下」提示出現時，任務卡先讓位（不重疊） */
 body:has(.sdx-pf:not([hidden]):not(.ovh)) #guide{visibility:hidden}
+
+/* [S400] 一行放得下就排同一行，放不下才在句尾換行 */
+.psn{display:inline-block !important;max-width:100%}
+.dlg-bub .st,.bub.small .st{display:inline-block !important;max-width:100%}
+/* [S400] 收集卡：星星 → 名字 → 一句稱讚 → 三個小數字；出現時先收起「聊聊」卡（一次一個提示） */
+.sdx-res{width:max-content;max-width:calc(100vw - 32px);gap:6px;padding:14px 18px}
+.sdx-res .rs-s{width:32px;height:32px}
+.sdx-res b{font-size:18px;line-height:1.35;white-space:nowrap}
+.sdx-res>span{font-size:15px;line-height:1.4;white-space:nowrap}
+.sdx-res em{display:flex;gap:6px;margin-top:4px;opacity:1}
+.sdx-res em i{font-style:normal;font-size:13px;line-height:1.4;padding:4px 12px;border-radius:999px;background:#F4F0F8}
+.sdx-res em u{text-decoration:none;font-weight:800;margin-left:6px;font-variant-numeric:tabular-nums}
+body:has(.sdx-res) #t3talk{visibility:hidden}
