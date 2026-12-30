@@ -224,8 +224,8 @@ function puffFrame(now, dt) {
 }
 /* ═════════ [T04] 把 Unity 的 Shader（Blip/SoftToon、Fuwa/ToonGround）搬進 Three ═════════ */
 const SOFT = o => Object.assign({ kind: 'soft', sh: C(.66, .73, .85), thr: .5, soft: .2, str: .85, amb: .25, rim: C(1, 1, 1), rimP: 3, rimS: .2, gd: 0, gh: 1.5, holes: 0, leaf: 2.5, tint: null }, o);
-const P_PING = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), tone: true, noSh: true });   /* [S125] noSh：Ping 不取樣陰影圖（陰影圖不是每幀更新，身上的明暗會一格一格閃） */   // Player_Toon：Tone Amount 1、Tint Sat 1.05
-const P_PINGHAT = SOFT({ sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), noSh: true });   // Ping_Pink.mat：帽子固定色
+const P_PING = SOFT({ noBounce: true, sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), tone: true, noSh: true });   /* [S125] noSh：Ping 不取樣陰影圖（陰影圖不是每幀更新，身上的明暗會一格一格閃） */   // Player_Toon：Tone Amount 1、Tint Sat 1.05
+const P_PINGHAT = SOFT({ noBounce: true, sh: C(.60, .67, .80), thr: .535, rim: C(.59, .59, .59), noSh: true });   // Ping_Pink.mat：帽子固定色
 const P_BLIP = SOFT({ sh: C(.84, .80, .92), thr: .55, soft: .2, str: .55, amb: .6,   /* [S102] Blip 在網頁偏灰偏暗：陰影色從冷灰藍改成淡粉紫、陰影強度與環境光提高（夜晚也乾淨） */ rim: C(1, .92, .95), rimP: 3, rimS: .15 });   // Blip_Toon.mat
 const P_ROWAN = SOFT({ sh: C(.85, .88, .94), thr: .535, rim: C(.59, .59, .59) });
 const P_FISH = SOFT({ sh: C(.668, .761, .912), thr: .535, rim: C(.591, .591, .591), rimS: .2, str: .85, soft: .2 });   /* [S4] Unity Fish_Toon（BlipSoftToon）：陰影藍 (.67,.76,.91)、門檻 .535、邊緣光 .2 */
@@ -316,7 +316,7 @@ function unityMat(P, opt) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, UN); if (P.tone) { sh.uniforms.uToneMap = { value: T.ping_tone }; sh.uniforms.uTintMask = { value: T.ping_mask }; } if (P.kind === 'ground') sh.uniforms.uPath = { value: PATH_TEX };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nuniform vec4 uBn;' + (P.kind === 'grass' ? '\nuniform float uTime, uWind;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>' + (P.kind === 'ground' ? '' : '\n{ vec4 bo4 = vec4(0.,0.,0.,1.);\n#ifdef USE_INSTANCING\n bo4 = instanceMatrix * bo4;\n#endif\n vec3 bo = (modelMatrix * bo4).xyz; float bd = distance(bo.xz, uBn.xy); float ph = uBn.z*9. - bd; float bw = (ph > 0. && ph < 5.) ? sin(ph/5.*3.14159) * exp(-bd*(uBn.w > 1.5 ? .02 : .06)) * uBn.w : 0.; transformed.y += bw * .3 * clamp(transformed.y, 0., 1.2); transformed.xz *= 1. - bw * .10; }') + (P.kind === 'grass' ? '\n{ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float dd = distance(o, cameraPosition); transformed *= 1. - smoothstep(30., 40., dd); float hh = color.r; float wa = 1. + uWind*3.; transformed.x += sin(uTime*(1.2+uWind*1.4) + o.x*.6 + o.z*.4)*hh*hh*.07*wa; transformed.z += cos(uTime*(1.0+uWind*1.2) + o.x*.4 + o.z*.6)*hh*hh*.05*wa; }' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + (P.kind === 'ground' || P.noBounce ? '' : '\n{ vec4 bo4 = vec4(0.,0.,0.,1.);\n#ifdef USE_INSTANCING\n bo4 = instanceMatrix * bo4;\n#endif\n vec3 bo = (modelMatrix * bo4).xyz; float bd = distance(bo.xz, uBn.xy); float ph = uBn.z*9. - bd; float bw = (ph > 0. && ph < 5.) ? sin(ph/5.*3.14159) * exp(-bd*(uBn.w > 1.5 ? .02 : .06)) * uBn.w : 0.; transformed.y += bw * .3 * clamp(transformed.y, 0., 1.2); transformed.xz *= 1. - bw * .10; }') + (P.kind === 'grass' ? '\n{ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float dd = distance(o, cameraPosition); transformed *= 1. - smoothstep(30., 40., dd); float hh = color.r; float wa = 1. + uWind*3.; transformed.x += sin(uTime*(1.2+uWind*1.4) + o.x*.6 + o.z*.4)*hh*hh*.07*wa; transformed.z += cos(uTime*(1.0+uWind*1.2) + o.x*.4 + o.z*.6)*hh*hh*.05*wa; }' : ''))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 wp = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vWP = (modelMatrix * wp).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + defs + GLSL_COMMON + 'varying vec3 vWP;\n' + (P.kind === 'ground' ? 'uniform sampler2D uPath;\n' : '') + (P.tone ? 'uniform sampler2D uToneMap, uTintMask;\n' : ''))
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (P.kind === 'ground' || P.kind === 'grass' || P.tone ? '' : CAM_DITHER))
@@ -324,7 +324,7 @@ function unityMat(P, opt) {
       .replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '')
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', P.kind === 'ground' ? BODY_GROUND : P.kind === 'grass' ? BODY_GRASS : BODY_SOFT);
   };
-  m.customProgramCacheKey = () => 'u' + defs + (P.kind === 'ground' || P.kind === 'grass' || P.tone ? '' : 'f');
+  m.customProgramCacheKey = () => 'u' + defs + (P.noBounce ? 'nb' : '') + (P.kind === 'ground' || P.kind === 'grass' || P.tone ? '' : 'f');
   m.receiveShadow = true;
   if (P.holes > 0) m.userData.depth = leafDepth(P.leaf, P.holes);
   return m;
@@ -1308,6 +1308,7 @@ function actor(name, pcol) {
   M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } if (name === 'ping') { const isD = /detector_(fly|float|stow)/i.test(a.name), keep = a.tracks.filter(t => isD ? /^Detector\./.test(t.name) : !/^Detector\./.test(t.name)); if (keep.length !== a.tracks.length) a.tracks = keep; } /* [S209] 探測器飛行是獨立圖層：只動 Detector 骨頭，身體動作不碰它 */ const k = name === 'ping' && /detector_fly/i.test(a.name) ? 'dfly' : name === 'ping' && /detector_float/i.test(a.name) ? 'dflo' : name === 'ping' && /detector_stow/i.test(a.name) ? 'dstow' : name === 'ping' && /detector_hold/i.test(a.name) ? 'dhold' : name === 'ping' && /detector_turn/i.test(a.name) ? 'dturn' : name === 'ping' && /detector_happy/i.test(a.name) ? 'dhappy' : /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump' || k === 'dturn' || k === 'dfly' || k === 'dstow') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
   const first = acts.idle || acts.clip; if (first) first.play();
   g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '', rw: RW, mw: name === 'mouse' };
+  if (name === 'ping') { g.userData.inner = inner; g.userData.is = inner.scale.x; }
   return g;
 }
 /* [S56] 老鼠奶奶（Mouse.glb 有 Idle／Walk／Wave／Talk／Question／Sad／Surprise）：和她說話→Talk（循環）；玩家走近 10 公尺→揮手一次（30 秒內不重複）；其他動作可在主控台或對話事件呼叫 window.__mouseAct('question'|'sad'|'surprise'|'wave') 播一次 */
@@ -1470,7 +1471,7 @@ function setAnim(g, want) {   // 'idle' | 'walk' | 'run'
   if (u.det) { detTick(u, want); if (u.det) return; }
   if (u.jumpEnd && performance.now() < u.jumpEnd) return;   /* [S53c] 開心跳播放中不被走路／待機蓋掉 */
   if (!u.acts[want] || u.cur === want) return;
-  const a = u.acts[want], b = u.acts[u.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, .2, false); u.cur = want;
+  const a = u.acts[want], b = u.acts[u.cur]; a.reset().play(); if (b) { if (/^(walk|run)$/.test(want) && /^(walk|run)$/.test(u.cur)) a.time = b.time / b.getClip().duration * a.getClip().duration;   /* [S411] 走↔跑接著同一隻腳，不從頭開始 */ a.crossFadeFrom(b, .2, false); } u.cur = want;
 }
 function playJump(g) {   /* [S53c] Ping 開心地往上跳一次（接委託時），播完自動回到走路／待機 */
   const u = g && g.userData; if (!u || !u.acts || !u.acts.jump) return; if (u.jumpEnd && performance.now() < u.jumpEnd) return;
@@ -1904,6 +1905,12 @@ function townCount() { try { return Math.min(7, Object.keys(SPOT.got).length); }
 let EVLIFT = { until: 0 };   /* [S176] 事件播放時整個小鎮短暫提亮 */
 function townGlow() { const nk = Math.min(1, Math.max(0, 1 - TOD.day)), el = Math.max(0, Math.min(1, (EVLIFT.until - performance.now()) / 1200)); return { sat: townCount() * .02, gain: nk * .55 + nk * el * .9 };   /* [S176] 夜晚整體提亮（只有晚上）；事件中再多提亮 */ }
 function townCelebrate(o, now) { TOWNFX.amp = 1; TOWNFX.t0 = now; TOWNFX.x = o.g.position.x; TOWNFX.z = o.g.position.z; }
+/* [S411] Ping 的彈跳：整隻一起拉長壓扁（逐零件在 Shader 裡變形會讓眼睛、耳機跟身體分開） */
+function pingBounce(o) {
+  const g = o && o.obj, u = g && g.userData; if (!u || !u.inner) return; const B = UN.uBn.value; let bw = 0;
+  if (B.w > 0) { const bd = Math.hypot(g.position.x - B.x, g.position.z - B.y), ph = B.z * 9 - bd; if (ph > 0 && ph < 5) bw = Math.min(1, Math.sin(ph / 5 * Math.PI) * Math.exp(-bd * (B.w > 1.5 ? .02 : .06)) * B.w); }
+  u.inner.scale.set(u.is * (1 - bw * .08), u.is * (1 + bw * .14), u.is * (1 - bw * .08));
+}
 function townFxFrame(now, dt) {
   if (TOWNFX.fin && now >= TOWNFX.nx && me) { TOWNFX.nx = now + 2400; TOWNFX.t0 = now; TOWNFX.x = me.x; TOWNFX.z = me.z; TOWNFX.amp = 2.4; }   /* [P131] 結局合奏：同 Unity，每 2.4 秒從自己腳下一道大彈跳波 */
   const age = (now - TOWNFX.t0) / 1000, B = UN.uBn.value; if (age < 0 || age > 3.6) { if (B.w !== 0) B.set(0, 0, -99, 0); return; }
@@ -4294,6 +4301,7 @@ function frameBody(now) {
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
     if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.8 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
   }
+  pingBounce(me); for (const k in others) pingBounce(others[k]);
   stepSfx(now);
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
@@ -4324,7 +4332,7 @@ function frameBody(now) {
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
   { const tk = SH.cell, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (mv && (!IS_TOUCH || (fr % 3) === 0)) || !sun.shadow.map || (fr % SH.n) === 0; }
-  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; try { occHide(); } catch (e) {} renderer.render(scene, cam); try { occShow(); } catch (e) {} PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
+  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; try { occHide(); } catch (e) {} renderer.render(scene, cam); renderer.info.render.frame++;   /* [S411] 身體分離的主因：three r170 在陰影那一步會把「這幀的骨架已更新」記到下一幀的編號上，下一幀若沒畫陰影（手機隔幀畫），身體就停在上一幀、眼睛耳機卻往前。畫完多加 1，下一幀一定重算骨架 */ try { occShow(); } catch (e) {} PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 
