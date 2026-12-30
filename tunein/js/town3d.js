@@ -31,7 +31,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
    ║  【CONFIG 常改的數字】想調整手感／大小，只改這一區（每一項後面寫了作用）  ║
    ╚══════════════════════════════════════════════════════════════╝ */
 const CFG = {
-  walkSpeed: 3,          // 前進速度（公尺／秒）[S77z18] 5.5→3（Unity 實際約 2 m/s；原本快 2.7 倍，腳步來不及＝看起來抖）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
+  walkSpeed: 3,          // 前進速度（公尺／秒）[S410] 注意：ui_config.json 的 town.walkSpeed 會蓋掉這裡，調速度改那個檔；[S77z18] 5.5→3（Unity 實際約 2 m/s；原本快 2.7 倍，腳步來不及＝看起來抖）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
   backSpeed: 1.8,        // 後退速度
   turnDeg: 120,          // 左右轉速度（度／秒）
   camBack: 6.5,          // 鏡頭在 Ping 後方幾公尺
@@ -166,7 +166,7 @@ function dustFrame(now) {
 /* ═════════ [S9] 腳步白煙（Unity PingFootDust 的網頁版）═════════
    走路／原地轉身時，在腳後方留一團白煙：先脹大、再縮小、慢慢往上飄、淡出。參數照 Unity：每秒約 4 次、一次 1–2 團、25% 機率跳過、
    大小 0.4–1.0 m、壽命 1–1.5 秒、4 種煙團造型（越下面越帶一點藍灰）。一個 Points＝1 次繪製，自己和別的玩家共用。要改外觀→改 PF_CFG */
-const PF_CFG = { perSec: 3, skip: .25, size: [.18, .4], life: [.7, 1.1],   /* [S405] 大顆純白球和淡色的 Ping 很像，走路時像身體掉下來 → 改小、半透明、土黃色、貼腳跟（要照 Unity 原版：perSec 4、size [.4,1.0]、life [1,1.5]、behind .7、spread .45，shader 的顏色與透明度改回白色 .95） */   /* [S218] 照 Unity PingFootDust 參數（每秒4次、0.4–1.0m、壽命1–1.5s、不透明白）；S77z20 的小／淡版：size [.18,.42]、perSec 3、life [.8,1.2]、透明度.38 */   /* [S77z20] 腳後白煙：太大太白像塊狀（她說很醜）→ 變小、變淡 */ rise: .2, drift: .15, behind: .5, spread: .3, minSpeed: .3, turnDeg: 10 };
+const PF_CFG = { perSec: 8, skip: .2, size: [.3, .6], life: [.35, .6], rise: .35, drift: .15, behind: .3, spread: .35, minSpeed: 3.8 };   /* [S410] 只有跑步冒煙（走路 3、跑步 5.1，門檻 3.8）；白色、半透明 */
 const PF = { n: 72, k: 0, pts: null, off: false, tr: new WeakMap() };
 const PF_SHAPES = [[[-.35, -.10, .50], [.30, .10, .55]], [[-.40, 0, .40], [.10, .15, .55], [.45, -.20, .35]], [[0, .10, .60], [.50, -.25, .35]], [[-.45, -.15, .38], [0, 0, .50], [.40, .20, .40]]];
 function puffInit() {
@@ -175,7 +175,7 @@ function puffInit() {
   const C = 64, cv = document.createElement('canvas'); cv.width = cv.height = C * 2; const cx = cv.getContext('2d');
   PF_SHAPES.forEach((sh, t) => {
     const ox = (t % 2) * C, oy = ((t / 2) | 0) * C; cx.save(); cx.beginPath(); cx.rect(ox, oy, C, C); cx.clip();
-    sh.forEach(([x, y, r]) => { const px = ox + (x + 1) / 2 * C, py = oy + (1 - (y + 1) / 2) * C, pr = r / 2 * C, g = cx.createRadialGradient(px, py, 0, px, py, pr); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.78, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(px, py, pr, 0, 7); cx.fill(); });
+    sh.forEach(([x, y, r]) => { const px = ox + (x + 1) / 2 * C, py = oy + (1 - (y + 1) / 2) * C, pr = r / 2 * C, g = cx.createRadialGradient(px, py, 0, px, py, pr); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.45, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(px, py, pr, 0, 7); cx.fill(); });
     cx.restore();   /* [S51] 純白：拿掉底部藍灰漸層 */
   });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
@@ -186,7 +186,7 @@ function puffInit() {
         gl_PointSize = l >= 1. ? 0. : clamp(aux.y*sc*uSc/max(-mv.z,.5), 0., 480.); gl_Position = projectionMatrix*mv; vX = vec4(l, aux.z, aux.w, 0.); }`,
     fragmentShader: `uniform sampler2D uMap; varying vec4 vX;
       void main(){ vec2 p = gl_PointCoord - .5; float c = cos(vX.y), s = sin(vX.y); p = vec2(c*p.x - s*p.y, s*p.x + c*p.y) + .5; if (p.x < .02 || p.x > .98 || p.y < .02 || p.y > .98) discard;
-        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .55*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb*vec3(.90,.83,.66), a); }` });
+        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .7*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb*vec3(.98,.96,.92), a); }` });
   PF.pts = new THREE.Points(g, m); PF.pts.frustumCulled = false; PF.pts.renderOrder = 6; scene.add(PF.pts);
 }
 const pfR = (a, b) => a + Math.random() * (b - a);
@@ -206,7 +206,7 @@ function puffTrack(ob, dt) {
   const P = ob.position, ry = ob.rotation.y; let st = PF.tr.get(ob); if (!st) { st = { x: P.x, z: P.z, ry, t: 0, ni: .15 }; PF.tr.set(ob, st); return; }
   const v = Math.hypot(P.x - st.x, P.z - st.z) / dt; let dy = ry - st.ry; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const yr = Math.abs(dy) / dt; st.x = P.x; st.z = P.z; st.ry = ry;
   if (v > 14 || !ob.visible) { st.t = 0; return; }   // 瞬移（出生、重生）不冒煙
-  if (!(v > PF_CFG.minSpeed || yr > PF_CFG.turnDeg * Math.PI / 180)) { st.t = 0; return; }
+  if (!(v > PF_CFG.minSpeed)) { st.t = 0; return; }
   st.t += dt;
   while (st.t >= st.ni) { st.t -= st.ni; st.ni = (1 / PF_CFG.perSec) * pfR(.3, 2.05); if (Math.random() > PF_CFG.skip) puffEmit(ob, ry); }
 }
@@ -437,26 +437,6 @@ async function registerAutoKinds() {
     if (ks.length) console.log('[auto kinds]', ks.filter(k => MODELS[k]).join(','), '缺檔：', ks.filter(k => !MODELS[k]).join(',') || '無');
   } catch (e) { console.warn('auto kinds', e); }
 }
-/* [S400] 走／跑時 Ping 看起來身體和腳、耳機、小手分開：載入時把身體下緣往下收、腳管加粗、耳機和小手往身體靠，走跑的彈跳和壓扁收小。只改網頁，模型檔不動 */
-function pingTighten(g) {
-  const K = { Cube009: [.91, 1, 0], Cube008: [.93, 1, 0], Cube001: [1, 1, 1], Cube005: [1.28, 1.28, 0], Cube007: [1.28, 1.28, 0] }, seen = new Set();   // [左右, 前後, 身體下緣往下拉]
-  g.scene.traverse(o => { const k = o.isMesh && K[o.name]; if (!k || seen.has(o.geometry)) return; seen.add(o.geometry);
-    const P = o.geometry.attributes.position, a = new Float32Array(P.count * 3);
-    for (let i = 0; i < P.count; i++) { const y = P.getY(i); a[i * 3] = P.getX(i) * k[0]; a[i * 3 + 1] = k[2] && y < -.3 ? -.3 + (y + .3) * 1.15 : y; a[i * 3 + 2] = P.getZ(i) * k[1]; }
-    o.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); o.geometry.boundingBox = null; o.geometry.boundingSphere = null; });
-  /* [S405] 身體分離感：腳接在臀部骨頭，大圓身體主要跟著頭部骨頭；走／跑時頭和身體各自再轉十幾度，看起來像球在腳上面滑。把這 4 根骨頭的擺動壓到 35%（腿和腳照舊擺動） */
-  const idle = g.animations.find(c => /^idle$/i.test(c.name)), CALM = { 'Bone.quaternion': .35, 'Bone001.quaternion': .35, 'Bone002.quaternion': .35, 'Head1.quaternion': .35 };
-  for (const c of g.animations) { if (!/^(walk|run)$/i.test(c.name)) continue;
-    for (const t of c.tracks) { const f = CALM[t.name], it = f && idle && idle.tracks.find(x => x.name === t.name); if (!it) continue;
-      const v = t.values.slice(), n = v.length / 4, q = new THREE.Quaternion(), m = [0, 0, 0, 0];
-      for (let i = 0; i < n; i++) { const d = v[i * 4] * v[0] + v[i * 4 + 1] * v[1] + v[i * 4 + 2] * v[2] + v[i * 4 + 3] * v[3] < 0 ? -1 : 1; for (let j = 0; j < 4; j++) m[j] += v[i * 4 + j] * d; }
-      const mean = new THREE.Quaternion(m[0], m[1], m[2], m[3]).normalize(), mid = new THREE.Quaternion().fromArray(it.values, 0).slerp(mean, .6), inv = mean.clone().invert();   // 保留一點前傾
-      for (let i = 0; i < n; i++) { q.fromArray(v, i * 4).premultiply(inv); const d = new THREE.Quaternion().slerp(q, f); q.copy(mid).multiply(d).toArray(v, i * 4); }
-      t.values = v; } }
-  for (const c of g.animations) { if (!/^(walk|run)$/i.test(c.name)) continue;
-    for (const t of c.tracks) { const f = t.name === 'Bone.position' ? .45 : t.name === 'Bone002.scale' ? .35 : 0; if (!f) continue;
-      const v = t.values.slice(), n = v.length / 3; for (let q = 0; q < 3; q++) { let m = 0; for (let i = 0; i < n; i++) m += v[i * 3 + q]; m /= n; for (let i = 0; i < n; i++) v[i * 3 + q] = m + (v[i * 3 + q] - m) * f; } t.values = v; } }
-}
 /* [S408] 蘑菇跳躍動作（Unity 的 Hop／BigJump／DoubleHop）：骨架逐格矩陣存成一張小貼圖，instancing 的蘑菇各自用 aAnim 指定第幾格（不增加繪製次數、不用換模型） */
 const MUSHA = { d: null };
 async function loadMushAnim() {
@@ -499,7 +479,6 @@ async function loadModels() {
   await Promise.all(names.map(k => retry(() => gl.loadAsync('./models/' + k + '.glb?v=' + (QP.get('v') || ''), e => { prog[k] = e.loaded || 0; upd(); })).then(g => { M[k] = g; done++; }).catch(e => { console.warn('model', k, e); }).then(tick)
     ).concat(texs.map(k => loadTex(k).then(t => { T[k] = t; }).then(tick))));
   await pAnim;
-  if (M.ping) try { pingTighten(M.ping); } catch (e) { console.warn('ping', e); }
   const miss = names.filter(k => !M[k]).concat(texs.filter(k => !T[k]));
   if (miss.length) {   /* 重試後還是缺：整頁自動重新載入一次（已存好的檔案會直接用），再不行才用備用造型 */
     let tried = '0'; try { tried = sessionStorage.getItem('tunein.reload') || '0'; } catch (e) {}
@@ -4313,7 +4292,7 @@ function frameBody(now) {
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.4 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.8 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
   }
   stepSfx(now);
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
