@@ -1954,12 +1954,12 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   window.addEventListener('message', e => { if (e.data && e.data.tunein === 'close') closeCollect(); });
   function resSync(rs) { S.rs = rs; let ch = false; rs.forEach(r => { if (r.done && MAIN.includes(r.id) && !S.woke[r.id]) { S.woke[r.id] = '聽到了'; ch = true; } }); if (ch) { try { renderGuide(); renderMap(); } catch (e) {} } }
   const NET = { on: false, api: '', pid: '', lastPoll: 0, lastPost: 0, px: -99, py: -99, joined: false, others: {} };
-  async function netProbe() {
+  async function netProbe(ms) {
     const q = new URLSearchParams(location.search).get('server') || window.TUNEIN_SERVER || '', cands = [];
     if (q) cands.push(q.replace(/\/$/, '') + '/api');
     if (/^https?:$/.test(location.protocol)) { cands.push('/api'); if (location.protocol === 'http:') cands.push('http://' + location.hostname + ':8080/api'); else cands.push('https://' + location.hostname + ':8443/api'); }   // https（Tailscale Funnel）：小鎮伺服器開在 8443
     // 全部候選位址同時問，最快回來且正確的先用（原本一個一個問，前面的慢或不通就要多等好幾秒）
-    const one = async b => { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); try { const r = await fetch(b + '/state', { cache: 'no-store', signal: c.signal }); if (!r.ok) throw 0; const j = await r.json(); if (j && j.levels) return b; } finally { clearTimeout(t); } throw 0; };
+    const one = async b => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 2500); try { const r = await fetch(b + '/state?lite=1', { cache: 'no-store', signal: c.signal }); if (!r.ok) throw 0; const j = await r.json(); if (j && j.levels) return b; } finally { clearTimeout(t); } throw 0; };
     const any = ps => new Promise((ok, no) => { let n = ps.length; if (!n) return no(); ps.forEach(p => p.then(ok, () => { if (--n === 0) no(); })); });   // 不用 Promise.any（舊版 Safari 沒有）
     try { NET.api = await any(cands.map(one)); return true; } catch (e) {}
     return false;
@@ -2019,7 +2019,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       try { if (s2.players) { const mm0 = s2.players.find(q => q.pid === NET.pid); if (mm0) netSocial(mm0, s2.players.filter(q => q.pid !== NET.pid)); } } catch (e) {}
       try { const cm = s2.players && s2.players.find(q => q.pid === NET.pid); if (cm && cm.cue) { if (NET.cueId == null) NET.cueId = cm.cue.id; else if (cm.cue.id !== NET.cueId) { NET.cueId = cm.cue.id; const cf = { lock: 'note', got: 'got', oops: 'oops' }[cm.cue.kind]; if (cf && sfx[cf]) { ensureAudio(); sfx[cf](); } } } } catch (e) {}   /* Unity 鎖定／確認結果：手機播提示音 */
       if (s2.players) { const mm = s2.players.find(q => q.pid === NET.pid); if (mm) { NET.mx = mm.x; NET.my = mm.y; NET.assign = mm.assign || NET.assign; NET.me = mm; NET.list = s2.players.filter(q => q.pid !== NET.pid); if (mm.quest && !S.quest && !S.woke[mm.quest]) { S.quest = mm.quest; S.acc = Date.now(); accOK(); renderGuide(); setTimeout(renderGuide, 4200); } } { const qs = NET.list.map(q => q.pid + ':' + (q.quest || '')).join('|'); if (qs !== NET.qs) { NET.qs = qs; renderGuide(); } } uqUpdate(); netOthers(s2.players); NET.count = s2.players.length; const c = $('.lvp'); if (c) c.textContent = (NET.count + 2) + ' 位訪客在線'; }
-      NET.fail = 0; NET.failAt = 0;
+      NET.fail = 0; NET.failAt = 0; if (netWeak(false)) toast('連上了。', 'ok', 1600, true);
       if (s2.roundMs && s2.roundMs !== ROUND_MS) ROUND_MS = s2.roundMs;
       { const g0 = s2.spotGoal | 0, f0 = s2.spotFound | 0; if (g0 !== (S.spGoal | 0) || f0 !== (S.spFound | 0)) { const up = f0 > (S.spFound | 0) && g0 > 0; S.spGoal = g0; S.spFound = f0; try { tickRound(); if (up) { const c = $('#chip'); c && popEl(c, 'bump'); } } catch (e) {} } }   /* [S84] 伺服器回報「已找到幾個聲音點」（所有人共用） */   // 一輪長度以伺服器為準
       if (s2.epoch != null) {   // 伺服器一回合結束、清掉舊資料重來：這支手機也回到最前面（在看離場卡的人，等他按再玩一次）
@@ -2029,10 +2029,22 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       }
       if (NET.stale) { /* 等使用者按「再玩一次」 */ }
       else if (!NET.left && (!s2.players || !s2.players.some(p => p.pid === NET.pid))) netJoin();   // 伺服器重開或太久沒回報：重新加入
-    } catch (e) { NET.fail = (NET.fail || 0) + 1; if (!NET.failAt) NET.failAt = Date.now(); if (NET.fail >= 3 && Date.now() - NET.failAt >= 10000) { NET.on = false; NET.joined = false; NET.failAt = 0; netUi(); } }   // [S395] 用時間判斷：連續 10 秒以上都連不上才算斷線（原本等 60 次，實際要 1～3 分鐘）
+    } catch (e) {   /* [S409] 鎖屏或切走時不算；6 秒連不上先掛小提示，40 秒才蓋「連線中斷」頁 */
+      if (!document.hidden) {
+        NET.fail = (NET.fail || 0) + 1; if (!NET.failAt) NET.failAt = Date.now(); const gone = Date.now() - NET.failAt;
+        if (NET.fail >= 2 && gone >= 6000) netWeak(true);
+        if (NET.fail >= 3 && gone >= 40000) { NET.on = false; NET.joined = false; NET.failAt = 0; netWeak(false); netUi(); }
+      }
+    }
     finally { clearTimeout(to); NET.busy = false; }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && NET.on) { NET.lastPoll = 0; NET.busy = false; NET.fail = 0; NET.failAt = 0; } });   // 切回來立刻重新對時
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (NET.on) { NET.lastPoll = 0; NET.busy = false; NET.fail = 0; NET.failAt = 0; } else if (NET.probed) netRetry(); });   // 切回來立刻重新對時／重連
+  function netWeak(on) {   /* [S409] 網路不穩的小提示：不擋操作；回傳「剛剛是不是掛著」 */
+    let el = $('#weaknet');
+    if (!on) { if (!el || el.hidden) return false; el.hidden = true; return true; }
+    if (!el) { el = document.createElement('div'); el.id = 'weaknet'; el.className = 'toast warn'; el.setAttribute('role', 'status'); el.style.zIndex = '89'; el.style.pointerEvents = 'none'; el.innerHTML = '<i class="ti">!</i><span>網路不穩，重新連線中。</span>'; document.body.appendChild(el); }
+    el.hidden = false; return false;
+  }
   /* Unity 真實畫面：小窗 → 全螢幕 → 關閉（串流頁 /tunein/live.html，需 Unity 在 Play） */
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
@@ -2737,7 +2749,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (NET.on) NET.was = true; if (NET.on && S.started && S.screen === 'explore') uSet(1); else if (!NET.on && U.m && !NET.was) uSet(0);
   }
   async function netRetry() {
-    if (NET.on) return; const ok = await netProbe(); if (!ok) return;
+    if (NET.on) return; const ok = await netProbe(4000); if (!ok || NET.on) return;
     NET.on = true; NET.fail = 0; NET.failAt = 0; netUi(); if (S.started && !NET.joined && !NET.left) netJoin();
   }
   setInterval(netRetry, 3000);
