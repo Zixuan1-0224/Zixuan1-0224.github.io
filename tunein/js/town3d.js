@@ -31,8 +31,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
    ║  【CONFIG 常改的數字】想調整手感／大小，只改這一區（每一項後面寫了作用）  ║
    ╚══════════════════════════════════════════════════════════════╝ */
 const CFG = {
-  walkSpeed: 3,          // 前進速度（公尺／秒）[S410] 注意：ui_config.json 的 town.walkSpeed 會蓋掉這裡，調速度改那個檔；[S77z18] 5.5→3（Unity 實際約 2 m/s；原本快 2.7 倍，腳步來不及＝看起來抖）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
-  backSpeed: 1.8,        // 後退速度
+  walkSpeed: 4,          // 前進速度（公尺／秒）[S410] 注意：ui_config.json 的 town.walkSpeed 會蓋掉這裡，調速度改那個檔；[S77z18] 5.5→3（Unity 實際約 2 m/s；原本快 2.7 倍，腳步來不及＝看起來抖）；跑＝×1.7、探測器開著＝手機端×0.7（play.main ctlCalc）
+  backSpeed: 2.4,        // 後退速度
   turnDeg: 120,          // 左右轉速度（度／秒）
   camBack: 6.5,          // 鏡頭在 Ping 後方幾公尺
   camHeight: 3.5,        // 鏡頭高度
@@ -4290,7 +4290,7 @@ function frameBody(now) {
   if (me.obj.userData.mixer) {
     me.run = (SM.tgt || 0) > 1.05 && SM.f > .05;   /* [S216] 看「按的是跑還是走」，不再等平滑後的數值過門檻（會慢半拍） */   /* [S77] 走／跑切換加遲滯（探測器開著 fwd=.7 時不再在門檻上來回切換＝跳動作） */
     setAnim(me.obj, me.moving ? (me.run ? 'run' : 'walk') : 'idle');
-    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.4, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(SM.f < -.05 ? -ua.ts : ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
+    { const ua = me.obj.userData, ac = ua.acts && ua.acts[ua.cur]; if (ac && (ua.cur === 'walk' || ua.cur === 'run')) { const tsT = Math.max(.6, Math.min(1.65, CFG.walkSpeed * Math.min(1.7, Math.abs(SM.f)) / (ua.cur === 'run' ? 4.2 : 2.5))); ua.ts = ua.ts == null ? tsT : ua.ts + (tsT - ua.ts) * (1 - Math.exp(-dt * 8)); ac.setEffectiveTimeScale(SM.f < -.05 ? -ua.ts : ua.ts); }   /* [S77z18] 腳步速度慢慢跟上，不再每格亂跳 */ }   /* [S77] 腳步動畫速度跟著實際移動速度（不滑步） */
     me.obj.userData.mixer.update(dt); try { detFly(me.obj, DET.on, dt, now); } catch (e) {} try { detFace(me.obj, dt); } catch (e) {} try { if (me.moving && SM.f > .2) detTrail(me.obj, CFG.walkSpeed * Math.min(1.7, SM.f), dt); } catch (e) {}
   }
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
@@ -4299,7 +4299,7 @@ function frameBody(now) {
     const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
     if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 3.8 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
+    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 5.2 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
   }
   pingBounce(me); for (const k in others) pingBounce(others[k]);
   stepSfx(now);
