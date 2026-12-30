@@ -1092,7 +1092,7 @@ function buildWorld(L) {
  instSet(k, lst, tk, true, k !== 'island'); if (/^mush/.test(k)) lst.forEach(a => MUSH.items.push(a)); });
       /* [P83] 房子、蘑菇都要有碰撞框：以外框置中後沿長邊排圓形（房子較大排多顆，蘑菇通常 1 顆） */
       { const bs = modelBox(k).s, cb = new THREE.Box3(new THREE.Vector3(-bs.x / 2, 0, -bs.z / 2), new THREE.Vector3(bs.x / 2, bs.y, bs.z / 2));
-        const n0 = colliders.length; rows.forEach(t => addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb)); if (/^mush/.test(k)) for (let i = n0; i < colliders.length; i++) colliders[i].mush = 1; } }); }
+        rows.forEach(t => { const n0 = colliders.length; addBoxAsCircles(t[1], t[3], Math.PI - t[4] * Math.PI / 180, t[5] / gh, cb); if (/^mush/.test(k)) t.cols = colliders.slice(n0).map(c => { c.mush = 1; return { c, ox: c.x - t[1], oz: c.z - t[3] }; }); }); } }); }
   if (M.bench) { instSet('bench', L.benches.map(t => ({ p: U(t[1], 0, t[3]), ry: -t[4] * Math.PI / 180, s: sc(t, MODELS.bench.s, .2) })), 'bench', false, true);
     const bb = modelBox('bench'); L.benches.forEach(t => addBoxAsCircles(t[1], t[3], -t[4] * Math.PI / 180, sc(t, MODELS.bench.s, .2), bb.b)); }   // 長椅：依模型真實大小，沿長邊排幾顆圓形碰撞框
   if (M.stone) { L.stones = L.stones.filter(t => !/Shadow/.test(t[0]));   // 名字帶 Shadow 的是接地陰影貼片，不是石頭
@@ -2885,14 +2885,16 @@ function mushStep(st, tx, tz) {
   }
   st.side = -st.side; return null;
 }
-function mushLure(items, wx, wz) {   /* 蘑菇一跳一跳圍到花旁邊，約 9～20 秒後跳回原位（Unity 有在跑時以 Unity 為準） */
+function mushLure(items, wx, wz) {   /* 蘑菇一跳一跳圍到花旁邊就留在那裡，新的一輪才回原位（Unity 有在跑時以 Unity 為準） */
   const now = performance.now(); if (ACT.uAny && now - ACT.uAny < 3500) return;   /* [S108] 原本註解寫「以 Unity 為準」但程式沒擋：網頁自己選一組蘑菇、自己決定圍的位置，會蓋掉 Unity 回報的位置＝兩邊不同步。Unity 在跑時只吃 /actors */
-  const taken = [];
+  const taken = []; MUSH.act.forEach((o, a) => { if (o.bx != null && !items.includes(a)) taken.push([o.bx, o.bz]); });
+  MUSH.items.forEach(a => { if (!a.hide && !items.includes(a) && !MUSH.act.has(a) && Math.hypot(a.t[1] - wx, a.t[3] - wz) < 6) taken.push([a.t[1], a.t[3]]); });
   items.forEach((a, i) => {
     let st = MUSH.act.get(a); if (!st) { st = { x: a.t[1], y: a.t[2], z: a.t[3], ry: a.t[4], seen: now }; MUSH.act.set(a, st); }
     const a0 = Math.atan2(st.z - wz, st.x - wx); let tx = st.x, tz = st.z, ok = false;   /* 優先找自己這一側的空位，不用穿過花 */
     for (let r = 2.1; r <= 4.5 && !ok; r += .7) for (let j = 0; j < 12; j++) { const an = a0 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .5236, x = wx + Math.cos(an) * r, z = wz + Math.sin(an) * r; if (!taken.some(q => Math.hypot(q[0] - x, q[1] - z) < Math.max(.95, a.t[5] * .9)) && mushFree(x, z, .35)) { tx = x; tz = z; ok = true; break; } }
     taken.push([tx, tz]); st.lure = { until: now + Math.max(9000, Math.min(20000, 5000 + Math.hypot(tx - st.x, tz - st.z) * 650)), tx, tz, fx: wx, fz: wz }; st.rest = now + i * 130; st.h = null; st.fails = 0;
+    st.bx = tx; st.bz = tz; st.br = Math.atan2(wx - tx, wz - tz) * 180 / Math.PI;
   });
 }
 const RX_OKTXT = { mtn: '山在回應你', fish: '魚聽到了！', chick: '小雞聽到了！', mush: '蘑菇收到電報了！' }, RX_NOTXT = { mtn: '山太遠了…', fish: '這裡沒有水…', chick: '這附近沒有小雞…', mush: '蘑菇太遠了…' }, RX_NAME = { mtn: '最近的山', fish: '最近的河', chick: '最近的小雞', mush: '最近的蘑菇' };
@@ -3152,7 +3154,7 @@ function mapPosts(full) {
     const ch = []; ACT.map.forEach(q => { if (q.k === 'chick' || q.k === 'rooster') ch.push([q.g.position.x, -q.g.position.z]); }); if (!ch.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') ch.push([t[1], t[3]]); });
     const R = WATER.on && WATER.river ? WATER.river : [], fs = []; if (R.length > 1) { fs.push(S2(R[Math.floor(R.length / 3)][0], R[Math.floor(R.length / 3)][1])); fs.push(S2(R[Math.floor(R.length * 2 / 3)][0], R[Math.floor(R.length * 2 / 3)][1])); }
     try { if (WATER.on && PONDF.on && PONDF.list.length) WATER.ponds.forEach(pp => { if (PONDF.list[0].pd === pp) fs.push(S2(pp.x, pp.z)); }); } catch (e) {}   /* [S253] 池塘裡有魚的池塘也是種花地點（rxFind 本來就算），地圖要標出來 */
-    o.pz = { bird: [S2(BIRD_HOME.x, BIRD_HOME.z)], mtn: CL(MSING.map(q => [q.x, q.z]), 70, 2), fish: fs, chick: CL(ch, 60, 1), mush: CL(MUSH.items.filter(a => !a.hide).map(a => [a.t[1], a.t[3]]), 55, 3) }; }   /* [S190] 地圖標示簡化：山 2、河 2、小雞 1、蘑菇 3 個大致區域（原本山一團、蘑菇一堆，太雜） */
+    o.pz = { bird: [S2(BIRD_HOME.x, BIRD_HOME.z)], mtn: CL(MSING.map(q => [q.x, q.z]), 70, 2), fish: fs, chick: CL(ch, 60, 1), mush: CL(MUSH.items.filter(a => !a.hide).map(a => { const st = MUSH.act.get(a); return st ? [st.x, st.z] : [a.t[1], a.t[3]]; }), 55, 3) }; }   /* [S190] 地圖標示簡化：山 2、河 2、小雞 1、蘑菇 3 個大致區域（原本山一團、蘑菇一堆，太雜） */
   const sk = MAPS.sel || RX.sel;
   if (sk) {
     const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
@@ -3477,7 +3479,7 @@ function holdView(on) { try { const cv = renderer.domElement; cv.style.transitio
    以前這些角色在網頁完全沒有（或只是匯出當下的一個固定位置），所以兩邊永遠對不上。列 [款式, id, 外框中心x, 底y, 外框中心z, 轉向Y, 外框高, 走路中]；
    位置與縮放用和固定物件完全一樣的規則（外框置中、貼地、依外框高縮放），再用指數平滑追過去。沒有 models/<款式>.glb 就不顯示。 */
 /* [S76] 香菇同步：Unity 的香菇會成群靠近／後退／蹦跳，網頁以前是固定實例所以永遠對不上。
-   Unity（ActorSync）只回報「離開原位」的香菇：['mush', id, 外框中心x, 底y, 外框中心z, 轉向Y, 高, 動作中, 原位x, 原位z]；網頁用原位對到同一朵，改它在 InstancedMesh 裡的那一格；沒再收到就走回原位。 */
+   Unity（ActorSync）只回報「離開原位」的香菇：['mush', id, 外框中心x, 底y, 外框中心z, 轉向Y, 高, 動作中, 原位x, 原位z]；網頁用原位對到同一朵，改它在 InstancedMesh 裡的那一格；沒再收到：Unity 在跑＝它回原位了；Unity 沒跑＝留在被帶到的地方。 */
 const MUSH = { items: [], act: new Map(), tmpD: new THREE.Object3D(), tmpM: new THREE.Matrix4() };
 function mushRow(r, now) {
   const hx = r[8], hz = r[9]; let best = null, bd = .6; if (hx === undefined) return;
@@ -3487,22 +3489,30 @@ function mushRow(r, now) {
   st.tx = r[2]; st.ty = r[3]; st.tz = r[4]; st.tr = r[5]; st.seen = now;
   { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; const tt = ACT.tS || now; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { if (ls && ls.h > ls.t && ls.h < tt) sn.push({ t: ls.h, x: ls.x, y: ls.y, z: ls.z, r: ls.r }); const le = sn[sn.length - 1]; sn.push({ t: le && tt <= le.t ? le.t + 1 : tt, x: r[2], y: r[3], z: r[4], r: r[5] }); while (sn.length > 8) sn.shift(); } else ls.h = tt; }   /* [S185] 蘑菇也用快照補間 */
 }
+/* [S404] 碰撞框跟著蘑菇搬 */
+function mushMoved(a, x, z) { a.cx = x; a.cz = z; if (a.t.cols) for (const q of a.t.cols) { q.c.x = x + q.ox; q.c.z = z + q.oz; } if (a.im) a.im.boundingSphere = null; }
+function mushReset() {   /* 新的一輪：全部回原位 */
+  MUSH.act.forEach((st, a) => { st.lure = st.h = st.sn = st.bx = st.w = null; st.seen = -1e9; st.hop = 0; st.x = a.t[1]; st.y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; });
+}
 function mushFrame(dt, now) {   /* [S403] 不再平移：不管目標從哪來（Unity／聲音花／回家），都用一跳一跳追過去 */
   if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 16), d = MUSH.tmpD, mm = MUSH.tmpM, rt = now - ACT.dl;
   MUSH.act.forEach((st, a) => {
     if (st.lure) { const L = st.lure; if (now < L.until) { st.tx = L.tx; st.tz = L.tz; st.tr = Math.atan2(L.fx - st.x, L.fz - st.z) * 180 / Math.PI; st.seen = now; } else st.lure = null; }   /* [S87] 種蘑菇電報：圍到花旁邊 */
-    const lost = now - st.seen > 1500; let tx = lost ? a.t[1] : st.tx, tz = lost ? a.t[3] : st.tz, trg = lost ? a.t[4] : st.tr;
+    const lost = now - st.seen > 1500, uni = !!ACT.uAny && ACT.uAny - st.seen > 1500;
+    if (lost && uni) st.bx = null;   /* Unity 之後還在回報別的、卻沒有這朵＝它回原位了（新的一輪）；整個斷線就留著 */
+    let tx = !lost ? st.tx : st.bx == null ? a.t[1] : st.bx, tz = !lost ? st.tz : st.bx == null ? a.t[3] : st.bz, trg = !lost ? st.tr : st.bx == null ? a.t[4] : st.br;   /* [S404] 聲音花把它帶到哪就留在哪 */
     if (!lost && !st.lure && st.sn && st.sn.length) { const sn = st.sn; let kk = sn.length - 1;   /* [S185] Unity 位置落後 0.43 秒、在兩筆之間補間 */
       if (rt >= sn[kk].t) { const L = sn[kk]; tx = L.x; tz = L.z; trg = L.r; }
       else if (rt <= sn[0].t) { const L = sn[0]; tx = L.x; tz = L.z; trg = L.r; }
       else { while (kk > 0 && sn[kk - 1].t > rt) kk--; const A = sn[kk - 1], B = sn[kk], u = (rt - A.t) / Math.max(1, B.t - A.t); let q = B.r - A.r; q = ((q + 540) % 360) - 180; tx = A.x + (B.x - A.x) * u; tz = A.z + (B.z - A.z) * u; trg = A.r + q * u; } }
+    if (!lost && !st.lure) { st.bx = tx; st.bz = tz; st.br = trg; }
     if (!st.h) {
       const D = Math.hypot(tx - st.x, tz - st.z);
       if (D <= .3) { const q = Math.min(1, dt * 5); st.x += (tx - st.x) * q; st.z += (tz - st.z) * q; st.fails = 0; }
       else if (now >= (st.rest || 0)) {
         const straight = () => { const q = Math.min(1, (D > 8 ? 1.9 : D > 1.2 ? 1.45 : 1.15) / D); return [st.x + (tx - st.x) * q, st.z + (tz - st.z) * q]; };
         let n = !st.lure && !lost ? straight() : mushStep(st, tx, tz);   /* 跟 Unity 時路線由 Unity 決定（它自己會繞），這裡只負責跳 */
-        if (!n && (st.fails = (st.fails || 0) + 1) >= 4) { if (st.lure) { st.lure.tx = st.x; st.lure.tz = st.z; } else n = straight(); }   /* 花旁邊到不了就停在原地；回家時直接跳過去 */
+        if (!n && (st.fails = (st.fails || 0) + 1) >= 4) { if (lost && uni) n = straight(); else { st.bx = st.x; st.bz = st.z; if (st.lure) { st.lure.tx = st.x; st.lure.tz = st.z; } } }   /* 花旁邊到不了就停在原地；Unity 放回原位時直接跳過去 */
         if (n) { st.h = { x0: st.x, z0: st.z, x1: n[0], z1: n[1], t0: now, d: 520 + (a.ii % 5) * 18 }; st.fails = 0; } else st.rest = now + 300;
       }
     }
@@ -3517,9 +3527,11 @@ function mushFrame(dt, now) {   /* [S403] 不再平移：不管目標從哪來�
     st.y = y;
     if (st.hop) { const aa = (now - st.hop) / 1000; if (aa < .8) y += Math.abs(Math.sin(aa * Math.PI * 2)) * (st.hopA || .35) * (1 - aa / .8); else st.hop = 0; }   /* [S195] 被戳／被走過：蹦一下 */
     let dr = trg - st.ry; dr = ((dr + 540) % 360) - 180; st.ry += dr * k;
-    const done = lost && !st.h && !st.hop && Math.hypot(st.x - tx, st.z - tz) < .02 && Math.abs(dr) < 1;
-    if (done) { st.x = a.t[1]; st.y = y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; }
-    if (!a.im) return; a.im.frustumCulled = false;
+    if (!st.h && Math.abs(st.x - (a.cx === undefined ? a.t[1] : a.cx)) + Math.abs(st.z - (a.cz === undefined ? a.t[3] : a.cz)) > .05) mushMoved(a, st.x, st.z);
+    const done = lost && !st.h && !st.hop && Math.hypot(st.x - tx, st.z - tz) < .02 && Math.abs(dr) < 1 && (st.bx == null || Math.hypot(st.bx - a.t[1], st.bz - a.t[3]) < .3);   /* 搬走的不算結束，位置要一直留著 */
+    if (done) { st.x = a.t[1]; st.y = y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; mushMoved(a, st.x, st.z); }
+    if (!a.im) return; const w = st.w; if (!done && w && Math.abs(w[0] - st.x) + Math.abs(w[1] - y) + Math.abs(w[2] - st.z) < .002 && Math.abs(w[3] - st.ry) < .2 && w[4] === sy) return; st.w = [st.x, y, st.z, st.ry, sy];   /* 站著沒動就不重寫 */
+    a.im.frustumCulled = false;
     const sub = a.hide && (done || y < -.3), sc0 = sub ? 1e-4 : (a.s0 || a.s), sxz = 1 + (1 - sy) * .65; d.position.copy(U(st.x, y, st.z)); d.rotation.set(0, Math.PI - st.ry * Math.PI / 180, 0); d.scale.set(sc0 * sxz, sc0 * sy, sc0 * sxz); d.updateMatrix(); mm.multiplyMatrices(d.matrix, a.pm); a.im.setMatrixAt(a.ii, mm); a.im.instanceMatrix.needsUpdate = true; d.scale.setScalar(1);
     if (done) MUSH.act.delete(a);
   });
@@ -3795,6 +3807,7 @@ function echoSync(list) {
 function applyState(j) {
   try { echoSync(j && j.old); } catch (e) {}
   if (!j || !me) return; if (FAKE_N) { j = Object.assign({}, j); j.players = (j.players || []).concat(fakePlayers(Date.now() + (SRVOFF || 0))); } if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
+  if (j.round !== undefined) { const rk = j.epoch + ':' + j.round; if (applyState._mk !== undefined && applyState._mk !== rk) mushReset(); applyState._mk = rk; }
   try { SPOT.off = new Set(j.spotOff || []); } catch (e) {}
   try { if (j.garden) ACT.gd = j.garden; } catch (e) {}   /* [S77z16] 熱鬧度給實驗一號用 */
   try { if (Array.isArray(j.unlock)) { if (!j.unlock.length && UNL.size && j.round !== applyState._r) UNL.clear(); j.unlock.forEach(k => UNL.add(k)); applyState._r = j.round; } } catch (e) {}
@@ -4055,7 +4068,7 @@ function resetWorld() {
   if (TK.on) talkEnd(false); TK.cnt = {};
   Object.keys(plantObjs).forEach(k => { plantFree(plantObjs[k]); scene.remove(plantObjs[k].obj); { const ci = colliders.indexOf(plantObjs[k].col); if (ci >= 0) colliders.splice(ci, 1); } delete plantObjs[k]; });
   Object.keys(others).forEach(k => { disposePing(others[k].obj); scene.remove(others[k].obj); delete others[k]; });
-  seenPlants = null; lastN = 0; try { B.reset(); } catch (e) {}
+  seenPlants = null; lastN = 0; try { B.reset(); } catch (e) {} mushReset();
   RES = null; spawned = false; meAppeared = false; appearAsked = false; appearGo = !GATE; camPos.set(0, 0, 0); nearId = ''; holdView(true);   /* 重置時先藏起來，等新位置確定再淡入，不露出舊位置 */
   if (BLIP && BLIP.obj.userData.bub) { BLIP.obj.remove(BLIP.obj.userData.bub); BLIP.obj.userData.bub = null; BLIP.say = ''; }
   api('/state').then(applyState).catch(() => {});
