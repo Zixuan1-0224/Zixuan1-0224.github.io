@@ -3702,12 +3702,31 @@ body:has(.sdx-pf:not([hidden]):not(.ovh)) #guide{visibility:hidden}
 /* [S400] 一行放得下就排同一行，放不下才在句尾換行 */
 .psn{display:inline-block !important;max-width:100%}
 .dlg-bub .st,.bub.small .st{display:inline-block !important;max-width:100%}
-/* [S400] 收集卡：星星 → 名字 → 一句稱讚 → 三個小數字；出現時先收起「聊聊」卡（一次一個提示） */
-.sdx-res{width:max-content;max-width:calc(100vw - 32px);gap:6px;padding:14px 18px}
-.sdx-res .rs-s{width:32px;height:32px}
-.sdx-res b{font-size:18px;line-height:1.35;white-space:nowrap}
-.sdx-res>span{font-size:15px;line-height:1.4;white-space:nowrap}
-.sdx-res em{display:flex;gap:6px;margin-top:4px;opacity:1}
-.sdx-res em i{font-style:normal;font-size:13px;line-height:1.4;padding:4px 12px;border-radius:999px;background:#F4F0F8}
-.sdx-res em u{text-decoration:none;font-weight:800;margin-left:6px;font-variant-numeric:tabular-nums}
+/* [S402] 收集卡：遊戲畫面下方置中（不蓋畫面），三段式（表現 → 收到的聲音 → 累積），依序出現 */
+.sdx-res{bottom:auto;width:300px;box-sizing:border-box;gap:0;padding:10px 14px 8px;transform:translate(-50%,-50%);animation:rcIn .42s cubic-bezier(.34,1.56,.64,1) both}
+.sdx-res.out{opacity:0;transform:translate(-50%,-30%) scale(.86);animation:none;transition:opacity .28s ease-in,transform .28s ease-in}
+.rc-stars{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:34px}
+.rc-s{position:relative;display:block;width:26px;height:26px;animation:rcStar .46s cubic-bezier(.34,1.56,.64,1) both}
+.rc-s.mid{width:32px;height:32px;margin-bottom:2px}
+.sdx-res .rc-s .rs-s{display:block;width:100%;height:100%;animation:none}
+.rc-s.on::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid #FDDB88;opacity:0;animation:rcRing .55s ease-out both;animation-delay:inherit}
+.sdx-res .rc-praise{margin:4px 0 0;font-size:18px;line-height:1.3;font-weight:800;white-space:nowrap;animation:rcUp .36s ease-out .56s both}
+.sdx-res .rc-got{display:flex;align-items:center;gap:8px;margin-top:8px;padding:4px 14px 4px 4px;border-radius:999px;background:#FDEBEF;animation:rcPop .42s cubic-bezier(.34,1.56,.64,1) .72s both}
+.sdx-res .rc-got i{position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff}
+.sdx-res .rc-got i::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #F3AAB1;opacity:0;animation:rcWave .9s ease-out 1s 2}
+.sdx-res .rc-got b{font-size:15px;line-height:1.35;white-space:nowrap}
+.sdx-res .rc-stats{display:flex;align-self:stretch;margin-top:8px;padding-top:6px;border-top:1.5px solid #EDE8F1}
+.sdx-res .rc-stats div{position:relative;flex:1;display:flex;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap;animation:rcUp .34s ease-out both}
+.sdx-res .rc-stats small{order:1;font-size:12px;line-height:1.3;color:#5A5560}
+.sdx-res .rc-stats b{order:2;font-size:18px;line-height:1.3;font-weight:800;font-variant-numeric:tabular-nums}
+.sdx-res .rc-stats em{position:absolute;top:-4px;left:calc(50% + 22px);font-style:normal;font-size:12px;font-weight:800;color:#C2325A;opacity:0}
+.sdx-res .rc-stats em.go{animation:rcGain 1.4s ease-out both}
+@keyframes rcIn{from{opacity:0;transform:translate(-50%,-30%) scale(.8)}}
+@keyframes rcStar{from{opacity:0;transform:scale(0) rotate(-50deg)}}
+@keyframes rcRing{0%{opacity:0;transform:scale(.5)}35%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
+@keyframes rcUp{from{opacity:0;transform:translateY(8px)}}
+@keyframes rcPop{from{opacity:0;transform:scale(.6)}}
+@keyframes rcWave{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.8)}}
+@keyframes rcGain{0%{opacity:0;transform:translateY(8px)}25%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.sdx-res,.sdx-res *,.sdx-res *::after{animation:none !important}.sdx-res .rc-stats em{opacity:1}}
 body:has(.sdx-res) #t3talk{visibility:hidden}

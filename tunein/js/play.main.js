@@ -152,7 +152,7 @@
     }).join('');
   }
   function phHtml(s) { const tk = phTokens(s); if (!tk) return PHE(s); return phJoin(tk); }
-  const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.sdx-res,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small,#bchSay,.bandhow span,.mo-t,.tsay';
+  const PH_SEL = '.toast span,.tk-h,.tk-p,.sdx-coh,.sdx-cop,.sdx-sh,.tn-sub,.sdx-tn-t,.sdx-bd b,.lischip span,.t3say,#dockTip,.sdx-pf,#banner,.eb-sub,.sh-h p,.murmur,.how span,.cap,.hero-sub,.dlg-who b,.tk-tx,.sdx-tmp,.sdx-tmh,#t3talk small,#bchSay,.bandhow span,.mo-t,.tsay';
   const PH_SKIP = '.ph,.phw,.pcl,.st,.dlg-bub,.sr,svg,script,style,textarea,input,select,option,#live,#verTag,pre,[contenteditable],[data-nosb]';
   function phGlobal(set) {   /* [S325] 所有中文文字（9 字以上，或句中有句號）都走同一套斷句；每 2 秒改超過 6 次的算即時數字，不處理（省電） */
     const els = new Set(), now = performance.now();
@@ -2255,15 +2255,18 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* [S77z21] 收集完成的成就卡：1–3 顆星（看速度與有沒有失敗）、連續收集、圖鑑進度 */
   function tnResult(sp, es, fails) {
     try { const stars = fails > 0 ? (es <= 22 ? 2 : 1) : es <= 12 ? 3 : es <= 24 ? 2 : 1, now = Date.now(); TNC.combo = (TNC.lastAt && now - TNC.lastAt < 150000) ? (TNC.combo | 0) + 1 : 1; TNC.lastAt = now;
-      let st = {}; try { st = JSON.parse(localStorage.getItem('tunein.stars') || '{}'); } catch (e) {} if ((st[sp.id] | 0) < stars) { st[sp.id] = stars; try { localStorage.setItem('tunein.stars', JSON.stringify(st)); } catch (e) {} }
+      let st = {}; try { st = JSON.parse(localStorage.getItem('tunein.stars') || '{}'); } catch (e) {} const gain = Math.max(0, stars - (st[sp.id] | 0)); if ((st[sp.id] | 0) < stars) { st[sp.id] = stars; try { localStorage.setItem('tunein.stars', JSON.stringify(st)); } catch (e) {} }
       const bk = bookGet(), L = ((CODEX.cfg && CODEX.cfg.spots) || []), got = L.filter(x => bk[x.id]).length, sum = L.reduce((a, x) => a + (bk[x.id] ? st[x.id] | 0 : 0), 0);   /* [S336] 只加圖鑑裡有的（以前幾輪的星星會混進來） */
-      const S = i => '<svg class="rs-s' + (i < stars ? ' on' : '') + '" style="animation-delay:' + (i * 160 + 120) + 'ms" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
-      const el = document.createElement('div'); el.className = 'sdx-res'; el.setAttribute('role', 'status');
-      el.innerHTML = '<div class="rs-st">' + S(0) + S(1) + S(2) + '</div><b>' + escH(sp.name) + '</b><span>' + ['', '收下了', '收得很漂亮', '完美！一次就清楚'][stars] + '</span><em><i>圖鑑<u>' + got + '</u></i><i>星星<u>' + sum + '</u></i>' + (TNC.combo > 1 ? '<i>連續<u>' + TNC.combo + '</u></i>' : '') + '</em>';
-      document.body.appendChild(el); FI.wait = 0; placeOv(el); el.style.bottom = (parseFloat(el.style.bottom) || 150) + 'px';
-      try { const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null, pb = [].slice.call(document.querySelectorAll('button')).find(b => /種花|探測器/.test(b.textContent) && b.offsetParent); if (r && pb) { const rowT = pb.getBoundingClientRect().top - 10; if (rowT > r.bottom + 60) { el.style.top = 'auto'; el.style.bottom = (innerHeight - rowT) + 'px'; } } } catch (e) {}   /* [S216] 結算卡放到 3D 畫面下方（探測器／種花按鈕列上面），不再蓋住 Ping 的動作 */
+      const S = i => '<i class="rc-s' + (i === 1 ? ' mid' : '') + (i < stars ? ' on' : '') + '" style="animation-delay:' + (i * 160 + 120) + 'ms"><svg class="rs-s' + (i < stars ? ' on' : '') + '" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg></i>';
+      const stat = (n, l, d, x) => '<div style="animation-delay:' + d + 'ms"><b>' + n + '</b><small>' + l + '</small>' + (x || '') + '</div>';   /* [S402] 三段式：表現 → 收到的聲音 → 累積 */
+      const add = Math.min(gain, sum);   /* 這次多了幾顆星 */
+      const el = document.createElement('div'); el.className = 'sdx-res'; el.setAttribute('role', 'status'); el.setAttribute('data-nosb', '');
+      el.innerHTML = '<div class="rc-stars">' + S(0) + S(1) + S(2) + '</div><p class="rc-praise">' + ['', '收下了', '收得很漂亮', '完美！一次就清楚'][stars] + '</p><div class="rc-got"><i>' + bkSvg(sp.k, 1, 20) + '</i><b>' + escH(sp.name) + '</b></div><div class="rc-stats">' + stat(got, '圖鑑', 880) + stat(sum - add, '星星', 960, add ? '<em>+' + add + '</em>' : '') + (TNC.combo > 1 ? stat(TNC.combo, '連續', 1040) : '') + '</div>';
+      document.body.appendChild(el); FI.wait = 0;
+      try { const f = $('#uFrame'), r = f && !f.hidden ? f.getBoundingClientRect() : null, bt = $('#btnDet'), br = bt && bt.getBoundingClientRect(), floor = (br && br.height ? br.top : innerHeight - 80) - 6, ok = r && r.width > 40; el.style.left = ok ? (r.left + r.width / 2) + 'px' : '50%'; el.style.width = Math.min(ok ? r.width - 16 : innerWidth - 32, 320) + 'px'; const h = el.offsetHeight; el.style.top = Math.min(ok ? (r.bottom + floor + 6) / 2 : floor - h / 2, floor - h / 2) + 'px'; } catch (e) {}   /* [S402] 放在遊戲畫面下方、按鈕上方，不蓋住畫面 */
+      if (add) setTimeout(() => { const n = el.querySelectorAll('.rc-stats b')[1], tag = el.querySelector('.rc-stats em'); if (!n) return; if (tag) tag.classList.add('go'); for (let i = 1; i <= add; i++) setTimeout(() => { n.textContent = sum - add + i; }, (i - 1) * 140); }, 1150);   /* 星星總數往上跳 */
       for (let i = 0; i < stars; i++) dtTone(880 + i * 220, 880 + i * 220, .07, .2, .12 + i * .16);
-      const kill = () => { el.classList.add('out'); setTimeout(() => { el.remove(); try { lkTick(); } catch (e) {} }, 300); };   /* [S336] 星星卡一收掉，解鎖卡馬上接上 */ el.addEventListener('click', kill); setTimeout(kill, 2800);
+      let dead = false; const kill = () => { if (dead) return; dead = true; const ic = el.querySelector('.rc-got i'), from = ic && ic.getBoundingClientRect(); el.classList.add('out'); try { seedFly(sp.k, from); } catch (e) {} setTimeout(() => { el.remove(); try { lkTick(); } catch (e) {} }, 300); };   /* [S336] 星星卡一收掉，解鎖卡馬上接上 */ el.addEventListener('click', kill); setTimeout(kill, 3600);
     } catch (e) {}
   }
   /* [S77z19] 事件跟聲音連起來：收下聲音後，用一行字說明「小鎮因為這個聲音發生了什麼」（和 town3d 的 SPOT_EV／山／魚同一份對照） */
@@ -2272,10 +2275,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const parts = []; if (EV_TXT[EV_K[sp.k]]) parts.push(EV_TXT[EV_K[sp.k]]); 
     if (parts.length) toast(sp.name + '：' + parts[0], 'ok', 2600);   /* [S77z23] 一行就好：名字＋小鎮的一個反應 */
   }
-  function seedFly(k) {   // [P28e] 收下時：一顆種子從畫面中央飛進「種花」按鈕
+  function seedFly(k, from) {   // [P28e] 收下時：一顆種子從畫面中央飛進「種花」按鈕
     try { const f = $('#uFrame'), r = f && f.getBoundingClientRect(), tb = document.querySelector('.sdx-go.big'), tr = tb && tb.getBoundingClientRect(); if (!r || !tr) return;
-      const e = document.createElement('div'); e.innerHTML = k && BKI[k] ? bkSvg(k, 1, 26) : ''; e.style.cssText = 'position:fixed;z-index:99;width:44px;height:44px;margin:-11px 0 0 -11px;border-radius:50%;background:#FCFCFC;color:#1F1F1F;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px rgba(246,205,201,.55),0 6px 16px rgba(31,31,31,.18);pointer-events:none;left:' + (r.left + r.width / 2 - 11) + 'px;top:' + (r.top + r.height * .45) + 'px';
-      document.body.appendChild(e); const dx = tr.left + tr.width / 2 - 11 - (r.left + r.width / 2 - 11), dy = tr.top + tr.height / 2 - 14 - (r.top + r.height * .45);
+      const e = document.createElement('div'); e.innerHTML = k && BKI[k] ? bkSvg(k, 1, 26) : ''; const x0 = from && from.width ? from.left + from.width / 2 - 11 : r.left + r.width / 2 - 11, y0 = from && from.width ? from.top + from.height / 2 - 11 : r.top + r.height * .45; e.style.cssText = 'position:fixed;z-index:99;width:44px;height:44px;margin:-11px 0 0 -11px;border-radius:50%;background:#FCFCFC;color:#1F1F1F;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px rgba(246,205,201,.55),0 6px 16px rgba(31,31,31,.18);pointer-events:none;left:' + x0 + 'px;top:' + y0 + 'px';
+      document.body.appendChild(e); const dx = tr.left + tr.width / 2 - 11 - x0, dy = tr.top + tr.height / 2 - 14 - y0;
       const a = e.animate([{ transform: 'translate(0,0) scale(1.6)', opacity: 1 }, { transform: 'translate(' + dx * .5 + 'px,' + (dy * .5 - 60) + 'px) scale(1.1)', opacity: 1, offset: .5 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5)', opacity: .2 }], { duration: 900, easing: 'ease-in-out' });
       a.onfinish = () => { e.remove(); if (tb) tb.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300 }); }; } catch (x) {}
   }
@@ -2320,7 +2323,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!TN.on) return; const sp = TN.sp, es0 = (performance.now() - TN.t0) / 1000, fl0 = (TNC.fail && TNC.fail[sp.id]) | 0, tut0 = tutActive(); const sd = seedsGet(); sd.push({ k: sp.k, l: 'f' }); seedsSet(sd); toTown({ tunein: 'spotTake', id: sp.id }); tnClose(); const offd = !tut0 && S.tutDone && DETS.on; if (offd) detSet(false, true);   /* [S337] ① 找到了＝任務完成，自動收起（不疊關機音在收到音效上） */
     try { if (S.tutDone && DETS.en != null) { DETS.en = Math.min(1, DETS.en + .25); DETS.lowW = 0; } } catch (x) {}   /* [S323] 收到聲音補 25% 電：找到＝獎勵，探測器不會越找越沒電 */
     TNC.cool[sp.id] = Date.now() + 180000; if (TNC.near === sp.id) TNC.near = null; TNC.n = (TNC.n | 0) + 1; cuePlay(sp.k);
-    try { const cb = ((TNC.lastAt && Date.now() - TNC.lastAt < 150000) ? (TNC.combo | 0) : 0) + 1; if (cb >= 2) [0, 4, 7, 12].slice(0, Math.min(cb, 4)).forEach((st, i) => dtTone(523 * Math.pow(2, st / 12), 523 * Math.pow(2, st / 12), .09, .45, .1 + i * .07)); } catch (x) {}   /* [S82] 連續收集：音符疊成和弦（連 4 個＝完整的音） */ if (!tut0) { FI.wait = Date.now() + 4000; setTimeout(() => tnResult(sp, es0, fl0), 350); } try { bookAdd(sp.id); } catch (x) {} seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
+    try { const cb = ((TNC.lastAt && Date.now() - TNC.lastAt < 150000) ? (TNC.combo | 0) : 0) + 1; if (cb >= 2) [0, 4, 7, 12].slice(0, Math.min(cb, 4)).forEach((st, i) => dtTone(523 * Math.pow(2, st / 12), 523 * Math.pow(2, st / 12), .09, .45, .1 + i * .07)); } catch (x) {}   /* [S82] 連續收集：音符疊成和弦（連 4 個＝完整的音） */ if (!tut0) { FI.wait = Date.now() + 4000; setTimeout(() => tnResult(sp, es0, fl0), 350); } try { bookAdd(sp.id); } catch (x) {} if (tut0) seedFly(sp.k); let live = ''; try { evCaption(sp); } catch (x) {}   /* [S77z4] 不再把即時數據直接講出來 */
     if (sp.egg) { if (tut0) { document.body.classList.add('eggwait'); setTimeout(() => document.body.classList.remove('eggwait'), 6000); } setTimeout(() => npcSay(sp.npc || 'Blip', sp.egg + live, sp.name), tut0 ? 2300 : 3800); } else toast('收下了：' + sp.name + (offd ? '，探測器收起' : ''), 'ok', 3000);   /* [S77z19] 先看小鎮的反應（事件說明），再由 NPC 開口 */   /* [P102] 彩蛋由 NPC 用對話卡說，不再用提示條 */ try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (e) {}
     try { trayRender(); } catch (e) {}
   }
