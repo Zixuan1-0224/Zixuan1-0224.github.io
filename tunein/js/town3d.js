@@ -166,7 +166,7 @@ function dustFrame(now) {
 /* ═════════ [S9] 腳步白煙（Unity PingFootDust 的網頁版）═════════
    走路／原地轉身時，在腳後方留一團白煙：先脹大、再縮小、慢慢往上飄、淡出。參數照 Unity：每秒約 4 次、一次 1–2 團、25% 機率跳過、
    大小 0.4–1.0 m、壽命 1–1.5 秒、4 種煙團造型（越下面越帶一點藍灰）。一個 Points＝1 次繪製，自己和別的玩家共用。要改外觀→改 PF_CFG */
-const PF_CFG = { perSec: 4, skip: .25, size: [.4, 1.0], life: [1, 1.5],   /* [S218] 照 Unity PingFootDust 參數（每秒4次、0.4–1.0m、壽命1–1.5s、不透明白）；S77z20 的小／淡版：size [.18,.42]、perSec 3、life [.8,1.2]、透明度.38 */   /* [S77z20] 腳後白煙：太大太白像塊狀（她說很醜）→ 變小、變淡 */ rise: .2, drift: .15, behind: .7, spread: .45, minSpeed: .3, turnDeg: 10 };
+const PF_CFG = { perSec: 3, skip: .25, size: [.18, .4], life: [.7, 1.1],   /* [S405] 大顆純白球和淡色的 Ping 很像，走路時像身體掉下來 → 改小、半透明、土黃色、貼腳跟（要照 Unity 原版：perSec 4、size [.4,1.0]、life [1,1.5]、behind .7、spread .45，shader 的顏色與透明度改回白色 .95） */   /* [S218] 照 Unity PingFootDust 參數（每秒4次、0.4–1.0m、壽命1–1.5s、不透明白）；S77z20 的小／淡版：size [.18,.42]、perSec 3、life [.8,1.2]、透明度.38 */   /* [S77z20] 腳後白煙：太大太白像塊狀（她說很醜）→ 變小、變淡 */ rise: .2, drift: .15, behind: .5, spread: .3, minSpeed: .3, turnDeg: 10 };
 const PF = { n: 72, k: 0, pts: null, off: false, tr: new WeakMap() };
 const PF_SHAPES = [[[-.35, -.10, .50], [.30, .10, .55]], [[-.40, 0, .40], [.10, .15, .55], [.45, -.20, .35]], [[0, .10, .60], [.50, -.25, .35]], [[-.45, -.15, .38], [0, 0, .50], [.40, .20, .40]]];
 function puffInit() {
@@ -186,7 +186,7 @@ function puffInit() {
         gl_PointSize = l >= 1. ? 0. : clamp(aux.y*sc*uSc/max(-mv.z,.5), 0., 480.); gl_Position = projectionMatrix*mv; vX = vec4(l, aux.z, aux.w, 0.); }`,
     fragmentShader: `uniform sampler2D uMap; varying vec4 vX;
       void main(){ vec2 p = gl_PointCoord - .5; float c = cos(vX.y), s = sin(vX.y); p = vec2(c*p.x - s*p.y, s*p.x + c*p.y) + .5; if (p.x < .02 || p.x > .98 || p.y < .02 || p.y > .98) discard;
-        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .95*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb, a); }` });
+        float tx = mod(vX.z,2.), ty = floor(vX.z/2.); vec4 t = texture2D(uMap, vec2((tx+p.x)*.5, 1.-(ty+p.y)*.5)); float a = .55*t.a*(vX.x < .6 ? 1. : 1.-(vX.x-.6)/.4); if (a < .01) discard; gl_FragColor = vec4(t.rgb*vec3(.90,.83,.66), a); }` });
   PF.pts = new THREE.Points(g, m); PF.pts.frustumCulled = false; PF.pts.renderOrder = 6; scene.add(PF.pts);
 }
 const pfR = (a, b) => a + Math.random() * (b - a);
@@ -444,8 +444,17 @@ function pingTighten(g) {
     const P = o.geometry.attributes.position, a = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) { const y = P.getY(i); a[i * 3] = P.getX(i) * k[0]; a[i * 3 + 1] = k[2] && y < -.3 ? -.3 + (y + .3) * 1.15 : y; a[i * 3 + 2] = P.getZ(i) * k[1]; }
     o.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); o.geometry.boundingBox = null; o.geometry.boundingSphere = null; });
+  /* [S405] 身體分離感：腳接在臀部骨頭，大圓身體主要跟著頭部骨頭；走／跑時頭和身體各自再轉十幾度，看起來像球在腳上面滑。把這 4 根骨頭的擺動壓到 35%（腿和腳照舊擺動） */
+  const idle = g.animations.find(c => /^idle$/i.test(c.name)), CALM = { 'Bone.quaternion': .35, 'Bone001.quaternion': .35, 'Bone002.quaternion': .35, 'Head1.quaternion': .35 };
   for (const c of g.animations) { if (!/^(walk|run)$/i.test(c.name)) continue;
-    for (const t of c.tracks) { const f = t.name === 'Bone.position' ? .55 : t.name === 'Bone002.scale' ? .35 : 0; if (!f) continue;
+    for (const t of c.tracks) { const f = CALM[t.name], it = f && idle && idle.tracks.find(x => x.name === t.name); if (!it) continue;
+      const v = t.values.slice(), n = v.length / 4, q = new THREE.Quaternion(), m = [0, 0, 0, 0];
+      for (let i = 0; i < n; i++) { const d = v[i * 4] * v[0] + v[i * 4 + 1] * v[1] + v[i * 4 + 2] * v[2] + v[i * 4 + 3] * v[3] < 0 ? -1 : 1; for (let j = 0; j < 4; j++) m[j] += v[i * 4 + j] * d; }
+      const mean = new THREE.Quaternion(m[0], m[1], m[2], m[3]).normalize(), mid = new THREE.Quaternion().fromArray(it.values, 0).slerp(mean, .6), inv = mean.clone().invert();   // 保留一點前傾
+      for (let i = 0; i < n; i++) { q.fromArray(v, i * 4).premultiply(inv); const d = new THREE.Quaternion().slerp(q, f); q.copy(mid).multiply(d).toArray(v, i * 4); }
+      t.values = v; } }
+  for (const c of g.animations) { if (!/^(walk|run)$/i.test(c.name)) continue;
+    for (const t of c.tracks) { const f = t.name === 'Bone.position' ? .45 : t.name === 'Bone002.scale' ? .35 : 0; if (!f) continue;
       const v = t.values.slice(), n = v.length / 3; for (let q = 0; q < 3; q++) { let m = 0; for (let i = 0; i < n; i++) m += v[i * 3 + q]; m /= n; for (let i = 0; i < n; i++) v[i * 3 + q] = m + (v[i * 3 + q] - m) * f; } t.values = v; } }
 }
 async function loadModels() {
