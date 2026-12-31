@@ -1615,6 +1615,45 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   const IC_PLANT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="2.2"/><path d="M12 3.5v1.5M12 11v9M7.5 12c2 0 3.2-.6 4.5-2M16.5 12c-2 0-3.2-.6-4.5-2M8 17c2 0 3-1 4-2"/></svg>';
   const IC_LAYER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 18v-5M10 18V6M15 18V9M20 18v-4"/></svg>';
   const rsStat = (ic, n, l) => '<span class="rs-s"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></span>';
+  /* ═════════ [S417] 結果頁翻頁與特效（停留秒數、倒數、音階改這裡）═════════ */
+  const RV = { i: 0, pages: [], lv: false, full: false, t: 0, fx: [] };
+  const RV_WAIT = { title: 8000, count: 10000 };   // 沒按「下一步」時，幾毫秒後自己翻頁
+  const rvStill = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+  const rvNote = k => { try { tone([523, 587, 659, 784, 880][k % 5] * (k % 10 >= 5 ? 2 : 1), 'sine', .07, .14, 0); } catch (e) {} };
+  const rvLater = (f, ms) => RV.fx.push(setTimeout(() => { if (S.screen === 'settle') f(); }, ms));
+  function rvClear() { clearTimeout(RV.t); RV.fx.forEach(clearTimeout); RV.fx = []; clearInterval(S.leaveTimer); }
+  function rvBurst(el, n) {   // 從某個元件中心噴出小星星
+    const host = $('#s-settle'); if (!host || !el || rvStill()) return; const r = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+    for (let k = 0; k < n; k++) { const c = document.createElement('i'), a = k / n * 6.283 + Math.random() * .5, d = 70 + Math.random() * 80; c.className = 'rv-cf'; c.style.cssText = 'left:' + (r.left + r.width / 2 - h.left) + 'px;top:' + (r.top + r.height / 2 - h.top) + 'px;--x:' + (Math.cos(a) * d).toFixed(0) + 'px;--y:' + (Math.sin(a) * d).toFixed(0) + 'px;background:' + ['#FFD84D', '#FFB4DA', '#8ED8F5', '#B9B2FF'][k % 4]; host.appendChild(c); setTimeout(() => c.remove(), 1000); }
+  }
+  function rvStart(pages, lv, full) {
+    rvClear(); RV.pages = pages; RV.lv = lv; RV.full = full;
+    const d = $('#rvDots'); d.hidden = pages.length < 2; d.innerHTML = pages.map((p, i) => '<button type="button" data-i="' + i + '" aria-label="第 ' + (i + 1) + ' 頁"><i></i></button>').join('');
+    d.onclick = e => { const b = e.target.closest('button'); if (b) { try { sfx.tap(); } catch (x) {} rvGo(+b.dataset.i); } };
+    $('#stNext').onclick = () => { try { ensureAudio(); sfx.tap(); } catch (x) {} rvGo(RV.i + 1); };
+    rvGo(0);
+  }
+  function rvGo(i) {
+    if (i < 0 || i >= RV.pages.length) return; rvClear(); RV.i = i; const name = RV.pages[i], last = i === RV.pages.length - 1;
+    document.querySelectorAll('#rv .rv-pg').forEach(p => { p.classList.remove('on'); p.hidden = p.dataset.p !== name; });
+    const pg = $('#rv .rv-pg[data-p="' + name + '"]'); void pg.offsetWidth; pg.classList.add('on');
+    document.querySelectorAll('#rvDots button').forEach((b, k) => b.setAttribute('aria-current', k === i ? 'step' : 'false'));
+    const nx = $('#stNext'), ag = $('#lvAgain'), hm = $('#lvHome'); nx.hidden = last; ag.hidden = !last; hm.hidden = RV.lv; hm.style.visibility = last ? '' : 'hidden';
+    if (name === 'title') rvLater(() => { rvNote(2); rvNote(4); rvBurst($('#finChip'), 14); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} }, 900);
+    if (name === 'count') rvCount();
+    if (!last) { RV.t = setTimeout(() => { if (S.screen === 'settle') rvGo(i + 1); }, RV_WAIT[name] || 8000); return; }
+    if (RV.lv) { ag.textContent = '回到開頭'; return; }
+    let lt = LEAVE_AUTO; ag.textContent = '再玩一次（' + lt + '）';
+    S.leaveTimer = setInterval(() => { if (S.screen !== 'settle') { clearInterval(S.leaveTimer); return; } lt--; ag.textContent = '再玩一次（' + Math.max(lt, 0) + '）'; if (lt <= 0) { clearInterval(S.leaveTimer); playAgain(); } }, 1000);
+  }
+  function rvCount() {   // 數字累加，聲音圖示一顆顆蹦出來
+    const ics = Array.from(document.querySelectorAll('#stTiles .rv-ic')), num = $('#rvN'), left = $('#rvLeft'); if (!num) return;
+    const step = rvStill() ? 0 : Math.min(180, 2200 / Math.max(1, ics.length));
+    ics.forEach(b => b.classList.remove('in', 'hop')); num.textContent = '0'; left.classList.remove('in');
+    const done = () => { left.classList.add('in'); if (RV.full) { rvBurst(num, 22); try { sfx.wake(); } catch (e) {} } };
+    ics.forEach((b, k) => rvLater(() => { b.classList.add('in'); num.textContent = k + 1; num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump'); if (step) rvNote(k); }, 300 + k * step));
+    rvLater(done, 450 + ics.length * step);
+  }
   /* [S9] 結束過場：時間到時先蓋一層柔和的「這一輪結束了」淡入（0.45 秒）→ 停一下 → 換成結算頁、同時淡出，不再突然跳畫面 */
   function endVeil(cb, ttl, sub) {
     let v = document.getElementById('endVeil');
@@ -1637,11 +1676,6 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const left = Math.max(0, N7 - a), dot = SPL.map((x, i) => ({ x, i, on: !!bk[x.id] })).sort((p, q) => (q.on - p.on) || (p.i - q.i)).map(({ x, i }) => { const on = !!bk[x.id], off = !on && spotIsOff(x.id); return on ? '<span class="rs2-d on" style="--c:' + PC[i % 3] + '" role="img" aria-label="' + x.name + '">' + bkSvg(x.k, 1, 24) + '</span>' : '<span class="rs2-d ' + (off ? 'off' : 'no') + '" role="img" aria-label="' + (off ? '今天休息' : '還沒找到') + '"></span>'; }).join('');
     /* [S10] 結果頁「一塊一塊」：①身分卡（頭像＋名字＋稱號，在 #s-settle 的 .fin-h）②成績列＝左大環卡＋右兩張數字卡 ③收藏卡（圖示格＋還有幾個）④底部主按鈕 */
     const bnS = (ic, n, l) => '<section class="bn-c bn-st"><i>' + ic + '</i><b>' + n + '</b><em>' + l + '</em></section>';
-    /* [S220] 結果頁再精簡：只留「找到幾個＋進度條」「找到的聲音圖示（沒找到的不顯示）」「還有幾個」三件事 */
-    { const ic = x => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (BKI[x.k] || BKI.bird) + '</svg>';
-      const got = SPL.map((x, i) => ({ x, i })).filter(o => bk[o.x.id]).map(o => '<span class="st-ic" style="--c:' + PC[o.i % 3] + '" role="img" aria-label="' + o.x.name + '">' + ic(o.x) + '</span>').join('');
-      const rest = SPL.filter(x => !bk[x.id] && spotIsOff(x.id));   /* [S326] 今天天氣不合而休息的聲音，不算進「還有幾個」 */
-      $('#stTiles').innerHTML = '<div class="st-n"><b>' + a + '</b><span>／' + (avail || SPL.length) + ' 個聲音</span></div><div class="bk-bar st-bar"><i style="width:' + Math.round(a / Math.max(1, avail || SPL.length) * 100) + '%"></i></div>' + (got ? '<div class="st-row">' + got + '</div>' : '') + '<p class="st-left">' + ((avail || SPL.length) - a > 0 ? '還有 ' + ((avail || SPL.length) - a) + ' 個等你找' : '今天的聲音全部找到了') + '</p>' + (rest.length ? '<p class="st-left">今天在休息：' + rest.map(x => x.name).join('、') + '</p>' : ''); }
     /* [P129] 結算頁合併成一頁並個人化：頭像（玩家色）＋名字＋稱號＋進度＋圖示牆＋專屬一句 */
     const fr = FR.filter((f, i) => S.friends[i]).length, nm = (typeof pnameNow === 'function' && pnameNow()) || '你', hx = (typeof CHEX === 'string' && CHEX) ? CHEX : '#EE8A97';
     const cnt = {}; S.planted.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; }); const topP = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0];
@@ -1656,14 +1690,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       '聲音挖寶王': '你總能找到別人沒注意到的聲音，根本是小鎮裡的挖寶高手！',
       '到處聽聽': '你喜歡四處走走、聽聽看，從不錯過任何探索的機會。',
       '細節觀察員': '你總是願意停下腳步仔細聆聽，連微小的聲音也不放過。',
-      '新來的耳朵': '先從附近的聲音開始找，小鎮會慢慢熱鬧起來。'
+      '還沒找到聲音': '下次打開探測器找找看。',
+      '找到一個聲音': '再多找幾個，就能拿到稱號。'
     };
     const GRP = { 旋律: ['s02', 's06', 's07', 's24'], 節奏: ['s03', 's04', 's05', 's21'], 特殊: ['s08', 's22', 's24'], 自然: ['s03', 's05', 's21', 's22', 's23', 's24'] };   /* 一個聲音可以同時屬於多類（依聲音點 id；新增聲音點要來這補） */
     const GLB = { 旋律: '旋律類', 節奏: '節奏類', 特殊: '特殊類', 自然: '自然類' };
     const foundSp = SPL.filter(x => bk[x.id]), hidN = foundSp.filter(x => x.cond).length, habN = new Set(foundSp.map(x => x.hab)).size;
     const gS = {}; Object.keys(GRP).forEach(g => { const m = foundSp.filter(x => GRP[g].indexOf(x.id) >= 0).length; gS[g] = { n: m, r: m / Math.max(1, GRP[g].filter(id => SPL.some(x => x.id === id)).length) }; });
     let topG = ''; ['旋律', '節奏', '特殊', '自然'].forEach(g => { if (gS[g].n >= 2 && (!topG || gS[g].r > gS[topG].r + 1e-6)) topG = g; });
-    let chip = '新來的耳朵';
+    let chip = a ? '找到一個聲音' : '還沒找到聲音';   /* [S421] 不到 2 個聲音不給稱號，直接講結果 */
     if (a >= 2) {
       if (a >= Math.ceil((avail || SPL.length) * .75)) chip = '聲音收藏家';
       else if (hidN >= 2) chip = '聲音挖寶王';
@@ -1673,15 +1708,36 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       else chip = '到處聽聽';
     }
     const mine = TTL[chip], favG = topG ? GLB[topG] : '';
-    const av = $('#finAv'); if (av) { av.style.setProperty('--pc', hx); try { const src = $('#pvCv'); if (src && src.width === 320) { const c = document.createElement('canvas'); c.width = c.height = 160; const cx = c.getContext('2d'); cx.drawImage(src, 46, 20, 228, 228, 0, 0, 160, 160); if (cx.getImageData(80, 90, 1, 1).data[3] > 0) av.innerHTML = '<img alt="" src="' + c.toDataURL('image/png') + '">'; } } catch (x) {} }   /* [S311] 頭像＝「做自己的 Ping」頁預覽上的那隻 Ping（已染成玩家選的顏色）；預覽還沒畫好就用 i-ping-face 圖示 */
-    $('#stRound').textContent = ''; $('#stRound').hidden = true; $('#stAll').textContent = nm + '，' + E[0]; $('#finChip').textContent = chip; { const fd = $('#finDesc'); if (fd) { fd.textContent = mine + (a >= 1 ? '\n收集 ' + a + ' 個' + (favG ? '，最常收集：' + favG : '') : ''); fd.hidden = false; } }
-    $('#stLine').textContent = ''; $('#stLine').hidden = true; $('#stMine').hidden = true;   /* [P136] 結果頁只留：頭像＋稱號＋進度＋三數字＋圖示牆，不放說明文字 */
-    const pr = $('#stProg'); pr.hidden = !!lv; pr.classList.remove('run'); void pr.offsetWidth; pr.classList.add('run'); pr.style.setProperty('--dur', (SETTLE_MS / 1000 + LEAVE_AUTO) + 's');
+    const av = $('#finAv'); if (av) { try { const src = $('#pvCv'); if (src && src.width === 320) {   /* [S418] 第一頁主角＝玩家自己的 Ping（全身，照透明範圍裁掉留白，腳才站得到地上） */
+      const d = src.getContext('2d').getImageData(0, 0, 320, 320).data; let x0 = 320, y0 = 320, x1 = 0, y1 = 0;
+      for (let y = 0; y < 320; y += 2) for (let x = 0; x < 320; x += 2) if (d[(y * 320 + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 - x0 > 40 && y1 - y0 > 40) { const c = document.createElement('canvas'); c.width = x1 - x0 + 2; c.height = y1 - y0 + 2; c.getContext('2d').drawImage(src, x0, y0, c.width, c.height, 0, 0, c.width, c.height); av.innerHTML = '<img alt="" src="' + c.toDataURL('image/png') + '">'; } } } catch (x) {} }
+    /* [S421] 結果頁分兩頁：①稱號＋三個重點數字 ②聲音圖鑑＋再玩一次。一頁只講一件事；按「下一步」或等幾秒換頁 */
+    $('#rvWho').textContent = (nm === '你' ? '你' : nm + ' ') + (a >= 2 ? '獲得稱號' : '這次的探索'); $('#finChip').innerHTML = Array.from(chip).map((c, i) => '<span aria-hidden="true" style="--i:' + i + '">' + escH(c) + '</span>').join(''); $('#finChip').setAttribute('aria-label', chip);
+    $('#finDesc').innerHTML = (mine.match(/[^，。！？]+[，。！？]?/g) || [mine]).map((t, i) => '<span style="--i:' + i + '">' + escH(t) + '</span>').join('');
+    const tot = avail || SPL.length;
+    const rest = SPL.filter(x => !bk[x.id] && spotIsOff(x.id));   /* [S326] 今天天氣不合而休息的聲音，不算進「還有幾個」 */
+    const list = SPL.filter(x => bk[x.id]).concat(SPL.filter(x => !bk[x.id] && !spotIsOff(x.id)));   /* [S418] 找到的排前面，沒找到的用虛線圓 */
+    const cOf = x => GRP.旋律.includes(x.id) ? 0 : GRP.節奏.includes(x.id) ? 2 : 1;   /* [S420] 顏色＝分類：粉旋律、黃節奏、藍自然 */
+    const bIc = x => '<i class="rv-dot c' + cOf(x) + '">' + bkSvg(x.k, 1, 32) + '</i>';
+    /* [S420] 圖鑑分三組收好（其他沒歸到旋律／節奏的聲音點，一律放「自然」） */
+    const SHORT = { s06: '低鳴', s02: '花朵', s07: '風聲', s24: '鯨歌', s03: '啵啵', s04: '滴答', s05: '氣泡', s21: '蟲鳴', s01: '鳥鳴', s08: '敲擊', s22: '小雞', s23: '沙沙' };   /* [S421] 圖鑑短名；沒列到的用原名 */
+    let rvK = 0;
+    const sets = [['旋律', 0], ['節奏', 2], ['自然', 1]].map(([nm, c]) => {
+      const g = list.filter(x => cOf(x) === c).sort((p, q) => SPL.indexOf(p) - SPL.indexOf(q)); if (!g.length) return '';
+      const got = g.filter(x => bk[x.id]).length;
+      return '<section class="rv-set s' + c + (got === g.length ? ' full' : '') + '"><h3><b>' + nm + '</b><em>' + got + '／' + g.length + '</em></h3><div class="rv-sps">' +
+        g.map(x => { if (!bk[x.id]) return '<div class="rv-no" role="img" aria-label="還沒找到"><i class="rv-dot q" aria-hidden="true">？</i><span aria-hidden="true">　</span></div>'; const k = rvK++; return '<button type="button" class="rv-ic" data-k="' + k + '" data-n="' + escH(x.name) + '" aria-label="' + escH(x.name) + '" style="--i:' + k + '">' + bIc(x) + '<span>' + escH(SHORT[x.id] || x.name) + '</span></button>'; }).join('') + '</div></section>';
+    }).join('');
+    $('#stTiles').innerHTML = '<p class="rv-head"><span>聲音圖鑑</span><em><b id="rvN">0</b>／' + tot + '</em></p><div class="rv-sets">' + sets + '</div>' +
+      '<p class="rv-left" id="rvLeft">' + (tot - a > 0 ? '還有 ' + (tot - a) + ' 個躲在小鎮裡' : '全部找到了！') + '</p>' + (rest.length ? '<p class="rv-rest">今天在休息：' + rest.map(x => escH(x.name)).join('、') + '</p>' : '');
+    $('#rvStats').innerHTML = [[a + '<small>／' + tot + '</small>', '找到聲音'], topG ? [topG, '最常收集'] : null, [S.planted.length + '<small> 朵</small>', '種下的花']].filter(Boolean).map(([v, l], i) => '<div style="--i:' + i + '"><dt>' + l + '</dt><dd>' + v + '</dd></div>').join('');   /* [S421] */
+    $('#rvStats').hidden = a < 2;
+    $('#stTiles').onclick = e => { const b = e.target.closest('.rv-ic'); if (!b) return; b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); rvNote(+b.dataset.k); const t = $('#rvLeft'); if (t) { t.textContent = b.dataset.n; t.classList.add('in'); } };
     NetLeave();   // 看結果時 Ping 先離場；再玩一次才重新加入
     const goSettle = () => {
-      show('settle'); if (a >= 4) sfx.wake(); { const hb = $('#lvHome'); if (hb) hb.hidden = !!lv; }
-      clearInterval(S.settleTimer); clearInterval(S.leaveTimer); if (lv) { const lb0 = $('#lvAgain'); if (lb0) lb0.textContent = '回到開頭'; return; } let lt = Math.round(SETTLE_MS / 1000) + LEAVE_AUTO; const lb = $('#lvAgain'); if (lb) lb.textContent = '再玩一次（' + lt + '）';
-      S.leaveTimer = setInterval(() => { if (S.screen !== 'settle') { clearInterval(S.leaveTimer); return; } lt--; if (lb) lb.textContent = '再玩一次（' + Math.max(lt, 0) + '）'; if (lt <= 0) { clearInterval(S.leaveTimer); playAgain(); } }, 1000);
+      show('settle'); clearInterval(S.settleTimer); clearInterval(S.leaveTimer);
+      rvStart(a > 0 ? ['title', 'count'] : ['title'], !!lv, a >= tot && tot > 0);
     };
     if (lv) endVeil(goSettle, '先走一步', '小鎮已經幫你把聲音收好了。'); else endVeil(goSettle);
   }

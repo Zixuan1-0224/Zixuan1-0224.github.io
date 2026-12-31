@@ -3730,3 +3730,98 @@ body:has(.sdx-pf:not([hidden]):not(.ovh)) #guide{visibility:hidden}
 @keyframes rcGain{0%{opacity:0;transform:translateY(8px)}25%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.sdx-res,.sdx-res *,.sdx-res *::after{animation:none !important}.sdx-res .rc-stats em{opacity:1}}
 body:has(.sdx-res) #t3talk{visibility:hidden}
+
+/* ═════════ [S419] 結果頁兩頁（[S421] 字級、間距統一：只改下面這組變數） ═════════ */
+#s-settle{--t1:clamp(34px,10vw,40px);--t2:20px;--t3:15px;--t4:13px;--g1:4px;--g2:8px;--g3:16px;--g4:24px;--rad:20px;--card-sh:0 4px 12px rgba(90,120,170,.12);--line:2px dashed rgba(75,69,133,.15)}
+@media (max-height:600px){#s-settle{--g3:8px;--g4:12px}}
+#s-settle .inner{justify-content:flex-start !important;overflow-y:auto !important;text-align:center}
+#s-settle [hidden]{display:none !important}
+#s-settle .st-fx .sk4,#s-settle .st-fx .sk5{display:none}
+#s-settle .st-fx .sk1{left:6%;top:1.5%;width:28px;height:28px}
+#s-settle .st-fx .sk2{left:84%;top:2.5%;width:20px;height:20px}
+#s-settle .st-fx .sk3{left:80%;top:auto;bottom:22px;width:24px;height:24px}
+#s-settle .rv-dots{display:flex;justify-content:center;flex:none;position:relative;z-index:1}
+#s-settle .rv-dots button{width:44px;height:36px;display:grid;place-items:center;background:none;border:0;padding:0}
+#s-settle .rv-dots i{display:block;width:8px;height:8px;border-radius:99px;background:rgba(75,69,133,.2);transition:width .3s,background .3s}
+#s-settle .rv-dots button[aria-current="step"] i{width:24px;background:var(--btn)}
+#s-settle .rv{display:flex;flex-direction:column;flex:1 0 auto;width:100%;max-width:360px;margin:0 auto;padding:0 0 var(--g1)}
+#s-settle .rv-pg{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;margin:auto 0;color:var(--ink)}
+/* 兩頁的區塊都跟按鈕同寬 */
+#s-settle .rv-stage,#s-settle .rv-stats,#s-settle .rv-sets,#s-settle #stTiles .rv-head{box-sizing:border-box;width:calc(100% - 18px) !important;margin-left:auto !important;margin-right:auto !important}
+/* 第一頁：Ping → 稱號 → 說明 → 三個重點數字 */
+#s-settle .rv-stage{position:relative;height:clamp(160px,28svh,260px);border-radius:var(--rad);background:#DDF3FC}
+#s-settle .rv-stage::after{content:"";position:absolute;left:50%;bottom:7%;width:44%;height:14px;transform:translateX(-50%);border-radius:50%;background:rgba(75,69,133,.13)}
+#s-settle .rv-av{position:absolute;left:12%;right:12%;bottom:10%;top:12%;z-index:1;display:flex;align-items:flex-end;justify-content:center}
+#s-settle .rv-av img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%}
+#s-settle .rv-av svg{width:70%;height:80%}
+#s-settle .rv-tag{margin-top:var(--g3);padding:var(--g1) var(--g3);border-radius:99px;background:var(--lemon);font-size:var(--t3);line-height:1.4;font-weight:700}
+#s-settle .rv-chip{display:flex;justify-content:center;margin-top:var(--g2);font-family:var(--font-display);font-size:var(--t1);line-height:1.3;font-weight:700;white-space:nowrap}
+#s-settle .rv-chip span{display:inline-block}
+#s-settle .rv-desc{margin:var(--g2) 0 0;font-size:var(--t3);line-height:1.6;color:var(--ink);opacity:.82;text-wrap:balance}
+#s-settle .rv-desc span{display:inline-block}
+#s-settle .rv-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:var(--g4);margin-bottom:0;padding:var(--g3) 0;border-radius:var(--rad);background:#fff;box-shadow:var(--card-sh)}
+#s-settle .rv-stats>div{display:flex;flex-direction:column-reverse;gap:var(--g1);min-width:0}
+#s-settle .rv-stats>div+div{border-left:var(--line)}
+#s-settle .rv-stats dt{margin:0;font-size:var(--t4);line-height:1.4;opacity:.7}
+#s-settle .rv-stats dd{margin:0;font-family:var(--font-display);font-size:var(--t2);line-height:1.3;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#s-settle .rv-stats small{font-size:var(--t4)}
+/* 第二頁：聲音圖鑑（一張卡、三列，一類一色） */
+#s-settle #stTiles{width:100%}
+#s-settle #stTiles .rv-head{display:flex !important;justify-content:space-between;align-items:baseline;margin-top:0;margin-bottom:0;padding:0 var(--g3);font-size:var(--t2);font-weight:700;line-height:1.3}
+#s-settle .rv-head em{font-style:normal;font-size:var(--t3);font-variant-numeric:tabular-nums}
+#s-settle .rv-head b{display:inline-block;font-family:var(--font-display);font-size:var(--t1);line-height:1}
+#s-settle .rv-head b.bump{animation:rvBump .25s ease-out}
+#s-settle .rv-sets{margin-top:var(--g3);padding:0 var(--g2);border-radius:var(--rad);background:#fff;box-shadow:var(--card-sh)}
+#s-settle .rv-set{min-width:0;padding:var(--g3) 0}
+#s-settle .rv-set+.rv-set{border-top:var(--line)}
+#s-settle .rv-set h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 var(--g2);padding:0 var(--g2);font-size:var(--t4);line-height:1.4;color:var(--ink)}
+#s-settle .rv-set h3 b{padding:0 var(--g3);border-radius:99px;background:var(--bubble)}
+#s-settle .rv-set.s2 h3 b{background:var(--lemon)}
+#s-settle .rv-set.s1 h3 b{background:#A9E0F7}
+#s-settle .rv-set h3 em{display:flex;align-items:center;gap:var(--g1);font-style:normal;font-variant-numeric:tabular-nums}
+#s-settle .rv-set.full h3 em::before{content:"";width:13px;height:13px;background:#FFD84D;clip-path:polygon(50% 0,63% 34%,100% 38%,72% 62%,81% 98%,50% 78%,19% 98%,28% 62%,0 38%,37% 34%)}
+#s-settle .rv-sps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+#s-settle .rv-sps>*{display:flex;flex-direction:column;align-items:center;gap:var(--g1);min-width:0;padding:0;background:none;border:0;color:var(--ink);font:inherit;touch-action:manipulation}
+#s-settle .rv-sps span{font-size:var(--t3);line-height:1.4;white-space:nowrap;font-weight:700}
+#s-settle .rv-dot{display:grid;place-items:center;width:clamp(44px,7svh,56px);height:clamp(44px,7svh,56px);box-sizing:border-box;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 10px rgba(90,120,170,.2);color:var(--ink);font-style:normal}
+#s-settle .rv-dot svg{width:54%;height:54%}
+#s-settle .rv-dot.c0{background:var(--bubble)}
+#s-settle .rv-dot.c1{background:#A9E0F7}
+#s-settle .rv-dot.c2{background:var(--lemon)}
+#s-settle .rv-dot.q{background:rgba(255,255,255,.55);border:2px dashed rgba(75,69,133,.35);box-shadow:none;font-size:var(--t2);color:rgba(75,69,133,.55)}
+#s-settle .rv-left{margin:var(--g3) 0 0;font-size:var(--t3);line-height:1.4;color:var(--ink);opacity:0;transition:opacity .4s}
+#s-settle .rv-left.in{opacity:.8}
+#s-settle .rv-rest{margin:var(--g1) 0 0;font-size:var(--t4);color:var(--ink);opacity:.65}
+#s-settle .rv-ic{opacity:0;transform:scale(.2)}
+#s-settle .rv-ic.in{opacity:1;transform:none;animation:rvPop .42s cubic-bezier(.2,1.6,.4,1)}
+#s-settle .rv-ic.in.hop{animation:rvHop .45s ease-out}
+/* 按鈕 */
+#s-settle .foot #stNext{background:var(--btn) !important;color:#fff !important;border:0 !important;border-radius:var(--rad) !important;box-shadow:0 6px 0 #B9B3F0 !important;width:calc(100% - 18px) !important;margin:6px 9px 10px !important;position:relative;overflow:visible}
+#s-settle .foot #stNext:active{transform:translateY(4px);box-shadow:0 2px 0 #B9B3F0 !important}
+#s-settle .foot #stNext,#s-settle .foot #lvAgain{font-size:var(--t2) !important;min-height:60px !important;box-sizing:border-box;border-radius:var(--rad) !important}
+#s-settle .foot #lvHome{font-size:var(--t3) !important}
+#s-settle .rv-cf{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;z-index:5;pointer-events:none;clip-path:polygon(50% 0,63% 34%,100% 38%,72% 62%,81% 98%,50% 78%,19% 98%,28% 62%,0 38%,37% 34%);animation:rvFly .95s cubic-bezier(.15,.7,.4,1) forwards}
+/* 進場動態 */
+#s-settle .rv-pg.on .rv-av img{animation:rvDrop .7s .1s cubic-bezier(.2,1.5,.4,1) both,rvBounce 1.8s 1s ease-in-out infinite}
+#s-settle .rv-pg.on .rv-tag{animation:rvUp .35s .35s both}
+#s-settle .rv-pg.on .rv-chip span{animation:rvStamp .5s calc(.5s + var(--i) * .09s) cubic-bezier(.2,1.5,.4,1) both}
+#s-settle .rv-pg.on .rv-desc span{animation:rvUp .45s calc(1.3s + var(--i) * .35s) both}
+#s-settle .rv-pg.on .rv-stats>div{animation:rvUp .4s calc(1.7s + var(--i) * .15s) both}
+#s-settle .rv-pg.on .rv-head{animation:rvUp .35s both}
+#s-settle .rv-pg.on .rv-set{animation:rvUp .4s both}
+#s-settle .rv-pg.on .rv-set:nth-child(2){animation-delay:.12s}
+#s-settle .rv-pg.on .rv-set:nth-child(3){animation-delay:.24s}
+body:has(#s-settle:not([hidden])) #stTint{background:#FFF8EC}
+@media (max-height:720px){#s-settle .rv-set{padding:var(--g2) 0}#s-settle .rv-sets{margin-top:var(--g2)}}
+@media (max-height:600px){#s-settle .rv-stage{height:136px}#s-settle .rv-set{padding:var(--g1) 0}#s-settle .rv-set h3{margin-bottom:var(--g1)}#s-settle .rv-sps .rv-dot{width:40px;height:40px}}
+@keyframes rvBounce{0%,100%{transform:scale(1,1)}30%{transform:scale(1.04,.95)}60%{transform:translateY(-9px) scale(.97,1.03)}}
+@keyframes rvDrop{from{opacity:0;transform:translateY(-60px) scale(.6)}to{opacity:1;transform:none}}
+@keyframes rvUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes rvStamp{from{opacity:0;transform:scale(2.2) rotate(-12deg)}to{opacity:1;transform:none}}
+@keyframes rvPop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+@keyframes rvHop{35%{transform:translateY(-12px) scale(1.1)}}
+@keyframes rvBump{40%{transform:scale(1.14)}}
+@keyframes rvWide{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rvFly{from{opacity:1;transform:translate(0,0) scale(.4) rotate(0)}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(1.1) rotate(200deg)}}
+@keyframes rvTw{50%{transform:scale(1.25) rotate(18deg)}}
+@media (prefers-reduced-motion:reduce){#s-settle .rv-pg *,#s-settle #stNext::after{animation:none !important;transition:none !important}}
