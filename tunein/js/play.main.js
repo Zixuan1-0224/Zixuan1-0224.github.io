@@ -161,10 +161,10 @@
     els.forEach(el => { if (el.__phT && now - el.__phT < 2000) { el.__phN = (el.__phN || 0) + 1; if (el.__phN > 6) return; } else { el.__phT = now; el.__phN = 0; } phApply(el); });
   }
   function phApply(el) {
-    if (!el || el.dataset.ph === el.textContent) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []; let n;
+    if (!el || (el.dataset.ph === el.textContent && (!el.__phw || el.querySelector('.phw')))) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []; let n;
     while ((n = w.nextNode())) { if (!n.parentElement.closest('.ph') && /[\u3400-\u9fff]/.test(n.nodeValue) && n.nodeValue.length > 3) nodes.push(n); }
     nodes.forEach(n => { const tk = phTokens(n.nodeValue); if (!tk) return; const sp = document.createElement('span'); sp.className = 'phw'; sp.innerHTML = phJoin(tk); n.replaceWith(sp); });
-    el.dataset.ph = el.textContent;
+    el.dataset.ph = el.textContent; el.__phw = !!el.querySelector('.phw');   /* [S422] 文字被重寫、斷句外層不見了就再排一次（地圖說明） */
   }
   try {
     if (PHSEG) {
