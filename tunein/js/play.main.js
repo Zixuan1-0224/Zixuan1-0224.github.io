@@ -3756,7 +3756,20 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   $('#btnPrevH').addEventListener('click', () => joinPage(1));
   $('#btnPrev').addEventListener('click', () => joinPage(3));
   /* [P136] 已拿掉「讓 Ping 聽聽身邊的聲音」勾選，開始鈕直接可按 */
-  $('#btnJoin').addEventListener('click', () => { ensureAudio(); sfx.tap(); recoverThen(startRound); });   // 說明只留一套：進小鎮後的場景教學（P30）
+  /* [S430] 沒取名先提醒一次（不跳視窗）：名字欄亮起＋晃一下，按鈕改成「不取名，直接開始」；再按一次照常進場 */
+  const needName = (function () {
+    const inp = document.getElementById('pnm'), jb = document.getElementById('btnJoin'); if (!inp || !jb) return () => false;
+    const box = inp.closest('.pname'), PH = inp.placeholder, LAB = '不取名，直接開始'; let at = 0, prev = '';
+    const clear = () => { box.classList.remove('need'); inp.placeholder = PH; if (jb.textContent === LAB) jb.textContent = prev; };
+    inp.addEventListener('input', () => { if (inp.value.trim()) clear(); });
+    return () => {
+      if (inp.value.trim() || jb.classList.contains('cool') || (at && Date.now() - at > 700)) { clear(); return false; }   // 700ms 內的連點不算「再按一次」
+      if (!at) { at = Date.now(); prev = jb.textContent; jb.textContent = LAB; box.classList.add('need'); inp.placeholder = '取名後大螢幕找得到你'; try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ transform: 'none' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); } catch (e) {} }
+      try { inp.focus(); } catch (e) {}
+      return true;
+    };
+  })();
+  $('#btnJoin').addEventListener('click', () => { ensureAudio(); sfx.tap(); if (needName()) return; recoverThen(startRound); });   // 說明只留一套：進小鎮後的場景教學（P30）
   $('#btnSkip').addEventListener('click', () => { ensureAudio(); S.taught = true; startRound(); });
   $('#pMic').addEventListener('click', () => openMic('explore'));
   $('#pEnd').addEventListener('click', openSettle);

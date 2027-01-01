@@ -3826,3 +3826,5 @@ body:has(#s-settle:not([hidden])) #stTint{background:#FFF8EC}
 @keyframes rvFly{from{opacity:1;transform:translate(0,0) scale(.4) rotate(0)}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) scale(1.1) rotate(200deg)}}
 @keyframes rvTw{50%{transform:scale(1.25) rotate(18deg)}}
 @media (prefers-reduced-motion:reduce){#s-settle .rv-pg *,#s-settle #stNext::after{animation:none !important;transition:none !important}}
+/* [S430] 沒取名的提醒 */
+#jp2 .pname.need{outline:3px solid var(--h-flower);outline-offset:2px}
