@@ -2353,6 +2353,48 @@ function evCount(list) {
   CHKX.want = chick >= 5 ? 6 : chick >= 3 ? 3 : 0;
 }
 function chickCenter() { let c = null; ACT.map.forEach(o => { if (o.k === 'rooster' && o.init) c = [o.g.position.x, -o.g.position.z]; }); return c || CHKL.home; }
+/* [S433] 小雞／公雞用雞.blend 的真動畫（待機／走路／開心跳／沒精神）＋表情（只動眼睛、嘴、呆毛、雞冠、肉垂），和 Unity ChickenAnimDriver 同一套規則 */
+const CHK_FACES = ['Happy', 'Tired', 'Sleepy', 'Sad', 'Surprised', 'Wink', 'Angry'];
+function chickRig(o, root, clips) {
+  const by = n => clips.find(a => a.name === n);
+  o.mixer = new THREE.AnimationMixer(root); o.chk = true; o.hs = 0; o.cur = ''; o.face = {}; o.fsave = [];
+  ['Idle', 'Walk', 'Happy', 'Tired'].forEach(n => { const c = by(n); if (c) o.acts[n.toLowerCase()] = o.mixer.clipAction(c); });
+  const rest = new Map();
+  CHK_FACES.forEach(n => {
+    const c = by('Face_' + n); if (!c) return; const ch = [];
+    c.tracks.forEach(tr => {
+      const p = THREE.PropertyBinding.parseTrackName(tr.name), nd = root.getObjectByName(p.nodeName); if (!nd || !/^(Beak|Tuft|Eye_?[LR]$|Comb|Wattle)/.test(p.nodeName)) return;
+      if (!rest.has(nd)) rest.set(nd, { p: nd.position.clone(), q: nd.quaternion.clone(), s: nd.scale.clone() }); const r = rest.get(nd), v = tr.values;
+      if (p.propertyName === 'position') { const d = new THREE.Vector3(v[0], v[1], v[2]).sub(r.p); if (d.lengthSq() > 1e-12) ch.push({ nd, k: 'p', d }); }
+      else if (p.propertyName === 'quaternion') { const d = r.q.clone().invert().multiply(new THREE.Quaternion(v[0], v[1], v[2], v[3])); if (Math.abs(d.w) < .99999) ch.push({ nd, k: 'q', d }); }
+      else if (p.propertyName === 'scale') { const d = new THREE.Vector3(v[0] / r.s.x, v[1] / r.s.y, v[2] / r.s.z); if (Math.abs(d.x - 1) + Math.abs(d.y - 1) + Math.abs(d.z - 1) > .005) ch.push({ nd, k: 's', d }); }
+    });
+    o.face[n] = ch;
+  });
+}
+function chickFaceName(o, hp, now) {
+  const tap = now - (o.tapT || -1e9), by = now - (o.wbT || -1e9);
+  if (tap < 2000 && o.tapC >= 3) return 'Angry';      /* 6 秒內連戳 3 下 */
+  if (tap < 700 || by < 700) return 'Surprised';      /* 被戳、玩家突然靠過來 */
+  if (tap < 1900) return 'Wink';
+  if (hp) return 'Happy';
+  if ((o.hs | 0) === 2) return 'Tired';
+  if (RAIN.on || (WEA.cur && WEA.cur.rain > .15)) return 'Sad';
+  if (UN.uNight.value > .6 && !o.mv) return 'Sleepy';
+  return '';
+}
+function chickAnim(o, hp, dt, now, draw) {
+  const A = o.acts, want = hp ? 'happy' : o.mv ? 'walk' : (o.hs | 0) === 2 ? 'tired' : 'idle';
+  if (want !== o.cur && A[want]) { const nx = A[want], pv = A[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, want === 'happy' ? .12 : .25, false); o.cur = want; }
+  if (A.walk) A.walk.timeScale = Math.min(1.8, Math.max(.6, o.spd || 1));   /* 腳步快慢跟著移動速度（同 Unity matchWalkSpeed） */
+  if (!draw) return;
+  for (const f of o.fsave) { if (f.k === 'p') f.nd.position.copy(f.v); else if (f.k === 'q') f.nd.quaternion.copy(f.v); else f.nd.scale.copy(f.v); }   /* 先還原上一幀的表情，再讓動畫更新，避免越疊越歪 */
+  o.fsave.length = 0; o.mixer.update(dt);
+  for (const c of o.face[chickFaceName(o, hp, now)] || []) {
+    const t = c.k === 'p' ? c.nd.position : c.k === 'q' ? c.nd.quaternion : c.nd.scale; o.fsave.push({ nd: c.nd, k: c.k, v: t.clone() });
+    if (c.k === 'p') t.add(c.d); else t.multiply(c.d);
+  }
+}
 function chickExtraAdd() {
   const i = CHKX.list.length, c = chickCenter(), o = actSpawn(['chick']); if (!o) return false;
   let x = c[0], z = c[1];
@@ -2372,17 +2414,17 @@ function chickUp(wx, wz, rr) {
   const c = chickCenter(), wave = evTier('chick') === 3, all = [];
   ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) <= rr) all.push(o); });
   CHKX.list.forEach(o => { o.g.rotation.y = Math.PI - Math.atan2(wx - o.x, wz - o.z); all.push(o); });
-  if (wave) { all.sort((a, b) => Math.atan2(-a.g.position.z - c[1], a.g.position.x - c[0]) - Math.atan2(-b.g.position.z - c[1], b.g.position.x - c[0])); all.forEach((o, i) => { o.hph = o.ph = -i * .65; }); }
+  all.forEach(o => { o.hsAt = 0; });
+  if (wave) { all.sort((a, b) => Math.atan2(-a.g.position.z - c[1], a.g.position.x - c[0]) - Math.atan2(-b.g.position.z - c[1], b.g.position.x - c[0])); all.forEach((o, i) => { o.hsAt = performance.now() + i * 220; }); }   /* [S433] 一隻接一隻：同 Unity ChickenFamily.Wave（每隻晚 0.22 秒起跳） */
 }
 function chickExtraFrame(dt, now) {
   if (CHKX.list.length > CHKX.want) chickDrop();
   else if (CHKX.list.length < CHKX.want && now > (CHKX.next || 0)) { CHKX.next = now + (chickExtraAdd() ? 220 : 1500); }
   for (const o of CHKX.list) {
     const q = Math.min(1, (now - o.born) / 450), pop = q < 1 ? 1 + 2.7 * Math.pow(q - 1, 3) + 1.7 * Math.pow(q - 1, 2) : 1; o.g.scale.setScalar(Math.max(.01, o.s * pop));
-    const hp = now < CHKX.until, ac = o.acts.happy, base = groundY(o.x, o.z);
-    if (ac) { if (hp && !o.hOn) { o.hOn = true; ac.reset().play(); } else if (!hp && o.hOn) { o.hOn = false; ac.stop(); } }
-    o.g.position.y = hp ? base + Math.abs(Math.sin(now / 1000 * 8 + o.ph)) * o.gh * o.s * .3 : base;
-    if (o.hOn && o.mixer && o.g.position.distanceToSquared(cam.position) < 2500) o.mixer.update(dt);
+    const hp = now < CHKX.until && !(now < o.hsAt);
+    o.g.position.y = groundY(o.x, o.z);
+    if (o.chk) chickAnim(o, hp, dt, now, o.g.position.distanceToSquared(cam.position) < 2500);
   }
 }
 function fishPool() {
@@ -3648,8 +3690,8 @@ function actSpawn(r) {
     clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (n === 'giggle' || n === 'cheer') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
     if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle';
   } else
-  if ((k === 'chick' || k === 'rooster') && clips.length) {   /* [S266] 小雞／公雞的檔案只有一段「開心跳」：只在 Unity 回報開心時播；平常站著、走路時用程式做輕輕的搖擺（同 Unity 的待機／走路／開心） */
-    o.mixer = new THREE.AnimationMixer(root); o.chk = true; o.hs = 0; o.acts.happy = o.mixer.clipAction(clips[0]); o.cur = 'idle';
+  if ((k === 'chick' || k === 'rooster') && clips.length) {   /* [S433] 雞.blend 匯出的多段動畫 */
+    chickRig(o, root, clips);
   } else
   if (clips.length) { o.mixer = new THREE.AnimationMixer(root); clips.forEach(a => { const n = /walk|run/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : ''; if (n && !o.acts[n]) o.acts[n] = o.mixer.clipAction(a); }); if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle'; }
   return o;
@@ -3787,11 +3829,8 @@ function actFrame(dt) {
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
     if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
-    if (o.chk && o.mixer) { const ac = o.acts.happy, hp = (o.hs | 0) === 1 || performance.now() < (o.hsUntil || 0), rt = g.children[0];   /* [S266] 動作跟 Unity 同步：開心＝播跳；其他＝站著不動／走路時輕輕搖擺 */
-      if (hp) { if (!o.hOn) { o.hOn = true; ac.reset().play(); } } else if (o.hOn) { o.hOn = false; ac.stop(); }
-      if (hp) { if (o.hph === undefined) o.hph = Math.random() * 6; g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * 8 + o.hph)) * o.gh * g.scale.x * .3; }   /* [S297] 開心時再加一個明顯的彈跳（只靠動畫檔的跳太小看不出來） */
-      if (o.hOn && g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt);
-      if (rt) { if (o.by0 === undefined) o.by0 = rt.position.y; if (!o.hOn) { o.wk = (o.wk || 0) + ((o.mv ? 1 : 0) - (o.wk || 0)) * Math.min(1, dt * 8); const tt = performance.now() / 1000 * (o.k === 'rooster' ? 7 : 10); if (!o.hopT) rt.position.y = o.by0 + Math.abs(Math.sin(tt)) * o.gh * .035 * o.wk; rt.rotation.z = Math.sin(tt) * .09 * o.wk; } else rt.rotation.z = 0; } }
+    if (o.chk && o.mixer) { const pn = performance.now(), hp = !(pn < (o.hsAt || 0)) && ((o.hs | 0) === 1 || pn < (o.hsUntil || 0));   /* [S433] 動作和 Unity 同步：開心＝跳、沒精神、走、站 */
+      chickAnim(o, hp, dt, pn, g.position.distanceToSquared(cam.position) < 6400); }
     else
     if (o.mixer) { const want = o.mv && o.acts.walk ? 'walk' : 'idle'; if (want !== o.cur && o.acts[want]) { const nx = o.acts[want], pv = o.acts[o.cur]; nx.reset().play(); if (pv) nx.crossFadeFrom(pv, .3, false); o.cur = want; }
       if (g.position.distanceToSquared(cam.position) < 6400) o.mixer.update(dt); } });
@@ -4170,7 +4209,7 @@ function pokeFx(p, kind, big) {
 }
 function pokeAct(o, now) {
   const c = (POKE.n.get(o) || 0) + 1; POKE.n.set(o, c); setTimeout(() => { if (POKE.n.get(o) === c) POKE.n.delete(o); }, 6000);
-  const big = c % 3 === 0, h = o.gh * o.g.scale.x; o.hopT = now; o.hopBig = big; if (o.exp) o.poke = now;
+  const big = c % 3 === 0, h = o.gh * o.g.scale.x; o.hopT = now; o.hopBig = big; o.tapT = now; o.tapC = c; if (o.exp) o.poke = now;
   pokeFx(new THREE.Vector3(o.g.position.x, o.g.position.y + h * 1.05 + .2, o.g.position.z), o.k, big); post({ tunein: 'poke', k: o.k, big: big ? 1 : 0, c });
 }
 function pokeMush(a, now, walk) {
