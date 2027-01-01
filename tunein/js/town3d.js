@@ -519,7 +519,14 @@ function tintPing(g, c) { g.traverse(o => { if (o.isMesh && o.material && o.mate
 
 /* ═════════ [T06] 小鎮配置（從 Unity 場景 00_Proto 讀出來） ═════════ */
 let LMK = {};   // 地標位置（Unity 匯出的 landmarks；沒有就用預設值）
-async function loadLayout() { const r = await fetch('./town_layout.json?' + (Date.now() / 6e4 | 0)); const j = await r.json(); LMK = j.landmarks || {}; return j; }
+async function loadLayout() { const v = '?' + (Date.now() / 6e4 | 0), [r, fx] = await Promise.all([fetch('./town_layout.json' + v), fetch('./layout_fix.json' + v).then(q => q.ok ? q.json() : null).catch(() => null)]); const j = await r.json(); LMK = j.landmarks || {}; if (fx) layoutFix(j, fx); return j; }
+/* [S426] 不穿模：layout_fix.json 記著哪些樹邊的路燈／花／石頭／蘑菇要挪一點（用原座標認物件；Unity 重新匯出後沒搬過的仍會套用） */
+function layoutFix(j, fx) {
+  const at = (k, x, z) => (j[k] || []).findIndex(t => Math.abs(t[1] - x) < .05 && Math.abs(t[3] - z) < .05);
+  (fx.move || []).forEach(([k, x, z, nx, nz]) => { const i = at(k, x, z); if (i < 0) return; const t = j[k][i]; if (k === 'props') t.h0 = [t[1], t[3]]; t[1] = nx; t[3] = nz; });
+  (fx.hide || []).forEach(([k, x, z]) => { const i = at(k, x, z); if (i < 0) return; if (k === 'flowers' || k === 'props') j[k][i][2] = -50; else j[k].splice(i, 1); });
+  j._fix = 1;
+}
 
 /* ═════════ [T07] 樹、花、長椅、石頭：按區塊分組的 instanced（沒看到的區塊整組不畫） ═════════ */
 const colliders = [];   // 圓形 {x, z, r}（Unity 座標）
@@ -2466,7 +2473,7 @@ async function loadLamps() {
   const j = await loadLayout(), rows = (j.lamps || []).map(t => t.slice()); if (!rows.length) return;
   /* [S65] 路燈不插進建築：花店／起司屋的實體網格外框（略放大 1.4 m）蓋到的路燈，沿最近的邊推到外面 */
   { const bx = [], tb = new THREE.Box3(), sz = new THREE.Vector3(); ['shop', 'cheese'].forEach(k => { const o = M[k] && M[k].scene; if (!o) return; o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); tb.getSize(sz); if (tb.min.y > 2.5 || tb.max.y < .5 || (sz.x > 24 && sz.z > 24) || sz.x * sz.z < .25) return; bx.push({ x0: tb.min.x - 1.4, x1: tb.max.x + 1.4, z0: tb.min.z - 1.4, z1: tb.max.z + 1.4 }); }); });
-    rows.forEach(t => { for (let k = 0; k < 4; k++) { const px = t[1], pz = -t[3], b = bx.find(q => px > q.x0 && px < q.x1 && pz > q.z0 && pz < q.z1); if (!b) break; const d = [px - b.x0, b.x1 - px, pz - b.z0, b.z1 - pz], i = d.indexOf(Math.min(...d)); if (i === 0) t[1] = b.x0 - .05; else if (i === 1) t[1] = b.x1 + .05; else if (i === 2) t[3] = -(b.z0 - .05); else t[3] = -(b.z1 + .05); } }); }
+    if (!j._fix) rows.forEach(t => { for (let k = 0; k < 4; k++) { const px = t[1], pz = -t[3], b = bx.find(q => px > q.x0 && px < q.x1 && pz > q.z0 && pz < q.z1); if (!b) break; const d = [px - b.x0, b.x1 - px, pz - b.z0, b.z1 - pz], i = d.indexOf(Math.min(...d)); if (i === 0) t[1] = b.x0 - .05; else if (i === 1) t[1] = b.x1 + .05; else if (i === 2) t[3] = -(b.z0 - .05); else t[3] = -(b.z1 + .05); } }); }
   const g = await retry(() => gl.loadAsync('./models/lamp.glb'));
   T.lamp_body = await loadTex('lamp_body'); T.lamp_globe = await loadTex('lamp_globe');
   const root = g.scene; root.updateMatrixWorld(true);
@@ -2488,7 +2495,7 @@ async function loadLamps() {
     gr.addColorStop(0, 'rgba(255,244,215,.9)'); gr.addColorStop(.35, 'rgba(255,232,180,.3)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
     const hm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }); LAMP.haloMat = hm; LAMP.halo = new THREE.Group();
     list.forEach(a => { const sp = new THREE.Sprite(hm), c = gc.clone().multiplyScalar(a.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.ry); sp.position.copy(a.p).add(c); sp.scale.setScalar(8.5); sp.renderOrder = 9; LAMP.halo.add(sp); }); scene.add(LAMP.halo); }
-  rows.forEach(t => colliders.push({ x: t[1], z: t[3], r: .55 })); LAMP.n = rows.length;
+  rows.forEach(t => colliders.push({ x: t[1], z: t[3], r: .72 })); LAMP.n = rows.length;
 }
 function lampFrame(now) {
   if (!LAMP.n) return;
@@ -3142,6 +3149,7 @@ function blipPush(b) {
       if (d2 > 1e-8) { if (d2 < r * r) { const d = Math.sqrt(d2); nx = cx + dx / d * r; nz = cz + dz / d * r; } }
       else { const l = nx - bx.x0, rt = bx.x1 - nx, bo = nz - bx.z0, to = bx.z1 - nz, m = Math.min(l, rt, bo, to); if (m === l) nx = bx.x0 - r; else if (m === rt) nx = bx.x1 + r; else if (m === bo) nz = bx.z0 - r; else nz = bx.z1 + r; }
     }
+    for (const k in others) { const o = others[k]; if (!o || o.x == null || !o.obj || !o.obj.visible) continue; const dx = nx - o.x, dz = nz - o.z, rr = PR + CFG.blipPing, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = o.x + dx / d * rr; nz = o.z + dz / d * rr; } }   /* [S426] Blip 也不穿過別人的 Ping */
     if (me) { const dx = nx - me.x, dz = nz - me.z, rr = PR + CFG.blipPing, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); nx = me.x + dx / d * rr; nz = me.z + dz / d * rr; } }
   }
   if (WATER.on && waterBlocked(nx, nz) && !waterBlocked(b.x, b.z)) { nx = b.x; nz = b.z; }
@@ -3415,7 +3423,7 @@ function step(dt) {
     const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipPing }] : [];
     try { if (GD.on && GD.gb && GD.gb.obj && GD.gb.obj.visible !== false) dyn.push({ x: GD.gb.x, z: GD.gb.z, r: CFG.blipPing }); } catch (e) {}   /* [S280] 網頁自己的帶路 Blip 也有碰撞框 */
     NPCS.forEach(n => { if (n.obj && n.obj.visible !== false && n.x != null) dyn.push({ x: n.x, z: n.z, r: n.kind === 'rowan' ? .75 : .6 }); });   /* [S135] 花店老闆、奶奶也擋路，不能穿過去 */
-    for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .5 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
+    for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .85 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
     try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (!o.got && !o.lost && !o.hop && o.g && o.g.visible && (o.vis || 0) > .3) { const dm = Math.hypot(me.x - o.x, me.z - o.z); dyn.push({ x: o.x, z: o.z, r: dm < .6 + PR ? Math.max(.05, dm - PR - .02) : .6 }); } }); } catch (e) {}   /* [S315] 玩家已經在碰撞圈裡（聲音點出現／跳到腳邊）：碰撞圈縮到剛好貼著，只能往外走，不會被瞬間彈開或卡住 */ /* [S242] 聲音點是實體的小球，Ping 不能穿過去（顯示中、還沒收、沒在逃跑時才擋；收集靠近 3.5 公尺就能調頻，不受影響） */
     { const sx = me.x, sz = me.z, mdx = nx - sx, mdz = nz - sz, ml = Math.hypot(mdx, mdz);   /* [S291] 一步走很遠（掉幀或跑步）會直接跳過 Blip／居民／別人：先做掃掠檢查，撞到圓的表面就停在表面並沿著邊滑 */
       if (ml > .2) for (const c of dyn) { const rr = c.r + PR, fx = sx - c.x, fz = sz - c.z, c0 = fx * fx + fz * fz - rr * rr; if (c0 < 0) continue; const ux = mdx / ml, uz = mdz / ml, bb = fx * ux + fz * uz, ds = bb * bb - c0; if (ds < 0) continue; const t = -bb - Math.sqrt(ds); if (t > 0 && t < ml) { const ex = sx + ux * t, ez = sz + uz * t, nxn = (ex - c.x) / rr, nzn = (ez - c.z) / rr, rem = ml - t, rx = ux * rem, rz = uz * rem, dn = rx * nxn + rz * nzn; nx = ex + (rx - nxn * dn) * .6; nz = ez + (rz - nzn * dn) * .6; } } }
@@ -3521,8 +3529,9 @@ function holdView(on) { try { const cv = renderer.domElement; cv.style.transitio
 const MUSH = { items: [], act: new Map(), tmpD: new THREE.Object3D(), tmpM: new THREE.Matrix4() };
 function mushRow(r, now) {
   const hx = r[8], hz = r[9]; let best = null, bd = .6; if (hx === undefined) return;
-  for (const a of MUSH.items) { const d = Math.hypot(a.t[1] - hx, a.t[3] - hz); if (d < bd) { bd = d; best = a; } }
+  for (const a of MUSH.items) { const h = a.t.h0 || [a.t[1], a.t[3]], d = Math.hypot(h[0] - hx, h[1] - hz); if (d < bd) { bd = d; best = a; } }
   if (!best) return; let st = MUSH.act.get(best);
+  if (best.t.h0 && !r[7] && Math.hypot(r[2] - best.t.h0[0], r[4] - best.t.h0[1]) < .15) { r = r.slice(); r[2] = best.t[1]; r[4] = best.t[3]; }   /* [S426] 在家＝用挪開後的位置 */
   if (!st) { st = { x: best.t[1], y: best.t[2], z: best.t[3], ry: best.t[4] }; MUSH.act.set(best, st); }
   st.tx = r[2]; st.ty = r[3]; st.tz = r[4]; st.tr = r[5]; st.seen = now;
   { const sn = st.sn || (st.sn = []), ls = sn[sn.length - 1]; const tt = ACT.tS || now; if (!ls || Math.abs(r[2] - ls.x) + Math.abs(r[3] - ls.y) + Math.abs(r[4] - ls.z) > 1e-3 || Math.abs(r[5] - ls.r) > .05) { if (ls && ls.h > ls.t && ls.h < tt) sn.push({ t: ls.h, x: ls.x, y: ls.y, z: ls.z, r: ls.r }); const le = sn[sn.length - 1]; sn.push({ t: le && tt <= le.t ? le.t + 1 : tt, x: r[2], y: r[3], z: r[4], r: r[5] }); while (sn.length > 8) sn.shift(); } else ls.h = tt; }   /* [S185] 蘑菇也用快照補間 */
@@ -3532,13 +3541,18 @@ function mushMoved(a, x, z) { a.cx = x; a.cz = z; if (a.t.cols) for (const q of 
 function mushReset() {   /* 新的一輪：全部回原位 */
   MUSH.act.forEach((st, a) => { st.lure = st.h = st.sn = st.bx = st.w = null; st.seen = -1e9; st.hop = 0; st.x = a.t[1]; st.y = a.t[2]; st.z = a.t[3]; st.ry = a.t[4]; });
 }
+function freeXZ(x, z, r) {
+  for (const c of colliders) { if (c.act || c.mush || !(c.r > 0)) continue; const dx = x - c.x, dz = z - c.z, rr = c.r + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); x = c.x + dx / d * rr; z = c.z + dz / d * rr; } }
+  return [x, z];
+}
 function mushFrame(dt, now) {   /* [S403] 不再平移：不管目標從哪來（Unity／聲音花／回家），都用一跳一跳追過去 */
   if (!MUSH.act.size) return; const k = 1 - Math.exp(-dt * 16), d = MUSH.tmpD, mm = MUSH.tmpM, rt = now - ACT.dl;
   MUSH.act.forEach((st, a) => {
     if (st.lure) { const L = st.lure; if (now < L.until) { st.tx = L.tx; st.tz = L.tz; st.tr = Math.atan2(L.fx - st.x, L.fz - st.z) * 180 / Math.PI; st.seen = now; } else st.lure = null; }   /* [S87] 種蘑菇電報：圍到花旁邊 */
     const lost = now - st.seen > 1500, uni = !!ACT.uAny && ACT.uAny - st.seen > 1500;
     if (lost && uni) st.bx = null;   /* Unity 之後還在回報別的、卻沒有這朵＝它回原位了（新的一輪）；整個斷線就留著 */
-    let tx = !lost ? st.tx : st.bx == null ? a.t[1] : st.bx, tz = !lost ? st.tz : st.bx == null ? a.t[3] : st.bz, trg = !lost ? st.tr : st.bx == null ? a.t[4] : st.br;   /* [S404] 聲音花把它帶到哪就留在哪 */
+    let tx = !lost ? st.tx : st.bx == null ? a.t[1] : st.bx, tz = !lost ? st.tz : st.bx == null ? a.t[3] : st.bz, trg = !lost ? st.tr : st.bx == null ? a.t[4] : st.br;
+    if (Math.abs(tx - a.t[1]) + Math.abs(tz - a.t[3]) > .3) [tx, tz] = freeXZ(tx, tz, .35);   /* [S426] 被叫過去也不站進樹、燈、房子裡 */   /* [S404] 聲音花把它帶到哪就留在哪 */
     if (!lost && !st.lure && st.sn && st.sn.length) { const sn = st.sn; let kk = sn.length - 1;   /* [S185] Unity 位置落後 0.43 秒、在兩筆之間補間 */
       if (rt >= sn[kk].t) { const L = sn[kk]; tx = L.x; tz = L.z; trg = L.r; }
       else if (rt <= sn[0].t) { const L = sn[0]; tx = L.x; tz = L.z; trg = L.r; }
@@ -3774,8 +3788,8 @@ function chickUnstack(dt) {
   ACT.map.forEach(o => { if (!o.init) return; if (o.exp && TK.on && TK.id === 'exp1' && TK.g === o.g) { fix(o.g.position.x, o.g.position.z, .8); return; } if (o.k === 'chick' || o.k === 'rooster' || o.exp) add(o, o.g.position.x, o.g.position.z); });
   for (const o of CHKX.list) add(o, o.x, -o.z);
   if (!CHKP.length) return;
-  if (me && me.obj) fix(me.obj.position.x, me.obj.position.z, .65);
-  for (const k in others) { const p = others[k].obj; if (p && p.visible) fix(p.position.x, p.position.z, .65); }
+  if (me && me.obj) fix(me.obj.position.x, me.obj.position.z, .8);
+  for (const k in others) { const p = others[k].obj; if (p && p.visible) fix(p.position.x, p.position.z, .8); }
   for (const n of NPCS) if (n.obj && n.obj.visible) fix(n.obj.position.x, n.obj.position.z, n.r * .7);
   if (BLIP && BLIP.obj.visible) fix(BLIP.obj.position.x, BLIP.obj.position.z, .8);
   for (let k = 0; k < 3; k++) chickPairs();
