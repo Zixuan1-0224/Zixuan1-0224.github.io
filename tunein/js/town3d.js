@@ -1904,6 +1904,29 @@ function buildSpots(L) {
 }
 const DET = { on: false, band: 0 };   // band＝聽法：0 平常聽（日常聲）／1 放慢聽（降頻聲）／2 變調聽（說不清的聲）；只聽得到目前聽法的聲音
 const bandOf = o => o.sp.type === 'down' ? 1 : o.sp.type === 'odd' ? 2 : 0;   // 依 type 分聽法；探測器：手機按下才開，開了才聽得到
+/* [S432] 聲音點是實體的果凍球：正面撞上會被彈開（斜斜擦過就沿著邊滑）；出現在腳邊時把 Ping 輕輕彈出去一次 */
+const SPOT_R = .6, BUMP = { t0: -1e9, dur: 260, len: .8, nx: 0, nz: 0, snd: 0 };
+function spotSolid(o) { return !o.got && !o.lost && !o.hop && !!o.g && o.g.visible && (o.vis || 0) > .3; }
+function spotBump(vx, vz, dt) {
+  const now = performance.now();
+  if (now - BUMP.t0 > BUMP.dur + 90) {
+    const rr = SPOT_R + PR, ml = Math.hypot(vx, vz);
+    for (const o of SPOT.list) {
+      if (!spotSolid(o)) { o.inside = false; continue; }
+      const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz), over = d < rr - .03;
+      if (!over) o.inside = false;
+      let hit = over && !o.inside;
+      if (!over && ml > 0 && Math.hypot(me.x + vx - o.x, me.z + vz - o.z) < rr + .02) hit = -(dx * vx + dz * vz) / (d * ml) > .6;
+      if (!hit) continue;
+      o.inside = over; o.bumpT = now; BUMP.t0 = now; BUMP.nx = d > .01 ? dx / d : -Math.sin(me.yaw); BUMP.nz = d > .01 ? dz / d : -Math.cos(me.yaw);
+      if (now - BUMP.snd > 900) { BUMP.snd = now; try { sfx && sfx.hop && sfx.hop(); } catch (e) {} try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} }
+      break;
+    }
+  }
+  const t = (now - BUMP.t0) / BUMP.dur; if (t < 0 || t >= 1) return null;
+  const s = 2 * BUMP.len / (BUMP.dur / 1000) * (1 - t) * Math.min(dt, .05);
+  return { x: BUMP.nx * s, z: BUMP.nz * s };
+}
 function spotGet(id) { return SPOT.list.find(o => o.sp.id === id); }
 function spotSave() { try { localStorage.setItem('tunein.codex', JSON.stringify(SPOT.got)); } catch (e) {} }
 /* ═════════ [P116] 收到聲音時「小鎮自己動」：以聲音點為中心，一道輕輕的彈跳波往外傳（草、花、樹、房子、Ping 依距離先後彈一下），不放任何貼圖粒子；找到越多，草越愛搖 ═════════ */
@@ -1985,7 +2008,7 @@ function spotFrame(now) {
     if (o.lost) { if (now >= o.relocAt) spotRelocate(o, now); else { o.g.visible = false; return; } }
     else if (!o.got && !TUT.on && now - o.born > o.life && Math.hypot(o.x - me.x, o.z - me.z) > 30) spotRelocate(o, now);   /* 沒人收的聲音點：消失、換地方 */
     const d = Math.hypot(o.x - me.x, o.z - me.z), H = (C.hear || 14), tk = o.got && o.tk && (now - o.tk) < 1500, on0 = DET.on && !o.got && d < (o.shown ? H + 2.5 : H) && bandOf(o) === DET.band;
-    if (on0) o.onT = now; const show = tk || on0 || (o.shown && o.onT && now - o.onT < 350);   /* P70：邊界遲滯＋離開後多留 0.35 秒，聲音點不會在範圍邊緣閃現 */
+    if (on0) o.onT = now; const show = tk || (DET.on && (on0 || (o.shown && o.onT && now - o.onT < 350)));   /* [S432] 探測器沒開一律不顯示（原本關掉後的 0.35 秒緩衝會讓球又閃回來，大螢幕也跟著出現） */   /* P70：邊界遲滯＋離開後多留 0.35 秒，聲音點不會在範圍邊緣閃現 */
     if (show && !o.got) { o.offT = 0; if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { if (!o.offT) o.offT = now; if (now - o.offT > 1500) { o.seenOn = false; o.offT = 0; seenPost(o, 0); } }   /* [S172] 邊界附近來回走：「看見／看不見」要離開 1.5 秒才回報，大螢幕不會一直重播出現動畫 */
     /* [S77y] 出現／消失動畫：出現＝由地面鼓成球（變透明→實體、彈兩下）；消失＝像融球一樣壓扁、沉進地面、淡出 */
     { const vt = o.vt || now; o.vt = now; const dtv = Math.min(100, now - vt); o.vis = Math.max(0, Math.min(1, (o.vis == null ? 0 : o.vis) + (show ? dtv / 450 : -dtv / 420))); }
@@ -2004,6 +2027,7 @@ function spotFrame(now) {
     spr.position.y = 1.2 + Math.sin(now / 520 + o.x) * .12 + hop; spr.scale.setScalar(Math.max(.01, pop) * 1.45 * (1 + (d < R ? .12 : 0))); spr.scale.y *= 1 - hop * .12; spr.rotation.z = Math.sin(now / 700 + o.z) * .12;
     spr.rotation.y = Math.atan2(cam.position.x - o.g.position.x, cam.position.z - o.g.position.z); o.g.userData.eyes.scale.y = (now % 3200) < 140 ? .1 : 1;   // 面向鏡頭、偶爾眨眼
     { const w = Math.sin(now / 330 + o.x * 1.7) * .045; spr.scale.x *= 1 + w; spr.scale.y *= 1 - w; }   /* [S77w] 果凍般軟軟地呼吸 */
+    if (o.bumpT && now - o.bumpT < 460) { const u = (now - o.bumpT) / 460, k = Math.sin(u * Math.PI * 3) * (1 - u) * .32; spr.scale.x *= 1 + k; spr.scale.y *= 1 - k; }   /* [S432] 被撞到：Q 彈抖兩下 */
     if (headOn && !spotCaught(o, d) && d < 10 && shyLeft(o) && !o.hop) spr.rotation.z += Math.sin(now / 38) * .16;   /* [S77w] 看到你跑過來會發抖（預告它要跳走） */
     if (o.hop) {   /* [S77w] 融球式逃跑：像水銀／史萊姆一樣貼地流過去——先被拉長（往移動方向）、拖出兩顆越來越小的水球、最後縮回圓球 */
       const H = o.hop, t = (now - H.t0) / H.dur, OS = 1.15;
@@ -2095,7 +2119,7 @@ function sndSend() {
   }
   l.sort((a, b) => a.d - b.d); post({ tunein: 'snd', list: l.slice(0, 8).map(({ id, k, g, pan, lp, lk }) => pan !== undefined ? { id, k, g, pan, lp, lk } : { id, k, g }) });
 }
-addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOTTUNE_ID = d.id || SPOT.nid; else if (SHARED[SPOTTUNE_ID]) sharedRelease(SPOTTUNE_ID); if (SPOTTUNE) SPOT.list.forEach(o => { if (o.hop) { o.hop = null; try { o.g.position.copy(U(o.x, 0, o.z)); o.trail.forEach(q => { q.visible = false; }); } catch (e) {} } });   /* [S279] 中斷逃跑時，畫面位置對齊判定位置 */ } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') { delete SHARED[d.id]; spotTake(d.id); } if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
+addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunein === 'tuning') { SPOTTUNE = !!d.on; if (SPOTTUNE) SPOTTUNE_ID = d.id || SPOT.nid; else if (SHARED[SPOTTUNE_ID]) sharedRelease(SPOTTUNE_ID); if (SPOTTUNE) SPOT.list.forEach(o => { if (o.hop) { o.hop = null; try { o.g.position.copy(U(o.x, 0, o.z)); o.trail.forEach(q => { q.visible = false; }); } catch (e) {} } });   /* [S279] 中斷逃跑時，畫面位置對齊判定位置 */ } if (d.tunein === 'det') { DET.on = !!d.on; if (!DET.on) SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.vis = 0; o.shown = false; o.onT = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'band') { DET.band = d.v | 0; SPOT.list.forEach(o => { try { spotPoof(o); } catch (e) {} o.g.visible = false; o.shown = false; o.vis = 0; if (o.seenOn) { o.seenOn = false; seenPost(o, 0); } }); sndSend(); } if (d.tunein === 'spotTake') { delete SHARED[d.id]; spotTake(d.id); } if (d.tunein === 'spotLost') spotLost(d.id); if (d.tunein === 'unlock') { SPOT.unl = {}; (d.ids || []).forEach(k => { SPOT.unl[k] = 1; }); }
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
@@ -3418,13 +3442,14 @@ function step(dt) {
   if (stickOn()) turnK = stickSteer(Math.min(dt, .1));
   else { me.tk = 0; if (t || (me.lockUntil || 0) > performance.now()) me.spinTo = null; else if (me.spinTo != null) spinStep(Math.min(dt, .1)); me.yaw += t * (CFG.turnDeg * Math.PI / 180) * dt; }
   const sp = turnK * (f > 0 ? CFG.walkSpeed * Math.min(1.7, f) : f < 0 ? CFG.backSpeed * Math.min(1, -f) : 0);
-  if (sp) {
-    let nx = me.x + Math.sin(me.yaw) * sp * Math.sign(f) * dt, nz = me.z + Math.cos(me.yaw) * sp * Math.sign(f) * dt;
+  const stx = Math.sin(me.yaw) * sp * Math.sign(f) * dt, stz = Math.cos(me.yaw) * sp * Math.sign(f) * dt, kb = spotBump(stx, stz, dt);   /* [S432] 撞到聲音點：彈開的位移 */
+  if (sp || kb) {
+    let nx = me.x + (kb ? kb.x : stx), nz = me.z + (kb ? kb.z : stz);
     const dyn = BLIP && BLIP.init && BLIP.obj.visible ? [{ x: BLIP.x, z: BLIP.z, r: CFG.blipPing }] : [];
     try { if (GD.on && GD.gb && GD.gb.obj && GD.gb.obj.visible !== false) dyn.push({ x: GD.gb.x, z: GD.gb.z, r: CFG.blipPing }); } catch (e) {}   /* [S280] 網頁自己的帶路 Blip 也有碰撞框 */
     NPCS.forEach(n => { if (n.obj && n.obj.visible !== false && n.x != null) dyn.push({ x: n.x, z: n.z, r: n.kind === 'rowan' ? .75 : .6 }); });   /* [S135] 花店老闆、奶奶也擋路，不能穿過去 */
     for (const k in others) { const o = others[k]; if (o && o.obj && o.obj.visible !== false && o.x != null) dyn.push({ x: o.x, z: o.z, r: .85 }); }   /* [S12] 其他玩家的 Ping 也擋路，不能穿過去 */   // Blip 會走動：臨時的圓形碰撞框
-    try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (!o.got && !o.lost && !o.hop && o.g && o.g.visible && (o.vis || 0) > .3) { const dm = Math.hypot(me.x - o.x, me.z - o.z); dyn.push({ x: o.x, z: o.z, r: dm < .6 + PR ? Math.max(.05, dm - PR - .02) : .6 }); } }); } catch (e) {}   /* [S315] 玩家已經在碰撞圈裡（聲音點出現／跳到腳邊）：碰撞圈縮到剛好貼著，只能往外走，不會被瞬間彈開或卡住 */ /* [S242] 聲音點是實體的小球，Ping 不能穿過去（顯示中、還沒收、沒在逃跑時才擋；收集靠近 3.5 公尺就能調頻，不受影響） */
+    try { if (SPOT && SPOT.list) SPOT.list.forEach(o => { if (spotSolid(o) && Math.hypot(me.x - o.x, me.z - o.z) >= SPOT_R + PR - .03) dyn.push({ x: o.x, z: o.z, r: SPOT_R }); }); } catch (e) {}   /* [S432] 聲音點是實體：固定大小，走不穿（原本碰撞圈每幀跟著縮小，可以慢慢走進去）；已經重疊時交給 spotBump 彈出去 */
     { const sx = me.x, sz = me.z, mdx = nx - sx, mdz = nz - sz, ml = Math.hypot(mdx, mdz);   /* [S291] 一步走很遠（掉幀或跑步）會直接跳過 Blip／居民／別人：先做掃掠檢查，撞到圓的表面就停在表面並沿著邊滑 */
       if (ml > .2) for (const c of dyn) { const rr = c.r + PR, fx = sx - c.x, fz = sz - c.z, c0 = fx * fx + fz * fz - rr * rr; if (c0 < 0) continue; const ux = mdx / ml, uz = mdz / ml, bb = fx * ux + fz * uz, ds = bb * bb - c0; if (ds < 0) continue; const t = -bb - Math.sqrt(ds); if (t > 0 && t < ml) { const ex = sx + ux * t, ez = sz + uz * t, nxn = (ex - c.x) / rr, nzn = (ez - c.z) / rr, rem = ml - t, rx = ux * rem, rz = uz * rem, dn = rx * nxn + rz * nzn; nx = ex + (rx - nxn * dn) * .6; nz = ez + (rz - nzn * dn) * .6; } } }
     for (let pass = 0; pass < 2; pass++) {   // 跑兩輪：被一個推開後又撞到旁邊另一個時，也不會穿進去
