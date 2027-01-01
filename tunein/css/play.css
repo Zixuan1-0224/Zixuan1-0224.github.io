@@ -3828,3 +3828,8 @@ body:has(#s-settle:not([hidden])) #stTint{background:#FFF8EC}
 @media (prefers-reduced-motion:reduce){#s-settle .rv-pg *,#s-settle #stNext::after{animation:none !important;transition:none !important}}
 /* [S430] 沒取名的提醒 */
 #jp2 .pname.need{outline:3px solid var(--h-flower);outline-offset:2px}
+/* [S431] 一次只看一件事 */
+body:has(.sdx-tm:not(.sdx-ki):not(.sdx-sk):not([hidden]):not(.out)) :is(#guide,#dpad,#dockbar,.sdx-skb){visibility:hidden !important}   /* 教學彈窗開著時，後面的按鍵先收起來 */
+body.tut #t3hud .t3row{display:none}   /* 教學中左上只留「跳過教學」 */
+@media (min-height:700px){.dlg .dlg-bub{min-height:calc(3.2em + 28px) !important;align-content:center}}   /* 對話框固定兩行高，打字換行時不跳動 */
+body:has(.sdx-mo:not([hidden])) #stTint{background:#848280}   /* 開地圖時最上面那條一起變暗 */

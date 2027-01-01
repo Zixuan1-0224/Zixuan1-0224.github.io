@@ -758,7 +758,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       const sh = $('#sheet'), idle = U.m === 1 && S.started && !S.ended && S.tutDone && S.screen === 'explore' && !document.hidden && !S.talkOn && !TN.on && !CINE.on && !(sh && !sh.hidden) && !(MP && MP.on) && !FI.k;
       const now = Date.now();
       if (!idle) { guNudge(''); GU.since = GU.mv = now; return; }
-      if (NET.acc && !GU.acc && now - (S.tutDoneAt || 0) > 6000) { GU.acc = 1; toast('小鎮第 ' + NET.acc.day + ' 天。大家種下了 ' + NET.acc.total + ' 個聲音。', 'info', 4200); }
+      /* [S431] 她說聲音累積的 UI 不用顯示：拿掉「小鎮第 N 天…」提示（之前種的花仍留在場景） */
       const n = seedsGet().length, t = taskNow(), key = t.h + '|' + n + '|' + (DETS.on ? 1 : 0), d = DETS.on && DETS.info && DETS.info.d >= 0 ? DETS.info.d : null;
       if (CTL.joy || CTL.held.f || CTL.held.b || CTL.held.l || CTL.held.r) GU.mv = now;
       if (key !== GU.key) { GU.key = key; GU.since = now; GU.said = 0; GU.best = d; }
@@ -846,6 +846,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function fiTick() {
     try {
+      if (tutActive()) FI.at = Date.now() - 12000;   /* [S431] 教學結束後隔約 8 秒才跳「新功能」卡，不跟完成卡連著跳 */
       if (tutActive()) { const i = tutIdx(), d = !FI.seen.det && i >= 2 && i <= 5, pl = !FI.seen.plant && i === 5; if (d) FI.seen.det = 1; if (pl) FI.seen.plant = 1; if (d || pl) fiSave(); }   /* 新手教學已經教過的不再跳 */
       if (FI.k && FI.k !== 'hi' && !FI.seen.hi && hiFrom() && fiTarget('.tkb[data-open="s"]')) fiClose(false);
       if (FI.k === 'hi' && !hiFrom()) { fiClose(false); return; }
@@ -883,8 +884,8 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const g = $('#guide'), show = S.started && S.screen === 'explore' && S.view === 'map'; g.hidden = !show; g.style.display = show ? '' : 'none'; guUnlock();
     $$('.pt,.wk').forEach(p => p.classList.remove('task')); if (!show) return;
     if (S.quest && S.woke[S.quest]) setQuest(null);
-    const t = wallHit() && tutActive() ? Object.assign({}, taskNow(), { h: '完成這步才能走遠', p: wallStep() }) : taskNow(), dots = t.frt != null ? [0, 1, 2].map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.frt ? 1 : .3) + '"></i>').join('') : t.free ? '' : t.tut != null ? [1, 2, 3, 4, 5].map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.tut ? 1 : .3) + '"></i>').join('') : MAIN.map(id => '<i style="background:var(--h-' + id + ');opacity:' + (S.woke[id] ? 1 : .3) + '"></i>').join('');
-    const html = '<div class="tk-top"><span class="tk-eye">' + (t.frt != null ? '交朋友' : t.tut != null ? '教學' : '下一步') + '</span><span class="tk-dots">' + dots + '<b class="num">' + (t.frt != null ? (t.frt + 1) + '/3' : t.free ? '' : t.tut != null ? Math.min(5, Math.max(0, t.tut)) + '/5' : t.awake + '/4') + '</b></span><span class="tk-btns">' + (GU.u.q ? '<button type="button" class="tkb' + guNew('q') + '" data-open="q" aria-label="任務單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 6h12v15H6zM9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '') + (GU.u.m ? '<button type="button" class="tkb' + guNew('m') + '" data-open="m" aria-label="地圖">' + MAP_ICO + '</button>' : '') + (GU.u.s && socialRows().length ? '<button type="button" class="tkb' + guNew('s') + '" data-open="s" aria-label="交流"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15.5 14.2c3 0 5.5 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b class="bdg">' + socialRows().length + '</b></button>' : '') + '</span></div>' +
+    const t = wallHit() && tutActive() ? Object.assign({}, taskNow(), { h: '完成這步才能走遠', p: wallStep() }) : taskNow(), dots = t.frt != null ? [0, 1, 2].map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.frt ? 1 : .3) + '"></i>').join('') : t.free ? '' : t.tut != null ? (t.tut < 1 ? [] : [1, 2, 3, 4, 5]).map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.tut ? 1 : .3) + '"></i>').join('') : MAIN.map(id => '<i style="background:var(--h-' + id + ');opacity:' + (S.woke[id] ? 1 : .3) + '"></i>').join('');
+    const html = '<div class="tk-top"><span class="tk-eye">' + (t.frt != null ? '交朋友' : t.tut != null ? '教學' : '下一步') + '</span><span class="tk-dots">' + dots + '<b class="num">' + (t.frt != null ? (t.frt + 1) + '/3' : t.free ? '' : t.tut != null ? (t.tut < 1 ? '' : Math.min(5, t.tut) + '/5') : t.awake + '/4') + '</b></span><span class="tk-btns">' + (GU.u.q ? '<button type="button" class="tkb' + guNew('q') + '" data-open="q" aria-label="任務單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 6h12v15H6zM9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '') + (GU.u.m ? '<button type="button" class="tkb' + guNew('m') + '" data-open="m" aria-label="地圖">' + MAP_ICO + '</button>' : '') + (GU.u.s && socialRows().length ? '<button type="button" class="tkb' + guNew('s') + '" data-open="s" aria-label="交流"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15.5 14.2c3 0 5.5 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b class="bdg">' + socialRows().length + '</b></button>' : '') + '</span></div>' +
       '<div class="tk-main' + (S.acc && Date.now() - S.acc < 4000 ? ' ok' : '') + '">' + (t.id ? '<span class="tk-dot" style="background:var(--h-' + N[t.id].cls + ')"></span>' : '') + '<div><p class="tk-h">' + t.h + '</p><p class="tk-p">' + t.p + '</p></div>' + (t.frt != null ? '<button type="button" class="btn-text tk-skip" data-frskip>略過</button>' : '') + '</div>';
     const fnd = FND && Date.now() < FND.until, out = fnd ? html.slice(0, html.indexOf('<div class="tk-main')) + '<div class="tk-main found" role="status"><svg class="tk-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7l-5.6 3.1 1.3-6.2L3 9.3l6.3-.7z"/></svg><p class="tk-h">' + FND.h + '</p></div>' : html;
     g.classList.toggle('tk-found', !!fnd);
@@ -2105,7 +2106,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=475&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=476&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2308,7 +2309,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (T.decoy && mode === 'dial') { if (TN.dc == null || TN.dcFor !== TN.base) { TN.dcFor = TN.base; TN.dc = TN.base < .5 ? TN.base + .34 : TN.base - .34; } TN.c = Math.max(TN.c, .72 * Math.max(0, 1 - Math.abs(v - TN.dc) / .1)); }   // [P28] 假的清楚位置
       TN.hold = ok ? TN.hold + dt : Math.max(0, TN.hold - dt * 1.5);
       const hd = es > 15 || (TNC.n | 0) < 3 || ((TNC.fail && TNC.fail[TN.id]) | 0) > 0;
-      hint = mode === 'follow' ? (ok ? '' : '跟著光點走') : (TN.c > .5 ? '快到了' : hd ? (v < target ? '往右移一點 →' : '← 往左移一點') : '拖滑桿找聲音');
+      hint = mode === 'follow' ? (ok ? '' : '跟著光點走') : (TN.c > .5 ? '快到了' : hd ? (v < target ? '圓點往右拖 →' : '← 圓點往左拖') : '拖滑桿找聲音');
     }
     if (TN.probe) { if (mode !== 'tap' && TN.c > .5) tnReveal(); else hint = mode === 'tap' ? '好像有規律的心跳聲…' : mode === 'follow' ? '有個東西在飄，抓不住…' : '移動滑桿，找到聲音訊號。'; }   /* [S82] 摸索中的提示：只描述感覺，不講操作 */
     { const ic = tnEl.querySelector('.tn-ico svg'); tnEl.style.setProperty('--p', Math.round(Math.min(1, TN.hold / T.hold) * 360) + 'deg'); if (ic) { ic.style.filter = 'blur(' + ((1 - TN.c) * (1 - TN.c) * 6).toFixed(1) + 'px)'; ic.style.opacity = (.35 + .65 * TN.c).toFixed(2); } }   /* 進度＝圖示外圈；圖示越清楚越不模糊 */
@@ -3131,7 +3132,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   ];
   const mvLesson = i => TMV && !S.tutMv && TUTO.sub < 3 && (i === 1 || (i === 0 && !!S.tutOwn));
   const runOpen = () => !tutActive() || !!S.tutMv || TUTO.sub >= 2;   /* [S353] 奔跑鍵在移動教學第三步就開放 */
-  const TUT_NEAR = { h: '聲音點出現了', p: '走進圈裡，開始調整。' };
+  const TUT_NEAR = { h: '聲音點出現了', p: '走進圈裡，把聲音調清楚。' };
   const TUT_BIRD = { h: '走到小鳥旁', p: '跟著箭頭走過去。' };   /* [S367] 第 5 步分兩句：先走過去，再種 */
   const TUTO = { on: false, ack: 0, mvT: 0, go: 0, plAt: 0, sub: 0, subT: 0, all: 0 };
   const CINE = { on: false };

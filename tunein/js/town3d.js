@@ -2132,7 +2132,7 @@ function birdSpawn(side) {
 }
 function birdLandSpot(i) {
   const o = BIRD_SPOTS[i % BIRD_SPOTS.length];
-  for (const [dx, dz] of [[0, 0], [.8, 0], [-.8, 0], [0, -.8], [0, .8], [1.3, -1.2], [-1.3, -1.2]]) { const x = BIRD_HOME.x + o[0] + dx, z = BIRD_HOME.z + o[1] + dz; if (blipOpen(x, z, .35)) return [x, z]; }
+  for (const [dx, dz] of [[0, 0], [.8, 0], [-.8, 0], [0, -.8], [0, .8], [1.3, -1.2], [-1.3, -1.2]]) { const x = BIRD_HOME.x + o[0] + dx, z = BIRD_HOME.z + o[1] + dz; if (blipOpen(x, z, .35) && (!me || Math.hypot(me.x - x, me.z - z) > 1.6)) return [x, z]; }
   return [BIRD_HOME.x + o[0], BIRD_HOME.z + o[1]];
 }
 function birdPlay(f, k) {
@@ -2183,7 +2183,7 @@ function birdStep(f, dt, now, rad) {
   const dx = f.tg[0] - f.x, dz = f.tg[1] - f.z, d = Math.hypot(dx, dz);
   if (d < .15) { f.tg = null; f.wait = 1.2 + Math.random() * 3; return; }
   const st = Math.min(d, f.spd * dt), nx = f.x + dx / d * st, nz = f.z + dz / d * st;
-  if (me && Math.hypot(me.x - nx, me.z - nz) < 1.1 && Math.hypot(me.x - nx, me.z - nz) < Math.hypot(me.x - f.x, me.z - f.z)) { f.tg = null; f.wait = .4; return; }
+  if (me && Math.hypot(me.x - nx, me.z - nz) < 1.5 && Math.hypot(me.x - nx, me.z - nz) < Math.hypot(me.x - f.x, me.z - f.z)) { f.tg = null; f.wait = .4; return; }
   if (!birdOpen(nx, nz, f) && birdOpen(f.x, f.z, f)) { f.tg = null; f.wait = .6; return; }
   f.x = nx; f.z = nz; birdPlay(f, 'walk'); f.obj.position.copy(U(f.x, groundY(f.x, f.z), f.z));
   let dr = Math.PI - Math.atan2(dx, dz) - f.obj.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); f.obj.rotation.y += dr * Math.min(1, dt * 8);
