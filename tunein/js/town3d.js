@@ -126,7 +126,7 @@ function glowFrame() {
 }
 /* ═════════ [T03] 渲染 ═════════ */
 let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: (matchMedia('(pointer:coarse)').matches ? 'default' : 'high-performance') }); } catch (e) { document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;font:700 18px/1.5 sans-serif;color:#111;background:#F7F5F2">這支手機打不開小鎮<button type="button" onclick="location.reload()" style="min-height:48px;padding:0 24px;border:2px solid #111;border-radius:24px;background:#fff;font:700 16px sans-serif">重新整理</button></div>'; try { parent.postMessage({ tunein: 'webglFail' }, '*'); } catch (e2) {} throw e; }
-const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.1 : 2));   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.4 : 2));   /* [S425] 手機 1.1→1.4：1.1 在 3 倍螢幕上世界裡的對話框、特效都糊 */   /* [S9] 手機起始像素比 ≤1.5（390 px 寬的畫面 1.5 倍已很清楚，少 44% 像素） */   /* [P89] 手機起始像素比 ≤1.6（原 2＝像素 1.6 倍），再由 qGov 依實際幀率自動降 */
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;   /* [S384] 影子邊緣改平滑取樣 */   /* [S60] 手機用較省的陰影取樣 */
@@ -2864,7 +2864,7 @@ function rxCat(tr) {
   if (/火堆|螞蟻|地底|敲擊/.test(tr)) return 'mush';
   return null;
 }
-const RX_RANGE = { mtn: 25, fish: 10, chick: 16, mush: 40 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
+const RX_RANGE = { mtn: 25, fish: 10, chick: 16, mush: 16 }, RX_WHO = { mtn: '山', fish: '水邊', chick: '小雞', mush: '蘑菇' };
 function rxFind(cat, x, z) {   /* x,z＝Unity 座標；回傳依距離排序的目標 */
   const items = [];
   if (cat === 'mtn') MSING.forEach(q => { const d0 = Math.hypot(x - q.x, z - q.z), k = Math.min(q.r, d0), ex = d0 > 1e-3 ? (x - q.x) / d0 : 0, ez = d0 > 1e-3 ? (z - q.z) / d0 : 0; items.push({ x: q.x + ex * k, z: q.z + ez * k, d: Math.max(0, d0 - q.r), q }); });
@@ -3073,7 +3073,7 @@ function guideCompute(sel) {
     if (cat) {
       const R = rxFind(cat, me.x, me.z); if (R.inr.length) return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '就是這裡！現在種就有反應' };
       const n = R.near; if (!n) return { ok: 0, tx: me.x, tz: me.z, d: 0, txt: '目前在小鎮裡找不到' + RX_WHO[cat] + '，先種別的聲音吧', none: 1 };
-      const rg = (RX_RANGE[cat] || 10) * .55, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
+      const rg = cat === 'mush' ? 3 : (RX_RANGE[cat] || 10) * .55 /* [S425] 蘑菇指到旁邊 3 公尺（原本 22 公尺外的空地） */, dx = me.x - n.x, dz = me.z - n.z, dd = Math.hypot(dx, dz) || 1, k = Math.min(rg, dd) / dd, sx = n.x + dx * k, sz = n.z + dz * k, d = Math.hypot(sx - me.x, sz - me.z);
       return { ok: 0, tx: sx, tz: sz, d, txt: '往 ' + rxArrow(sx - me.x, sz - me.z) + ' 走 ' + Math.max(5, Math.round(d / 5) * 5) + ' 公尺，到' + RX_WHO[cat] + '旁邊種', lab: cat === 'fish' ? '水邊' : RX_WHO[cat] + '旁', cat };
     }
     return { ok: 1, tx: me.x, tz: me.z, d: 0, txt: '這個聲音種在哪裡都可以。人多的地方更熱鬧。' };
@@ -3188,7 +3188,7 @@ function mapPosts(full) {
   if (!me) return; const S2 = (x, z) => worldToMap(x, z).map(v => Math.round(v * 10) / 10), kx = 320 / AREA, ky = 290 / AREA;
   const o = { tunein: 'mapdata', kx, ky, me: S2(me.x, me.z).concat([+(me.yaw || 0).toFixed(2)]), others: Object.keys(others).map(k => { const q = others[k]; return q && q.x != null && q.obj && q.obj.visible !== false ? S2(q.x, q.z).concat([q.hex || '', q.nm || '']) : null; }).filter(Boolean) };
   if (full) { o.full = 1; o.river = WATER.on ? WATER.river.map(q => S2(q[0], q[1])) : []; o.mts = MSING.map(q => S2(q.x, q.z).concat([Math.round(q.r * 10) / 10])); o.npcs = NPCS.map(n => S2(n.x, n.z).concat([n.id, n.name])); o.lmk = [['shop'].concat(S2.apply(null, MAPLM.shop || [-7.06, -9.4])), ['home'].concat(S2.apply(null, MAPLM.home || [59.2, 74.3]))]; o.ponds = WATER.ponds.map(q => S2(q.x, q.z)); }   /* [S127] 花店、奶奶家、荷塘的圖示位置 */
-  { const CL = (pts, cell, n) => { const m = new Map(); pts.forEach(p => { const k = Math.round(p[0] / cell) + ',' + Math.round(p[1] / cell), e = m.get(k) || { x: 0, z: 0, n: 0 }; e.x += p[0]; e.z += p[1]; e.n++; m.set(k, e); }); return [...m.values()].sort((a, b) => b.n - a.n).slice(0, n).map(e => S2(e.x / e.n, e.z / e.n)); };
+  { const CL = (pts, cell, n) => { const m = new Map(); pts.forEach(p => { const k = Math.round(p[0] / cell) + ',' + Math.round(p[1] / cell), e = m.get(k) || { x: 0, z: 0, n: 0, p: [] }; e.x += p[0]; e.z += p[1]; e.n++; e.p.push(p); m.set(k, e); }); return [...m.values()].sort((a, b) => b.n - a.n).slice(0, n).map(e => { const ax = e.x / e.n, az = e.z / e.n; let q = e.p[0]; e.p.forEach(r => { if (Math.hypot(r[0] - ax, r[1] - az) < Math.hypot(q[0] - ax, q[1] - az)) q = r; }); return S2(q[0], q[1]); }); };   /* [S425] 標記放在真的那一隻／朵上（原本取平均，常落在空地） */
     const ch = []; ACT.map.forEach(q => { if (q.k === 'chick' || q.k === 'rooster') ch.push([q.g.position.x, -q.g.position.z]); }); if (!ch.length) ((SPOT.L && SPOT.L.props) || []).forEach(t => { if (t[0] === 'rooster') ch.push([t[1], t[3]]); });
     const R = WATER.on && WATER.river ? WATER.river : [], fs = []; if (R.length > 1) { fs.push(S2(R[Math.floor(R.length / 3)][0], R[Math.floor(R.length / 3)][1])); fs.push(S2(R[Math.floor(R.length * 2 / 3)][0], R[Math.floor(R.length * 2 / 3)][1])); }
     try { if (WATER.on && PONDF.on && PONDF.list.length) WATER.ponds.forEach(pp => { if (PONDF.list[0].pd === pp) fs.push(S2(pp.x, pp.z)); }); } catch (e) {}   /* [S253] 池塘裡有魚的池塘也是種花地點（rxFind 本來就算），地圖要標出來 */
@@ -3693,7 +3693,7 @@ function chkLocal(rows, now) {
         if (!blipOpen(nx, nz, .5) && blipOpen(e.x, e.z, .5)) { e.tx = hx; e.tz = hz; e.wait = .6; } else { e.x = nx; e.z = nz; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; } }
     } else {   /* 小雞：排隊跟著前一隻 */
       const p = CHKL.list[i - 1], dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
-      if (d > .75) { const st = Math.min(d - .75, Math.min(2.2, d * 1.4) * dt); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = st > .02 ? 1 : 0; }
+      if (d > 1) { const st = Math.min(d - 1, Math.min(2.2, d * 1.4) * dt); e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = st > .02 ? 1 : 0; }
     }
     rows.push([e.k, e.id, e.x, groundY(e.x, e.z), e.z, e.ry, i ? .44 : 1.45, e.mv, 0]);
   });
@@ -3764,20 +3764,25 @@ function chickPairs() {
   for (let i = 0; i < CHKP.length; i++) for (let j = i + 1; j < CHKP.length; j++) {
     const a = CHKP[i], b = CHKP[j]; let dx = b.x - a.x, dz = b.z - a.z; const min = a.r + b.r + .06, d2 = dx * dx + dz * dz; if (d2 >= min * min) continue;
     let d = Math.sqrt(d2); if (d < 1e-3) { dx = Math.cos(i * 2.4 + j); dz = Math.sin(i * 2.4 + j); d = 0; } else { dx /= d; dz /= d; }
-    const over = min - d, wa = a.big === b.big ? .5 : a.big ? 0 : 1; a.x -= dx * over * wa; a.z -= dz * over * wa; b.x += dx * over * (1 - wa); b.z += dz * over * (1 - wa);
+    if (a.big === 2 && b.big === 2) continue; const over = min - d, wa = a.big === b.big ? .5 : a.big > b.big ? 0 : 1; a.x -= dx * over * wa; a.z -= dz * over * wa; b.x += dx * over * (1 - wa); b.z += dz * over * (1 - wa);
   }
 }
 function chickUnstack(dt) {
   CHKP.length = 0; const keep = Math.exp(-dt * 2.5);   /* 沿用上一幀的推開量（慢慢歸零）：左右順序固定，不會一閃一跳 */
-  const add = (o, x, z) => { const big = o.k === 'rooster'; CHKP.push({ o, big, rx: x, rz: z, x: x + (o.sx || 0) * keep, z: z + (o.sz || 0) * keep, r: Math.max(.04, o.gh * o.g.scale.x * (big ? .39 : .52)) }); };
-  ACT.map.forEach(o => { if ((o.k === 'chick' || o.k === 'rooster') && o.init) add(o, o.g.position.x, o.g.position.z); });
+  const add = (o, x, z) => { const big = o.k === 'rooster' ? 1 : 0; CHKP.push({ o, big, rx: x, rz: z, x: x + (o.sx || 0) * keep, z: z + (o.sz || 0) * keep, r: Math.max(.04, o.gh * o.g.scale.x * (big ? .39 : o.exp ? .55 : .52)) }); };
+  const fix = (x, z, r) => CHKP.push({ o: null, big: 2, rx: x, rz: z, x, z, r });   /* [S425] 站著不讓的：玩家、居民、Blip */
+  ACT.map.forEach(o => { if (!o.init) return; if (o.exp && TK.on && TK.id === 'exp1' && TK.g === o.g) { fix(o.g.position.x, o.g.position.z, .8); return; } if (o.k === 'chick' || o.k === 'rooster' || o.exp) add(o, o.g.position.x, o.g.position.z); });
   for (const o of CHKX.list) add(o, o.x, -o.z);
   if (!CHKP.length) return;
+  if (me && me.obj) fix(me.obj.position.x, me.obj.position.z, .65);
+  for (const k in others) { const p = others[k].obj; if (p && p.visible) fix(p.position.x, p.position.z, .65); }
+  for (const n of NPCS) if (n.obj && n.obj.visible) fix(n.obj.position.x, n.obj.position.z, n.r * .7);
+  if (BLIP && BLIP.obj.visible) fix(BLIP.obj.position.x, BLIP.obj.position.z, .8);
   for (let k = 0; k < 3; k++) chickPairs();
-  for (const q of CHKP) { if (q.big) continue; CHKQ.position.x = q.x; CHKQ.position.z = q.z; exOut(CHKQ, q.r); if (Math.hypot(CHKQ.position.x - q.x, CHKQ.position.z - q.z) < .6) { q.x = CHKQ.position.x; q.z = CHKQ.position.z; } }
+  for (const q of CHKP) { if (q.big) continue; if (q.o.exp) continue; CHKQ.position.x = q.x; CHKQ.position.z = q.z; exOut(CHKQ, q.r); if (Math.hypot(CHKQ.position.x - q.x, CHKQ.position.z - q.z) < .6) { q.x = CHKQ.position.x; q.z = CHKQ.position.z; } }
   for (let k = 0; k < 3; k++) chickPairs();
   for (const q of CHKP) {
-    const o = q.o; let sx = q.x - q.rx, sz = q.z - q.rz; const m = Math.hypot(sx, sz); if (m > 1.2) { sx *= 1.2 / m; sz *= 1.2 / m; }
+    const o = q.o; if (!o) continue; let sx = q.x - q.rx, sz = q.z - q.rz; const m = Math.hypot(sx, sz); if (m > 1.2) { sx *= 1.2 / m; sz *= 1.2 / m; }
     o.sx = sx; o.sz = sz; o.g.position.x = q.rx + sx; o.g.position.z = q.rz + sz; if (o.col) { o.col.x = o.g.position.x; o.col.z = -o.g.position.z; }
   }
 }
@@ -3885,16 +3890,17 @@ if (PERFQ) setInterval(() => { try { perfShow(); } catch (e) {} }, 500);
 const ECHO = { key: '', stem: null, head: null };
 function echoSync(list) {
   if (!Array.isArray(list)) return; const L = list.slice(-20), key = L.map(h => h.t).join(','); if (key === ECHO.key) return; ECHO.key = key;
-  if (!ECHO.stem) {
-    ECHO.stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .05, .5, 5), new THREE.MeshLambertMaterial({ color: 0x7FB98A }), 20);
-    ECHO.head = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.19, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), 20);
+  if (!ECHO.stem) {   /* [S425] 改用和現在種花同一朵喇叭花（原本是球＋棍子） */
+    const fp = flowerShared(.8);
+    ECHO.stem = new THREE.InstancedMesh(fp.body, fp.bodyM, 20);
+    ECHO.head = new THREE.InstancedMesh(fp.bell, mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), 20);
     for (const m of [ECHO.stem, ECHO.head]) { m.frustumCulled = false; scene.add(m); }
   }
   const o = new THREE.Object3D(), col = new THREE.Color(), HUES = [0xF5C3D6, 0xC9C6F5, 0xFDE3A0];
   L.forEach((h, i) => {
     const y = groundY(h.x, h.y), p = U(h.x + ((i % 3) - 1) * .45, y, h.y + ((i % 2) - .5) * .5);
-    o.position.set(p.x, y + .25, p.z); o.scale.set(1, 1, 1); o.updateMatrix(); ECHO.stem.setMatrixAt(i, o.matrix);
-    o.position.y = y + .55; o.scale.set(1, .7, 1); o.updateMatrix(); ECHO.head.setMatrixAt(i, o.matrix); ECHO.head.setColorAt(i, col.setHex(HUES[(h.rh || 0) % 3]));
+    o.position.set(p.x, y, p.z); o.rotation.set(0, i * 2.4, 0); o.updateMatrix(); ECHO.stem.setMatrixAt(i, o.matrix);
+    o.position.y = y + .72; o.rotation.set(0, i * 2.4, .22); o.updateMatrix(); ECHO.head.setMatrixAt(i, o.matrix); ECHO.head.setColorAt(i, col.setHex(HUES[(h.rh || 0) % 3]));
   });
   for (const m of [ECHO.stem, ECHO.head]) { m.count = L.length; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
@@ -4246,7 +4252,7 @@ function qgStep(lv) {
   else if (lv === 3) { renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5)); }
   else if (lv === 4) { GSHOW = 34; CHAR_K = .7; }   /* [S9] 還是卡＝畫得太多東西（不是解析度）：草只畫 34 公尺內、遠處角色提早不畫 */
   else if (lv === 5) { GSHOW = 26; CHAR_K = .5; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25)); }
-  else if (lv === 6) { GSHOW = 20; renderer.setPixelRatio(1); }
+  else if (lv === 6) { GSHOW = 20; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.15)); }
 }
 /* [S9] 遠處的角色（居民、青蛙、魚、其他玩家）整組不畫：角色骨架網格不做視錐剔除，160 個網格每幀全畫（影片卡頓的主因之一）。只收回「我們自己藏起來的」，不動別處設的 visible */
 let CHAR_K = IS_TOUCH ? .62 : 1;   /* [S329] 手機角色剔除再收緊（78→約48 公尺）：實測遠處蒙皮角色一整組就 13～18 萬三角形 */
