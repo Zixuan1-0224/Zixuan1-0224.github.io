@@ -1305,7 +1305,7 @@ function actor(name, pcol) {
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   inner.add(root); inner.scale.setScalar(MODELS[name].s); inner.rotation.y = FACE[name]; g.add(inner);
   const mixer = new THREE.AnimationMixer(root), acts = {}, RW = name === 'rowan' ? { faces: {} } : null;
-  M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } if (name === 'ping') { const isD = /detector_(fly|float|stow)/i.test(a.name), keep = a.tracks.filter(t => isD ? /^Detector\./.test(t.name) : !/^Detector\./.test(t.name)); if (keep.length !== a.tracks.length) a.tracks = keep; } /* [S209] 探測器飛行是獨立圖層：只動 Detector 骨頭，身體動作不碰它 */ const k = name === 'ping' && /detector_fly/i.test(a.name) ? 'dfly' : name === 'ping' && /detector_float/i.test(a.name) ? 'dflo' : name === 'ping' && /detector_stow/i.test(a.name) ? 'dstow' : name === 'ping' && /detector_hold/i.test(a.name) ? 'dhold' : name === 'ping' && /detector_turn/i.test(a.name) ? 'dturn' : name === 'ping' && /detector_happy/i.test(a.name) ? 'dhappy' : /wingopen/i.test(a.name) ? 'wing' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump' || k === 'dturn' || k === 'dfly' || k === 'dstow') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
+  M[name].animations.forEach(a => { if (name === 'mouse') { const mm = /^(talk|wave|question|sad|surprise)$/i.exec(a.name); if (mm) { const ac = mixer.clipAction(a), kk = mm[1].toLowerCase(); if (kk !== 'talk') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } acts[kk] = ac; return; } } if (RW) { const fm = /face_(\w+)/i.exec(a.name); if (fm) { RW.faces[fm[1].toLowerCase()] = mixer.clipAction(a); return; } if (/talk/i.test(a.name)) { acts.talk = mixer.clipAction(a); return; } if (/happy|wave/i.test(a.name)) { const w = mixer.clipAction(a); w.setLoop(THREE.LoopOnce, 1); w.clampWhenFinished = true; acts.wave = w; return; } } if (name === 'ping') { const isD = /detector_(fly|float|stow)/i.test(a.name), keep = a.tracks.filter(t => isD ? /^Detector\./.test(t.name) : !/^Detector\./.test(t.name)); if (keep.length !== a.tracks.length) a.tracks = keep; } /* [S209] 探測器飛行是獨立圖層：只動 Detector 骨頭，身體動作不碰它 */ const k = name === 'ping' && /detector_fly/i.test(a.name) ? 'dfly' : name === 'ping' && /detector_float/i.test(a.name) ? 'dflo' : name === 'ping' && /detector_stow/i.test(a.name) ? 'dstow' : name === 'ping' && /detector_hold/i.test(a.name) ? 'dhold' : name === 'ping' && /detector_turn/i.test(a.name) ? 'dturn' : name === 'ping' && /detector_happy/i.test(a.name) ? 'dhappy' : /wingopen/i.test(a.name) ? 'wing' : /walk_relax/i.test(a.name) ? 'relax' : /walk/i.test(a.name) ? 'walk' : /idle/i.test(a.name) ? 'idle' : name === 'ping' && /run/i.test(a.name) ? 'run' : name === 'ping' && /jump/i.test(a.name) ? 'jump' : 'clip'; acts[k] = mixer.clipAction(a); if (k === 'jump' || k === 'dturn' || k === 'dfly' || k === 'dstow') { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; } });   /* [S53c] Ping 新動作：Run（跑）、Jump（開心跳，含表情） */
   const first = acts.idle || acts.clip; if (first) first.play();
   g.userData = { mixer, acts, cur: first ? (acts.idle ? 'idle' : 'clip') : '', rw: RW, mw: name === 'mouse' };
   if (name === 'ping') { g.userData.inner = inner; g.userData.is = inner.scale.x; }
@@ -3175,7 +3175,7 @@ function guideFrame(dt) {
       b.sx = b.x; b.sz = b.z; b.sT = now;
     }
     b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
-    b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); const u = b.obj.userData; if (u.mixer) { setAnim(b.obj, b.mv ? 'walk' : 'idle'); u.mixer.update(dt); }
+    b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); blipAnim(b, dt, now);   /* [S423] */
     if (!RIT.on) guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
   }
 }
@@ -3789,10 +3789,37 @@ function applyBlip(b) {
   if (!b) { if (BLIP) { BLIP.nullT = BLIP.nullT || performance.now(); if (performance.now() - BLIP.nullT > 5000) BLIP.obj.visible = false; } return; }   /* [S11] 偶爾一兩次沒收到不立刻藏起來，連續 5 秒沒訊號才藏 */
   if (!BLIP) { const g = actor('blip'); g.traverse(m => { if (m.isMesh && /^Body00[45]$/.test(m.name) && m.material) { m.material = new THREE.MeshBasicMaterial({ color: '#FBF4F4' });   /* 眼睛的白瞳：原本被改成灰粉色看起來像黑洞 */ } }); g.add(shadowDisc(.8)); scene.add(g); BLIP = { obj: g, x: 0, z: 0, yaw: 0, init: false, say: '' }; }
   const [wx, wz] = mapToWorld(b.x, b.y), nowT = performance.now();
-  if (BLIP.init && BLIP.lt) { const dp = (nowT - BLIP.lt) / 1000; if (dp > .05 && dp < 2 && b.mv) { BLIP.vx = (wx - BLIP.rx) / dp; BLIP.vz = (wz - BLIP.rz) / dp; } else { BLIP.vx = 0; BLIP.vz = 0; } }   // 估走路速度，下一次更新前繼續往前走（推算），看起來不卡
-  BLIP.nullT = 0; BLIP.rx = wx; BLIP.rz = wz; BLIP.lt = nowT; BLIP.tx = wx; BLIP.tz = wz; BLIP.tyaw = +b.yaw || 0; BLIP.mv = !!b.mv; BLIP.obj.visible = true;
-  if (!BLIP.init) { BLIP.x = wx; BLIP.z = wz; BLIP.yaw = BLIP.tyaw; BLIP.init = true; }
+  BLIP.nullT = 0; BLIP.obj.visible = true; blipPut(BLIP, wx, wz, +b.yaw || 0, +b.t || 0, nowT);
+  if (!BLIP.init) { BLIP.x = wx; BLIP.z = wz; BLIP.yaw = BLIP.tyaw = +b.yaw || 0; BLIP.tx = wx; BLIP.tz = wz; BLIP.init = true; }
   BLIP.srv = String(b.say || ''); blipBub();   // [P103] Unity 有說話就用 Unity 的；沒有就用靠近時的本地線索台詞
+}
+/* [S423] Blip 走路三件事：①位置排隊後「晚一點點」照時間播（更新節奏不齊也不會一頓一頓）②腳步倍速跟著實際移動速度 ③走／停看畫面上有沒有真的在動 */
+function blipPut(b, x, z, yaw, st, now) {
+  const Q = b.q || (b.q = []), last = Q[Q.length - 1];
+  if (st && last && st === last.st) return;                                   // 伺服器還是同一筆
+  if (st) { const o = now - st; b.off = b.off === undefined || o < b.off || o - b.off > 3000 ? o : b.off + (o - b.off) * .02; }
+  const t = st ? st + b.off : now;
+  if (last) { const gap = t - last.t; if (gap <= 0) return; if (gap > 2000 || Math.hypot(x - last.x, z - last.z) > 8) Q.length = 0; else b.gap = (b.gap || 250) + (gap - (b.gap || 250)) * .1; }
+  Q.push({ t, x, z, yaw, st }); if (Q.length > 16) Q.shift();
+}
+function blipPlay(b, now) {
+  const Q = b.q; if (!Q || !Q.length) return;
+  const rt = now - Math.min(1200, Math.max(380, (b.gap || 250) * 1.5));      // 晚 0.38 秒播（手機被要求放慢時自動拉長）
+  let i = Q.length - 1; while (i > 0 && Q[i].t > rt) i--;
+  const p = Q[i], n = Q[i + 1], k = n ? Math.max(0, Math.min(1, (rt - p.t) / (n.t - p.t))) : 0, q = n || p;
+  b.tx = p.x + (q.x - p.x) * k; b.tz = p.z + (q.z - p.z) * k;
+  b.tyaw = p.yaw + Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw)) * k;
+}
+function blipAnim(b, dt, now) {                                               /* 倍速同 Unity 的 BlipAnimDriver：速度 ÷ 1.8，限 0.7～3 倍 */
+  const u = b.obj.userData; if (!u.mixer) return;
+  let v = b.px === undefined ? 0 : Math.hypot(b.x - b.px, b.z - b.pz) / Math.max(dt, .001); if (v > 20) v = 0;
+  const turn = b.pyaw === undefined ? 0 : Math.abs(Math.atan2(Math.sin(b.yaw - b.pyaw), Math.cos(b.yaw - b.pyaw))) / Math.max(dt, .001);
+  b.px = b.x; b.pz = b.z; b.pyaw = b.yaw;
+  b.sv = (b.sv || 0) + (v - (b.sv || 0)) * Math.min(1, dt * 8);
+  b.going = b.going ? b.sv > .12 : b.sv > .3; if (turn > .7) b.turnT = now;
+  setAnim(b.obj, b.going || now - (b.turnT || -1e9) < 300 ? 'walk' : 'idle');
+  const a = u.acts.walk; if (a) a.timeScale += ((b.going ? Math.min(3, Math.max(.7, b.sv / 1.8)) : 1) - a.timeScale) * Math.min(1, dt * 4);
+  u.mixer.update(dt);
 }
 function blipBub() {
   if (!BLIP) return; const say = RIT.on ? '' : BLIP.srv || BLIP.loc || '';
@@ -3826,7 +3853,7 @@ function blipAside(x, z, cur) {   /* [S387] 交換聲音／收集聲音時，Bli
 }
 function blipFrame(dt) {
   if (!BLIP || !BLIP.init || !BLIP.obj.visible) return;
-  if (BLIP.mvCur && BLIP.vx !== undefined && performance.now() - BLIP.lt < 220) { BLIP.tx += BLIP.vx * dt; BLIP.tz += BLIP.vz * dt; }
+  const nw = performance.now(); blipPlay(BLIP, nw);
   const as = blipAside(BLIP.tx, BLIP.tz, BLIP); let walkY = null;
   if (as || BLIP.back) {   /* [S387] 用走的過去／走回來，不瞬間跳位置 */
     const gx = as ? as[0] : BLIP.tx, gz = as ? as[1] : BLIP.tz, ex = gx - BLIP.x, ez = gz - BLIP.z, ed = Math.hypot(ex, ez), st = Math.min(ed, dt * 5);
@@ -3836,10 +3863,7 @@ function blipFrame(dt) {
   let d = (walkY === null ? BLIP.tyaw : walkY) - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
   try { blipPush(BLIP); } catch (e) {}   /* [S283] Unity 來的位置經過外插＋平滑，轉角會切進模型：顯示前一律推出建築／樹／石頭／Ping 外 */
   BLIP.obj.position.copy(U(BLIP.x, 0, BLIP.z)); BLIP.obj.rotation.y = Math.PI - BLIP.yaw;
-  /* [S11b] 走／停動畫加遲滯：Unity 回報的 mv 常在 0／1 之間快速跳，每跳一次動畫就 reset 重播＝畫面閃。要連續 .4 秒都是同一種才換 */
-  const nw = performance.now(); if (BLIP.mvCur === undefined) BLIP.mvCur = BLIP.mv;
-  if (BLIP.mv !== BLIP.mvCur) { if (!BLIP.mvChg) BLIP.mvChg = nw; else if (nw - BLIP.mvChg > 400) { BLIP.mvCur = BLIP.mv; BLIP.mvChg = 0; } } else BLIP.mvChg = 0;
-  const u = BLIP.obj.userData; if (u.mixer) { setAnim(BLIP.obj, BLIP.mvCur || walkY !== null ? 'walk' : 'idle'); u.mixer.update(dt); }
+  blipAnim(BLIP, dt, nw);   /* [S423] */
 }
 let RES = null;
 const PERFQ = /[?&]perf=1/.test(location.search), FAKE_N = Math.min(150, +((location.search.match(/[?&]fake=(\d+)/) || [])[1]) || 0), FK = [];
