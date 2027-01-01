@@ -664,7 +664,7 @@ function mountainFx(q) {   /* [S204] 山唱歌特效重做：① 整個山群一
   let sxx = 0, szz = 0, sxz = 0; cl.forEach(m => { const dx = m.x - gx, dz = m.z - gz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; });
   const TH = .5 * Math.atan2(2 * sxz, sxx - szz), cT = Math.cos(TH), sT = Math.sin(TH);   /* 山群長軸方向：合唱波沿這條軸掃過 */
   let u0 = 1e9, u1 = -1e9; cl.forEach(m => { m.u = (m.x - gx) * cT + (m.z - gz) * sT; u0 = Math.min(u0, m.u); u1 = Math.max(u1, m.u); });
-  const BT = .8, WAVE = .9, rr = Math.random, NT = ['note0', 'note1', 'note2'], PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8'];
+  const BT = .8, WAVE = .9, rr = Math.random, NT = ['ic13', 'ic14'] /* [S434] 她的音符圖案 */, PAS = ['#F8BBD0', '#FFF59D', '#B2EBF2', '#B9CAE8'];
   const F = MGRP.F = { lv: 1, end: now + 16, t0: now, up: now, beat: 0, ps: [], pool: [] };
   const get = (tex, col, add) => { let sp = F.pool.pop(); if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 })); sp.renderOrder = 12; scene.add(sp); } sp.material.map = evTex(tex); sp.material.color.set(col || '#ffffff'); sp.material.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; sp.visible = true; return sp; };
   const add = (tex, o) => { if (F.ps.length > 60) return; o.sp = get(tex, o.col, o.add); F.ps.push(o); };
@@ -673,7 +673,7 @@ function mountainFx(q) {   /* [S204] 山唱歌特效重做：① 整個山群一
     cl.forEach((m, j) => {
       const h = m.h || 12, R = Math.max(2, m.r || 3), dl = (u1 > u0 ? (m.u - u0) / (u1 - u0) : 0) * WAVE, on = lv >= 3 || (i + j) % 2 === 0, ns = Math.max(1.6, Math.min(3.4, h * .14)), dir = j % 2 ? -1 : 1;
       const base = { m, t: t + dl, a0: rr() * 6.283, dir };
-      if (on) add(NT[(i + j) % 3], Object.assign({ L: 2.8, s: ns * (.9 + rr() * .3), rise: h * .45, bob: 1 }, base));
+      if (on) add(NT[j % 2], Object.assign({ L: 2.8, s: ns * 1.5 * (.9 + rr() * .3), rise: h * .45, bob: 1 }, base));
       if ((i + j) % 2 === 0) add('glow', Object.assign({ add: 1, col: PAS[(i + j) % 4], L: 1.8, s: h * 1.2, halo: 1 }, base));   /* 一唱一和：隔座山輪流浮起柔光 */
       if (lv >= 2 && (i + j) % 3 === 0) add('heart', Object.assign({ L: 2.6, s: ns * .75, col: '#FF9E9C', rise: h * .5, bob: 1 }, base));
       if (lv >= 3) add('ic00', Object.assign({ L: 1.5, s: ns * .35, col: PAS[(j + i) % 4], tw: 1, rise: h * .3 }, base));
@@ -2751,7 +2751,7 @@ const EVT = { tex: {}, list: [] };
 /* [S79] 她給的 20 個圖形（fxicons/icNN_名稱.png）：evTex('ic08') 直接用；同 Unity EventFX 的 Resources/FxIcons */
 const IC_FILES = ['sparkle4', 'sparkle4w', 'spike6', 'star_soft', 'bubble', 'clover', 'petal4', 'flower6', 'drop', 'bolt', 'dotstar', 'star5', 'circle', 'note1', 'note2', 'capsule', 'burst_g', 'rays', 'excl', 'burst_y'];
 function evTex(name) {
-  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png?v=194');   /* [S168] 特效圖案重上色，加版本號避免吃到舊圖 */ t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
+  if (/^ic\d\d$/.test(name) && !EVT.tex[name]) { const i = +name.slice(2), t = new THREE.TextureLoader().load('fxicons/ic' + name.slice(2) + '_' + IC_FILES[i] + '.png?v=435');   /* [S168] 特效圖案重上色，加版本號避免吃到舊圖 */ t.colorSpace = THREE.SRGBColorSpace; EVT.tex[name] = t; }   /* [S85] 動物森友會風：全部圓潤、柔和漸層、白色高光、沒有深色描邊；音符、閃光星、泡泡、圓愛心 */
   if (EVT.tex[name]) return EVT.tex[name];
   const n = /^bx/.test(name) ? 192 : 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.translate(n / 2, n / 2); const u = n / 2;
   const lin = (c0, c1) => { const l = g.createLinearGradient(-u * .6, -u * .8, u * .6, u * .8); l.addColorStop(0, c0); l.addColorStop(1, c1); return l; };
@@ -4450,7 +4450,7 @@ function frameBody(now) {
 
 /* [S87] 種花卡一下的原因：第一次出某種特效時，才現場逐像素畫貼圖＋上傳顯卡（手機上一次要幾百毫秒）。改成進小鎮後在空檔一張一張先畫好，再把種花用的材質先編譯 */
 function evWarm() {
-  const names = ['bx0', 'glow', 'wave', 'bs0', 'bs1', 'bs2', 'sp0', 'sp1', 'sp2', 'dt0', 'dt1', 'dt2', 'gw0', 'gw1', 'gw2', 'rs', 'note0', 'note1', 'note2', 'heart', 'bubble', 'pi0', 'pi1', 'pi2', 'f5P', 'f5Y', 'clY', 'clL', 'cmY', 'cmP', 'cmM', 'ptY', 'ptP', 'ptL', 'bx2'];
+  const names = ['bx0', 'glow', 'wave', 'bs0', 'bs1', 'bs2', 'sp0', 'sp1', 'sp2', 'dt0', 'dt1', 'dt2', 'gw0', 'gw1', 'gw2', 'rs', 'note0', 'note1', 'note2', 'ic13', 'ic14', 'heart', 'bubble', 'pi0', 'pi1', 'pi2', 'f5P', 'f5Y', 'clY', 'clL', 'cmY', 'cmP', 'cmM', 'ptY', 'ptP', 'ptL', 'bx2'];
   let i = 0; const gap = EMBED ? 140 : 70;
   const step = () => {
     if (i < names.length) { try { const t = evTex(names[i]); try { renderer.initTexture(t); } catch (e) {} } catch (e) {} i++; setTimeout(step, gap); return; }
