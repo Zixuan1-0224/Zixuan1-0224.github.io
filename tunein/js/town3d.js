@@ -1595,7 +1595,7 @@ function buildFrog(L) {
     const LMk = (L && L.landmarks) || {}; if (LMk.frog) { FROG.x = LMk.frog[0]; FROG.z = LMk.frog[1]; FROG.face = (LMk.frog[2] || 0) * Math.PI / 180; }
     if (!M.frog) return;
     const root = SkeletonUtils.clone(M.frog.scene), g = new THREE.Group(), inner = new THREE.Group();
-    lambertize(root, 'frog', T.frog, null); root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+    lambertize(root, 'frog', T.frog, null); FROG.rod = []; root.traverse(m => { if (m.isMesh) { m.castShadow = true; if (/^Rod_/.test(m.name)) FROG.rod.push(m); } });   /* [S444] 魚竿（含釣線、浮標）：講話時收起來 */
     inner.add(root); inner.scale.setScalar(MODELS.frog.s); inner.rotation.y = FACE.frog; g.add(inner); g.add(shadowDisc(1.2));
     g.position.copy(U(FROG.x, 0, FROG.z)); FROG.rot = Math.PI - FROG.face; g.rotation.y = FROG.rot;
     const mx = new THREE.AnimationMixer(root); (M.frog.animations || []).forEach(a => { const k = /fishing/i.test(a.name) ? 'fish' : /happy/i.test(a.name) ? 'happy' : /talk/i.test(a.name) ? 'talk' : /gloomy/i.test(a.name) ? 'gloomy' : ''; if (k) FROG.acts[k] = mx.clipAction(a); });
@@ -1611,6 +1611,9 @@ function frogFrame(now, dt) {
   if (d <= 6) { FROG.dw = (FROG.dw || 0) + dt; if (!FROG.near && FROG.dw >= 1.2) { FROG.near = true; if (now - (FROG.lastHi || -1e9) >= 30000) { FROG.lastHi = now; FROG.hello = now + 4000; } } } else { FROG.dw = 0; if (d >= 9) FROG.near = false; }
   const wantAct = TK.on && TK.id === 'frog' ? (FROG.acts.talk ? 'talk' : 'happy') : now < FROG.hello ? 'happy' : 'fish';
   if (wantAct !== FROG.cur && (wantAct === 'talk' || !FROG.swAt || performance.now() - FROG.swAt >= 3000)) frogPlay(wantAct);
+  /* [S444] 跟玩家講話時收起魚竿（免得擋畫面）；講完、換回釣魚姿勢混合完（0.5 秒）才拿回來 */
+  if ((TK.on && TK.id === 'frog') || FROG.cur === 'talk') FROG.rodAt = now + 500;
+  const rodShow = now >= (FROG.rodAt || 0); (FROG.rod || []).forEach(m => { m.visible = rodShow; });
   let want = Math.PI - FROG.face; if (d <= 6) want = Math.atan2(dx, -dz);
   let df = want - FROG.rot; df = Math.atan2(Math.sin(df), Math.cos(df)); FROG.rot += Math.sign(df) * Math.min(Math.abs(df), dt * 2.6);   /* 轉身速度約 150°/秒（同 FrogAnimDriver.turnSpeed） */
   FROG.g.rotation.y = FROG.rot; FROG.mixer.update(dt);
