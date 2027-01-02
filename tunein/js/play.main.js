@@ -277,9 +277,17 @@
   /* [S79k] 小鎮事件回報（山唱歌／魚跳／小雞／蘑菇）：玩家手機一定要明確看到「事件發生了」。原本只有世界裡一張小字牌，鏡頭又可能因冷卻／對話沒切 → 看不出來。
      種對地方（ok）＝頂部彩色圓點橫幅＋震動＋提示音；種不到（!ok）＝黃色提示，內容含「最近的目標在哪個方向、幾公尺」。只有自己種的花才會收到（town3d 的 react 訊息） */
   const EVB = { mtn: ['lilac', 'bell', '山聽到了，唱起歌了！'], fish: ['river', 'water', '魚聽到了，跳起來了！'], chick: ['flower', 'ping', '小雞聽到了，開心跳起來！'], mush: ['market', 'sprite', '蘑菇收到電報，跳過來了！'] };
+  /* [S449] 種錯提示：一行原因、一行下一步，點了開地圖 */
+  const MISS = { mtn: '這裡離山太遠', fish: '這裡沒有水', chick: '附近沒有小雞', mush: '附近沒有蘑菇' };
+  function plantMiss(cat) {
+    let el = $('#pmiss'); if (!el) { el = document.createElement('button'); el.id = 'pmiss'; el.type = 'button'; el.setAttribute('role', 'status'); document.body.appendChild(el); el.addEventListener('click', () => { el.hidden = true; try { mapOpen(); } catch (x) {} }); }
+    el.innerHTML = '<span><b>' + (MISS[cat] || '這裡沒有反應') + '</b><small>打開地圖找位置</small></span><i aria-hidden="true">›</i>';
+    el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(plantMiss.t); plantMiss.t = setTimeout(() => { el.hidden = true; }, 4200);
+    try { navigator.vibrate && navigator.vibrate([70]); } catch (x) {} try { sfx.oops(); } catch (x) {}
+  }
   function evBanner(d) {
     const e = EVB[d.cat]; if (!e) return;
-    if (!d.ok) { if (d.text) toast(String(d.text), 'warn', 3400); return; }
+    if (!d.ok) { plantMiss(d.cat); return; }
     try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (x) {} try { sfx.got(); } catch (x) {}   /* [S79h] 種對地方＝畫面直接切到事件現場（town3d evShot），不再用文字橫幅帶過；這裡只留震動＋提示音 */
   }
   function ptRect(id) { const g = document.querySelector('[data-id="' + id + '"]'); const r = g ? g.getBoundingClientRect() : null; return r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 2]; }
@@ -1291,9 +1299,10 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!!S.partyOn === on) return; S.partyOn = on; document.body.classList.toggle('party', on);
     let el = $('#partyTtl');
     if (on) {
+      if (el) el.classList.remove('all');
       try { closeSheet(); } catch (x) {} try { if (S.screen !== 'explore') show('explore'); } catch (x) {}
       if (!el) { el = document.createElement('div'); el.id = 'partyTtl'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-      S.partyAll = false; el.innerHTML = '<i aria-hidden="true">♪</i><span><b>小鎮大合奏</b><small>點畫面，一起合奏！</small></span>'; el.hidden = false;
+      S.partyAll = false; el.innerHTML = '<b>小鎮大合奏</b><ol>' + Object.keys(PARTY_IC).map(c => '<li data-c="' + c + '"><i><svg viewBox="0 0 24 24" aria-hidden="true">' + PARTY_IC[c][1] + '</svg></i><span>' + PARTY_IC[c][0] + '</span></li>').join('') + '</ol><small>點一下，一起合奏</small>'; el.hidden = false;
       try { sfx.got(); } catch (x) {} try { navigator.vibrate && navigator.vibrate([40, 60, 40, 60, 90]); } catch (x) {}
     } else if (el) el.hidden = true;
     toTown({ tunein: 'party', on });
@@ -1305,7 +1314,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const now = performance.now(); if (now - CHEER.last < 160) return; CHEER.last = now;
     let box = $('#partyPops'); if (!box) { box = document.createElement('div'); box.id = 'partyPops'; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box); }
     const k = CHEER.i++;
-    [[k % 2 ? 'ic14_note2' : 'ic13_note1', 56, 0, 0], [CHEER_ICONS[k % 5], 34, -42, 16], [CHEER_ICONS[(k + 2) % 5], 28, 40, 24]].forEach(([n, sz, dx, dy]) => {
+    [[k % 2 ? 'ic14_note2' : 'ic13_note1', 38, 0, 0], [CHEER_ICONS[k % 5], 24, -30, 12], [CHEER_ICONS[(k + 2) % 5], 20, 28, 18]].forEach(([n, sz, dx, dy]) => {
       const im = new Image(); im.src = 'fxicons/' + n + '.png'; im.alt = ''; im.style.cssText = 'left:' + (x + dx) + 'px;top:' + (y + dy) + 'px;width:' + sz + 'px'; box.appendChild(im); setTimeout(() => im.remove(), 1100);
     });
     try { ensureAudio(); pluck(CHEER_NOTES[k % CHEER_NOTES.length], .1, .45); } catch (e) {}
@@ -1319,13 +1328,15 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!s2.closing && !s2.party) S.closeSaid = false;
     S.closing = !!(s2.closing && live); partySet(!!(s2.party && live));
   }
-  const PARTY_NAME = { bird: '小鳥來了', mtn: '山在唱歌', fish: '魚兒跳起來', chick: '小雞蹦蹦跳', mush: '蘑菇散步來了' };
-  window.addEventListener('message', e => {   /* 上方只有一張卡：寫現在演什麼＋第幾段 */
-    const d = e.data, box = document.querySelector('#partyTtl'); if (!d || !box) return; const b = box.querySelector('b'), sm = box.querySelector('small'); if (!b || !sm) return;
+  /* [S449] 合奏卡：五個事件圖示一個一個亮起來（畫面維持原本的框，不全螢幕） */
+  const PARTY_IC = { bird: ['小鳥', BKI.bird], mtn: ['山', '<path d="M2.8 18L9 7.5l4 6.2 2.6-3.6L21.2 18z"/>'], fish: ['魚', '<path d="M3.5 12c3-5.4 9.6-5.4 12.4 0-2.8 5.4-9.4 5.4-12.4 0z"/><path d="M15.9 12l4.8-3.8v7.6z"/><circle cx="7.6" cy="10.8" r=".8"/>'], chick: ['小雞', BKI.chick], mush: ['蘑菇', BKI.clock] };
+  window.addEventListener('message', e => {
+    const d = e.data, box = document.querySelector('#partyTtl'); if (!d || !box) return;
     if (d.tunein === 'partyInfo') S.partyAll = d.n >= d.of;
     else if (d.tunein === 'partySeg') {
-      if (d.cat === 'all') { b.textContent = S.partyAll ? '五種事件全解鎖！' : '小鎮大合奏'; sm.textContent = '點畫面，一起合奏！'; }
-      else if (PARTY_NAME[d.cat]) { b.textContent = PARTY_NAME[d.cat]; sm.textContent = '小鎮大合奏 ' + d.i + '／' + d.n; }
+      box.querySelectorAll('li.now').forEach(li => li.classList.remove('now'));
+      if (d.cat === 'all') { box.classList.add('all'); const b = box.querySelector('b'); if (b && S.partyAll) b.textContent = '五種全解鎖！'; try { sfx.got(); } catch (x) {} }
+      else { const li = box.querySelector('li[data-c="' + d.cat + '"]'); if (li) { li.classList.add('on', 'now'); try { ensureAudio(); pluck(CHEER_NOTES[(d.i - 1) % CHEER_NOTES.length], .14, .6); } catch (x) {} } }
     }
   });
 
@@ -2151,7 +2162,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=494&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=495&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */

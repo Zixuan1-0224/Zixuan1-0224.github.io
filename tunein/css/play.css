@@ -3733,13 +3733,13 @@ body:has(.sdx-pf:not([hidden]):not(.ovh)) #guide{visibility:hidden}
 body:has(.sdx-res) #t3talk{visibility:hidden}
 
 /* ═════════ [S419] 結果頁兩頁（[S421] 字級、間距統一：只改下面這組變數） ═════════ */
-#s-settle{--t1:clamp(34px,10vw,40px);--t2:20px;--t3:15px;--t4:13px;--g1:4px;--g2:8px;--g3:16px;--g4:24px;--rad:20px;--card-sh:0 4px 12px rgba(90,120,170,.12);--line:2px dashed rgba(75,69,133,.15)}
+#s-settle{--t1:30px;--t2:22px;--t3:16px;--t4:13px;--g1:4px;--g2:8px;--g3:16px;--g4:24px;--rad:20px;--card-sh:0 4px 12px rgba(90,120,170,.12);--line:2px dashed rgba(75,69,133,.15)}
 @media (max-height:600px){#s-settle{--g3:8px;--g4:12px}}
 #s-settle .inner{justify-content:flex-start !important;overflow-y:auto !important;text-align:center}
 #s-settle [hidden]{display:none !important}
 #s-settle .st-fx .sk4,#s-settle .st-fx .sk5{display:none}
-#s-settle .st-fx .sk1{left:6%;top:1.5%;width:28px;height:28px}
-#s-settle .st-fx .sk2{left:84%;top:2.5%;width:20px;height:20px}
+#s-settle .st-fx .sk1{left:6%;top:4%;width:28px;height:28px}
+#s-settle .st-fx .sk2{left:84%;top:5%;width:20px;height:20px}
 #s-settle .st-fx .sk3{left:80%;top:auto;bottom:22px;width:24px;height:24px}
 #s-settle .rv-dots{display:flex;justify-content:center;flex:none;position:relative;z-index:1}
 #s-settle .rv-dots button{width:44px;height:36px;display:grid;place-items:center;background:none;border:0;padding:0}
@@ -3755,7 +3755,7 @@ body:has(.sdx-res) #t3talk{visibility:hidden}
 #s-settle .rv-av{position:absolute;left:12%;right:12%;bottom:10%;top:12%;z-index:1;display:flex;align-items:flex-end;justify-content:center}
 #s-settle .rv-av img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%}
 #s-settle .rv-av svg{width:70%;height:80%}
-#s-settle .rv-tag{margin-top:var(--g3);padding:var(--g1) var(--g3);border-radius:99px;background:var(--lemon);font-size:var(--t3);line-height:1.4;font-weight:700}
+#s-settle .rv-tag{margin-top:var(--g3);padding:var(--g1) var(--g3);border-radius:99px;background:var(--lemon);font-size:14px;line-height:1.4;font-weight:700}
 #s-settle .rv-chip{display:flex;justify-content:center;margin-top:var(--g2);font-family:var(--font-display);font-size:var(--t1);line-height:1.3;font-weight:700;white-space:nowrap}
 #s-settle .rv-chip span{display:inline-block}
 #s-settle .rv-desc{margin:var(--g2) 0 0;font-size:var(--t3);line-height:1.6;color:var(--ink);opacity:.82;text-wrap:balance}
@@ -3765,7 +3765,7 @@ body:has(.sdx-res) #t3talk{visibility:hidden}
 #s-settle .rv-stats>div+div{border-left:var(--line)}
 #s-settle .rv-stats dt{margin:0;font-size:var(--t4);line-height:1.4;opacity:.7}
 #s-settle .rv-stats dd{margin:0;font-family:var(--font-display);font-size:var(--t2);line-height:1.3;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#s-settle .rv-stats small{font-size:var(--t4)}
+#s-settle .rv-stats small{font-size:var(--t3)}
 /* 第二頁：聲音圖鑑（一張卡、三列，一類一色） */
 #s-settle #stTiles{width:100%}
 #s-settle #stTiles .rv-head{display:flex !important;justify-content:space-between;align-items:baseline;margin-top:0;margin-bottom:0;padding:0 var(--g3);font-size:var(--t2);font-weight:700;line-height:1.3}
@@ -3799,7 +3799,7 @@ body:has(.sdx-res) #t3talk{visibility:hidden}
 /* 按鈕 */
 #s-settle .foot #stNext{background:var(--btn) !important;color:#fff !important;border:0 !important;border-radius:var(--rad) !important;box-shadow:0 6px 0 #B9B3F0 !important;width:calc(100% - 18px) !important;margin:6px 9px 10px !important;position:relative;overflow:visible}
 #s-settle .foot #stNext:active{transform:translateY(4px);box-shadow:0 2px 0 #B9B3F0 !important}
-#s-settle .foot #stNext,#s-settle .foot #lvAgain{font-size:var(--t2) !important;min-height:60px !important;box-sizing:border-box;border-radius:var(--rad) !important}
+#s-settle .foot #stNext,#s-settle .foot #lvAgain{font-size:18px !important;min-height:60px !important;box-sizing:border-box;border-radius:var(--rad) !important}
 #s-settle .foot #lvHome{font-size:var(--t3) !important}
 #s-settle .rv-cf{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;z-index:5;pointer-events:none;clip-path:polygon(50% 0,63% 34%,100% 38%,72% 62%,81% 98%,50% 78%,19% 98%,28% 62%,0 38%,37% 34%);animation:rvFly .95s cubic-bezier(.15,.7,.4,1) forwards}
 /* 進場動態 */
@@ -3836,23 +3836,34 @@ body:has(.sdx-mo:not([hidden])) #stTint{background:#848280}   /* 開地圖時最
 
 /* [S436] 小鎮大合奏：收起操作鍵，只留畫面和標題（用 visibility，版面不位移） */
 body.party > :not(#app):not(#partyTtl):not(#partyPops):not(#endVeil):not(#fx):not(script), body.party :is(#tmPad, #tmStick, #runBtn, #btnDet, #dockbar, #t3hud, #gdChip, #guide, #prog, #act, #tw) { visibility: hidden !important; pointer-events: none !important; }
-body.party #mapWrap { position: fixed !important; inset: 0; z-index: 80; margin: 0 !important; border: 0 !important; border-radius: 0 !important; }   /* 合奏時小鎮全螢幕 */
-body.party #mapWrap#mapWrap #uFrame#uFrame { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; border: 0 !important; border-radius: 0 !important; }
 body.party #chip { visibility: hidden !important; }   /* 中間已有標題，右上角不重複顯示 */
-#partyTtl { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 20px); transform: translateX(-50%); z-index: 91; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 18px 8px 8px; border-radius: 30px; background: #fff; color: var(--ink); box-shadow: 0 8px 28px rgba(17,17,17,.22); border: 1.5px solid rgba(17,17,17,.12); white-space: nowrap; pointer-events: none; animation: grIn .45s cubic-bezier(.22,1.4,.36,1) both; }   /* 和事件說明條 .evcap 同一套樣式 */
+/* [S449] 合奏卡放在操作區的位置，小鎮畫面維持原本的框 */
+#partyTtl { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); margin: 0 auto; max-width: 400px; box-sizing: border-box; z-index: 91; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 12px 14px; border-radius: 24px; background: #fff; color: var(--ink); box-shadow: 0 6px 20px rgba(90,120,170,.18); text-align: center; pointer-events: none; animation: grUp .45s cubic-bezier(.22,1.2,.36,1) both; }
+@keyframes grUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 #partyTtl[hidden] { display: none; }
-#partyTtl i { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #FDDB88; display: grid; place-items: center; font-style: normal; font-size: 20px; font-weight: 700; }
-#partyTtl :is(b, small) { display: block; white-space: nowrap; }
-#partyTtl :is(b, small) * { display: inline !important; }   /* 自動斷句會把字包成小段，這裡維持同一行 */
-#partyTtl > span { display: flex; flex-direction: column; line-height: 1.3; }
-#partyTtl b { font-size: 16px; }
-#partyTtl small { font-size: 14px; color: var(--muted); }
+#partyTtl b { font-size: 20px; line-height: 1.3; }
+#partyTtl small { font-size: 14px; line-height: 1.4; color: var(--muted); }
+#partyTtl :is(b, small) * { display: inline !important; }
+#partyTtl ol { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#partyTtl li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#partyTtl li i { width: clamp(44px, 13vw, 52px); aspect-ratio: 1; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; border: 2px dashed rgba(75,69,133,.3); color: rgba(75,69,133,.4); transition: background .3s, color .3s, border-color .3s; }
+#partyTtl li svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#partyTtl li span { font-size: 13px; line-height: 1.4; white-space: nowrap; color: var(--muted); }
+#partyTtl li.on i { border: 3px solid #fff; color: var(--ink); background: #F8B3D0; box-shadow: 0 4px 10px rgba(90,120,170,.25); animation: party-lit .45s cubic-bezier(.2,1.6,.4,1) both; }
+#partyTtl li:nth-child(even).on i { background: #A9E0F7; }
+#partyTtl li:nth-child(3).on i { background: var(--lemon); }
+#partyTtl li.on span { color: var(--ink); font-weight: 700; }
+#partyTtl li.now i { outline: 3px solid var(--btn); outline-offset: 1px; }
+#partyTtl.all li.on i { animation: party-hop .9s ease-in-out infinite; }
+#partyTtl.all li:nth-child(2).on i { animation-delay: .12s; } #partyTtl.all li:nth-child(3).on i { animation-delay: .24s; } #partyTtl.all li:nth-child(4).on i { animation-delay: .36s; } #partyTtl.all li:nth-child(5).on i { animation-delay: .48s; }
+@keyframes party-lit { from { transform: scale(.6); } to { transform: scale(1); } }
+@keyframes party-hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
 body.party #uFrame#uFrame#uFrame { pointer-events: none !important; }
 body.party { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 #partyPops { position: fixed; inset: 0; z-index: 92; overflow: hidden; pointer-events: none; }
 #partyPops img { position: absolute; transform: translate(-50%, -50%); animation: party-pop 1.1s ease-out forwards; }
 @keyframes party-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 20% { opacity: 1; transform: translate(-50%, -70%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(1); } }
-@media (prefers-reduced-motion: reduce) { #partyTtl { animation: none; } #partyPops img { animation-name: party-fade; } }
+@media (prefers-reduced-motion: reduce) { #partyTtl, #partyTtl li i { animation: none !important; } #partyPops img { animation-name: party-fade; } }
 @keyframes party-fade { 0%, 100% { opacity: 0; } 20%, 70% { opacity: 1; } }
 
 /* [S437] 交換聲音小卡改成上下置中：種子→標題→說明→記號→按鈕（原本圖在左、字靠左，下面那句又置中，看起來歪） */
@@ -3864,3 +3875,17 @@ body.party { touch-action: manipulation; -webkit-user-select: none; user-select:
 #guide .tk-p:empty{display:none}
 /* [S448] 沒有文字要說時不佔位置（任務單／地圖鈕仍在） */
 html body.ufull #dockbar>#guide.tk-off,html body.ufull .dockbar>#guide.tk-off,html body.ufull .dockbar.min>#guide.tk-off{min-height:0 !important;height:0 !important;padding:0 !important;margin:0 !important;overflow:visible !important}
+
+/* ═════ [S449] 種錯提示卡、提示樣式、結果頁字級 ═════ */
+#pmiss { position: fixed; left: 50%; top: 132px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 16px; min-height: 60px; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 10px 14px 10px 18px; border: 0; border-radius: 20px; background: #fff; color: var(--ink); box-shadow: 0 6px 20px rgba(17,17,17,.18); text-align: left; font-family: var(--font-body); touch-action: manipulation; animation: toastCute .42s cubic-bezier(.22,1,.36,1) both; }
+#pmiss[hidden] { display: none; }
+#pmiss span { display: flex; flex-direction: column; gap: 2px; }
+#pmiss :is(b, small) { display: block; white-space: nowrap; }
+#pmiss b { font-size: 17px; line-height: 1.35; }
+#pmiss small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+#pmiss i { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--lemon); display: grid; place-items: center; font-style: normal; font-size: 22px; font-weight: 700; line-height: 1; }
+body.party #pmiss { display: none; }
+.toast.warn .ti { background: #fff; }
+#seedTray .sdx-env.ok, #seedTray .sdx-env.no { background: none; padding: 0 4px; color: #5A5560; }
+#seedTray .sdx-env::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #6FBF9F; vertical-align: 1px; }
+#seedTray .sdx-env.no::before { background: #F0A93C; }

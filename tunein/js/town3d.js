@@ -673,9 +673,9 @@ function mountainFx(q) {   /* [S204] 山唱歌特效重做：① 整個山群一
     cl.forEach((m, j) => {
       const h = m.h || 12, R = Math.max(2, m.r || 3), dl = (u1 > u0 ? (m.u - u0) / (u1 - u0) : 0) * WAVE, on = lv >= 3 || (i + j) % 2 === 0, ns = Math.max(1.6, Math.min(3.4, h * .14)), dir = j % 2 ? -1 : 1;
       const base = { m, t: t + dl, a0: rr() * 6.283, dir };
-      if (on) add(NT[j % 2], Object.assign({ L: 2.8, s: ns * 1.5 * (.9 + rr() * .3), rise: h * .45, bob: 1 }, base));
+      if (on) add(NT[j % 2], Object.assign({ L: 2.8, s: ns * 1.0 * (.9 + rr() * .3), rise: h * .45, bob: 1 }, base));
       if ((i + j) % 2 === 0) add('glow', Object.assign({ add: 1, col: PAS[(i + j) % 4], L: 1.8, s: h * 1.2, halo: 1 }, base));   /* 一唱一和：隔座山輪流浮起柔光 */
-      if (lv >= 2 && (i + j) % 3 === 0) add('heart', Object.assign({ L: 2.6, s: ns * .75, col: '#FF9E9C', rise: h * .5, bob: 1 }, base));
+      if (lv >= 2 && (i + j) % 3 === 0) add('heart', Object.assign({ L: 2.6, s: ns * .55, col: '#FF9E9C', rise: h * .5, bob: 1 }, base));
       if (lv >= 3) add('ic00', Object.assign({ L: 1.5, s: ns * .35, col: PAS[(j + i) % 4], tw: 1, rise: h * .3 }, base));
       if (lv >= 4 && (i + j) % 2 === 0) add('ic00', Object.assign({ L: 1.6, s: h * .12, col: '#FFF59D', top: 1 }, base));
     });
@@ -2952,7 +2952,7 @@ function evFxFrame(now) {
       }
       if (!p.role && e.kind !== 'ripple') sc *= 1.05;   /* [S90] 特效圖案縮小（原 1.9 太大）*/ //   /* [S86b] 事件本體圖案放大，遠看也看得到 */
       if (!p.role && e.kind !== 'ripple' && e.kind !== 'fly' && k < .16) { const q = k / .16 - 1; sc *= Math.max(.05, 1 + 2.70158 * q * q * q + 1.70158 * q * q); }   /* [S85] 出現時 Q 彈一下（過衝回彈） */
-      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .85 : .6; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ const IK = /^ic\d\d$/.test(p.tex) ? 1.13 : 1;   /* [S169] 圖案縮成 75% 留邊給光暈，.85÷.75≈1.13 補回原本視覺大小 */ /* [S79] 新圖形有深藍描邊：縮小、略透明，畫面才柔和 */ p.sp.scale.set(sc * ZK * IK * (p.ax || 1), sc * ZK * IK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al)) * (/^ic\d\d$/.test(p.tex) ? .9 : 1);
+      p.sp.position.set(x, y, z); { const ZK = e.kind === 'appear' ? .66 : .46; /* [S97] 事件特效整體縮小（原本太大蓋住角色） */ const IK = /^ic\d\d$/.test(p.tex) ? 1.13 : 1;   /* [S169] 圖案縮成 75% 留邊給光暈，.85÷.75≈1.13 補回原本視覺大小 */ /* [S79] 新圖形有深藍描邊：縮小、略透明，畫面才柔和 */ p.sp.scale.set(sc * ZK * IK * (p.ax || 1), sc * ZK * IK * (p.ay || 1), 1); } p.sp.material.rotation = rot; p.sp.material.opacity = Math.max(0, Math.min(1, al)) * (/^ic\d\d$/.test(p.tex) ? .9 : 1);
     }
     if (!any) { e.ps.forEach(p => { scene.remove(p.sp); p.sp.material.dispose(); if (p.sp.geometry) p.sp.geometry.dispose(); }); EVT.list.splice(q, 1); }
   }
@@ -2992,8 +2992,8 @@ function rxTag(lines, ok) {   /* 小提示牌：字會自動縮到放得下 */
   const c = document.createElement('canvas'), g = c.getContext('2d'), W = 640, lh = 64; let fs = 46; const font = n => '700 ' + n + 'px "jf-full","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
   g.font = font(fs); let mw = Math.max(...lines.map(l => g.measureText(l).width)); if (mw > W - 90) { fs = Math.max(26, Math.floor(fs * (W - 90) / mw)); g.font = font(fs); mw = Math.max(...lines.map(l => g.measureText(l).width)); }
   const tw = Math.min(W - 16, mw + 80), H = lines.length * lh + 30; c.width = W; c.height = H + 14; g.font = font(fs);
-  const x0 = (W - tw) / 2, bg = ok ? '#E3F9EC' : '#FFF1D6';
-  g.fillStyle = 'rgba(42,26,68,.22)'; g.beginPath(); g.roundRect(x0, 10, tw, H, 34); g.fill(); g.fillStyle = bg; g.beginPath(); g.roundRect(x0, 4, tw, H, 34); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(42,26,68,.55)'; g.stroke();
+  const x0 = (W - tw) / 2, bg = '#FFFFFF';
+  g.fillStyle = 'rgba(42,26,68,.22)'; g.beginPath(); g.roundRect(x0, 10, tw, H, 34); g.fill(); g.fillStyle = bg; g.beginPath(); g.roundRect(x0, 4, tw, H, 34); g.fill(); 
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2A1A44'; lines.forEach((l, i) => g.fillText(l, W / 2, 4 + 15 + lh / 2 + i * lh));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); const k = 2.3; sp.scale.set(k, k * c.height / W, 1); sp.renderOrder = 10; return sp;
 }
@@ -3143,7 +3143,7 @@ function townReact(cat, wx, wz, mine) {
     if ((cat === 'chick' || cat === 'fish') && evTier(cat) > 1) lines = [cat === 'chick' ? (evTier(cat) === 3 ? '小雞排排跳！' : '小雞越來越多！') : (evTier(cat) === 3 ? '大魚跳出來了！' : '好多魚一起跳！')];   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
     if (mine && !PARTY.on) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
-  if (mine || ok) rxSay(lines, wx, wz, ok);
+  if (ok) rxSay(lines, wx, wz, ok);   /* [S449] 種錯只在手機出一張卡，場景裡不再重複掛牌子 */
   if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞開心跳！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
   if (mine) post({ tunein: 'react', cat, ok, text: lines.join('，') });
 }
@@ -3153,7 +3153,7 @@ function rxEnvHint(sk) {   /* 選了種子 → 預告「種在現在這裡」會
   if (me && !onGrassHere(me.x, me.z)) return { ok: 0, g: 0, text: '這裡不是草地，走到草地上再種' };
   const ent = TRK.find(x => x[1] === sk), tr = ent ? ent[0] : (sk === 'bird' ? '鳥' : sk === 'rain' ? '雨' : ''), cat = rxCat(tr);
   if (sk === 'bird') { if (!me) return null; return Math.hypot(me.x - BIRD_HOME.x, me.z - BIRD_HOME.z) <= 10 ? { ok: 1, site: '小鳥旁', text: '這裡可以種花！小鳥會飛過來' } : { ok: 0, site: '小鳥旁', text: TUT.on ? '這顆要種在小鳥旁，小鳥才聽得到。' : '這裡沒有反應，看看地圖。' }; }   /* [S367] 鳥聲也要種在小鳥旁 */ if (sk === 'rain') return { ok: 1, text: '會下一陣太陽雨' };
-  if (!cat) return { ok: 1, text: '種在哪裡都可以！種下後會有特效，也會加入合奏。' };
+  if (!cat) return { ok: 1, text: '種在哪裡都可以！' };
   if (!me) return null; const R = rxFind(cat, me.x, me.z);
   const SITE = { mtn: '山邊', fish: '河邊', chick: '小雞旁', mush: '蘑菇旁' }[cat];
   if (R.inr.length) return { ok: 1, site: SITE, text: '這裡可以種花！' + ({ mtn: '山會唱歌', fish: '魚會跳起來', chick: '小雞會開心跳', mush: '蘑菇會跳過來' }[cat]) };
@@ -3348,29 +3348,52 @@ function partyUnlocked() {   /* 依這一輪的聲音花判斷哪些事件發生
   } catch (e) {} });
   return out;
 }
-function partyAct(cat, o, cam) {
+function partyAct(cat, o) {
   const { wx, wz } = o;
-  if (cat === 'bird') {
-    if (cam) { const look = U(BIRD_HOME.x, 1.25, BIRD_HOME.z), pk = evShotPick(BIRD_HOME.x, BIRD_HOME.z, Math.PI, 6.5, 2.3, look); shot = { p: pk.p, l: look, t0: performance.now(), until: performance.now() + 9000, r: 4 }; EVC.shot = null; }
-    evFx('heart', BIRD_HOME.x, BIRD_HOME.z, true, .6); return;
-  }
+  if (cat === 'bird') { evFx('heart', BIRD_HOME.x, BIRD_HOME.z, true, .6); return; }
   const R = rxFind(cat, wx, wz), T = R.inr.length ? R.inr : R.items;
   if (cat === 'mtn') mountainSing(wx, wz);
   else if (cat === 'fish') { if (!(T[0] && T[0].pond && pondFishCue(wx, wz, 0))) cueFireAt(wx, wz, 9); }
   else if (cat === 'chick') { const tn = performance.now() + 15000, rr = Math.max(16, RX_RANGE.chick + 2); ACT.map.forEach(q => { if (q.chk && Math.hypot(q.g.position.x - wx, -q.g.position.z - wz) <= rr) q.hsUntil = tn; }); chickUp(wx, wz, rr); }
   else if (cat === 'mush') mushLure(T.slice(0, 5).map(q => q.a).filter(Boolean), wx, wz);
-  if (cam) { shot = null; EVC.shot = null; evShotNext = 0; evShot(cat, wx, wz, T.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3)); }
 }
-function partyWide(ms) {   /* 全景：從花店正前方高處看整個小鎮，慢慢推近（不繞圈，看得舒服） */
-  const cx = BIRD_HOME.x, cz = BIRD_HOME.z, t0 = performance.now();
-  const at = (v, k) => v.copy(U(cx, 34 - 8 * k, cz - 66 + 14 * k));
-  PARTY.wide = true; EVC.shot = null; if (me && me.obj) me.obj.visible = true;
-  shot = { p: at(new THREE.Vector3(), 0), l: U(cx, 2, cz), t0, until: t0 + ms + 4000, r: 2.5, pf: v => { const k = Math.min(1, (performance.now() - t0) / (ms + 1500)); at(v, k * k * (3 - 2 * k)); } };
-}
-function partyFade(fn) {   /* 換場：淡一下 → 鏡頭直接到位 → 淡回來（用飛的會穿過樹和房子） */
-  let v = PARTY.veil; if (!v) { v = PARTY.veil = document.createElement('div'); v.style.cssText = 'position:fixed;inset:0;background:#FCF8F4;opacity:0;pointer-events:none;z-index:50;transition:opacity .2s'; document.body.appendChild(v); }
-  v.style.opacity = '1';
-  PARTY.tm.push(setTimeout(() => { try { if (PARTY.on) { fn(); if (shot) { if (shot.pf) shot.pf(shot.p); camPos.copy(shot.p); camLook.copy(shot.lf ? shot.lf() : shot.l); } } } catch (e) { console.warn('[party]', e); } v.style.opacity = '0'; }, 220));
+/* [S449] 一顆不中斷的鏡頭：每個事件停在看得到主角的位置（構圖沿用事件鏡頭），之間拉高滑過去；不切鏡、不閃白 */
+function partyPose(cat, o) {
+  if (cat === 'all') return { p: U(BIRD_HOME.x, 30, BIRD_HOME.z - 56).clone(), l: U(BIRD_HOME.x, 2, BIRD_HOME.z).clone() };
+  let cx = o.wx, cz = o.wz, dist = 9, camH = 4, lookH = .6, base = Math.atan2(BIRD_HOME.x - o.wx, BIRD_HOME.z - o.wz);
+  if (cat === 'bird') { cx = BIRD_HOME.x; cz = BIRD_HOME.z; base = Math.PI; dist = 6.5; camH = 2.3; lookH = 1.25; }
+  else {
+    const R = rxFind(cat, o.wx, o.wz), t = (R.inr.length ? R.inr : R.items)[0];
+    if (cat === 'fish' && t) { cx = t.x; cz = t.z; camH = 3.4; }
+    if (cat === 'mtn' && t) {
+      cx = t.x; cz = t.z; base = Math.atan2(-cx, -cz); dist = 24; camH = 6; lookH = 5.5;
+      let bq = null, bd = 1e9; MSING.forEach(q => { const d = Math.hypot(q.x - t.x, q.z - t.z); if (d < bd) { bd = d; bq = q; } });
+      if (bq && bq.fx !== undefined) { cx = bq.x; cz = bq.z; base = Math.atan2(bq.fx, bq.fz); dist = Math.max(22, bq.r * 2.6 + 10); if (bq.h) { camH = Math.max(4, bq.h * .36); lookH = bq.h * .62; dist = Math.max(dist, bq.h * 2.1); } }
+    }
+  }
+  /* 小雞、蘑菇會走動：鏡頭跟著整群的中心（只平移） */
+  let live = null;
+  if (cat === 'chick') {
+    let best = null, bd = 1e9; ACT.map.forEach(q => { if (q.k !== 'chick' && q.k !== 'rooster') return; const d = Math.hypot(q.g.position.x - o.wx, -q.g.position.z - o.wz); if (d < bd) { bd = d; best = q; } });
+    if (best) {
+      const grp = []; ACT.map.forEach(q => { if ((q.k === 'chick' || q.k === 'rooster') && Math.hypot(q.g.position.x - best.g.position.x, q.g.position.z - best.g.position.z) < 7) grp.push(q); });
+      live = () => { let x = 0, z = 0; grp.forEach(q => { x += q.g.position.x; z -= q.g.position.z; }); return [x / grp.length, z / grp.length]; };
+      let r = 0; const c = live(); grp.forEach(q => { r = Math.max(r, Math.hypot(q.g.position.x - c[0], -q.g.position.z - c[1])); }); dist = Math.min(11, Math.max(6.5, 2 + r * 3)); camH = 1.6 + dist * .16; lookH = .3;   /* 直向畫面左右窄：距離依整群寬度拉開 */
+    }
+  }
+  if (cat === 'mush') {
+    const R = rxFind(cat, o.wx, o.wz), all = (R.inr.length ? R.inr : R.items).map(q => q.a).filter(Boolean), a0 = all[0];
+    if (a0) {
+      const grp = all.slice(0, 5).filter(a => Math.hypot(a.t[1] - a0.t[1], a.t[3] - a0.t[3]) < 7);
+      live = () => { let x = 0, z = 0; grp.forEach(a => { const st = MUSH.act.get(a); x += st ? st.x : a.t[1]; z += st ? st.z : a.t[3]; }); return [x / grp.length, z / grp.length]; };
+      dist = 7; camH = 2.6; lookH = .45;
+    }
+  }
+  if (live) { const c = live(); cx = c[0]; cz = c[1]; base = Math.atan2(BIRD_HOME.x - cx, BIRD_HOME.z - cz); }
+  const pk = evShotPick(cx, cz, base, dist, camH, U(cx, lookH, cz));
+  const out = { p: pk.p.clone(), l: pk.l.clone() };
+  if (live) { const x0 = cx, z0 = cz; out.move = () => { const c = live(), d = U(c[0], 0, c[1]).clone().sub(U(x0, 0, z0)); return d; }; }
+  return out;
 }
 function partyBurst() {
   if (!shot) return; const l = shot.lf ? shot.lf() : shot.l; if (!l) return;
@@ -3380,16 +3403,30 @@ function partyBurst() {
 function partyStart() {
   if (PARTY.on || !me) return;
   PARTY.on = true; PARTY.n = 0; PARTY.wide = false; EVQ.req = null;
-  const got = partyUnlocked(), cats = PARTY_ORDER.filter(c => got[c]), SEG = 3000, TOTAL = cats.length * SEG + 4500;   /* 每段 3 秒，看得清楚 */
+  const got = partyUnlocked(), cats = PARTY_ORDER.filter(c => got[c]), INTRO = 1700, SEG = 3000, HOLD = 5000, TOTAL = INTRO + cats.length * SEG + HOLD;
   post({ tunein: 'partyInfo', n: cats.length, of: PARTY_ORDER.length });
   me.lockUntil = performance.now() + 24000;
   const at = (ms, fn) => PARTY.tm.push(setTimeout(() => { if (PARTY.on) { try { fn(); } catch (e) { console.warn('[party]', e); } } }, ms));
-  cats.forEach((c, i) => at(i * SEG, () => partyFade(() => { post({ tunein: 'partySeg', cat: c, i: i + 1, n: cats.length }); partyAct(c, got[c], true); })));
-  at(cats.length * SEG, () => partyFade(() => { post({ tunein: 'partySeg', cat: 'all' }); partyWide(TOTAL - cats.length * SEG); cats.forEach(c => partyAct(c, got[c], false)); }));
-  for (let t = cats.length * SEG + 500; t < TOTAL; t += cats.length === PARTY_ORDER.length ? 600 : 1000) at(t, partyBurst);   /* 煙火只在全景放，事件演出時畫面保持乾淨；五種全解鎖較多 */
+  const t0 = performance.now(), keys = [{ t: 0, p: camPos.clone(), l: camLook.clone() }];
+  cats.forEach((c, i) => { const k = partyPose(c, got[c]); keys.push(Object.assign({ t: INTRO + i * SEG }, k), Object.assign({ t: INTRO + i * SEG + 1500 }, k)); });   /* 到位後停 1.5 秒讓人看清楚 */
+  const W = partyPose('all', { wx: BIRD_HOME.x, wz: BIRD_HOME.z });
+  keys.push(Object.assign({ t: INTRO + cats.length * SEG + 900 }, W), { t: TOTAL + 2000, p: W.p.clone().lerp(W.l, .12), l: W.l });
+  const tmp = new THREE.Vector3(), tml = new THREE.Vector3();
+  const sample = () => {
+    const t = performance.now() - t0; let i = 0; while (i < keys.length - 2 && keys[i + 1].t <= t) i++;
+    const A = keys[i], B = keys[i + 1], u = Math.max(0, Math.min(1, (t - A.t) / Math.max(1, B.t - A.t))), k = u * u * (3 - 2 * u);
+    tmp.lerpVectors(A.p, B.p, k); tmp.y += Math.sin(k * Math.PI) * Math.min(16, A.p.distanceTo(B.p) * .24); tml.lerpVectors(A.l, B.l, k);
+    if (A.move) { const d = A.move(); tmp.addScaledVector(d, 1 - k); tml.addScaledVector(d, 1 - k); }
+    if (B.move) { const d = B.move(); tmp.addScaledVector(d, k); tml.addScaledVector(d, k); }
+  };
+  sample(); EVC.shot = null;
+  shot = PARTY.shot = { p: tmp.clone(), l: tml.clone(), t0, until: t0 + TOTAL + 8000, r: 5, pf: v => { sample(); v.copy(tmp); }, lf: () => tml };
+  cats.forEach((c, i) => at(INTRO + i * SEG - 250, () => { post({ tunein: 'partySeg', cat: c, i: i + 1, n: cats.length }); partyAct(c, got[c]); }));
+  at(INTRO + cats.length * SEG + 600, () => { PARTY.wide = true; post({ tunein: 'partySeg', cat: 'all' }); cats.forEach(c => partyAct(c, got[c])); });
+  for (let t = INTRO + cats.length * SEG + 1400; t < TOTAL; t += 1000) at(t, partyBurst);   /* 煙火只在最後全景放 */
 }
 function partyStop() {
-  if (!PARTY.on) return; PARTY.on = false; PARTY.tm.forEach(clearTimeout); PARTY.tm = []; if (PARTY.veil) PARTY.veil.style.opacity = '0'; shot = null; EVC.shot = null; EVQ.req = null;
+  if (!PARTY.on) return; PARTY.on = false; PARTY.tm.forEach(clearTimeout); PARTY.tm = []; PARTY.shot = null; shot = null; EVC.shot = null; EVQ.req = null;
   if (me) { me.lockUntil = 0; if (me.obj) me.obj.visible = true; }
 }
 addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'party') { try { d.on ? partyStart() : partyStop(); } catch (x) { console.warn('[party]', x); } } });
@@ -4750,6 +4787,7 @@ function frameBody(now) {
   const target = U(me.x - fx * back, high, me.z - fz * back), look = U(me.x + fx * CFG.camLookAhead, lookY, me.z + fz * CFG.camLookAhead);
   if (!camPos.lengthSq()) { camPos.copy(target); camLook.copy(look); }
   const k = 1 - Math.exp(-dt * 10); if (!(shot && now < shot.until)) { camPos.lerp(target, k); camLook.lerp(look, k); }
+  if (PARTY.on && PARTY.shot) shot = PARTY.shot;   /* [S449] 合奏長鏡頭不被其他事件（小鳥飛走、對話結束）打斷 */
   if (shot && now < shot.until) { if (shot.pf) shot.pf(shot.p); const sk = 1 - Math.exp(-dt * (shot.r || 10)); camPos.lerp(shot.p, sk); camLook.lerp(shot.lf ? shot.lf() : shot.l, sk); }
   if (camOverride) { cam.position.copy(camOverride.p); cam.lookAt(camOverride.l); } else { cam.position.copy(camPos); cam.lookAt(camLook); }
   // 遠處的區塊整組不畫
