@@ -2123,6 +2123,7 @@ addEventListener('message', e => { const d = e.data; if (!d) return; if (d.tunei
   if (d.tunein === 'birdMark') { BMARK.on = !!d.on; BMARK.who = d.who || ''; if (!BMARK.on && BIRD_LBL) BIRD_LBL.visible = false; return; } if (d.tunein === 'appearGo') { appearGo = true; ownTryAppear(); return; } if (d.tunein === 'tut') { if (d.on) { appearGo = true; ownTryAppear(); if (!spawned) return; tutStart(); } else TUT.on = false; post({ tunein: 'tutState', on: TUT.on }); } });
 
 /* ═════════ [T11] 小鳥事件（Unity BirdArrival）：種下「鳥叫」→ 鏡頭切到降落點、星星特效、兩隻小鳥飛下來 ═════════ */
+const PARTY = { on: false, tm: [], list: [], n: 0, wide: false };   /* [S436] 小鎮大合奏（聲音找齊後的收尾） */
 const BIRD_HOME = { x: 1.84, z: .2 };   // Bird_Fin 在場景裡的位置（朝向 180°）
 const B = { partner: null, flock: [], t0: 0, phase: 0, stars: [], done: false, pg: null, want: 0, next: null, tier: 1, go: [] };
 /* [S397] 事件升級：同一類聲音「種對地方」第 1／3／5 次 → 三級。次數直接從伺服器的花清單算（每輪自動歸零，中途加入的人也算得出來） */
@@ -2223,6 +2224,7 @@ function birdWalkFrame(dt, now) {
 }
 function birdTrigger(mine) {
   if (!M.bird2) return; const tier = evTier('bird');
+  if (PARTY.on) mine = false;   /* [S436] 大合奏中鏡頭歸合奏管 */
   if (B.phase) { if (tier > B.tier) B.next = { mine: mine || !!(B.next && B.next.mine) }; return; }   // 正在演：級數變高就排下一場
   B.done = true; B.t0 = performance.now(); B.phase = 1; B.tier = tier; B.mine = mine; STAR_T = STAR_T || starTex();
   const want = tier * 2, old = B.flock.slice(); for (let i = old.length; i < want; i++) B.flock.push(birdSpawn(i % 2 ? 1 : -1));
@@ -2818,8 +2820,8 @@ function evKind(tr) {
   if (/鐘|鈴|花瓣共鳴|玻璃呼吸|拉長和音|雲朵/.test(tr)) return 'ring';
   return null;
 }
-function evFx(kind, wx, wz, soft) {   /* [S293] soft＝柔和版：不放閃光／白色光暈／大光圈，只留主角圖案與少量同色星塵（小雞特寫鏡頭下原本一整片白） */
-  if (!kind || !scene) return; EVLIFT.until = performance.now() + 5200; const g = new THREE.Vector3(wx, 0, -wz), ps = [], rr = Math.random;
+function evFx(kind, wx, wz, soft, hy) {   /* [S293] soft＝柔和版：不放閃光／白色光暈／大光圈，只留主角圖案與少量同色星塵（小雞特寫鏡頭下原本一整片白） */
+  if (!kind || !scene) return; EVLIFT.until = performance.now() + 5200; const g = new THREE.Vector3(wx, hy || 0, -wz), ps = [], rr = Math.random;
   const mk = (tex, o) => { const op = o || {}; if (soft && /^(flash|glow|wave|jit|core|hring|npool|rsr|dring)$/.test(op.role || '')) return { sp: { material: { color: { set() {} } }, renderOrder: 0 }, d: 0 }; let sp; if (op.flat) { sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sp.rotation.x = -Math.PI / 2; } else sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: evTex(tex), transparent: true, depthWrite: false, opacity: 0, fog: false })); if (op.add) sp.material.blending = THREE.AdditiveBlending; sp.renderOrder = op.ro || 11; sp.visible = false; scene.add(sp); const p = Object.assign({ sp, d: 0, a: 0, r: 0, s: 1, i: 0, flat: false, tex }, op); p.s *= (kind === 'appear' ? .85 : 1.1); if (soft && p.role === 'dgl') p.s *= .5; ps.push(p); return p; };   /* [S80g] 事件圖案放大（.72→1.1）：太小看不出發生什麼 */   /* [S89] 全部特效圖案再縮小（事件 ×.72、聲音點出現 ×.85）*/
   let life = 2;
   const base = (full, cis) => {   /* [S86f] 以小鳥事件的星星爆開為基底：圓潤星（桃桃粉／海鹽藍／芝士黃）先快後慢往外炸＋中心閃光＋柔光暈＋波紋；各事件用 cis 換星星顏色、再加各自的參考圖元素 */
@@ -3104,7 +3106,7 @@ function townReact(cat, wx, wz, mine) {
     T.forEach((o, i) => { if (cat === 'mtn' && o.q && o.q.h) { const q = o.q, dd = Math.hypot(wx - q.x, wz - q.z) || 1, fk = (q.fx || 0) * (wx - q.x) + (q.fz || 0) * (wz - q.z) >= 0 ? 1 : -1; rxBeam(wx, wz, q.x + (q.fx || 0) * q.r * .9 * fk, q.z + (q.fz || 0) * q.r * .9 * fk, i * .15, cat, q.h * .7); } else rxBeam(wx, wz, o.x, o.z, i * .15, cat); });
     if (cat === 'chick') { try { const tn = performance.now() + 10000, rr = Math.max(16, (RX_RANGE.chick || 0) + 2); ACT.map.forEach(o => { if (o.chk && Math.hypot(o.g.position.x - wx, -o.g.position.z - wz) <= rr) o.hsUntil = tn; }); chickUp(wx, wz, rr); } catch (e) {} }
     if ((cat === 'chick' || cat === 'fish') && evTier(cat) > 1) lines = [cat === 'chick' ? (evTier(cat) === 3 ? '小雞排排跳！' : '小雞越來越多！') : (evTier(cat) === 3 ? '大魚跳出來了！' : '好多魚一起跳！')];   /* [S293] 小雞看起來不開心：「開心跳」只在 Unity 回報時才播，網頁自己種花時牠們站著不動 → 觸發當下網頁也讓附近小雞／公雞跳 9 秒 */
-    if (mine) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
+    if (mine && !PARTY.on) { try { evShot(cat, wx, wz, R.inr); } catch (e) {} }
   } else { const n = R.near; lines = [RX_NOTXT[cat]]; if (n) lines.push(RX_NAME[cat] + '在 ' + rxArrow(n.x - wx, n.z - wz) + ' ' + Math.round(n.d) + ' 公尺'); else lines.push('先去找找看'); }
   if (mine || ok) rxSay(lines, wx, wz, ok);
   if (mine && ok) setTimeout(() => { try { guideCheer({ mtn: '山聽到了～', fish: '魚跳起來了！', chick: '小雞開心跳！', mush: '蘑菇收到囉' }[cat] || '好聽！'); } catch (e) {} }, 900);   /* [S89] 取代 Blip 按鈕：種對地方，Blip 自己跑來回應一句 */
@@ -3280,6 +3282,7 @@ function mapPosts(full) {
 setInterval(() => { try { if (MAPS.on && !document.hidden) mapPosts(false); } catch (e) {} }, 400);
 addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'mapOn') return; MAPS.on = !!d.on; MAPS.sel = d.sel || ''; if (MAPS.on) { try { mapPosts(true); } catch (x) { console.warn(x); } } });
 function plantEvents(list) {
+  PARTY.list = list;
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; try { evCount(list); B.want = EVUP.bird ? evTier('bird') * 2 : 0; } catch (e) {} return; }
   if (list.length < lastN) B.reset();
   lastN = list.length;
@@ -3290,6 +3293,64 @@ function plantEvents(list) {
     try { const ek = evKind(tr); if (ek) { const [wx, wz] = mapToWorld(p.x, p.y); evFx(ek, wx, wz); } } catch (e) {}   /* [S77] 每種事件自己的特效 */
     try { const rc = rxCat(tr); if (rc) { const [wx, wz] = mapToWorld(p.x, p.y); townReact(rc, wx, wz, p.pid === PID); } } catch (e) { console.warn(e); } });   /* [S87] 魚／山／小雞／蘑菇的反應都走這裡：有飛向目標的粒子＋提示牌；沒目標就說明原因 */
 }
+
+/* ═════════ [S436] 小鎮大合奏：聲音找齊後，把這一輪解鎖過的事件用原本的動作和事件鏡頭各重演一次，最後拉高全景，上空放圖案煙火 ═════════ */
+const PARTY_ORDER = ['bird', 'mtn', 'fish', 'chick', 'mush'];
+function partyUnlocked() {   /* 依這一輪的聲音花判斷哪些事件發生過，記住花的位置 */
+  const out = {};
+  (PARTY.list || []).forEach(p => { try {
+    const tr = String(p.tr || ''), [wx, wz] = mapToWorld(p.x, p.y);
+    if (/鳥/.test(tr)) { out.bird = { wx, wz }; return; }
+    const c = rxCat(tr); if (!c) return;
+    if (rxFind(c, wx, wz).inr.length || (c === 'chick' && Math.hypot(wx - CHKL.home[0], wz - CHKL.home[1]) <= RX_RANGE.chick + 5)) out[c] = { wx, wz };
+  } catch (e) {} });
+  return out;
+}
+function partyAct(cat, o, cam) {
+  const { wx, wz } = o;
+  if (cat === 'bird') {
+    if (cam) { const look = U(BIRD_HOME.x, 1.25, BIRD_HOME.z), pk = evShotPick(BIRD_HOME.x, BIRD_HOME.z, Math.PI, 6.5, 2.3, look); shot = { p: pk.p, l: look, t0: performance.now(), until: performance.now() + 9000, r: 4 }; EVC.shot = null; }
+    evFx('heart', BIRD_HOME.x, BIRD_HOME.z, true, .6); return;
+  }
+  const R = rxFind(cat, wx, wz), T = R.inr.length ? R.inr : R.items;
+  if (cat === 'mtn') mountainSing(wx, wz);
+  else if (cat === 'fish') { if (!(T[0] && T[0].pond && pondFishCue(wx, wz, 0))) cueFireAt(wx, wz, 9); }
+  else if (cat === 'chick') { const tn = performance.now() + 15000, rr = Math.max(16, RX_RANGE.chick + 2); ACT.map.forEach(q => { if (q.chk && Math.hypot(q.g.position.x - wx, -q.g.position.z - wz) <= rr) q.hsUntil = tn; }); chickUp(wx, wz, rr); }
+  else if (cat === 'mush') mushLure(T.slice(0, 5).map(q => q.a).filter(Boolean), wx, wz);
+  if (cam) { shot = null; EVC.shot = null; evShotNext = 0; evShot(cat, wx, wz, T.slice(0, cat === 'mush' ? 5 : cat === 'fish' ? 1 : 3)); }
+}
+function partyWide(ms) {   /* 全景：從花店正前方高處看整個小鎮，慢慢推近（不繞圈，看得舒服） */
+  const cx = BIRD_HOME.x, cz = BIRD_HOME.z, t0 = performance.now();
+  const at = (v, k) => v.copy(U(cx, 34 - 8 * k, cz - 66 + 14 * k));
+  PARTY.wide = true; EVC.shot = null; if (me && me.obj) me.obj.visible = true;
+  shot = { p: at(new THREE.Vector3(), 0), l: U(cx, 2, cz), t0, until: t0 + ms + 4000, r: 2.5, pf: v => { const k = Math.min(1, (performance.now() - t0) / (ms + 1500)); at(v, k * k * (3 - 2 * k)); } };
+}
+function partyFade(fn) {   /* 換場：淡一下 → 鏡頭直接到位 → 淡回來（用飛的會穿過樹和房子） */
+  let v = PARTY.veil; if (!v) { v = PARTY.veil = document.createElement('div'); v.style.cssText = 'position:fixed;inset:0;background:#FCF8F4;opacity:0;pointer-events:none;z-index:50;transition:opacity .2s'; document.body.appendChild(v); }
+  v.style.opacity = '1';
+  PARTY.tm.push(setTimeout(() => { try { if (PARTY.on) { fn(); if (shot) { if (shot.pf) shot.pf(shot.p); camPos.copy(shot.p); camLook.copy(shot.lf ? shot.lf() : shot.l); } } } catch (e) { console.warn('[party]', e); } v.style.opacity = '0'; }, 220));
+}
+function partyBurst() {
+  if (!shot) return; const l = shot.lf ? shot.lf() : shot.l; if (!l) return;
+  const k = ['heart', 'ring', 'fly'][PARTY.n++ % 3], r = 13;
+  evFx(k, l.x + (Math.random() - .5) * 2 * r, -l.z + (Math.random() - .5) * 2 * r, true, 5 + Math.random() * 7);
+}
+function partyStart() {
+  if (PARTY.on || !me) return;
+  PARTY.on = true; PARTY.n = 0; PARTY.wide = false; EVQ.req = null;
+  const got = partyUnlocked(), cats = PARTY_ORDER.filter(c => got[c]), SEG = 3000, TOTAL = cats.length * SEG + 4500;   /* 每段 3 秒，看得清楚 */
+  post({ tunein: 'partyInfo', n: cats.length, of: PARTY_ORDER.length });
+  me.lockUntil = performance.now() + 24000;
+  const at = (ms, fn) => PARTY.tm.push(setTimeout(() => { if (PARTY.on) { try { fn(); } catch (e) { console.warn('[party]', e); } } }, ms));
+  cats.forEach((c, i) => at(i * SEG, () => partyFade(() => { post({ tunein: 'partySeg', cat: c, i: i + 1, n: cats.length }); partyAct(c, got[c], true); })));
+  at(cats.length * SEG, () => partyFade(() => { post({ tunein: 'partySeg', cat: 'all' }); partyWide(TOTAL - cats.length * SEG); cats.forEach(c => partyAct(c, got[c], false)); }));
+  for (let t = cats.length * SEG + 500; t < TOTAL; t += cats.length === PARTY_ORDER.length ? 600 : 1000) at(t, partyBurst);   /* 煙火只在全景放，事件演出時畫面保持乾淨；五種全解鎖較多 */
+}
+function partyStop() {
+  if (!PARTY.on) return; PARTY.on = false; PARTY.tm.forEach(clearTimeout); PARTY.tm = []; if (PARTY.veil) PARTY.veil.style.opacity = '0'; shot = null; EVC.shot = null; EVQ.req = null;
+  if (me) { me.lockUntil = 0; if (me.obj) me.obj.visible = true; }
+}
+addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'party') { try { d.on ? partyStart() : partyStop(); } catch (x) { console.warn('[party]', x); } } });
 
 /* ═════════ [T14] 我的 Ping、其他玩家 ═════════ */
 let me = null; const others = {}, plantObjs = {};
