@@ -687,45 +687,44 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     if (!FRT.st && frtFriends() && S.tutDone) { frtSet('done'); return null; }   /* 以前就有朋友：不用再教 */
     if (!frtOn()) return null;
     const n = frtStep(); FRT.step = n;
-    return [{ h: '小鎮有朋友', p: '往他走近一點。' }, { h: '打招呼', p: '點右上角的「朋友」。' }, { h: '聽三個音', p: '等對方回覆，再照著順序按出相同的音。' }][n];
+    return [{ h: '走近你的朋友', p: '' }, { h: '按「朋友」打招呼', p: '' }, { h: '聽完，照順序按', p: '' }][n];
   }
   setInterval(() => { try { const on = frtOn(); if (on) { const k = frtStep(); if (k !== FRT.last) { FRT.last = k; renderGuide(); uqUpdate(); } } else if (FRT.last !== -1) { FRT.last = -1; renderGuide(); uqUpdate(); } } catch (e) {} }, 700);
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-frskip]'); if (b) frtSkip(); });
   function taskNow() {
     const awake = MAIN.filter(id => S.woke[id]).length, t = { awake, id: null, h: '', p: '' };
-    { const tn = tutNow(); if (tn) { t.tut = tn.n; if (mvLesson(tn.n)) { const L = MVL[TUTO.sub]; t.h = L.h; t.p = L.p; return t; } if (tn.n >= 1 && tn.n <= 5) { const TT = (tn.n === 3 && DETS.on && DETS.near) ? TUT_NEAR : (tn.n === 5 && TUTO.birdFar) ? TUT_BIRD : TUTS[tn.n]; t.h = TT.h; t.p = TT.p; if ((tn.n === 3 || tn.n === 4) && !TN.on && tnResting()) { t.h = '聲音休息一下'; t.p = '等幾秒，它就會回來。'; } } else { t.h = tn.n ? '教學完成' : (S.tutOwn ? '先去找花店老闆' : '新手教學'); t.p = tn.n ? '可以自由逛逛了' : (S.tutOwn ? (TMV ? '推圓鍵走到老闆旁，按「聊聊」。' : '按向上鍵走到老闆旁，按「聊聊」。') : '五個小步驟'); } return t; } }   // [P30] 教學中：上方卡只講教學這一步
+    { const tn = tutNow(); if (tn) { t.tut = tn.n; if (mvLesson(tn.n)) { const L = MVL[TUTO.sub]; t.h = L.s || L.h; t.p = ''; return t; } if (tn.n >= 1 && tn.n <= 5) { const TT = (tn.n === 3 && DETS.on && DETS.near) ? TUT_NEAR : (tn.n === 5 && TUTO.birdFar) ? TUT_BIRD : TUTS[tn.n]; t.h = TT.s || TT.h; t.p = ''; if ((tn.n === 3 || tn.n === 4) && !TN.on && tnResting()) { t.h = '聲音休息幾秒'; } } else { t.h = tn.n ? '可以自由逛逛了' : (S.tutOwn ? '去找花店老闆聊聊' : '新手教學'); t.p = ''; } return t; } }   // [P30] 教學中：上方卡只講教學這一步
     { const fr = frtTask(); if (fr) { t.free = true; t.frt = FRT.step; t.h = fr.h; t.p = fr.p; return t; } }   /* [S139] 交朋友微教學：優先於一般任務 */
     /* [P28d] 小鎮畫面的「下一步」只在這張卡上說一次（探測器→跟著箭頭→調清楚→種花）；不再同時出現兩個提示 */
     try { if (U.m === 1 && CODEX.cfg && awake < 4) {
       const n = seedsGet().length;
       t.free = true;   // [S330] 教學結束後「下一步」一直在：一次只說一件現在要做的事
-      const say = (h, p) => { t.h = h; t.p = p; return t; };
-      if (TN.on) return say('把聲音調清楚', '慢慢拖滑桿，停在最清楚的地方。');
-      if (DETS.on && tnResting()) return say('聲音休息一下', '等幾秒，它就會回來。');
-      if (n >= POCKET) return say('口袋滿了', '找個地方按「種花」，把聲音種回小鎮。');
-      if (n > 0) return say('把聲音種回小鎮', '打開地圖看看種哪裡。');
+      const say = h => { t.h = h; t.p = ''; return t; };   /* [S448] 一張卡一句動作 */
+      if (TN.on) return say('慢慢拖到最清楚');
+      if (DETS.on && tnResting()) return say('聲音休息幾秒');
+      if (n > 0) { t.off = true; return say('', ''); }   /* [S448] 口袋有種子時不再放「口袋滿了／把聲音種回小鎮」卡片：跟「種花」按鈕上的數字重複 */
       const I = DETS.info;
-      if (DETS.on && I && I.left <= 0 && I.locked > 0) return say('找居民聊聊', '居民可能知道其他聲音在哪裡。');
+      if (DETS.on && I && I.left <= 0 && I.locked > 0) return say('找居民聊聊');
       if (DETS.on) {
-        if (!I) return say('正在聽聲音…', '先停一下，聽聽聲音從哪來。');
-        if (I.d < 0) return say('這裡聽不到聲音', '往別的地方走走看。');
-        if (I.d > 6) { GU.minD = GU.minD == null ? I.d : Math.min(GU.minD, I.d); return I.d > GU.minD + 6 ? say('聲音變小了', '換個方向走走看。') : say('照著方向走', '嗶聲越快，就越靠近。'); }
-        if (I.shy === 2) return say('它躲開了', '再靠近一點。');
-        if (I.shy === 1) return say('它很怕生', '從旁邊慢慢靠近它。');
-        return say('再靠近一點', '靠近後就能調整聲音。');
+        if (!I) return say('停一下聽聽看');
+        if (I.d < 0) return say('往別的地方走');
+        if (I.d > 6) { GU.minD = GU.minD == null ? I.d : Math.min(GU.minD, I.d); return I.d > GU.minD + 6 ? say('換個方向走') : say('跟著嗶聲走'); }
+        if (I.shy === 2) return say('再追近一點');
+        if (I.shy === 1) return say('從旁邊慢慢靠近');
+        return say('再靠近一點');
       }
-      if (GU.u.m && !GU.u.mapSeen && (S.planted || []).length) return say('打開地圖看看', '地圖上標著可以種花的地方。');
-      if ((DETS.en == null ? 1 : DETS.en) < DET_MIN) return say('探測器充電中', '先逛逛，等一下就能再打開。');
-      return say(S.planted.length >= 8 ? '小鎮熱鬧起來了' : '打開探測器', '聽聽附近有什麼聲音。');
+      if (GU.u.m && !GU.u.mapSeen && (S.planted || []).length) return say('打開地圖看看');
+      if ((DETS.en == null ? 1 : DETS.en) < DET_MIN) return say('探測器充電中');
+      return say('打開探測器');
     } } catch (e) {}
-    if (awake >= 4) { t.h = '四位居民都醒了'; t.p = '等這一輪結束，看看小鎮變成什麼樣子。'; return t; }
-    if (!S.quest || S.woke[S.quest]) { const gv = giver(), gn = N[gv]; t.id = gv; t.h = rname(gv) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
+    if (awake >= 4) { t.h = '四位居民都醒了'; return t; }
+    if (!S.quest || S.woke[S.quest]) { const gv = giver(), gn = N[gv]; t.id = gv; t.h = '去找' + rname(gv); return t; }
     const id = pickCur(), n = N[id], r = (S.rs || []).find(x => x.id === id);
     t.id = id;
-    if (r && !r.met) { t.h = rname(id) + '好像有話想說'; t.p = '走近一點，他會開口'; return t; }
+    if (r && !r.met) { t.h = '去找' + rname(id); return t; }
     const wants = r ? (r.want || []).filter(k => !(r.got || []).includes(k)).map(k => (SNAME && SNAME[k]) || k) : [];
     t.h = rname(id) + (wants.length ? '想聽 ' + wants.join('、') : '的聲音');
-    t.p = '收集到聲音後，按「種花」把它送給他。'; return t;
+    return t;
   }
   // 其他玩家接了誰的委託（來自伺服器 players[].quest）；沒人接就不顯示
   function whoAcc() {
@@ -765,9 +764,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (key !== GU.key) { GU.key = key; GU.since = now; GU.said = 0; GU.best = d; }
       else if (d != null && (GU.best == null || d < GU.best - 2)) { GU.best = d; GU.since = now; GU.said = 0; }   /* 有在靠近＝有進展，不打擾 */
       const wait = now - GU.since;
-      guNudge(wait > 10000 && now - GU.mv > 10000 ? (n > 0 ? '.sdx-go.big' : DETS.on ? '' : t.h === '打開地圖看看' ? '.tkb[data-open="m"]' : '#btnDet') : '');
-      if (wait > 25000 && GU.said === 0) { GU.said = 1; const gd = $('#guide'); if (!(gd && !gd.hidden && gd.getBoundingClientRect().height > 2)) toast('Blip：' + (t.p || t.h), 'info', 4200); }
-      else if (wait > 45000 && GU.said === 1) { GU.said = 2; if ((DETS.on || n > 0) && !GDE.on && now - GDE.lastAuto > 30000) { toast('Blip：跟我來！', 'info', 2600); guideAsk(false, true); } }
+      guNudge(wait > 10000 && now - GU.mv > 10000 ? (n > 0 ? (document.querySelector('.sdx-go.big') ? '.sdx-go.big' : '.tkb[data-open="m"]') : DETS.on ? '' : t.h === '打開地圖看看' ? '.tkb[data-open="m"]' : '#btnDet') : '');
+      if (wait > 25000 && GU.said === 0) { GU.said = 1; const gd = $('#guide'); if (!t.off && !(gd && !gd.hidden && gd.getBoundingClientRect().height > 2)) toast('Blip：' + (t.p || t.h), 'info', 4200); }
+      else if (wait > 45000 && GU.said === 1) { GU.said = 2; if (n > 0) { if (now - GDE.lastAuto > 30000) guideAsk(false, true); } else if (DETS.on && !GDE.on && now - GDE.lastAuto > 30000) { toast('Blip：跟我來！', 'info', 2600); guideAsk(false, true); } }
       else if (wait > 100000) { GU.since = now; GU.said = 0; }
     } catch (e) {}
   }, 1000);
@@ -885,10 +884,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const g = $('#guide'), show = S.started && S.screen === 'explore' && S.view === 'map'; g.hidden = !show; g.style.display = show ? '' : 'none'; guUnlock();
     $$('.pt,.wk').forEach(p => p.classList.remove('task')); if (!show) return;
     if (S.quest && S.woke[S.quest]) setQuest(null);
-    const t = wallHit() && tutActive() ? Object.assign({}, taskNow(), { h: '完成這步才能走遠', p: wallStep() }) : taskNow(), dots = t.frt != null ? [0, 1, 2].map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.frt ? 1 : .3) + '"></i>').join('') : t.free ? '' : t.tut != null ? (t.tut < 1 ? [] : [1, 2, 3, 4, 5]).map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.tut ? 1 : .3) + '"></i>').join('') : MAIN.map(id => '<i style="background:var(--h-' + id + ');opacity:' + (S.woke[id] ? 1 : .3) + '"></i>').join('');
+    const t = wallHit() && tutActive() ? Object.assign({}, taskNow(), { h: wallStep(), p: '' }) : taskNow(), dots = t.frt != null ? [0, 1, 2].map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.frt ? 1 : .3) + '"></i>').join('') : t.free ? '' : t.tut != null ? (t.tut < 1 ? [] : [1, 2, 3, 4, 5]).map(i => '<i style="background:var(--h-flower);opacity:' + (i <= t.tut ? 1 : .3) + '"></i>').join('') : MAIN.map(id => '<i style="background:var(--h-' + id + ');opacity:' + (S.woke[id] ? 1 : .3) + '"></i>').join('');
     const html = '<div class="tk-top"><span class="tk-eye">' + (t.frt != null ? '交朋友' : t.tut != null ? '教學' : '下一步') + '</span><span class="tk-dots">' + dots + '<b class="num">' + (t.frt != null ? (t.frt + 1) + '/3' : t.free ? '' : t.tut != null ? (t.tut < 1 ? '' : Math.min(5, t.tut) + '/5') : t.awake + '/4') + '</b></span><span class="tk-btns">' + (GU.u.q ? '<button type="button" class="tkb' + guNew('q') + '" data-open="q" aria-label="任務單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3H8zM6 6h12v15H6zM9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '') + (GU.u.m ? '<button type="button" class="tkb' + guNew('m') + '" data-open="m" aria-label="地圖">' + MAP_ICO + '</button>' : '') + (GU.u.s && socialRows().length ? '<button type="button" class="tkb' + guNew('s') + '" data-open="s" aria-label="交流"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15.5 14.2c3 0 5.5 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b class="bdg">' + socialRows().length + '</b></button>' : '') + '</span></div>' +
       '<div class="tk-main' + (S.acc && Date.now() - S.acc < 4000 ? ' ok' : '') + '">' + (t.id ? '<span class="tk-dot" style="background:var(--h-' + N[t.id].cls + ')"></span>' : '') + '<div><p class="tk-h">' + t.h + '</p><p class="tk-p">' + t.p + '</p></div>' + (t.frt != null ? '<button type="button" class="btn-text tk-skip" data-frskip>略過</button>' : '') + '</div>';
-    const fnd = FND && Date.now() < FND.until, out = fnd ? html.slice(0, html.indexOf('<div class="tk-main')) + '<div class="tk-main found" role="status"><svg class="tk-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7l-5.6 3.1 1.3-6.2L3 9.3l6.3-.7z"/></svg><p class="tk-h">' + FND.h + '</p></div>' : html;
+    const off = !!(t.off && !(FND && Date.now() < FND.until)); g.classList.toggle('tk-off', off);   /* [S448] 沒有要說的：只拿掉文字卡，右上角任務單／地圖鈕照舊 */
+    const fnd = FND && Date.now() < FND.until, out = off ? html.slice(0, html.indexOf('<div class="tk-main')) : fnd ? html.slice(0, html.indexOf('<div class="tk-main')) + '<div class="tk-main found" role="status"><svg class="tk-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7l-5.6 3.1 1.3-6.2L3 9.3l6.3-.7z"/></svg><p class="tk-h">' + FND.h + '</p></div>' : html;
     g.classList.toggle('tk-found', !!fnd);
     if (g.__h !== out) { g.__h = out; g.innerHTML = out; }   // 內容沒變就不重畫（避免上方介面一直閃、跳動）
     if (t.id) { const pt = document.querySelector('[data-id="' + t.id + '"]'); if (pt && t.awake < 4) pt.classList.add('task'); }
@@ -2151,7 +2151,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=493&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=494&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2432,7 +2432,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const cls = who === '老鼠奶奶' ? 'house' : who === '釣魚的青蛙' ? 'river' : 'flower', pg = npcPages(text); let i = 0, tmA = 0;
     openSheet('<div class="dlg l-' + cls + '"><div class="dlg-who"><b>' + escH(who) + '</b>' + (tag ? '<span class="dlg-n">' + escH(tag) + '</span>' : '') + CLOSE + '</div><div class="dlg-bub" id="dlgBub"></div><div class="dlg-pg" id="dlgPg" aria-hidden="true"></div><button class="dlg-go" type="button" id="dlgOk"></button></div>');
     try { $('#sheet').classList.add('dlgmode'); document.body.classList.add('talking'); document.body.classList.remove('eggwait'); } catch (x) {}
-    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nbDlg(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
+    const draw = () => { const b = $('#dlgBub'), g = $('#dlgPg'), k = $('#dlgOk'); if (!b || !k) return; b.innerHTML = nbDlg(pg[i]); g.innerHTML = pg.length > 1 ? pg.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') : ''; k.textContent = i < pg.length - 1 ? '下一句' : '好，記住了'; const x = document.querySelector('#sheetBody .dlg-who [data-close]'); if (x) x.style.visibility = i < pg.length - 1 ? '' : 'hidden';   /* [S448] 最後一句只留「好，記住了」 */ clearTimeout(tmA); if (i < pg.length - 1) tmA = setTimeout(() => { if ($('#dlgBub') && i < pg.length - 1) { i++; draw(); } }, 2600 + pg[i].length * 90); };   /* [P136] 自動接著播下一段 */
     draw(); const k = $('#dlgOk'); if (k) k.addEventListener('click', () => { try { sfx.tap(); } catch (x) {} if (i < pg.length - 1) { i++; draw(); } else closeSheet(); clearTimeout(tmA); });
     try { navigator.vibrate && navigator.vibrate(20); } catch (x) {}
   }
@@ -2723,19 +2723,11 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function mapNudge() { try { const b = document.querySelector('.tkb[data-open="m"]'); if (!b) return; b.classList.add('nudge'); setTimeout(() => b.classList.remove('nudge'), 5200); } catch (x) {} }   /* [S189] 地圖鈕閃一下：小鎮裡不立紅色標記，改引導去看地圖 */
   function guideAsk(off, auto) {
     if (!off && ENVH.site && Date.now() - ENVH.t < 15000 && !ENVH.ok) { if (auto) { if (!$('#sheet').hidden || (typeof MP !== 'undefined' && MP.on)) return; toast('打開右上角的地圖找地方。', 'info', 3200); mapNudge(); GDE.lastAuto = Date.now(); } else { mapOpen(); } return; }   /* [S189] 需要特定地點的聲音：不叫 Blip 帶路、小鎮裡也不標記，直接引導去看地圖（地圖上標了所有可以種的地方） */
+    if (!off && seedsGet().length) { if (auto) { mapNudge(); GDE.lastAuto = Date.now(); } else mapOpen(); return; }   /* [S448] 口袋有聲音＝要找地方種 → 看地圖 */
     try { const fr = $('#uFrame'); if (!fr || !fr.contentWindow) return; const sd = seedsGet(); const sel = (TR.sel >= 0 && sd[TR.sel]) ? sd[TR.sel].k : (sd[0] ? sd[0].k : '');
       fr.contentWindow.postMessage(off ? { tunein: 'guide', off: 1 } : { tunein: 'guide', sel, auto: auto ? 1 : 0 }, '*'); if (auto) GDE.lastAuto = Date.now(); } catch (x) {}
   }
-  function guideChip(d) {
-    const w = $('#mapWrap'); if (!w) return; let c = $('#gdChip');
-    if (!d || !d.on) { GDE.on = 0; if (c) c.hidden = true; return; }
-    if (d.lab === '聲音') { GDE.on = 0; if (c) c.hidden = true; return; }   /* [S116] 聲音點的方向／距離只由探測器提示條（上方）負責；這個膠囊只管「種花地點」，避免兩個膠囊疊在一起 */
-    GDE.on = 1; GDE.auto = d.auto ? 1 : 0;
-    if (!c) { c = document.createElement('div'); c.id = 'gdChip'; c.className = 'gdchip'; c.setAttribute('role', 'status'); c.style.position = 'fixed'; c.innerHTML = '<svg class="gd-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 14-7-4-7 4z" fill="currentColor"/></svg><span class="gd-t"></span><button type="button" class="gd-x" aria-label="收起">×</button>'; document.body.appendChild(c);
-      c.querySelector('.gd-x').addEventListener('click', () => guideAsk(true)); }
-    c.hidden = false; c.classList.toggle('ok', !!d.ok); const ar = c.querySelector('.gd-ar'); ar.style.transform = d.ok ? 'rotate(0deg) scale(.0)' : 'rotate(' + (+d.a || 0) + 'rad)'; ar.style.display = d.ok ? 'none' : '';
-    const t = c.querySelector('.gd-t'), txt = d.ok ? '就是這裡，按「種下」' : (+d.d > 0 ? (d.lab ? '往' + d.lab + '走 ' : '') + d.d + ' 公尺' : String(d.text || '')); if (t.textContent !== txt) t.textContent = txt; if (spotHintEl) spotHintEl.classList.remove('show'); c.style.display = ''; placeTop(c);   /* [S89e] 只剩箭頭＋距離；探測器提示條在時不重複顯示 */
-  }
+  function guideChip() { const c = $('#gdChip'); if (c) c.remove(); GDE.on = 0; }   /* [S448] 種花地點只看地圖：不再顯示方向膠囊（地圖上已經有種花圖標） */
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'guideinfo') { try { guideChip(d); } catch (x) {} } });
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'hintSay' && d.text) { try { toast(String(d.text).slice(0, 40), d.drift ? 'warn' : 'info', 3600); } catch (x) {} } });   /* [S157] 聲音方向一句話／走偏提醒（取代引導線） */
   /* 不同情況 Blip 主動來帶路：①選了種子卻種不出反應超過 6 秒 ②口袋有聲音卻一直沒種 ③探索一陣子還沒收到第一個聲音；各情況 50 秒內只來一次，教學／對話中不打擾 */
@@ -3177,22 +3169,22 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
      每一步都由「玩家真的做了」才換下一步（走路、開探測器、靠近、收下、種花），不靠按「下一步」。 */
   const TUTS = [   /* [S287] 每步只留一句完整的話，不堆說明 */
     { h: '歡迎來到聲音小鎮', p: '收集聲音，讓小鎮熱鬧' },
-    { h: '試著走走看', p: TMV ? '推下面的圓鍵，走走看。' : '按住右下的向上鍵，往前走。' },
-    { h: '打開探測器', p: '按下方的「探測器」鍵。' },
-    { h: '照著方向走', p: '走進前面發光的圈。' },
-    { h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
-    { h: '種在小鳥旁', p: '按下方的「種花」，把聲音種下去。' },
+    { s: TMV ? '推圓鍵走走看' : '按住向上鍵走走看', h: '試著走走看', p: TMV ? '推下面的圓鍵，走走看。' : '按住右下的向上鍵，往前走。' },
+    { s: '按「探測器」', h: '打開探測器', p: '按下方的「探測器」鍵。' },
+    { s: '走進發光的圈', h: '照著方向走', p: '走進前面發光的圈。' },
+    { s: '慢慢拖到最清楚', h: '調清楚', p: '慢慢拖滑桿，停在最清楚的位置。' },
+    { s: '在小鳥旁按「種花」', h: '種在小鳥旁', p: '按下方的「種花」，把聲音種下去。' },
     { h: '小鳥飛來了', p: '別的聲音要種對地方，地圖有標記。' }
   ];
   const MVL = [   /* [S353] 移動分三步教，一次只學一件事 */
-    { h: '往前走', p: '把圓鍵往上推。' },
-    { h: '轉個彎', p: MVF ? '往哪推就往哪走，往正下拉倒退。' : '左右推轉彎，往下拉倒退。' },
-    { h: '跑跑看', p: '點小人鍵開始跑，再點一下走路。' }
+    { s: '圓鍵往上推', h: '往前走', p: '把圓鍵往上推。' },
+    { s: '左右推推看', h: '轉個彎', p: MVF ? '往哪推就往哪走，往正下拉倒退。' : '左右推轉彎，往下拉倒退。' },
+    { s: '點小人鍵跑步', h: '跑跑看', p: '點小人鍵開始跑，再點一下走路。' }
   ];
   const mvLesson = i => TMV && !S.tutMv && TUTO.sub < 3 && (i === 1 || (i === 0 && !!S.tutOwn));
   const runOpen = () => !tutActive() || !!S.tutMv || TUTO.sub >= 2;   /* [S353] 奔跑鍵在移動教學第三步就開放 */
-  const TUT_NEAR = { h: '聲音點出現了', p: '走進圈裡，把聲音調清楚。' };
-  const TUT_BIRD = { h: '走到小鳥旁', p: '跟著箭頭走過去。' };   /* [S367] 第 5 步分兩句：先走過去，再種 */
+  const TUT_NEAR = { s: '走進圈裡調聲音', h: '聲音點出現了', p: '走進圈裡，把聲音調清楚。' };
+  const TUT_BIRD = { s: '走到小鳥旁', h: '走到小鳥旁', p: '跟著箭頭走過去。' };   /* [S367] 第 5 步分兩句：先走過去，再種 */
   const TUTO = { on: false, ack: 0, mvT: 0, go: 0, plAt: 0, sub: 0, subT: 0, all: 0 };
   const CINE = { on: false };
   const tutActive = () => U.m === 1 && S.started && !S.ended && !S.tutDone && !!(CODEX && CODEX.cfg);

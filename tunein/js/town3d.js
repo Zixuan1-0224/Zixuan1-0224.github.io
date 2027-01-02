@@ -3218,7 +3218,7 @@ function guideStart(sel, auto, quiet) {
   }
   if (!(BLIP && BLIP.obj.visible) && M.blip) {   /* Unity 的 Blip 不在 → 網頁自己放一隻帶路的 Blip */
     const b = actor('blip'); b.traverse(m => { if (m.isMesh && /^Body00[45]$/.test(m.name) && m.material) m.material = new THREE.MeshBasicMaterial({ color: '#FBF4F4' }); }); b.add(shadowDisc(.8));
-    const f = new THREE.Vector3(); cam.getWorldDirection(f); GD.gb = { obj: b, x: me.x + f.x * -2 + -f.z * 2.2, z: me.z + f.z * 2 + f.x * 2.2, yaw: 0, mv: false, say: '', tag: null, appear: 0 }; b.position.copy(U(GD.gb.x, 0, GD.gb.z)); scene.add(b);
+    const f = new THREE.Vector3(); cam.getWorldDirection(f); GD.gb = { obj: b, x: me.x - f.z * 2.6, z: me.z - f.x * 2.6,   /* [S448] 出現在 Ping 旁邊，不擋鏡頭 */ yaw: 0, mv: false, say: '', tag: null, appear: 0, tsMax: 1.8 };   /* [S448] 帶路 Blip 的腳步最快 1.8 倍速 */ b.position.copy(U(GD.gb.x, 0, GD.gb.z)); scene.add(b);
   }
   if (g.ok && !g.spot) { try { evFx('ring', me.x, me.z); } catch (e) {} }
   if (!quiet) guidePost(true);
@@ -3273,21 +3273,28 @@ function guideFrame(dt) {
   const b = GD.gb; if (b) {
     b.appear = Math.min(1, b.appear + dt * 3); const lead = Math.min(5, Math.max(0, dd - 1)), al = show ? lead : 1.6;
     if (!b.gT || now - b.gT > 350) {
-      b.gT = now; const C = show && dd < 7 ? [[0, 3.8], [0, -3.8], [-2, 2.8], [-2, -2.8]] : [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]], at = q => [me.x + ux * q[0] - uz * q[1], me.z + uz * q[0] + ux * q[1]]; let pick = null;
-      for (const q of C) { const w = at(q); if (blipOpen(w[0], w[1], 1.2) && blipSegOpen(b.x, b.z, w[0], w[1], CFG.blipR + .15)) { pick = w; break; } }   /* [S283] 目標要空曠，而且從現在位置走過去沿途也要空（不穿牆） */
-      if (!pick) { for (const q of C) { const w = at(q); if (blipOpen(w[0], w[1], 1.2)) { pick = w; b.x = w[0]; b.z = w[1]; b.appear = 0; b.stk = 0; break; } } }   /* [S283] 繞不過去：直接在玩家附近空曠處「出現」，不硬穿過去 */
-      b.goal = pick || b.goal || [b.x, b.z];
+      b.gT = now; const f = new THREE.Vector3(); cam.getWorldDirection(f); const fl = Math.hypot(f.x, f.z) || 1, fx = f.x / fl, fz = -f.z / fl, along = w => (w[0] - me.x) * fx + (w[1] - me.z) * fz;   /* [S448] 鏡頭往前的方向 */
+      const keep = b.goal && b.pm && Math.hypot(me.x - b.pm[0], me.z - b.pm[1]) < 1.5 && ux * b.pu[0] + uz * b.pu[1] > .87 && along(b.goal) > -1 && blipOpen(b.goal[0], b.goal[1], 1.2);   /* [S448] 站位還能用就不換：原本每 0.35 秒重挑，兩個位置輪流被選中，Blip 一直來回繞圈 */
+      if (!keep) { const C = show && dd < 7 ? [[0, 3.8], [0, -3.8], [-2, 2.8], [-2, -2.8]] : [[al, 3], [al, -3], [al, 5.5], [al, -5.5], [al * .5, 0], [-2, 2.5], [-2, -2.5]], at = q => [me.x + ux * q[0] - uz * q[1], me.z + uz * q[0] + ux * q[1]]; let pick = null, pi = -1;
+      const W = C.map(at).concat([[me.x + fz * 3, me.z - fx * 3], [me.x - fz * 3, me.z + fx * 3]]), ok = i => along(W[i]) > -.5, ids = W.map((w, i) => i), order = ids.filter(ok).concat(ids.filter(i => !ok(i)));   /* [S448] 鏡頭側的位置排最後（不擋住 Ping） */
+      if (b.ci >= 0 && b.ci < W.length && ok(b.ci)) order.unshift(b.ci);   /* [S448] 走動時優先沿用同一側 */
+      for (const i of order) { const w = W[i]; if (blipOpen(w[0], w[1], 1.2) && blipSegOpen(b.x, b.z, w[0], w[1], CFG.blipR + .15)) { pick = w; pi = i; break; } }   /* [S283] 目標要空曠，而且從現在位置走過去沿途也要空（不穿牆） */
+      if (!pick) { for (const i of order) { const w = W[i]; if (blipOpen(w[0], w[1], 1.2)) { pick = w; pi = i; b.x = w[0]; b.z = w[1]; b.appear = 0; b.stk = 0; break; } } }   /* [S283] 繞不過去：直接在玩家附近空曠處「出現」，不硬穿過去 */
+      b.goal = pick || b.goal || [b.x, b.z]; if (pick) { b.ci = pi; b.pm = [me.x, me.z]; b.pu = [ux, uz]; b.off = [pick[0] - me.x, pick[1] - me.z]; } }
     }
+    if (b.off) { const gx = me.x + b.off[0], gz = me.z + b.off[1]; if (blipOpen(gx, gz, 1.2)) b.goal = [gx, gz]; }   /* [S448] 走動時目標跟著 Ping 平順移動，不是一段一段跳 */
     const as = blipAside(b.goal[0], b.goal[1], b); if (as) b.goal = as; if (b.tag) b.tag.visible = !RIT.on;
-    const px = b.goal[0], pz = b.goal[1], ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * (ed > 6 ? 16 : 6.5));
+    const mm = b.lm ? Math.hypot(me.x - b.lm[0], me.z - b.lm[1]) / Math.max(dt, .001) : 0; b.lm = [me.x, me.z]; b.pv = (b.pv || 0) + (Math.min(8, mm) - (b.pv || 0)) * Math.min(1, dt * 4);   /* [S448] Ping 目前的速度 */
+    if (Math.hypot(b.goal[0] - b.x, b.goal[1] - b.z) > 10) { b.x = b.goal[0]; b.z = b.goal[1]; b.appear = 0; }   /* [S448] 落後太遠：直接在旁邊出現，不衝刺追 */
+    const px = b.goal[0], pz = b.goal[1], ex = px - b.x, ez = pz - b.z, ed = Math.hypot(ex, ez), sp = Math.min(ed, dt * Math.min(Math.max(2.4, b.pv > .5 ? b.pv + 1.5 : 0), .4 + ed * 2));   /* [S448] Ping 站著時 2.4 公尺／秒散步；Ping 走動時比牠快一點點追上；快到時放慢（原本固定 6.5～16） */
     if (ed > .05) { b.x += ex / ed * sp; b.z += ez / ed * sp; } try { blipPush(b); } catch (e) {}
     if (!b.sT || now - b.sT > 1200) {   /* [S283] 卡住偵測：1.2 秒想走卻幾乎沒動 → 重挑目標；連續兩次還卡住 → 在空曠處重新出現 */
-      if (b.sT && ed > 1.2 && Math.hypot(b.x - b.sx, b.z - b.sz) < .25) { b.stk = (b.stk || 0) + 1; b.gT = 0; if (b.stk >= 2) { b.stk = 0; const C2 = [[al, 3], [al, -3], [-2, 2.5], [-2, -2.5]]; for (const q of C2) { const x = me.x + ux * q[0] - uz * q[1], z = me.z + uz * q[0] + ux * q[1]; if (blipOpen(x, z, 1.2)) { b.x = x; b.z = z; b.appear = 0; b.goal = [x, z]; break; } } } } else b.stk = 0;
+      if (b.sT && ed > 1.2 && Math.hypot(b.x - b.sx, b.z - b.sz) < .25) { b.stk = (b.stk || 0) + 1; b.gT = 0; b.pm = null; b.ci = -1; b.off = null; if (b.stk >= 2) { b.stk = 0; const C2 = [[al, 3], [al, -3], [-2, 2.5], [-2, -2.5]]; for (const q of C2) { const x = me.x + ux * q[0] - uz * q[1], z = me.z + uz * q[0] + ux * q[1]; if (blipOpen(x, z, 1.2)) { b.x = x; b.z = z; b.appear = 0; b.goal = [x, z]; b.pm = [me.x, me.z]; b.pu = [ux, uz]; break; } } } } else b.stk = 0;
       b.sx = b.x; b.sz = b.z; b.sT = now;
     }
     b.mv = ed > .5; let ty = show ? Math.atan2(ux, uz) : Math.atan2(me.x - b.x, me.z - b.z); if (ed > .6) ty = Math.atan2(ex, ez); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * 8);
     b.obj.position.copy(U(b.x, 0, b.z)); b.obj.rotation.y = Math.PI - b.yaw; b.obj.scale.setScalar(.2 + .8 * b.appear); blipAnim(b, dt, now);   /* [S423] */
-    if (!RIT.on) guideSay(GD.ok ? (GD.none ? GD.txt.slice(0, 18) : '就在這裡！') : ('這邊～ ' + Math.max(5, Math.round(GD.d / 5) * 5) + ' 公尺'));
+    if (!RIT.on) guideSay(GD.fixed ? GD.txt.slice(0, 18) : '');   /* [S448] 帶路時不再掛「這邊～ N 公尺」小框（又小又糊、跟上方方向提示重複） */
   }
 }
 addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'guide') return; try { if (d.off) guideStop(); else guideStart(String(d.sel || ''), !!d.auto); } catch (x) { console.warn(x); } });
@@ -4187,7 +4194,7 @@ function blipAnim(b, dt, now) {                                               /*
   const em = b.emo ? 'e_' + b.emo.toLowerCase() : '';
   /* [S424] 同 Unity：走路優先 → Unity 傳來的表情 → 說話時 Idle_Normal → 待機 */
   setAnim(b.obj, b.going || now - (b.turnT || -1e9) < 300 ? 'walk' : u.acts[em] ? em : b.srv && u.acts.e_idle_normal ? 'e_idle_normal' : 'idle');
-  const a = u.acts.walk; if (a) a.timeScale += ((b.going ? Math.min(3, Math.max(.7, b.sv / 1.8)) : 1) - a.timeScale) * Math.min(1, dt * 4);
+  const a = u.acts.walk; if (a) a.timeScale += ((b.going ? Math.min(b.tsMax || 3, Math.max(.7, b.sv / 1.8)) : 1) - a.timeScale) * Math.min(1, dt * 4);
   u.mixer.update(dt);
 }
 function blipBub() {

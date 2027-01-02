@@ -3860,3 +3860,7 @@ body.party { touch-action: manipulation; -webkit-user-select: none; user-select:
 #sheetBody .xsr .xsh{flex:none;width:100%;justify-items:center;gap:4px}
 #sheetBody .xsr .xs-row{justify-content:center}
 #sheetBody .xsr .xs-row.done .xs-bub{width:44px;height:53px}
+
+#guide .tk-p:empty{display:none}
+/* [S448] 沒有文字要說時不佔位置（任務單／地圖鈕仍在） */
+html body.ufull #dockbar>#guide.tk-off,html body.ufull .dockbar>#guide.tk-off,html body.ufull .dockbar.min>#guide.tk-off{min-height:0 !important;height:0 !important;padding:0 !important;margin:0 !important;overflow:visible !important}
