@@ -3665,11 +3665,42 @@ function plantPlay(q, now, k, on) {
   else { b = .5 + .5 * Math.sin(tt * 2.2 + k); u = ((tt * .55 + k * .13) % 1); }
   if (!on) { b = 0; u = -1; }
   /* [S77z19] 花朵「播放聲音」看得到：花冠張開的那一拍，放出和這個聲音同款的小效果（泡泡／葉子／愛心／漣漪…，同收聲音時的事件），附近 30 公尺內、同時最多 5 組、每朵至少隔 3.5 秒 */
-  if (on && b > .85 && (q.fxT || 0) < tt && EVT.list.length < 5 && me && Math.abs(q.obj.position.x - me.x) < 30 && Math.abs(q.obj.position.z + me.z) < 30) { const ek = SPOT_EV[q.p.sk]; if (ek) { q.fxT = tt + 3.5 + Math.random() * 2; try { evFx(ek, q.obj.position.x, -q.obj.position.z); } catch (e) {} } }
+  if (on && !(q.nook >= 2) && b > .85 && (q.fxT || 0) < tt && EVT.list.length < 5 && me && Math.abs(q.obj.position.x - me.x) < 30 && Math.abs(q.obj.position.z + me.z) < 30) { const ek = SPOT_EV[q.p.sk]; if (ek) { q.fxT = tt + 3.5 + Math.random() * 2; try { evFx(ek, q.obj.position.x, -q.obj.position.z); } catch (e) {} } }
   const w = 1 + .22 * b, h = 1 - .08 * b; q.bell.scale.set(w, h, w); q.bell.rotation.x = Math.sin(tt * 3 + k) * .05 * b;
   q.waves.forEach((wm, i) => { const x = u < 0 ? -1 : (u + i * .5) % 1; if (x < 0) { wm.visible = false; return; } wm.visible = true; const r = (.25 + x * 1.1) * q.sz; wm.scale.set(r, r, r); wm.material.opacity = .6 * Math.pow(1 - x, 1.6) * (i ? .6 : 1); });
 }
 function plantFree(q) { try { (q.waves || []).forEach(w => w.material.dispose()); } catch (e) {} }   /* [S71] 聲波圈的材質是每朵自己的，移除時釋放 */
+/* ═════════ [S442] 同地點聚聲：約 8 公尺內的花算同一個角落，依「幾種聲音」分三種狀態
+   1 種＝花自己偶爾冒特效（原本就有）；2 種＝角落裡的特效一起冒、聲音疊著響；3 種以上＝再加實驗一號圍過來跳 ═════════ */
+const NOOK = { R: 8, gap: 8000, list: [], tk: 0, ring: null, seen: null };
+function nookBuild(now) {
+  const L = [];
+  for (const q of Object.values(plantObjs)) { if (q.p.pub === 0 && q.p.pid !== PID) continue; const [x, z] = mapToWorld(q.p.x, q.p.y); let n = L.find(o => Math.hypot(o.ax - x, o.az - z) <= NOOK.R); if (!n) L.push(n = { id: q.p.id, ax: x, az: z, qs: [], kinds: new Map() }); n.qs.push(q); const key = q.p.sk || q.p.tr; if (!n.kinds.has(key)) n.kinds.set(key, { q, x, z }); }
+  const old = new Map(NOOK.list.map(n => [n.id, n]));
+  for (const n of L) {
+    const k = [...n.kinds.values()]; n.lv = Math.min(3, k.length); n.x = k.reduce((a, o) => a + o.x, 0) / k.length; n.z = k.reduce((a, o) => a + o.z, 0) / k.length;
+    const o = old.get(n.id); n.nx = o ? o.nx : 0; n.at = o ? (n.lv > o.lv ? now : o.at) : NOOK.seen ? now : 0;
+    if (NOOK.seen && n.lv >= 2 && (!o || n.lv > o.lv)) { n.nx = now + 1600; n.full = 1; } else n.full = o ? o.full : 0;   /* 剛升級：稍等種花特效演完，用完整版演一次 */
+    n.qs.forEach(q => { q.nook = n.lv; });
+  }
+  NOOK.list = L; NOOK.seen = 1;
+  /* [S443] 實驗一號去哪個角落：3 種（常駐）＞好熱鬧圍花店＞2 種（常駐）＞剛種下的 1 種（60 秒） */
+  const top = lv => L.filter(n => n.lv === lv).sort((a, b) => b.at - a.at || b.id - a.id)[0];
+  NOOK.ring = top(3) || (expTier() === 3 ? null : top(2) || L.filter(n => n.lv === 1 && n.at && now - n.at < 60000).sort((a, b) => b.at - a.at)[0] || null);
+}
+function nookFrame(now) {
+  if (now - NOOK.tk > 700) { NOOK.tk = now; nookBuild(now); }
+  if (!me || PARTY.on) return;
+  let best = null, bd = 10;
+  for (const n of NOOK.list) { const d = Math.hypot(n.x - me.x, n.z - me.z); if (n.lv >= 2 && d < bd) { bd = d; best = n; } }
+  for (const n of NOOK.list) {
+    if (n.lv < 2 || now < n.nx || Math.hypot(n.x - me.x, n.z - me.z) > 30) continue;
+    n.nx = now + NOOK.gap;
+    n.kinds.forEach(o => { const ek = SPOT_EV[o.q.p.sk] || evKind(o.q.p.tr); if (ek) { try { evFx(ek, o.q.obj.position.x, -o.q.obj.position.z, n.full ? 0 : 1); } catch (e) {} } });
+    n.full = 0;
+    if (n === best && EMBED) post({ tunein: 'nook', sks: [...n.kinds.values()].map(o => o.q.p.sk || o.q.p.tr).filter(Boolean).slice(0, 3) });
+  }
+}
 let PNEAR = { id: -1, sig: '' };
 function plantNearFrame() {
   if (!me || !EMBED) return;
@@ -3779,8 +3810,8 @@ function actSpawn(r) {
   const clips = (M[k].animations || []).filter(a => a.duration > .05);
   if (k === 'exp1' && clips.length) {   /* [S77z16] 實驗一號：照動畫名稱分好（走／開心走／待機／開心待機／笑／歡呼），依熱鬧度切換，和 Unity Exp1Wander 同規則 */
     o.mixer = new THREE.AnimationMixer(root); o.exp = true; try { o.g.userData.__exp = true; } catch (e) {} o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
-    const nm = { Walk: 'walk', Walk_Happy: 'walkH', Idle: 'idle', Idle_Happy: 'idleH', Giggle: 'giggle', Happy: 'cheer' };
-    clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (n === 'giggle' || n === 'cheer') { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
+    const nm = { Walk: 'walk', Walk_Happy: 'walkH', Idle: 'idle', Idle_Happy: 'idleH', Giggle: 'giggle', Happy: 'cheer', Curious: 'curious', Surprise: 'surprise', Panic: 'panic', Relief: 'relief' };
+    clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (/giggle|cheer|curious|surprise|panic|relief/.test(n)) { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
     if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle';
   } else
   if ((k === 'chick' || k === 'rooster') && clips.length) {   /* [S433] 雞.blend 匯出的多段動畫 */
@@ -3824,16 +3855,16 @@ function expTier() { const g = ACT.gd, loud = g ? +g.loud || 0 : 0, lv = g ? +g.
 const EXP_SPD = [1.0, 1.5, 2.1, 2.6], EXP_PARTY = [22, 0];
 function expSlot(e, i) { const a = i * 2.399 + 1, r = 1.2 + (i % 3) * 1.1; return [e.hx + Math.cos(a) * r, e.hz + Math.sin(a) * r]; }   /* 派對時沒進圈的：在自己家附近 1.2～3.4 公尺 */
 /* [S440] 好熱鬧時的圍圈跳舞（和 Unity Exp1Wander 同規則）：離花店最近的 4 隻繞開建築走過去圍成一圈，到齊後繞圈 5 秒、停下面向中間一起歡呼 5 秒 */
-const RING = { c: null, r: 2.4, list: [], born: 0, t0: 0, retry: 0, plan: 0 };
+const RING = { c: null, r: 2.4, list: [], born: 0, t0: 0, retry: 0, plan: 0, key: '' };
 function ringOpen(x, z) {
   for (const c of colliders) if (!c.act && Math.hypot(c.x - x, c.z - z) < c.r + .55) return false;
   for (const bx of boxes) if (x > bx.x0 - .55 && x < bx.x1 + .55 && z > bx.z0 - .55 && z < bx.z1 + .55) return false;
   return !waterBlocked(x, z);
 }
-function ringCenter() {
+function ringCenter(base, around) {   /* around＝圍著角落的花跳：中間有花沒關係，只要圈上走得通 */
   for (let d = 0; d <= 14; d += 1.5) for (let k = 0; k < (d ? 12 : 1); k++) {
-    const x = EXP_PARTY[0] + Math.cos(k / 12 * 6.283) * d, z = EXP_PARTY[1] + Math.sin(k / 12 * 6.283) * d;
-    let ok = ringOpen(x, z);
+    const x = base[0] + Math.cos(k / 12 * 6.283) * d, z = base[1] + Math.sin(k / 12 * 6.283) * d;
+    let ok = around ? !waterBlocked(x, z) : ringOpen(x, z);
     for (let i = 0; i < 16 && ok; i++) { const a = i / 16 * 6.283; ok = ringOpen(x + Math.cos(a) * RING.r, z + Math.sin(a) * RING.r) && ringOpen(x + Math.cos(a) * (RING.r + .7), z + Math.sin(a) * (RING.r + .7)); }
     if (ok) return [x, z];
   }
@@ -3860,11 +3891,11 @@ function ringPath(x0, z0, x1, z1) {   /* A* 繞路（格子 0.8 公尺），再�
 }
 function ringStart(now) {
   if (now < RING.retry) return; RING.retry = now + 10000;
-  const c = RING.c = ringCenter(); if (!c) return;
+  const nk = NOOK.ring; RING.n = nk ? [1, 2, 4][nk.lv - 1] : 4; RING.r = RING.n === 4 ? 2.4 : 1.8; const c = RING.c = nk ? ringCenter([nk.x, nk.z], 1) : ringCenter(EXP_PARTY); if (!c) return;
   const ang = e => Math.atan2(e.z - c[1], e.x - c[0]);
-  RING.list = EXPL.list.slice().sort((a, b) => Math.hypot(a.x - c[0], a.z - c[1]) - Math.hypot(b.x - c[0], b.z - c[1])).slice(0, 4).sort((a, b) => ang(a) - ang(b));   /* 依方位分站位，路線不交叉 */
+  RING.list = EXPL.list.slice().sort((a, b) => Math.hypot(a.x - c[0], a.z - c[1]) - Math.hypot(b.x - c[0], b.z - c[1])).slice(0, RING.n).sort((a, b) => ang(a) - ang(b));   /* 依方位分站位，路線不交叉 */
   EXPL.list.forEach(e => { e.noRing = false; });
-  const a0 = ang(RING.list[0]); RING.list.forEach((e, i) => { e.ra = a0 + i * Math.PI / 2; e.path = null; e.there = false; });
+  const a0 = ang(RING.list[0]); RING.list.forEach((e, i) => { e.ra = a0 + i * 2 * Math.PI / RING.n; e.path = null; e.there = false; });
   RING.born = now; RING.t0 = 0; RING.retry = 0;
 }
 function ringSwap(e) {   /* 走不到的換下一隻最近的補位 */
@@ -3874,8 +3905,8 @@ function ringSwap(e) {   /* 走不到的換下一隻最近的補位 */
   n.ra = e.ra; n.path = null; n.there = false; RING.list[i] = n;
 }
 function ringStep(e, dt, now) {
-  const c = RING.c; if (!RING.t0) { const n = RING.list.filter(o => o.there).length; if (n === RING.list.length || (now - RING.born > 45000 && n >= 3)) RING.t0 = now; }
-  const t = RING.t0 ? (now - RING.t0) / 1000 : 0, a = e.ra + (Math.floor(t / 10) * 5 + Math.min(t % 10, 5)) * .25;
+  const c = RING.c; if (!RING.t0) { const n = RING.list.filter(o => o.there).length; if (n === RING.list.length || (now - RING.born > 45000 && n >= Math.min(3, RING.list.length))) RING.t0 = now; }
+  const t = RING.t0 ? (now - RING.t0) / 1000 : 0, a = e.ra + (RING.n === 4 ? Math.floor(t / 10) * 5 + Math.min(t % 10, 5) : 0) * .25;
   const sx = c[0] + Math.cos(a) * RING.r, sz = c[1] + Math.sin(a) * RING.r;
   let tx = sx, tz = sz, spd = .9;
   if (!e.there) {
@@ -3897,13 +3928,17 @@ function expLocal(rows, now) {
   const dt = EXPL.t ? Math.min(1, (now - EXPL.t) / 1000) : .4; EXPL.t = now;
   const tier = expTier(); EXPL.tier = tier;
   let px = 1e9, pz = 1e9; if (me && me.obj) { px = me.obj.position.x; pz = -me.obj.position.z; }   /* Three→Unity z 取負 */
-  if (tier === 3) { if (!RING.list.length) ringStart(now); } else { RING.list = []; RING.retry = 0; }   /* [S440] */
+  { const want = NOOK.ring ? 'n' + NOOK.ring.id + '_' + NOOK.ring.lv : tier === 3 ? 'party' : '';   /* [S440] 好熱鬧圍花店；[S442] 有 3 種聲音的角落就改圍那裡 */
+    if (want !== RING.key) { RING.key = want; RING.list = []; RING.retry = 0; RING.c = null; }
+    if (want && !RING.list.length) ringStart(now); }
   EXPL.list.forEach((e, idx) => {
     if (RING.list.includes(e)) { e.tier = tier; e.pm = 'ring'; ringStep(e, dt, now); rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]); return; }
+    if (e.holdT > performance.now()) { e.mv = 0; rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, 0]); return; }   /* [S443] 驚喜／慌張中站住 */
     const pm = tier === 3 ? 'sc' : '';   /* 好熱鬧：4 隻圍圈跳舞、其餘散落各處各自跳 */
     const dp = Math.hypot(px - e.x, pz - e.z);
     if (e.tier !== tier || e.pm !== pm) { e.tier = tier; e.pm = pm; if (tier === 3) { const sl = expSlot(e, idx); e.tx = sl[0]; e.tz = sl[1]; e.wait = Math.random() * 1.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
-    if (tier === 0 && dp < 5) { const dx = e.x - px, dz = e.z - pz, d = Math.max(.1, Math.hypot(dx, dz)); e.tx = e.x + dx / d * 6; e.tz = e.z + dz / d * 6; e.wait = 0; }   /* 膽小：躲開玩家 */
+    if (dp > 7) e.holdT = 0;
+    if (tier === 0 && dp < 5 && e.holdT) { const dx = e.x - px, dz = e.z - pz, d = Math.max(.1, Math.hypot(dx, dz)); e.tx = e.x + dx / d * 6; e.tz = e.z + dz / d * 6; e.wait = 0; }   /* 膽小：躲開玩家 */
     if (e.wait > 0) { e.wait -= dt; e.mv = 0; if (tier === 1 && dp < 7) e.ry = Math.atan2(px - e.x, pz - e.z) * 180 / Math.PI; }   /* 好奇：停下來看玩家 */
     else { const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
       if (d < .4) { e.wait = (tier === 3 ? .5 : 2) + Math.random() * (tier >= 2 ? 3 : 5); e.mv = 0;
@@ -3944,14 +3979,27 @@ setInterval(actPoll, 200);   /* [S202] 以前 0.4 秒才取一次位置、卻只
 function exGroup(o) { let n = 0; ACT.map.forEach(p => { if (p !== o && p.exp && p.g.position.distanceToSquared(o.g.position) < 30) n++; }); return n >= 2; }
 function expMood(o, dt) {
   const gd = ACT.gd, loud = gd ? +gd.loud || 0 : 0, lv = gd ? +gd.lv || 0 : 0, A = o.acts, now = performance.now();
-  const tier = lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0, wantH = tier >= 3 || (tier >= 1 && loud >= o.hat);
+  const nr = NOOK.ring, nd = nr ? Math.hypot(o.g.position.x - (RING.c ? RING.c[0] : nr.x), -o.g.position.z - (RING.c ? RING.c[1] : nr.z)) : 1e9;
+  const inNook = !!(nr && nr.lv >= 3 && nd < 7), look = nr && nr.lv < 3 && !o.mv && nd < 3.4 ? nr.lv : 0;   /* [S443] 角落 1 種＝好奇看、2 種＝驚喜再咯咯笑、3 種＝圍圈歡呼 */
+  const tier = inNook || lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0, wantH = look === 2 || tier >= 3 || (tier >= 1 && loud >= o.hat);
   const play = n => { const nx = A[n]; if (!nx) return false; const pv = A[o.cur]; nx.reset().play(); if (pv && pv !== nx) nx.crossFadeFrom(pv, .3, false); o.cur = n; return true; };
   if (o.poke) { o.poke = 0; if (now > o.once && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }   /* [S195] 被戳：笑一下 */
-  if (wantH !== o.happy) { o.happy = wantH; if (wantH && now > o.once && now > o.gigT && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }
+  if (wantH !== o.happy) { o.happy = wantH; if (wantH && !look && now > o.once && now > o.gigT && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }
   if (tier !== o.tier) { if (tier === 3 && o.tier >= 0) o.cheerT = now + 300 + Math.random() * 2200; o.tier = tier; }
   if (tier === 3 && exGroup(o)) {   /* [S440] 圍圈中：一停下來就一起歡呼，不各自亂跳 */
     o.cheerT = 0; if (o.mv) { o.stopT = 0; o.cheered = 0; } else if (!o.stopT) o.stopT = now; else if (!o.cheered && now - o.stopT > 500 && now > o.once) { if (play('cheer')) o.once = now + 3800; o.cheered = 1; } }
   else if (tier === 3) { if (o.cheerT && now > o.cheerT && now > o.once) { if (play('cheer')) { o.once = now + 2200; } o.cheerT = now + 25000 + Math.random() * 25000; } else if (!o.cheerT) o.cheerT = now + 8000 + Math.random() * 17000; } else o.cheerT = 0;
+  /* [S443] 膽小反應（同 Unity Exp1Wander）：不開心時玩家靠近＝驚喜、很近＝慌張、走遠＝鬆一口氣；停下來偶爾好奇 */
+  if (!o.happy && !look && !inNook && !(TK.on && TK.id === 'exp1' && TK.g === o.g) && now > o.once && me && me.obj) {
+    const pd = o.g.position.distanceTo(me.obj.position), fk = tier === 0 ? 1 : tier === 1 ? .65 : .35, cd = now > (o.reactT || 0);
+    const a = cd && pd < 1.8 * fk ? 'panic' : cd && pd < 4 * fk ? 'surprise' : o.scared && pd > 7 ? 'relief' : o.wasMv && !o.mv && Math.random() < .3 ? 'curious' : '';
+    if (a && play(a)) {
+      o.once = now + 3800; if (a === 'panic' || a === 'surprise') { o.reactT = now + 8000; o.scared = 1; } else if (a === 'relief') o.scared = 0;
+      const le = EXPL.list && EXPL.list.find(q => Math.hypot(q.x - o.g.position.x, q.z + o.g.position.z) < 1.5); if (le) le.holdT = now + 3800;   /* 做動作時站住 */
+    }
+  }
+  o.wasMv = o.mv;
+  if (!look) o.look = 0; else if (now > o.once && (!o.look || now > o.lookT)) { if (play(look === 1 ? 'curious' : o.look ? 'giggle' : 'surprise')) { o.look = 1; o.once = now + 3800; o.lookT = now + 6000; } }
   if (now > o.once) { const want = (o.mv ? (o.happy ? 'walkH' : 'walk') : (o.happy ? 'idleH' : 'idle')), w2 = A[want] ? want : (o.mv && A.walk ? 'walk' : 'idle'); if (w2 !== o.cur) play(w2); }
   { const d2 = o.g.position.distanceToSquared(cam.position);   /* [S89c] 遠處降頻：<20m 每幀、20～45m 每 3 幀一次、更遠不更新（6 隻同時出現手機會掉幀） */
     if (d2 < 400) { o.mixer.update(dt); o.acc = 0; } else if (d2 < 2025) { o.acc = (o.acc || 0) + dt; if ((o.lf = (o.lf || 0) + 1) % 3 === 0) { o.mixer.update(o.acc); o.acc = 0; } } }
@@ -4609,6 +4657,7 @@ function frameBody(now) {
   blipFrame(dt); try { guideFrame(dt); } catch (e) { console.warn(e); }
   for (const k in plantObjs) { const q = plantObjs[k], t = Math.min(1, (now - q.born) / 600), e = 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); q.obj.scale.setScalar(Math.max(.01, e)); q.obj.rotation.y = Math.sin(now / 900 + +k) * .15; q.obj.rotation.z = Math.sin(now / 1300 + +k) * .035; plantPlay(q, now, +k, t >= 1); }   /* [P86] 節奏：和 Unity SoundGarden 一樣——一下一下＝脈動、一陣一陣＝忽搖忽停、連續＝一直輕搖 */
   if (fr % 10 === 0) plantNearFrame();
+  try { nookFrame(now); } catch (e) { NOOK.list = []; NOOK.ring = null; }
   NPCS.forEach(n => { if (n.kind === 'frog') return; try { if (n.obj && !(TK.on && TK.id === n.id)) { if (n.home == null) n.home = n.obj.rotation.y; const nx = n.x - me.x, nz = n.z - me.z, want = (!n.mvNow && Math.hypot(nx, nz) < 9) ? Math.PI - Math.atan2(-nx, -nz) : n.home; let df = want - n.obj.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); n.obj.rotation.y += df * Math.min(1, dt * 4); } } catch (e) {} try { n.m.position.y = n.m.userData.by - .4 + Math.sin(now / 1000 * 3.2) * .12; if (n.kind === 'rowan') rowanFrame(n, now, dt); if (n.kind === 'mouse') mouseFrame(n, now, dt); if (n.obj.userData.mixer) n.obj.userData.mixer.update(dt); mkFrame(n, now, dt); } catch (e) {} }); try { frogFrame(now, dt); } catch (e) {} try { mkFxFrame(now); } catch (e) {} try { animPropsFrame(dt); pondMotionFrame(performance.now() / 1000); } catch (e) {}   /* [S7b] 單一 NPC 出錯不能讓整個畫面迴圈停掉（會卡在載入條） */
   { const p = me.obj.position, c = sun.shadow.camera, tx = (c.right - c.left) / sun.shadow.mapSize.x, st = Math.max(1, Math.round(2 / tx)) * tx;   /* [S381] 影子範圍照光的方向、一次移動整數個陰影像素：原本照地面每 2 公尺跳一次，像素對不齊＝影子邊緣閃 */
     SH_R.crossVectors(SH_UP, SUN_DIR).normalize(); SH_V.crossVectors(SUN_DIR, SH_R);

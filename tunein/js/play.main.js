@@ -220,8 +220,9 @@
   /* 11/14 音效總輸出：增益 ×3.2 ＋壓縮器，音量大又不破音 */
   let SO = null;
   function sfxOut() { if (SO) return SO; try { const g = AC.createGain(); g.gain.value = 3.2; const c = AC.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 12; c.ratio.value = 6; c.attack.value = .003; c.release.value = .15; g.connect(c); c.connect(AC.destination); SO = g; } catch (e) { SO = AC.destination; } return SO; }
+  let CVOL = 1;   /* [S442] 角落合奏用小一點的音量播同一套提示音 */
   function tone(f, type, vol, dur, delay) {
-    if (!AC || A.rec) return; const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+    if (!AC || A.rec) return; vol *= CVOL; const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
     o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + dur + .05);
   }
@@ -1140,7 +1141,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function bookAdd(id) { try { const b = bookGet(); b[id] = 1; localStorage.setItem('tunein.book', JSON.stringify(b)); } catch (e) {} }
   const BKI = {   /* [P124] 圖鑑小圖示（每個聲音一個簡單的線條圖，24×24） */
-    bird: '<path d="M5 14c0-4 3-7 7-7 3 0 5 2 6 4l3 1-3 1c-1 3-4 5-7 5-3 0-6-1-6-4z"/><circle cx="14" cy="11" r=".8"/>',
+    bird: '<path d="M2.8 7.6L7.8 10.8C8.6 7.2 11.1 5.2 14.1 5.2C16.8 5.2 18.6 7 18.8 9.2L21.4 10.5L18.8 11.7C18.8 16.2 15.8 18.6 12 18.6C8.1 18.6 5.6 16 5 12.7Z"/><circle cx="15.2" cy="9.3" r=".8"/><path d="M8.2 13.4C9.6 16.4 13.6 16.6 15.1 13.6"/>',
     drop: '<path d="M12 4c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9z"/>',
     clock: '<path d="M4 12a8 7 0 0 1 16 0z"/><path d="M10 12v6h4v-6"/>',
     fire: '<path d="M3 18h18M6 18c0-4 3-6 6-6s6 2 6 6"/><circle cx="12" cy="8" r="1.4"/>',
@@ -2150,7 +2151,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=485&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=489&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2398,7 +2399,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
 
   /* [P96] 調準瞬間的辨識起手式 Cue（0.5–1.2 秒，C 大調五聲音階，短促 Q 彈、低殘響）；音高依微氣候係數 ×0.85–1.15 */
   function swp(f0, f1, type, vol, dur, delay) {
-    if (!AC) return; const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .8);
+    if (!AC) return; vol *= CVOL; const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .8);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + dur + .05);
   }
   const C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880, C6 = 1046.5, E6 = 1318.5, G6 = 1568;
@@ -2420,6 +2421,9 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   function cuePlay(k) {
     try { ensureAudio(); const e = window.__env, r = e ? .85 + .3 * ((e.at || .5) * .6 + (e.sw || .5) * .4) : 1; (CUE[k] || CUE.bird)(r); } catch (e) {}
   }
+  /* [S442] 走近兩種以上聲音的角落：把那幾個聲音輕輕疊著播；調頻、開探測器、看對話卡或結束時不播，免得干擾找聲音 */
+  window.addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'nook' || !Array.isArray(d.sks)) return;
+    d.sks.slice(0, 3).forEach((k, i) => setTimeout(() => { if (TN.on || DETS.on || S.talkOn || S.ended || A.rec || document.hidden) return; CVOL = .45; cuePlay(CUE[k] ? k : Object.keys(STOK).find(x => STOK[x] === k) || k); CVOL = 1; }, i * 260)); });
   function npcPages(text) { return cutTxt(text, 22); }   /* [P111/S15] 長句拆段 */
   function npcSay(who, text, tag) {   // NPC 說話卡：名字、一個氣泡（分段）、一顆按鈕（下一句／好）
     if (TN.on || S.talkOn || S.ended) return;
@@ -3269,7 +3273,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
       if (z && !z.inr && !z.any && tgt) { const bx = Math.abs(tgt.x - me[0]), by = Math.abs(tgt.y - me[1]); sz = Math.min(348, Math.max(150, Math.max(bx, by) * 2 + 110)); const cx = (tgt.x + me[0]) / 2, cy = (tgt.y + me[1]) / 2; x0 = Math.min(386 - sz, Math.max(-26, cx - sz / 2)); y0 = Math.min(386 - sz, Math.max(-26, cy - sz / 2)); }
       vb = x0.toFixed(1) + ' ' + y0.toFixed(1) + ' ' + sz.toFixed(1) + ' ' + sz.toFixed(1); F = sz / 412; }
     /* 只顯示「種哪裡」：圓形圖標（白底珊瑚框、裡面是該聲音的小圖），中心＝地點；你＝黑點＋朝向扇形 */
-    const ICO = { mtn: '<path d="M-9 6L-3 -6L1 0L4 -4L9 6Z"/>', fish: '<ellipse cx="-1.5" rx="6.5" ry="4.2"/><path d="M4 0L9 -4.5V4.5Z"/>', chick: '<circle cy="1" r="6.4"/><path d="M5 -.5L10 1L5 2.6Z"/>', mush: '<path d="M-8.5 1.2A8.5 8.5 0 0 1 8.5 1.2Z"/><rect x="-2.6" y="1" width="5.2" height="6.4" rx="2.2"/>', bird: '<ellipse cx="-1.5" cy="1.8" rx="6" ry="4.2"/><circle cx="4.2" cy="-2.6" r="3.2"/><path d="M7 -3.2L10.6 -1.8L7 -.5Z"/><path d="M-6 .8L-10.5 -2.2L-9 3.4Z"/>' };
+    const ICO = { mtn: '<path d="M-9 6L-3 -6L1 0L4 -4L9 6Z"/>', fish: '<ellipse cx="-1.5" rx="6.5" ry="4.2"/><path d="M4 0L9 -4.5V4.5Z"/>', chick: '<circle cy="1" r="6.4"/><path d="M5 -.5L10 1L5 2.6Z"/>', mush: '<path d="M-8.5 1.2A8.5 8.5 0 0 1 8.5 1.2Z"/><rect x="-2.6" y="1" width="5.2" height="6.4" rx="2.2"/>', bird: '<path fill-rule="evenodd" transform="translate(0 1.2) scale(.92)" d="M-11 -6.5L-5 -2.6C-4 -7 -1 -9.4 2.6 -9.4C5.8 -9.4 8 -7.2 8.2 -4.6L11.4 -3L8.2 -1.6C8.2 3.8 4.6 6.6 0 6.6C-4.6 6.6 -7.6 3.6 -8.4 -.4ZM2.3 -4.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM-5.4 .2C-4 4.6 1.8 5.2 3.9 .6C4.2 -.2 3 -.7 2.5 .1C.9 3.4 -2.9 3 -4 -.2C-4.3 -1.1 -5.7 -.7 -5.4 .2Z"/>' };
     const mk = (x, y, cat) => '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + F.toFixed(3) + ')"><circle r="22" fill="none" stroke="#E24A66" stroke-width="2.6"><animate attributeName="r" values="22;38" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.8s" repeatCount="indefinite"/></circle><circle r="28" fill="#E24A66" stroke="#fff" stroke-width="4"/><g fill="#fff" transform="scale(1.75)">' + (ICO[cat] || ICO.mtn) + '</g></g>' + chip(x, y + 46 * F, '種這裡', 'mo-lb');   /* [S80b] 目標改成實心珊瑚大圓＋白圖＋「種這裡」文字 */
     if (z && !z.inr && tgt) { g += '<line x1="' + me[0] + '" y1="' + me[1] + '" x2="' + tgt.x.toFixed(1) + '" y2="' + tgt.y.toFixed(1) + '" stroke="#E24A66" stroke-width="' + (3 * F).toFixed(2) + '" stroke-dasharray="' + F.toFixed(2) + ' ' + (7 * F).toFixed(2) + '" stroke-linecap="round"/>' + mk(tgt.x, tgt.y, z.cat); mTxt = '約 ' + Math.max(1, Math.round(Math.hypot(tgt.x - me[0], tgt.y - me[1]))) + ' 公尺，沿著點點走'; }
     /* [S127] 固定地標圖示：花店（花）、奶奶家（小屋）、荷塘（水滴）；畫在目標圖標與你的下面，白底小圓＋藍紫／水藍，不閃不脈動 */
