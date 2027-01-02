@@ -2162,8 +2162,21 @@ function buildBirds() {
   B.pg = { obj: p, x: BIRD_HOME.x, z: BIRD_HOME.z, col, wait: 1.5, tg: null, spd: .45, flap: 0, landed: true };
 }
 function birdSpawn(side) {
-  const b = actor('bird2'); b.add(shadowDisc(.45)); b.traverse(m => { if (m.isSkinnedMesh) m.castShadow = false; }); b.visible = false; scene.add(b);
-  return { obj: b, side, x: BIRD_HOME.x + side * 4, z: BIRD_HOME.z - 1, col: null, fl: null, wait: 2, tg: null, spd: .6, flap: 0, landed: false };
+  const b = actor('bird2'), sd = shadowDisc(.45); b.add(sd); b.traverse(m => { if (m.isSkinnedMesh) m.castShadow = false; }); b.visible = false; scene.add(b); birdActs(b);
+  return { obj: b, sd, side, x: BIRD_HOME.x + side * 4, z: BIRD_HOME.z - 1, col: null, fl: null, wait: 2, tg: null, spd: .6, flap: 0, landed: false };
+}
+/* [S440] Bird_FlyIn 只有 1.96 秒，動畫裡還自帶「從高處、後方滑下來」的位移；整段循環會讓鳥飛到一半跳回高處重飛（跳針）。拆成兩段、位移固定在落地點，位置一律交給程式路徑：
+   birdFlap＝前 1 秒拍翅膀（可循環）；birdLand＝後 1 秒收翅降落（只播一次，剛好在著地時播完） */
+let BIRD_CLIPS = null;
+function birdActs(o) {
+  const u = o.userData, A = u.acts; if (!A || !A.clip || !u.mixer) return;
+  if (!BIRD_CLIPS) {
+    const c = A.clip.getClip().clone();
+    c.tracks.forEach(t => { if (!/Root\.position$/.test(t.name)) return; const v = t.values, n = v.length, x = v[n - 3], y = v[n - 2], z = v[n - 1]; for (let i = 0; i < n; i += 3) { v[i] = x; v[i + 1] = y; v[i + 2] = z; } });
+    BIRD_CLIPS = { fly: THREE.AnimationUtils.subclip(c, 'birdFlap', 0, 25, 24), land: THREE.AnimationUtils.subclip(c, 'birdLand', 24, 48, 24) };
+  }
+  A.fly = u.mixer.clipAction(BIRD_CLIPS.fly); A.land = u.mixer.clipAction(BIRD_CLIPS.land); A.land.setLoop(THREE.LoopOnce, 1); A.land.clampWhenFinished = true;
+  A.wing = A.fly;   // 已經在場的鳥回應時原地拍翅膀
 }
 function birdLandSpot(i) {
   const o = BIRD_SPOTS[i % BIRD_SPOTS.length];
@@ -2177,7 +2190,7 @@ function birdPlay(f, k) {
 function birdColDrop(f) { if (!f.col) return; const i = colliders.indexOf(f.col); if (i >= 0) colliders.splice(i, 1); f.col = null; }
 function birdLanded(f) {
   f.fl = null; f.landed = true; f.tg = null; f.wait = 1 + Math.random() * 2.5;
-  f.obj.visible = true; f.obj.position.copy(U(f.x, 0, f.z)); f.obj.rotation.y = 0; birdPlay(f, 'idle');
+  f.obj.visible = true; f.obj.position.copy(U(f.x, 0, f.z)); f.obj.rotation.y = 0; if (f.sd) f.sd.visible = true; birdPlay(f, 'idle');
   if (!f.col && f !== B.pg) { f.col = { x: f.x, z: f.z, r: .4 }; colliders.push(f.col); }
 }
 function birdTakeOff(f, now, delay, circle, sx, sy, sz, ex, ez, i) {
@@ -2186,13 +2199,18 @@ function birdTakeOff(f, now, delay, circle, sx, sy, sz, ex, ez, i) {
 }
 function birdFly(f, now) {
   const F = f.fl, k = (now - F.t0) / F.dur; if (k < 0) return false;
-  if (!F.on) { F.on = true; const a = f.obj.userData.acts; if (a.clip) { a.clip.setLoop(THREE.LoopRepeat, Infinity); birdPlay(f, 'clip'); } }
+  if (!F.on) { F.on = true; F.s0 = f.obj.scale.x; F.pop = F.sy > .5; if (F.pop) f.obj.rotation.y = Math.PI - Math.atan2(F.ex - F.sx, F.ez - F.sz); }   // 天上新來的鳥：一出現就朝飛行方向
+  birdPlay(f, F.dur - (now - F.t0) <= 960 ? 'land' : 'fly');
   const e = Math.min(1, k), ease = F.circle ? e * e * (3 - 2 * e) : 1 - (1 - e) * (1 - e), sm = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
   const w = F.circle ? sm(0, .3, e) * (1 - sm(.7, 1, e)) : 0, wy = F.circle ? sm(0, .12, e) * (1 - sm(.85, 1, e)) : 0;   // 先升高再往外、先回到上方再降落，才不會穿過矮牆
   let x = F.sx + (F.ex - F.sx) * ease, z = F.sz + (F.ez - F.sz) * ease, y = F.sy * (1 - ease) * (1 - ease);
   if (w) { const th = F.th + e * Math.PI * 2, ox = BIRD_HOME.x + BIRD_SKY.dx + Math.cos(th) * BIRD_SKY.r, oz = BIRD_HOME.z + BIRD_SKY.dz + Math.sin(th) * BIRD_SKY.r; x += (ox - x) * w; z += (oz - z) * w; }
   if (wy) y += (BIRD_SKY.y - y) * wy;
-  const dx = x - f.x, dz = z - f.z; if (dx * dx + dz * dz > 1e-6) f.obj.rotation.y = Math.PI - Math.atan2(dx, dz);
+  const dx = x - f.x, dz = z - f.z, dtf = Math.min(.1, (now - (F.last || now)) / 1000); F.last = now;   // [S440] 轉向用漸進的（以前起飛、落地那一格會瞬間轉 50～170 度）
+  let ty = f.obj.rotation.y; if (e > .72) ty = 0; else if (dx * dx + dz * dz > 1e-6) ty = Math.PI - Math.atan2(dx, dz);   // 最後一段轉回正面再著地
+  const dr = Math.atan2(Math.sin(ty - f.obj.rotation.y), Math.cos(ty - f.obj.rotation.y)); f.obj.rotation.y += dr * Math.min(1, dtf * 9);
+  if (F.pop) f.obj.scale.setScalar(F.s0 * Math.min(1, .15 + (now - F.t0) / 300));   // 新鳥 0.3 秒內長出來，不是突然冒出
+  if (f.sd) f.sd.visible = y < .6;   // 影子圓片跟著鳥身，飛高時先收起來
   f.x = x; f.z = z; f.obj.position.copy(U(x, y, z)); f.obj.visible = true;
   if (e >= 1) { f.x = F.ex; f.z = F.ez; birdLanded(f); return true; }
   return false;
@@ -3804,9 +3822,74 @@ const EXP_HOMES = [[22, 0], [-11, 19.1], [-21.8, -2.9], [-5.7, -21.2], [18.3, -2
    Unity Exp1Wander 同規則（速度／躲避／集合點） */
 function expTier() { const g = ACT.gd, loud = g ? +g.loud || 0 : 0, lv = g ? +g.lv || 0 : 0; return lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0; }
 const EXP_SPD = [1.0, 1.5, 2.1, 2.6], EXP_PARTY = [22, 0];
-function expSlot(e, i, n, sc) {   /* [S185] 派對站位：圈＝平均分開的角度、內外兩圈交錯（半徑 6／7.6 公尺）；四散＝各自家附近 1.2～3.4 公尺 */
-  if (sc) { const a = i * 2.399 + 1, r = 1.2 + (i % 3) * 1.1; return [e.hx + Math.cos(a) * r, e.hz + Math.sin(a) * r]; }
-  const a = i / 4 * 6.283 + .4, R = 4.6; return [EXP_PARTY[0] + Math.cos(a) * R, EXP_PARTY[1] + Math.sin(a) * R];   /* [S193] 只有 4 隻圍圈（半徑 4.6），其他的散在各自的家 */
+function expSlot(e, i) { const a = i * 2.399 + 1, r = 1.2 + (i % 3) * 1.1; return [e.hx + Math.cos(a) * r, e.hz + Math.sin(a) * r]; }   /* 派對時沒進圈的：在自己家附近 1.2～3.4 公尺 */
+/* [S440] 好熱鬧時的圍圈跳舞（和 Unity Exp1Wander 同規則）：離花店最近的 4 隻繞開建築走過去圍成一圈，到齊後繞圈 5 秒、停下面向中間一起歡呼 5 秒 */
+const RING = { c: null, r: 2.4, list: [], born: 0, t0: 0, retry: 0, plan: 0 };
+function ringOpen(x, z) {
+  for (const c of colliders) if (!c.act && Math.hypot(c.x - x, c.z - z) < c.r + .55) return false;
+  for (const bx of boxes) if (x > bx.x0 - .55 && x < bx.x1 + .55 && z > bx.z0 - .55 && z < bx.z1 + .55) return false;
+  return !waterBlocked(x, z);
+}
+function ringCenter() {
+  for (let d = 0; d <= 14; d += 1.5) for (let k = 0; k < (d ? 12 : 1); k++) {
+    const x = EXP_PARTY[0] + Math.cos(k / 12 * 6.283) * d, z = EXP_PARTY[1] + Math.sin(k / 12 * 6.283) * d;
+    let ok = ringOpen(x, z);
+    for (let i = 0; i < 16 && ok; i++) { const a = i / 16 * 6.283; ok = ringOpen(x + Math.cos(a) * RING.r, z + Math.sin(a) * RING.r) && ringOpen(x + Math.cos(a) * (RING.r + .7), z + Math.sin(a) * (RING.r + .7)); }
+    if (ok) return [x, z];
+  }
+  return null;
+}
+function ringPath(x0, z0, x1, z1) {   /* A* 繞路（格子 0.8 公尺），再把可以直走的段落拉直 */
+  const S = .8, K = (i, j) => (i + 512) * 1024 + j + 512, ni = Math.round((x1 - x0) / S), nj = Math.round((z1 - z0) / S);
+  const open = [[0, 0, Math.hypot(ni, nj)]], g = new Map([[K(0, 0), 0]]), from = new Map(), done = new Set(), seen = new Map();
+  const free = (i, j) => { const k = K(i, j); let v = seen.get(k); if (v === undefined) { v = ringOpen(x0 + i * S, z0 + j * S); seen.set(k, v); } return v; };
+  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .4); for (let q = 1; q <= n; q++) if (!ringOpen(a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n)) return false; return true; };
+  for (let n = 0; n < 9000 && open.length; n++) {
+    let b = 0; for (let q = 1; q < open.length; q++) if (open[q][2] < open[b][2]) b = q;
+    const [i, j] = open.splice(b, 1)[0], k = K(i, j); if (done.has(k)) continue; done.add(k);
+    if (Math.abs(i - ni) <= 1 && Math.abs(j - nj) <= 1) {
+      const pts = [[x1, z1]]; let p = [i, j]; while (p && (p[0] || p[1])) { pts.unshift([x0 + p[0] * S, z0 + p[1] * S]); p = from.get(K(p[0], p[1])); }
+      const out = []; let at = [x0, z0], q = 0; while (q < pts.length) { let far = q; for (let m = Math.min(pts.length - 1, q + 12); m > q; m--) if (clear(at, pts[m])) { far = m; break; } at = pts[far]; out.push(at); q = far + 1; } return out;
+    }
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const a = i + di, c = j + dj; if ((!di && !dj) || Math.abs(a) > 500 || Math.abs(c) > 500 || !free(a, c) || (di && dj && (!free(a, j) || !free(i, c)))) continue;
+      const k2 = K(a, c), cost = g.get(k) + (di && dj ? 1.414 : 1); if (g.has(k2) && g.get(k2) <= cost) continue; g.set(k2, cost); from.set(k2, [i, j]); open.push([a, c, cost + Math.hypot(ni - a, nj - c) * 1.2]);
+    }
+  }
+  return null;
+}
+function ringStart(now) {
+  if (now < RING.retry) return; RING.retry = now + 10000;
+  const c = RING.c = ringCenter(); if (!c) return;
+  const ang = e => Math.atan2(e.z - c[1], e.x - c[0]);
+  RING.list = EXPL.list.slice().sort((a, b) => Math.hypot(a.x - c[0], a.z - c[1]) - Math.hypot(b.x - c[0], b.z - c[1])).slice(0, 4).sort((a, b) => ang(a) - ang(b));   /* 依方位分站位，路線不交叉 */
+  EXPL.list.forEach(e => { e.noRing = false; });
+  const a0 = ang(RING.list[0]); RING.list.forEach((e, i) => { e.ra = a0 + i * Math.PI / 2; e.path = null; e.there = false; });
+  RING.born = now; RING.t0 = 0; RING.retry = 0;
+}
+function ringSwap(e) {   /* 走不到的換下一隻最近的補位 */
+  e.noRing = true; const c = RING.c, i = RING.list.indexOf(e), d = o => Math.hypot(o.x - c[0], o.z - c[1]);
+  const n = EXPL.list.filter(o => !o.noRing && !RING.list.includes(o)).sort((a, b) => d(a) - d(b))[0];
+  if (!n) { RING.list.splice(i, 1); return; }
+  n.ra = e.ra; n.path = null; n.there = false; RING.list[i] = n;
+}
+function ringStep(e, dt, now) {
+  const c = RING.c; if (!RING.t0) { const n = RING.list.filter(o => o.there).length; if (n === RING.list.length || (now - RING.born > 45000 && n >= 3)) RING.t0 = now; }
+  const t = RING.t0 ? (now - RING.t0) / 1000 : 0, a = e.ra + (Math.floor(t / 10) * 5 + Math.min(t % 10, 5)) * .25;
+  const sx = c[0] + Math.cos(a) * RING.r, sz = c[1] + Math.sin(a) * RING.r;
+  let tx = sx, tz = sz, spd = .9;
+  if (!e.there) {
+    if (Math.hypot(sx - e.x, sz - e.z) < .35) e.there = true;
+    else {
+      if (!e.path) { if (RING.plan === now) { e.mv = 0; return; } RING.plan = now; e.path = ringPath(e.x, e.z, sx, sz); e.pi = 0; if (!e.path) { ringSwap(e); e.mv = 0; return; } }
+      while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < .3) e.pi++;
+      [tx, tz] = e.path[e.pi]; spd = 1.8;
+      if (e.pi === e.path.length - 1 && Math.hypot(tx - e.x, tz - e.z) < .3) e.path = null;
+    }
+  }
+  const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz), st = Math.min(d, spd * dt);
+  if (st > .02) { e.x += dx / d * st; e.z += dz / d * st; e.ry = Math.atan2(dx, dz) * 180 / Math.PI; e.mv = 1; }
+  else { e.mv = 0; e.ry = Math.atan2(c[0] - e.x, c[1] - e.z) * 180 / Math.PI; }
 }
 function expLocal(rows, now) {
   if (!M.exp1 || !M.exp1.scene) return;
@@ -3814,17 +3897,18 @@ function expLocal(rows, now) {
   const dt = EXPL.t ? Math.min(1, (now - EXPL.t) / 1000) : .4; EXPL.t = now;
   const tier = expTier(); EXPL.tier = tier;
   let px = 1e9, pz = 1e9; if (me && me.obj) { px = me.obj.position.x; pz = -me.obj.position.z; }   /* Three→Unity z 取負 */
-  const NN = EXPL.list.length;   /* [S185] 好熱鬧：每 60 秒裡 40 秒「圍著花店站成一圈跳舞」、20 秒「四散各自在家附近跳舞」，不再全部擠到同一點 */
+  if (tier === 3) { if (!RING.list.length) ringStart(now); } else { RING.list = []; RING.retry = 0; }   /* [S440] */
   EXPL.list.forEach((e, idx) => {
-    const pm = tier === 3 ? (idx < 4 ? 'ring' : 'sc') : '';   /* [S193] 好熱鬧：前 4 隻圍著花店圈圈跳舞、其餘散落各處各自跳 */
+    if (RING.list.includes(e)) { e.tier = tier; e.pm = 'ring'; ringStep(e, dt, now); rows.push(['exp1', e.id, e.x, 0, e.z, e.ry, 1.6, e.mv]); return; }
+    const pm = tier === 3 ? 'sc' : '';   /* 好熱鬧：4 隻圍圈跳舞、其餘散落各處各自跳 */
     const dp = Math.hypot(px - e.x, pz - e.z);
-    if (e.tier !== tier || e.pm !== pm) { e.tier = tier; e.pm = pm; if (tier === 3) { const sl = expSlot(e, idx, NN, pm === 'sc'); e.tx = sl[0]; e.tz = sl[1]; e.wait = Math.random() * 1.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
+    if (e.tier !== tier || e.pm !== pm) { e.tier = tier; e.pm = pm; if (tier === 3) { const sl = expSlot(e, idx); e.tx = sl[0]; e.tz = sl[1]; e.wait = Math.random() * 1.5; } else if (e.tier !== undefined) { e.wait = 0; e.tx = e.hx; e.tz = e.hz; } }   /* 級別改變：派對立刻集合，退場回家 */
     if (tier === 0 && dp < 5) { const dx = e.x - px, dz = e.z - pz, d = Math.max(.1, Math.hypot(dx, dz)); e.tx = e.x + dx / d * 6; e.tz = e.z + dz / d * 6; e.wait = 0; }   /* 膽小：躲開玩家 */
     if (e.wait > 0) { e.wait -= dt; e.mv = 0; if (tier === 1 && dp < 7) e.ry = Math.atan2(px - e.x, pz - e.z) * 180 / Math.PI; }   /* 好奇：停下來看玩家 */
     else { const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
       if (d < .4) { e.wait = (tier === 3 ? .5 : 2) + Math.random() * (tier >= 2 ? 3 : 5); e.mv = 0;
         const a = Math.random() * 6.283;
-        if (tier === 3) { if (pm === 'ring') { e.ry = Math.atan2(EXP_PARTY[0] - e.x, EXP_PARTY[1] - e.z) * 180 / Math.PI; e.wait = 2; } else { const r = 1 + Math.random() * 2.2; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; e.wait = 1.5 + Math.random() * 2; } }   /* [S185] 派對：圈上面朝花店原地跳／四散時在自己家附近換位置跳 */
+        if (tier === 3) { { const r = 1 + Math.random() * 2.2; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; e.wait = 1.5 + Math.random() * 2; } }   /* [S185] 派對：圈上面朝花店原地跳／四散時在自己家附近換位置跳 */
         else { const r = (tier === 0 ? 1.5 : 2) + Math.random() * (tier === 2 ? 11 : tier === 1 ? 8 : 4); e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; } }
       else { const st = Math.min(d, EXP_SPD[tier] * .75 * dt * 1.5), nx = e.x + dx / d * st, nz = e.z + dz / d * st;
         if (!blipOpen(nx, nz, .5) && blipOpen(e.x, e.z, .5)) { for (let k = 0; k < 8; k++) { const a2 = Math.random() * 6.283, r2 = 2 + Math.random() * 4, ux = e.x + Math.cos(a2) * r2, uz = e.z + Math.sin(a2) * r2; if (blipSegOpen(e.x, e.z, ux, uz, .5)) { e.tx = ux; e.tz = uz; break; } } e.mv = 0; e.wait = .4; }   /* [S310] 前面有樹／建築／石頭／水：停一下、換一個走得到的目標，不穿過去 */
@@ -3857,6 +3941,7 @@ function chkLocal(rows, now) {
 setInterval(actPoll, 200);   /* [S202] 以前 0.4 秒才取一次位置、卻只落後 0.3 秒＝一半的畫面沒有下一筆可補間，小雞走走停停像一格一格；改 0.2 秒取一次、落後 0.45 秒（伺服器叫手機放慢時也還有緩衝） */
 /* [S77z16] 實驗一號跟著小鎮熱鬧度變心情（和 Unity Exp1Wander.TownReact 同規則）：
    <18 靜悄悄＝原本；18–31 慢慢熱鬧；32–44 熱鬧起來＝每隻到自己門檻（20～44）就變開心（開心走路／待機）並笑一下；≥45(lv2) 好熱鬧＝全部開心、各自錯開後歡呼，之後每 25～50 秒偶爾再歡呼；熱鬧度歸零回到原樣 */
+function exGroup(o) { let n = 0; ACT.map.forEach(p => { if (p !== o && p.exp && p.g.position.distanceToSquared(o.g.position) < 30) n++; }); return n >= 2; }
 function expMood(o, dt) {
   const gd = ACT.gd, loud = gd ? +gd.loud || 0 : 0, lv = gd ? +gd.lv || 0 : 0, A = o.acts, now = performance.now();
   const tier = lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0, wantH = tier >= 3 || (tier >= 1 && loud >= o.hat);
@@ -3864,7 +3949,9 @@ function expMood(o, dt) {
   if (o.poke) { o.poke = 0; if (now > o.once && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }   /* [S195] 被戳：笑一下 */
   if (wantH !== o.happy) { o.happy = wantH; if (wantH && now > o.once && now > o.gigT && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }
   if (tier !== o.tier) { if (tier === 3 && o.tier >= 0) o.cheerT = now + 300 + Math.random() * 2200; o.tier = tier; }
-  if (tier === 3) { if (o.cheerT && now > o.cheerT && now > o.once) { if (play('cheer')) { o.once = now + 2200; } o.cheerT = now + 25000 + Math.random() * 25000; } else if (!o.cheerT) o.cheerT = now + 8000 + Math.random() * 17000; } else o.cheerT = 0;
+  if (tier === 3 && exGroup(o)) {   /* [S440] 圍圈中：一停下來就一起歡呼，不各自亂跳 */
+    o.cheerT = 0; if (o.mv) { o.stopT = 0; o.cheered = 0; } else if (!o.stopT) o.stopT = now; else if (!o.cheered && now - o.stopT > 500 && now > o.once) { if (play('cheer')) o.once = now + 3800; o.cheered = 1; } }
+  else if (tier === 3) { if (o.cheerT && now > o.cheerT && now > o.once) { if (play('cheer')) { o.once = now + 2200; } o.cheerT = now + 25000 + Math.random() * 25000; } else if (!o.cheerT) o.cheerT = now + 8000 + Math.random() * 17000; } else o.cheerT = 0;
   if (now > o.once) { const want = (o.mv ? (o.happy ? 'walkH' : 'walk') : (o.happy ? 'idleH' : 'idle')), w2 = A[want] ? want : (o.mv && A.walk ? 'walk' : 'idle'); if (w2 !== o.cur) play(w2); }
   { const d2 = o.g.position.distanceToSquared(cam.position);   /* [S89c] 遠處降頻：<20m 每幀、20～45m 每 3 幀一次、更遠不更新（6 隻同時出現手機會掉幀） */
     if (d2 < 400) { o.mixer.update(dt); o.acc = 0; } else if (d2 < 2025) { o.acc = (o.acc || 0) + dt; if ((o.lf = (o.lf || 0) + 1) % 3 === 0) { o.mixer.update(o.acc); o.acc = 0; } } }
