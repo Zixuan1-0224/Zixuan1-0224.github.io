@@ -3813,8 +3813,8 @@ function actSpawn(r) {
   const clips = (M[k].animations || []).filter(a => a.duration > .05);
   if (k === 'exp1' && clips.length) {   /* [S77z16] 實驗一號：照動畫名稱分好（走／開心走／待機／開心待機／笑／歡呼），依熱鬧度切換，和 Unity Exp1Wander 同規則 */
     o.mixer = new THREE.AnimationMixer(root); o.exp = true; try { o.g.userData.__exp = true; } catch (e) {} o.hat = 20 + Math.random() * 24; o.happy = false; o.once = 0; o.cheerT = 0; o.tier = -1; o.gigT = 0;
-    const nm = { Walk: 'walk', Walk_Happy: 'walkH', Idle: 'idle', Idle_Happy: 'idleH', Giggle: 'giggle', Happy: 'cheer', Curious: 'curious', Surprise: 'surprise', Panic: 'panic', Relief: 'relief' };
-    clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (/giggle|cheer|curious|surprise|panic|relief/.test(n)) { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } o.acts[n] = ac; } });
+    const nm = { Walk: 'walk', Walk_Happy: 'walkH', Idle: 'idle', Idle_Happy: 'idleH', Giggle: 'giggle', Happy: 'cheer', Curious: 'curious', Surprise: 'surprise', Panic: 'panic', Relief: 'relief', Fall: 'fallB', Fall_L: 'fallL', Fall_R: 'fallR', GetUp: 'upB', GetUp_L: 'upL', GetUp_R: 'upR' };
+    clips.forEach(a => { const n = nm[String(a.name).replace(/^.*Exp1_/, '')]; if (n && !o.acts[n]) { const ac = o.mixer.clipAction(a); if (/giggle|cheer|curious|surprise|panic|relief/.test(n)) { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = false; } else if (/^(fall|up)[LRB]$/.test(n)) { ac.setLoop(THREE.LoopOnce, 1); ac.clampWhenFinished = true; } o.acts[n] = ac; } });
     if (!o.acts.idle) o.acts.idle = o.mixer.clipAction(clips[0]); o.acts.idle.play(); o.cur = 'idle';
   } else
   if ((k === 'chick' || k === 'rooster') && clips.length) {   /* [S433] 雞.blend 匯出的多段動畫 */
@@ -3839,8 +3839,8 @@ async function actPoll() {
       const id = r[0] + ':' + r[1]; let o = ACT.map.get(id); if (!o) { o = actSpawn(r); if (!o) return; ACT.map.set(id, o); }
       o.seen = now; const p = U(r[2], r[3], r[4]), trN = Math.PI - r[5] * Math.PI / 180; const sn = o.sn || (o.sn = []), ls = sn[sn.length - 1];
       if (!ls || Math.abs(p.x - ls.x) + Math.abs(p.z - ls.z) > 1e-3 || Math.abs(trN - ls.r) > 1e-3) { if (ls && Math.hypot(p.x - ls.x, p.z - ls.z) > 25) sn.length = 0; else if (ls && ls.h > ls.t && ls.h < tS) sn.push({ t: ls.h, x: ls.x, y: ls.y, z: ls.z, r: ls.r }); const le = sn[sn.length - 1]; sn.push({ t: le && tS <= le.t ? le.t + 1 : tS, x: p.x, y: p.y, z: p.z, r: trN }); while (sn.length > 8) sn.shift(); } else ls.h = tS;   /* [S185] 收到的位置存成快照；重複的（伺服器還沒更新）不存，不然補間會出現停頓 */
-      o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; if (o.chk) o.hs = r.length > 8 ? (r[8] | 0) : 0; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
-    ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
+      o.pt = now; o.tx = p.x; o.ty = p.y; o.tz = p.z; o.tr = trN; o.mvU = r[7]; if (o.exp) { o.eid = String(r[1]); o.local = o.eid[0] === 'w'; o.uf = r.length > 8 ? (r[8] | 0) : 0; } if (o.chk) o.hs = r.length > 8 ? (r[8] | 0) : 0; o.vx = 0; o.vz = 0; if (o.mv === undefined) o.mv = r[7]; o.g.scale.setScalar(r[6] / o.gh); });
+    ACT.map.forEach((o, id) => { if (now - o.seen > 6000) { scene.remove(o.g); ACT.map.delete(id); expFallDrop(o); const ci = colliders.indexOf(o.col); if (ci >= 0) colliders.splice(ci, 1); } });   /* Unity 關了／角色消失：6 秒後收掉 */
   } catch (e) {}
   ACT.busy = false;
 }
@@ -3986,6 +3986,7 @@ function expMood(o, dt) {
   const inNook = !!(nr && nr.lv >= 3 && nd < 7), look = nr && nr.lv < 3 && !o.mv && nd < 3.4 ? nr.lv : 0;   /* [S443] 角落 1 種＝好奇看、2 種＝驚喜再咯咯笑、3 種＝圍圈歡呼 */
   const tier = inNook || lv >= 2 ? 3 : loud >= 32 ? 2 : loud >= 18 ? 1 : 0, wantH = look === 2 || tier >= 3 || (tier >= 1 && loud >= o.hat);
   const play = n => { const nx = A[n]; if (!nx) return false; const pv = A[o.cur]; nx.reset().play(); if (pv && pv !== nx) nx.crossFadeFrom(pv, .3, false); o.cur = n; return true; };
+  if (o.fall) { o.poke = 0; o.mixer.update(dt); return; }   /* [S445] 跌倒／爬起中：不插別的動作 */
   if (o.poke) { o.poke = 0; if (now > o.once && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }   /* [S195] 被戳：笑一下 */
   if (wantH !== o.happy) { o.happy = wantH; if (wantH && !look && now > o.once && now > o.gigT && play('giggle')) { o.once = now + 1800; o.gigT = now + 4000; } }
   if (tier !== o.tier) { if (tier === 3 && o.tier >= 0) o.cheerT = now + 300 + Math.random() * 2200; o.tier = tier; }
@@ -4020,15 +4021,78 @@ function exOut(g, rad) {
   }
   if (nx !== x0 || nz !== z0) { g.position.x = nx; g.position.z = -nz; }
 }
+/* [S445] 實驗一號跌倒／爬起（同 Unity Exp1Wander）：走路時偶爾絆倒（40～90 秒）、被自己的 Ping 撞到往反方向倒（有音效）、躺一下再爬起。Unity 有開時絆倒跟著 Unity（/actors 第 9 欄：1～3 倒左右後、4～6 爬起） */
+const EXF = { x: null, z: null, vx: 0, vz: 0 }, EXF_SIDE = ['L', 'R', 'B'];
+function expAnim(o, n, fade) { const nx = o.acts[n]; if (!nx) return false; const pv = o.acts[o.cur]; nx.reset().play(); if (pv && pv !== nx) nx.crossFadeFrom(pv, fade, false); o.cur = n; return true; }
+function expSnd(n) { post({ tunein: 'snd', ev: 'exp1', n }); }
+/* 倒下的方向要有空間：照模型實際倒地範圍量（身高 1.6 時，左右伸到 1.85、往後 1.3），不插進樹、房子、石頭、花、水、居民、玩家、別的角色 */
+const EXF_REACH = { L: [[.75, .85], [1.15, .7]], R: [[.75, .85], [1.15, .7]], B: [[.45, .85]] };
+function expDir(o, s) { const th = o.g.rotation.y, fx = Math.sin(th), fz = Math.cos(th), d = s === 'L' ? [fz, -fx] : s === 'R' ? [-fz, fx] : [-fx, -fz]; return [d[0], -d[1]]; }   /* 回傳 Unity 座標的方向 */
+function expFallRoom(o, s) {
+  const k = o.gh * o.g.scale.y / 1.6, ox = o.g.position.x, oz = -o.g.position.z, [dx, dz] = expDir(o, s);
+  for (const [d, r] of EXF_REACH[s]) {
+    const x = ox + dx * d * k, z = oz + dz * d * k, R = r * k, near = (px, pz, pr) => Math.hypot(px - x, pz - z) < R + pr;
+    for (const c of colliders) if (c !== o.col && c !== o.fcol && c.r > 0 && near(c.x, c.z, c.r)) return false;
+    for (const b of boxes) if (x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R) return false;
+    if (waterBlocked(x, z)) return false;
+    if (me && near(me.x, me.z, .5)) return false;
+    for (const id in others) { const p = others[id]; if (p && p.obj && p.obj.visible && near(p.obj.position.x, -p.obj.position.z, .5)) return false; }
+    for (const n of NPCS) if (n.obj && n.obj.visible && near(n.obj.position.x, -n.obj.position.z, n.r * .7)) return false;
+    if (BLIP && BLIP.obj.visible && near(BLIP.obj.position.x, -BLIP.obj.position.z, .6)) return false;
+    try { if (SPOT && SPOT.list) for (const q of SPOT.list) if (spotSolid(q) && near(q.x, q.z, SPOT_R)) return false; } catch (e) {}
+  }
+  return true;
+}
+function expFallDrop(o) { const i = o.fcol ? colliders.indexOf(o.fcol) : -1; if (i >= 0) colliders.splice(i, 1); o.fcol = null; }
+function expFall(o, s, bump, fromU) {
+  const pick = [s, ...EXF_SIDE.filter(q => q !== s)].find(q => expFallRoom(o, q));
+  if (!pick || !expAnim(o, 'fall' + pick, .1)) return false;   /* 四面都擠＝不倒 */
+  o.fall = { s: pick, up: 0, at: performance.now(), wait: (2.7 + Math.random() * 2) * 1000, bump, u: fromU }; o.hopT = 0; o.poke = 0; o.mv = 0; o.vx = 0; o.vz = 0;
+  if (o.ry0 !== undefined && o.g.children[0]) o.g.children[0].position.y = o.ry0;
+  expFallDrop(o); const k = o.gh * o.g.scale.y / 1.6, [dx, dz] = expDir(o, pick), d = (pick === 'B' ? .55 : .9) * k;
+  o.fcol = { x: o.g.position.x + dx * d, z: -o.g.position.z + dz * d, r: .7 * k, act: 1 }; colliders.push(o.fcol);   /* 倒著的身體也擋得住 Ping／其他角色 */
+  if (bump) expSnd('bump');
+  return true;
+}
+function expRise(o) { const f = o.fall; if (!expAnim(o, 'up' + f.s, .05)) { o.fall = null; expFallDrop(o); return; } f.up = 1; f.at = performance.now(); if (f.bump) expSnd('getup'); }
+function expFallStep(o, dt) {
+  const now = performance.now(), talk = TK.on && TK.id === 'exp1' && TK.g === o.g;
+  if (!o.local && o.uf !== o.ufPrev) { o.ufPrev = o.uf; const f = o.fall;   /* Unity 的跌倒狀態改變時照著做；手機自己撞倒的進行中就不打斷 */
+    if (!f || f.u) {
+      if (o.uf >= 1 && o.uf <= 3) expFall(o, EXF_SIDE[o.uf - 1], false, true);
+      else if (f && !f.up) expRise(o);
+    } }
+  const f = o.fall;
+  if (f) {
+    if (!f.up && !f.u && now - f.at > f.wait) expRise(o);
+    else if (f.up && (o.acts['up' + f.s].time >= o.acts['up' + f.s].getClip().duration * .95 || now - f.at > o.acts['up' + f.s].getClip().duration * 2000)) {   /* 動畫播完才結束（手機很慢時最多等 2 倍時間） */ o.fall = null; expFallDrop(o); o.once = 0; o.reactT = now + 5000; o.scared = 0; o.cu = 1; o.bumpAt = now + 6000; }   /* 爬起後先不要馬上又嚇一跳／又被撞倒 */
+    if (o.fall && o.local) { const le = EXPL.list && EXPL.list.find(q => q.id === o.eid); if (le) le.holdT = now + 500; }   /* 網頁自己的那隻：躺著不走 */
+    return;
+  }
+  if (talk) return;
+  if (me && me.obj && now > (o.bumpAt || 0)) {   /* 撞到：夠近（剛好碰到身體）而且 Ping 正朝他走 */
+    const dx = me.obj.position.x - o.g.position.x, dz = me.obj.position.z - o.g.position.z, d = Math.hypot(dx, dz);
+    if (d > .05 && d < o.gh * o.g.scale.x * .55 + .92 && -(EXF.vx * dx + EXF.vz * dz) / d > .6) {
+      const ux = dx / d, uz = dz / d, fx = Math.sin(o.g.rotation.y), fz = Math.cos(o.g.rotation.y), side = -ux * fz + uz * fx;
+      o.bumpAt = now + 9000; if (!expFall(o, side > .5 ? 'L' : side < -.5 ? 'R' : ux * fx + uz * fz > 0 ? 'B' : Math.random() < .5 ? 'L' : 'R', true, false) && now > (o.once || 0) && expAnim(o, 'surprise', .2)) o.once = now + 3800;   /* 沒空間倒：只嚇一跳 */
+      return;
+    }
+  }
+  if (o.local && o.mv && !(EXPL.list && RING.list.some(q => q.id === o.eid))) {   /* 走路時偶爾自己絆倒（圍圈中不會） */
+    if (!(o.fallT > 0)) o.fallT = 40 + Math.random() * 50;
+    o.fallT -= dt; if (o.fallT <= 0 && now > (o.once || 0)) expFall(o, EXF_SIDE[Math.random() * 3 | 0], false, false);
+  }
+}
 function actFrame(dt) {
   const t = 1 - Math.exp(-dt * 12);
+  { const p = me && me.obj ? me.obj.position : null; if (p && EXF.x !== null && dt > 0) { const vx = (p.x - EXF.x) / dt, vz = (p.z - EXF.z) / dt, ok = Math.hypot(vx, vz) < 20; EXF.vx = ok ? vx : 0; EXF.vz = ok ? vz : 0; } else EXF.vx = EXF.vz = 0; EXF.x = p ? p.x : null; EXF.z = p ? p.z : null; }
   try { const mn = NPCS.find(x => x.kind === 'mouse'); if (mn && mn.obj) { const live = mn.sync && performance.now() - mn.sync < 5000; mn.mvNow = !!(live && mn.mvU && !(TK.on && TK.id === mn.id)); if (live && !(TK.on && TK.id === mn.id)) { const k2 = 1 - Math.exp(-dt * 6), dx = mn.tx - mn.x, dz = mn.tz - mn.z; if (dx * dx + dz * dz > 400) { mn.x = mn.tx; mn.z = mn.tz; } else { mn.x += dx * k2; mn.z += dz * k2; } mn.obj.position.copy(U(mn.x, 0, mn.z)); if (mn.col) { mn.col.x = mn.x; mn.col.z = mn.z; } } } } catch (e) {}
-  ACT.map.forEach(o => { const g = o.g; if (o.sx || o.sz) { g.position.x -= o.sx; g.position.z -= o.sz; } const exA = o.vx || o.vz ? Math.min(.55, (performance.now() - (o.pt || 0)) / 1000) : 0;
+  ACT.map.forEach(o => { const g = o.g; if (o.exp && (o.fall || (TK.on && TK.id === 'exp1' && TK.g === g))) o.sx = o.sz = 0; if (o.sx || o.sz) { g.position.x -= o.sx; g.position.z -= o.sz; } const exA = o.vx || o.vz ? Math.min(.55, (performance.now() - (o.pt || 0)) / 1000) : 0;
     if (o.exp && o.init && TK.on && TK.id === 'exp1' && TK.g === g && me) { o.mv = 0; o.vx = 0; o.vz = 0; o.tx = g.position.x; o.tz = g.position.z; o.tr = Math.PI - Math.atan2(me.x - g.position.x, me.z + g.position.z); }   /* [S135] 跟實驗一號對話：停下腳步、轉身面向玩家（Unity 回報的位置／朝向在對話中不採用） */
     if (!o.init) { g.position.set(o.tx, o.ty, o.tz); g.rotation.y = o.tr; o.init = true; g.visible = true; }
-    else { const frz = o.exp && TK.on && TK.id === 'exp1' && TK.g === g && me, px0 = g.position.x, pz0 = g.position.z;
+    else { const frz = o.exp && ((TK.on && TK.id === 'exp1' && TK.g === g && me) || o.fall), px0 = g.position.x, pz0 = g.position.z; if (o.fall) { o.mv = 0; o.spd = 0; }
       let tx = o.tx, ty = o.ty, tz = o.tz, tr = o.tr; const sn = o.sn;
-      if (frz) { o.cu = 1; tx = px0; tz = pz0; }
+      if (frz) { o.cu = 1; tx = px0; tz = pz0; if (o.fall) tr = g.rotation.y; }
       else if (sn && sn.length) { const rt = performance.now() - ACT.dl; let k = sn.length - 1;
         if (rt >= sn[k].t) { const L = sn[k], P = sn[k - 1]; tx = L.x; ty = L.y; tz = L.z; tr = L.r; if (P && L.t > P.t && o.mvU && rt - L.t < 600) { const kv = 1000 / (L.t - P.t), ex = Math.min(.25, (rt - L.t) / 1000); if (Math.hypot(L.x - P.x, L.z - P.z) * kv < 14) { tx += (L.x - P.x) * kv * ex; tz += (L.z - P.z) * kv * ex; } } }
         else if (rt <= sn[0].t) { tx = sn[0].x; ty = sn[0].y; tz = sn[0].z; tr = sn[0].r; }
@@ -4040,7 +4104,7 @@ function actFrame(dt) {
     if (o.hopT) { const a = (performance.now() - o.hopT) / 1000, rt = g.children[0]; if (rt) { if (o.ry0 === undefined) o.ry0 = rt.position.y; if (a < 1) rt.position.y = o.ry0 + Math.abs(Math.sin(a * Math.PI * (o.hopBig ? 3 : 2))) * (o.hopBig ? .65 : .45) * (1 - a) / Math.max(.2, g.scale.x); else { rt.position.y = o.ry0; o.hopT = 0; } } }   /* [S195] 被戳／被走過：蹦一下（只動模型本體，不影響 Unity 同步來的位置） */
     if (o.exp && o.init && !(TK.on && TK.id === 'exp1' && TK.g === g)) { try { exOut(g); } catch (e) {} }   /* [S310] 實驗一號不穿模 */
     if (o.col) { o.col.x = g.position.x; o.col.z = -g.position.z; o.col.r = o.init ? Math.max(.45, Math.min(1.4, o.fp * g.scale.x * 1.0)) : 0; }   /* [S77z17] 碰撞圓跟著角色（Three→Unity z 取負） */
-    if (o.exp) { expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
+    if (o.exp) { expFallStep(o, dt); expMood(o, dt); const tr = ACT.gd ? expTier() : 0; if (tr >= 2 && !o.fall && !(o.cur === 'giggle' || o.cur === 'cheer')) { const f = tr === 3 ? 7 : 5, am = tr === 3 ? .16 : .08; if (o.mv || tr === 3) g.position.y = o.ty + Math.abs(Math.sin(performance.now() / 1000 * f + (o.hat || 0))) * am; } }   /* [S77z16] 實驗一號依熱鬧度換心情／動作 */
     else
     if (o.chk && o.mixer) { const pn = performance.now(), hp = !(pn < (o.hsAt || 0)) && ((o.hs | 0) === 1 || pn < (o.hsUntil || 0));   /* [S433] 動作和 Unity 同步：開心＝跳、沒精神、走、站 */
       chickAnim(o, hp, dt, pn, g.position.distanceToSquared(cam.position) < 6400); }
@@ -4062,7 +4126,7 @@ function chickUnstack(dt) {
   CHKP.length = 0; const keep = Math.exp(-dt * 2.5);   /* 沿用上一幀的推開量（慢慢歸零）：左右順序固定，不會一閃一跳 */
   const add = (o, x, z) => { const big = o.k === 'rooster' ? 1 : 0; CHKP.push({ o, big, rx: x, rz: z, x: x + (o.sx || 0) * keep, z: z + (o.sz || 0) * keep, r: Math.max(.04, o.gh * o.g.scale.x * (big ? .39 : o.exp ? .55 : .52)) }); };
   const fix = (x, z, r) => CHKP.push({ o: null, big: 2, rx: x, rz: z, x, z, r });   /* [S425] 站著不讓的：玩家、居民、Blip */
-  ACT.map.forEach(o => { if (!o.init) return; if (o.exp && TK.on && TK.id === 'exp1' && TK.g === o.g) { fix(o.g.position.x, o.g.position.z, .8); return; } if (o.k === 'chick' || o.k === 'rooster' || o.exp) add(o, o.g.position.x, o.g.position.z); });
+  ACT.map.forEach(o => { if (!o.init) return; if (o.exp && (o.fall || (TK.on && TK.id === 'exp1' && TK.g === o.g))) { fix(o.g.position.x, o.g.position.z, .8); if (o.fcol) fix(o.fcol.x, -o.fcol.z, .8); return; } if (o.k === 'chick' || o.k === 'rooster' || o.exp) add(o, o.g.position.x, o.g.position.z); });
   for (const o of CHKX.list) add(o, o.x, -o.z);
   if (!CHKP.length) return;
   if (me && me.obj) fix(me.obj.position.x, me.obj.position.z, .8);
@@ -4354,7 +4418,7 @@ function dirLine(id) {
 function palList() {
   const o = []; if (!CTX.gt || !CTX.gt.length || typeof me === 'undefined' || !me) return o;
   try { if (BLIP && BLIP.init && BLIP.obj.visible) o.push({ id: 'blip', name: 'Blip', pal: 1, x: BLIP.x, z: BLIP.z, obj: BLIP.obj }); } catch (e) {}
-  try { let b = null, bd = 1e9; ACT.map.forEach(a => { if (!a.exp || !a.g.visible) return; const x = a.g.position.x, z = -a.g.position.z, d = Math.hypot(x - me.x, z - me.z); if (d < bd) { bd = d; b = { id: 'exp1', name: 'EX1', pal: 1, x, z, obj: a.g }; } }); if (b) o.push(b); } catch (e) {}
+  try { let b = null, bd = 1e9; ACT.map.forEach(a => { if (!a.exp || !a.g.visible || a.fall) return; const x = a.g.position.x, z = -a.g.position.z, d = Math.hypot(x - me.x, z - me.z); if (d < bd) { bd = d; b = { id: 'exp1', name: 'EX1', pal: 1, x, z, obj: a.g }; } }); if (b) o.push(b); } catch (e) {}
   return o;
 }
 function palOf(id) { return palList().find(x => x.id === id) || null; }
