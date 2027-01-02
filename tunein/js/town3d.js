@@ -2021,6 +2021,7 @@ function spotFrame(now) {
     if (show && !o.got) { o.offT = 0; if (!o.seenOn || now - o.seenAt > 1500) { o.seenOn = true; o.seenAt = now; seenPost(o, 1); } } else if (o.seenOn) { if (!o.offT) o.offT = now; if (now - o.offT > 1500) { o.seenOn = false; o.offT = 0; seenPost(o, 0); } }   /* [S172] 邊界附近來回走：「看見／看不見」要離開 1.5 秒才回報，大螢幕不會一直重播出現動畫 */
     /* [S77y] 出現／消失動畫：出現＝由地面鼓成球（變透明→實體、彈兩下）；消失＝像融球一樣壓扁、沉進地面、淡出 */
     { const vt = o.vt || now; o.vt = now; const dtv = Math.min(100, now - vt); o.vis = Math.max(0, Math.min(1, (o.vis == null ? 0 : o.vis) + (show ? dtv / 450 : -dtv / 420))); }
+    if (o.got && !tk) o.vis = 0;   /* [S439] 收下的種子動畫播完就結束；原本球會再冒出來淡出 0.4 秒（探測器已自動關掉，看起來像自己跑出來） */
     if (!show && o.vis <= 0) { o.g.visible = false; o.shown = false; return; }
     o.g.visible = true;
     if (tk) {   /* [T21c] 收下的瞬間：小精靈縮成一顆金黃色種子，往上飄、消失（種子進口袋） */
@@ -2235,17 +2236,21 @@ function birdTrigger(mine) {
   if (!M.bird2) return; const tier = evTier('bird');
   if (PARTY.on) mine = false;   /* [S436] 大合奏中鏡頭歸合奏管 */
   if (B.phase) { if (tier > B.tier) B.next = { mine: mine || !!(B.next && B.next.mine) }; return; }   // 正在演：級數變高就排下一場
+  const want = tier * 2, old = B.flock.slice(), grew = old.length < want, again = !grew && !(mine && !B.mineShown);   /* [S439] 同 Unity：鳥變多才飛下來，不每種一株就重播 */
+  if (again) for (const f of [B.pg, ...B.flock]) if (f && f.landed && !f.fl) { f.tg = null; f.wait = 3; f.flap = performance.now() + 3000; }   // 已經在場的鳥原地拍翅膀回應
+  if (again && !mine) return;
   B.done = true; B.t0 = performance.now(); B.phase = 1; B.tier = tier; B.mine = mine; STAR_T = STAR_T || starTex();
-  const want = tier * 2, old = B.flock.slice(); for (let i = old.length; i < want; i++) B.flock.push(birdSpawn(i % 2 ? 1 : -1));
-  B.go = B.flock.filter(f => !f.landed || tier === 3 || old.length >= want);   // 新鳥飛下來；沒有新鳥或第 3 級時，原本的鳥也一起飛起來
+  for (let i = old.length; i < want; i++) B.flock.push(birdSpawn(i % 2 ? 1 : -1));
+  B.go = again ? [] : grew && tier < 3 ? B.flock.filter(f => !f.landed) : B.flock.slice();   // 新鳥飛下來；第一次到第 3 級整群繞一圈
+  if (mine) B.mineShown = true;
   if (mine) {
     /* [P121] 只看正面：鏡頭一律站在小鳥正前方（小鳥朝 Unity -z），被擋住就小角度偏一點，不再從側面或後面拍 */
-    const big = tier === 3, lx = BIRD_HOME.x + (big ? 1.8 : 0), lz = BIRD_HOME.z + (big ? .5 : 0);
+    const big = tier === 3 && !again, lx = BIRD_HOME.x + (big ? 1.8 : 0), lz = BIRD_HOME.z + (big ? .5 : 0);
     let cx = lx, cz = lz - (big ? 10.5 : 6.5), ok = false;
     for (const dist of big ? [10.5, 9, 7.5] : [6.5, 5.2, 4]) { for (const ang of [0, .3, -.3, .55, -.55]) {
       const x = lx + Math.sin(ang) * dist, z = lz - Math.cos(ang) * dist;
       if (spotFree(x, z) && !rayBlocked(x, z, lx, lz)) { cx = x; cz = z; ok = true; break; } } if (ok) break; }
-    shot = { p: U(cx, big ? 3.4 : 2.3, cz), l: U(lx, big ? 2.3 : 1.25, lz), cine: true, until: B.t0 + (big ? 9200 : 8900) };
+    shot = { p: U(cx, big ? 3.4 : 2.3, cz), l: U(lx, big ? 2.3 : 1.25, lz), cine: true, until: B.t0 + (again ? 4500 : big ? 9200 : 8900) };
   }
 }
 /* 中途加入：直接把已經來過的鳥放在地上，不重播演出 */
@@ -2339,13 +2344,13 @@ function birdFx(now) {
       else birdTakeOff(f, now, i * 260, B.tier === 3, BIRD_HOME.x + f.side * (4 + (n >> 1)), 6, BIRD_HOME.z - 1, ex, ez, i);
     });
     if (B.tier === 3 && B.pg) { B.pg.tg = null; B.pg.wait = 3.5; B.pg.flap = now + 3500; }   // 灰鴿子在地上拍翅膀回應
-    if (B.tier > 1) rxSay([B.tier === 3 ? '整群鳥都來了！' : '鳥群變多了！'], BIRD_HOME.x, BIRD_HOME.z, true);
+    if (B.tier > 1 && B.go.length) rxSay([B.tier === 3 ? '整群鳥都來了！' : '鳥群變多了！'], BIRD_HOME.x, BIRD_HOME.z, true);
   }
   if (B.phase === 3 && B.flock.every(f => !f.fl)) { B.phase = 4; B.tEnd = now; }
   if (B.phase === 4 && now - B.tEnd > 2000) { B.phase = 0; B.stars.forEach(s => scene.remove(s)); B.stars = []; const nx = B.next; B.next = null; if (nx) birdTrigger(nx.mine); }
 }
 B.reset = () => {
-  B.done = false; B.phase = 0; B.next = null; B.want = 0; B.tier = 1; B.go = []; B.stars.forEach(s => scene.remove(s)); B.stars = [];
+  B.done = false; B.phase = 0; B.next = null; B.want = 0; B.tier = 1; B.go = []; B.mineShown = false; B.stars.forEach(s => scene.remove(s)); B.stars = [];
   B.flock.forEach(f => { birdColDrop(f); scene.remove(f.obj); }); B.flock = []; shot = null; if (BIRD_LBL) BIRD_LBL.visible = false;
   const p = B.pg; if (p) { p.x = BIRD_HOME.x; p.z = BIRD_HOME.z; p.tg = null; p.wait = 1.5; p.flap = 0; p.col.x = p.x; p.col.z = p.z; p.obj.position.copy(U(p.x, 0, p.z)); p.obj.rotation.y = 0; birdPlay(p, 'idle'); }
   EVUP.bird = EVUP.chick = EVUP.fish = 0; try { evExtraReset(); } catch (e) {}
@@ -3293,7 +3298,7 @@ addEventListener('message', e => { const d = e.data; if (!d || d.tunein !== 'map
 function plantEvents(list) {
   PARTY.list = list;
   if (seenPlants === null) { seenPlants = new Set(list.map(p => p.id)); lastN = list.length; try { evCount(list); B.want = EVUP.bird ? evTier('bird') * 2 : 0; } catch (e) {} return; }
-  if (list.length < lastN) B.reset();
+  if (list.length < lastN && !list.some(p => seenPlants.has(p.id))) B.reset();   /* [S439] 只有整批清空（新回合）才收鳥；玩家刪一朵花不算 */
   lastN = list.length;
   if (list.some(p => !seenPlants.has(p.id))) { try { evCount(list); } catch (e) { console.warn(e); } }
   list.forEach(p => { if (seenPlants.has(p.id)) return; seenPlants.add(p.id); const tr = String(p.tr || ''); if (/鳥/.test(tr)) birdTrigger(p.pid === PID); if (/雨/.test(tr)) rainTrigger();
@@ -3937,27 +3942,32 @@ function chickUnstack(dt) {
 /* ---- Blip（粉紅貝雷帽兔子）：位置/朝向/說話由 Unity 經 server /state 的 blip 欄位同步 ---- */
 let BLIP_FAST = false;
 let BLIP = null; window.__blip = () => BLIP; window.__pm = () => me; window.__appear = d => pingAppear(me.obj, d || 0);   // 除錯：重播出現動作
-function applyBlip(b) {
+function applyBlip(b, tr) {
   if (!M.blip) return;
   if (!b) { if (BLIP) { BLIP.nullT = BLIP.nullT || performance.now(); if (performance.now() - BLIP.nullT > 5000) BLIP.obj.visible = false; } return; }   /* [S11] 偶爾一兩次沒收到不立刻藏起來，連續 5 秒沒訊號才藏 */
   if (!BLIP) { const g = actor('blip'); g.traverse(m => { if (m.isMesh && /^Body00[45]$/.test(m.name) && m.material) { m.material = new THREE.MeshBasicMaterial({ color: '#FBF4F4' });   /* 眼睛的白瞳：原本被改成灰粉色看起來像黑洞 */ } }); g.add(shadowDisc(.8)); scene.add(g); BLIP = { obj: g, x: 0, z: 0, yaw: 0, init: false, say: '' }; }
   const [wx, wz] = mapToWorld(b.x, b.y), nowT = performance.now();
-  BLIP.nullT = 0; BLIP.obj.visible = true; blipPut(BLIP, wx, wz, +b.yaw || 0, +b.t || 0, nowT, String(b.emo || ''));
+  BLIP.nullT = 0; BLIP.obj.visible = true;
+  { /* [S439] 先記「新資料到之前，手上最新的點多舊了」決定要晚多久播；再把伺服器給的整段路徑接上 */
+    const Q = BLIP.q, L = Q && Q[Q.length - 1], age = L ? nowT - L.t : 0; if (age > 0 && age < 2000) { const H = BLIP.ages || (BLIP.ages = []); H.push(age); if (H.length > 32) H.shift(); BLIP.peak = H.slice().sort((m, n) => n - m)[Math.min(1, H.length - 1)]; }   /* 取近 32 次裡第二大：單次頓一下不算，反覆發生才拉長 */
+    if (b.t) { const o = nowT - +b.t; BLIP.off = BLIP.off === undefined || o < BLIP.off || o - BLIP.off > 3000 ? o : BLIP.off + (o - BLIP.off) * .02; }
+    if (Array.isArray(tr) && tr.length) { for (const s of tr) { const [sx, sz] = mapToWorld(s[1], s[2]); blipPut(BLIP, sx, sz, +s[3] || 0, +s[0], nowT, String(s[5] || '')); } }
+    else blipPut(BLIP, wx, wz, +b.yaw || 0, +b.t || 0, nowT, String(b.emo || '')); }
   if (!BLIP.init) { BLIP.x = wx; BLIP.z = wz; BLIP.yaw = BLIP.tyaw = +b.yaw || 0; BLIP.tx = wx; BLIP.tz = wz; BLIP.init = true; }
   BLIP.srv = String(b.say || ''); blipBub();   // [P103] Unity 有說話就用 Unity 的；沒有就用靠近時的本地線索台詞
 }
 /* [S423] Blip 走路三件事：①位置排隊後「晚一點點」照時間播（更新節奏不齊也不會一頓一頓）②腳步倍速跟著實際移動速度 ③走／停看畫面上有沒有真的在動 */
 function blipPut(b, x, z, yaw, st, now, emo) {
   const Q = b.q || (b.q = []), last = Q[Q.length - 1];
-  if (st && last && st === last.st) return;                                   // 伺服器還是同一筆
-  if (st) { const o = now - st; b.off = b.off === undefined || o < b.off || o - b.off > 3000 ? o : b.off + (o - b.off) * .02; }
-  const t = st ? st + b.off : now;
-  if (last) { const gap = t - last.t; if (gap <= 0) return; if (gap > 2000 || Math.hypot(x - last.x, z - last.z) > 8) Q.length = 0; else b.gap = (b.gap || 250) + (gap - (b.gap || 250)) * .1; }
-  Q.push({ t, x, z, yaw, st, emo: emo || '' }); if (Q.length > 16) Q.shift();
+  if (st && last && st <= last.st) return;                            // 已經收過的點
+  let t = st ? st + b.off : now;
+  if (last) { t = Math.max(t, last.t + 1); if (t - last.t > 2000 || Math.hypot(x - last.x, z - last.z) > 8) Q.length = 0; }
+  Q.push({ t, x, z, yaw, st, emo: emo || '' }); if (Q.length > 40) Q.shift();
 }
-function blipPlay(b, now) {
+function blipPlay(b, now, dt) {
   const Q = b.q; if (!Q || !Q.length) return;
-  const rt = now - Math.min(1200, Math.max(380, (b.gap || 250) * 1.5));      // 晚 0.38 秒播（手機被要求放慢時自動拉長）
+  const want = Math.min(1500, Math.max(450, (b.peak || 450) + 80)); b.lag = b.lag === undefined ? 600 : b.lag + Math.max(-120 * dt, Math.min(300 * dt, want - b.lag));   // [S439] 依實際網路快慢晚 0.45～1.5 秒播，慢慢調整不跳
+  const rt = now - b.lag;
   let i = Q.length - 1; while (i > 0 && Q[i].t > rt) i--;
   const p = Q[i], n = Q[i + 1], k = n ? Math.max(0, Math.min(1, (rt - p.t) / (n.t - p.t))) : 0, q = n || p;
   b.emo = p.emo;   /* [S424] 表情跟位置一起排隊，時間才對得上 */
@@ -4009,15 +4019,19 @@ function blipAside(x, z, cur) {   /* [S387] 交換聲音／收集聲音時，Bli
 }
 function blipFrame(dt) {
   if (!BLIP || !BLIP.init || !BLIP.obj.visible) return;
-  const nw = performance.now(); blipPlay(BLIP, nw);
-  const as = blipAside(BLIP.tx, BLIP.tz, BLIP); let walkY = null;
+  const nw = performance.now(); blipPlay(BLIP, nw, dt);
+  if (BLIP.cx === undefined) { BLIP.cx = BLIP.x; BLIP.cz = BLIP.z; BLIP.ox = BLIP.oz = 0; }   /* [S439] cx/cz＝照 Unity 走的位置；推出模型另外算成偏移 */
+  const as = blipAside(BLIP.tx, BLIP.tz, { x: BLIP.cx, z: BLIP.cz }); let walkY = null;
   if (as || BLIP.back) {   /* [S387] 用走的過去／走回來，不瞬間跳位置 */
-    const gx = as ? as[0] : BLIP.tx, gz = as ? as[1] : BLIP.tz, ex = gx - BLIP.x, ez = gz - BLIP.z, ed = Math.hypot(ex, ez), st = Math.min(ed, dt * 5);
-    if (ed > .05) { BLIP.x += ex / ed * st; BLIP.z += ez / ed * st; }
+    const gx = as ? as[0] : BLIP.tx, gz = as ? as[1] : BLIP.tz, ex = gx - BLIP.cx, ez = gz - BLIP.cz, ed = Math.hypot(ex, ez), st = Math.min(ed, dt * 5);
+    if (ed > .05) { BLIP.cx += ex / ed * st; BLIP.cz += ez / ed * st; }
     BLIP.back = !!as || ed > .6; if (ed > .4) walkY = Math.atan2(ex, ez);
-  } else { const a = Math.min(1, dt * 10); BLIP.x += (BLIP.tx - BLIP.x) * a; BLIP.z += (BLIP.tz - BLIP.z) * a; }
+  } else { const a = Math.min(1, dt * 10); BLIP.cx += (BLIP.tx - BLIP.cx) * a; BLIP.cz += (BLIP.tz - BLIP.cz) * a; }
   let d = (walkY === null ? BLIP.tyaw : walkY) - BLIP.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BLIP.yaw += d * Math.min(1, dt * 8);
-  try { blipPush(BLIP); } catch (e) {}   /* [S283] Unity 來的位置經過外插＋平滑，轉角會切進模型：顯示前一律推出建築／樹／石頭／Ping 外 */
+  { /* [S439] 原本直接把位置推出模型：穿過中心時會一下子彈到另一邊（跳幀）。改成偏移量慢慢移（每秒最多 6 公尺） */
+    const p = { x: BLIP.cx, z: BLIP.cz }; try { blipPush(p); } catch (e) {}
+    const wx = p.x - BLIP.cx - BLIP.ox, wz = p.z - BLIP.cz - BLIP.oz, wl = Math.hypot(wx, wz), k = wl > 0 ? Math.min(1, dt * 6 / wl) : 0;
+    BLIP.ox += wx * k; BLIP.oz += wz * k; BLIP.x = BLIP.cx + BLIP.ox; BLIP.z = BLIP.cz + BLIP.oz; }
   BLIP.obj.position.copy(U(BLIP.x, 0, BLIP.z)); BLIP.obj.rotation.y = Math.PI - BLIP.yaw;
   blipAnim(BLIP, dt, nw);   /* [S423] */
 }
@@ -4546,6 +4560,7 @@ function evWarm() {
   const step = () => {
     if (i < names.length) { try { const t = evTex(names[i]); try { renderer.initTexture(t); } catch (e) {} } catch (e) {} i++; setTimeout(step, gap); return; }
     try { const fp = flowerShared(1.6), mm = mat(new THREE.Color('#FFB5C1'), { vertexColors: true, side: THREE.DoubleSide }), dm = new THREE.Mesh(fp.bell, mm); dm.position.y = -300; scene.add(dm); renderer.compile(scene, cam); scene.remove(dm); mm.dispose(); } catch (e) {}
+    try { if (M.bird2) { const bw = birdSpawn(1); bw.obj.visible = true; bw.obj.position.y = -300; renderer.compile(scene, cam); bw.obj.traverse(m => { if (m.material && m.material.map) renderer.initTexture(m.material.map); }); scene.remove(bw.obj); } } catch (e) {}   /* [S439] 飛下來的鳥先載好，事件開始那一下才不會頓 */
   };
   setTimeout(step, 2500);
 }
@@ -4564,7 +4579,7 @@ async function boot() {
   firstStateDone = true;
   { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED || !due('st', EMBED ? 900 : 500)) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, EMBED ? 900 : 500); }   /* [S60] 手機頁裡手機自己已在輪詢：小鎮畫面放慢到 0.9 秒一次，少一半請求與解析 */   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
-  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED || !due('bl', 250)) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } if (j && Array.isArray(j.pl)) peersFast(j.pl); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
+  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED || !due('bl', 250)) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip, j.tr); } if (j && Array.isArray(j.pl)) peersFast(j.pl); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 6000))]); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
