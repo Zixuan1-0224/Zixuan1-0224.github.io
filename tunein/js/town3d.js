@@ -4047,7 +4047,7 @@ function expFallDrop(o) { const i = o.fcol ? colliders.indexOf(o.fcol) : -1; if 
 function expFall(o, s, bump, fromU) {
   const pick = [s, ...EXF_SIDE.filter(q => q !== s)].find(q => expFallRoom(o, q));
   if (!pick || !expAnim(o, 'fall' + pick, .1)) return false;   /* 四面都擠＝不倒 */
-  o.fall = { s: pick, up: 0, at: performance.now(), wait: (2.7 + Math.random() * 2) * 1000, bump, u: fromU }; o.hopT = 0; o.poke = 0; o.mv = 0; o.vx = 0; o.vz = 0;
+  o.fall = { s: pick, up: 0, at: performance.now(), wait: (1.8 + Math.random() * 2) * 1000, bump, u: fromU }; o.hopT = 0; o.poke = 0; o.mv = 0; o.vx = 0; o.vz = 0;
   if (o.ry0 !== undefined && o.g.children[0]) o.g.children[0].position.y = o.ry0;
   expFallDrop(o); const k = o.gh * o.g.scale.y / 1.6, [dx, dz] = expDir(o, pick), d = (pick === 'B' ? .55 : .9) * k;
   o.fcol = { x: o.g.position.x + dx * d, z: -o.g.position.z + dz * d, r: .7 * k, act: 1 }; colliders.push(o.fcol);   /* 倒著的身體也擋得住 Ping／其他角色 */
@@ -4064,7 +4064,8 @@ function expFallStep(o, dt) {
     } }
   const f = o.fall;
   if (f) {
-    if (!f.up && !f.u && now - f.at > f.wait) expRise(o);
+    if (!f.up) { const a = o.acts['fall' + f.s]; if (a) a.timeScale = a.time < 1.15 ? 2.4 : 1.35; }   /* 倒下前的晃動加快：約 0.8 秒落地（跟 Unity 一樣） */
+    const fa = o.acts['fall' + f.s]; if (!f.up && !f.u && now - f.at > f.wait && (!fa || fa.time >= fa.getClip().duration * .95 || now - f.at > f.wait * 3)) expRise(o);   /* 倒完才爬起（手機很慢時也不會倒一半就起來） */
     else if (f.up && (o.acts['up' + f.s].time >= o.acts['up' + f.s].getClip().duration * .95 || now - f.at > o.acts['up' + f.s].getClip().duration * 2000)) {   /* 動畫播完才結束（手機很慢時最多等 2 倍時間） */ o.fall = null; expFallDrop(o); o.once = 0; o.reactT = now + 5000; o.scared = 0; o.cu = 1; o.bumpAt = now + 6000; }   /* 爬起後先不要馬上又嚇一跳／又被撞倒 */
     if (o.fall && o.local) { const le = EXPL.list && EXPL.list.find(q => q.id === o.eid); if (le) le.holdT = now + 500; }   /* 網頁自己的那隻：躺著不走 */
     return;
