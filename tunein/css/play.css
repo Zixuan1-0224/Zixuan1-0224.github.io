@@ -3854,3 +3854,9 @@ body.party { touch-action: manipulation; -webkit-user-select: none; user-select:
 @keyframes party-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 20% { opacity: 1; transform: translate(-50%, -70%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { #partyTtl { animation: none; } #partyPops img { animation-name: party-fade; } }
 @keyframes party-fade { 0%, 100% { opacity: 0; } 20%, 70% { opacity: 1; } }
+
+/* [S437] 交換聲音小卡改成上下置中：種子→標題→說明→記號→按鈕（原本圖在左、字靠左，下面那句又置中，看起來歪） */
+#sheetBody .xsc>.xsr{flex-direction:column;gap:8px;margin-top:0;text-align:center}
+#sheetBody .xsr .xsh{flex:none;width:100%;justify-items:center;gap:4px}
+#sheetBody .xsr .xs-row{justify-content:center}
+#sheetBody .xsr .xs-row.done .xs-bub{width:44px;height:53px}

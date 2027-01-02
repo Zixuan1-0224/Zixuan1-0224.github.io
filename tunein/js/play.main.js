@@ -1101,7 +1101,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     setTimeout(() => {
       const own = thSp ? swapTake(thSp, nm).own : true; try { if (thSp) cuePlay(thSp.k); } catch (e) {} S.marks = (S.marks || 0) + 1; try { renderMap(); } catch (e) {}
       const L = ((CODEX.cfg && CODEX.cfg.spots) || []), en = escH(nm);
-      xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div>' + xsHead('交換成功！', en + '送你「' + (thSp ? thSp.name : '') + '」', '交流記號 +1') + '</div><p class="xs-t">' + (own ? '你已經有這個聲音了。' : '聲音變成種子，放進口袋了，也記進圖鑑。') + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>');
+      xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, L.indexOf(thSp)), '♪') + '</div>' + xsHead('交換成功！', en + '送你「' + (thSp ? thSp.name : '') + '」', '交流記號 +1') + '</div><p class="xs-t">' + (own ? '你已經有這個聲音了。' : '變成種子，收進口袋和圖鑑了。') + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>');
       XS.shown[x.id] = 'done'; setTimeout(xsReset, 400);
     }, 1100);
   }
@@ -1136,7 +1136,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
     const sp = spotOf(w.id); if (!sp) return; const own = !!bookGet()[w.id], fq = (NET.list || []).find(x => x.pid === w.from), fn = fq ? pName(fq) : (w.fn || '另一位玩家');
     if (!own) swapTake(sp, fn);
     try { ensureAudio(); cuePlay(sp.k); } catch (e) {}
-    xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, ((CODEX.cfg && CODEX.cfg.spots) || []).indexOf(sp)), '♪') + '</div>' + xsHead(escH(fn) + '送你一個聲音', '♪ ' + sp.name) + '</div><p class="xs-t">' + (own ? '你已經有這個聲音了。' : '聲音變成種子，放進口袋了，也記進圖鑑。') + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>'); xsFx(false);
+    xsSheet('<div class="xsr"><div class="xs-row done">' + xBub(Math.max(0, ((CODEX.cfg && CODEX.cfg.spots) || []).indexOf(sp)), '♪') + '</div>' + xsHead(escH(fn) + '送你一個聲音', '♪ ' + sp.name) + '</div><p class="xs-t">' + (own ? '你已經有這個聲音了。' : '變成種子，收進口袋和圖鑑了。') + '</p><div class="xsa"><button class="btn btn-ink" type="button" data-close>好</button></div>'); xsFx(false);
   }
   function bookAdd(id) { try { const b = bookGet(); b[id] = 1; localStorage.setItem('tunein.book', JSON.stringify(b)); } catch (e) {} }
   const BKI = {   /* [P124] 圖鑑小圖示（每個聲音一個簡單的線條圖，24×24） */
@@ -2150,7 +2150,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=481&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=482&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */

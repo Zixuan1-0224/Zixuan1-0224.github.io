@@ -4043,6 +4043,26 @@ function echoSync(list) {
   });
   for (const m of [ECHO.stem, ECHO.head]) { m.count = L.length; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
+/* [S437] 其他玩家的 Ping：收到的位置先排隊，晚一點點照時間等速走過去。原本約 0.9 秒收一次、收到就衝過去再停住，看起來像瞬移 */
+function peerPush(o, x, z, lag) {
+  const t = performance.now(), b = o.buf || (o.buf = []), L = b[b.length - 1]; o.lag = lag;
+  if (!L) { b.push({ t, x, z }); o.rx = t; return; }
+  const d = Math.hypot(x - L.x, z - L.z); if (d < .03) { o.rx = t; return; }   // 記下「最後一次還看到他在原地」的時間
+  if (d > 20) { o.rx = t; o.buf = [{ t, x, z }]; o.x = x; o.z = z; return; }   // 重生／重置：直接換位置
+  if (o.rx - L.t > 450) b.push({ t: o.rx, x: L.x, z: L.z });   // 真的站了一陣子才又動：停著的時間不算進走路裡（單純網路慢不算停）
+  o.rx = t; b.push({ t, x, z }); while (b.length > 16) b.shift();
+}
+function peerAt(o, t) {
+  const b = o.buf; if (!b || !b.length) return null;
+  while (b.length > 2 && b[1].t <= t) b.shift();
+  const A = b[0], B = b[1]; if (!B || t <= A.t) return A;
+  const k = Math.min(1, (t - A.t) / Math.max(1, B.t - A.t));
+  return { x: A.x + (B.x - A.x) * k, z: A.z + (B.z - A.z) * k };
+}
+function peersFast(list) {
+  const t = performance.now();
+  for (const q of list) { const o = others[q[0]]; if (!o || o.tx == null) continue; const w = mapToWorld(q[1], q[2]); o.fastT = t; o.mv = q[3] | 0; o.tx = w[0]; o.tz = w[1]; peerPush(o, w[0], w[1], 500 * PK); }
+}
 function applyState(j) {
   try { echoSync(j && j.old); } catch (e) {}
   if (!j || !me) return; if (FAKE_N) { j = Object.assign({}, j); j.players = (j.players || []).concat(fakePlayers(Date.now() + (SRVOFF || 0))); } if (j.pk) PK = Math.max(1, Math.min(3, +j.pk || 1));
@@ -4065,7 +4085,7 @@ function applyState(j) {
       else if (!p.at) { o.wait = true; o.obj.visible = false; }               // 這位玩家的手機還沒準備好：先不顯示
       else otherAppear(o, p.at);
     } else if (o.wait && p.at) { o.wait = false; o.obj.visible = true; otherAppear(o, p.at); }
-    setTag(o.obj, p.name); o.dt = p.dt ? 1 : 0; o.hex = p.hex || ''; o.nm = p.name || ''; o.tx = wx; o.tz = wz; o.seen = performance.now();
+    setTag(o.obj, p.name); o.dt = p.dt ? 1 : 0; o.hex = p.hex || ''; o.nm = p.name || ''; o.seen = performance.now(); if (!o.fastT || o.seen - o.fastT > 2000) { o.mv = p.mv | 0; o.tx = wx; o.tz = wz; peerPush(o, wx, wz, 1100 * PK); }   /* [S437] 快速通道有資料時不吃這邊較舊的位置 */
   });
   const live = new Set((j.players || []).filter(p => p.pid !== PID).map(p => p.pid)); Object.keys(others).forEach(k => { if (!live.has(k)) { disposePing(others[k].obj); scene.remove(others[k].obj); delete others[k]; } });
   // 種下的聲音花
@@ -4468,10 +4488,11 @@ function frameBody(now) {
   else if (me.obj.userData.body) me.obj.userData.body.position.y = 1 + (me.moving ? Math.abs(Math.sin(now / 110)) * .15 : 0);
   for (const k in others) {
     const o = others[k]; if (o.tx == null) continue;
-    const a = Math.min(1, dt * 5), nx = o.x + (o.tx - o.x) * a, nz = o.z + (o.tz - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
-    if (mv > .01) o.obj.rotation.y = Math.atan2(nx - o.x, -(nz - o.z));
+    const q = peerAt(o, now - (o.lag || 500)) || { x: o.x, z: o.z }, a = 1 - Math.exp(-dt * 14), nx = o.x + (q.x - o.x) * a, nz = o.z + (q.z - o.z) * a, mv = Math.hypot(nx - o.x, nz - o.z);
+    o.spd = (o.spd || 0) + (mv / Math.max(dt, .001) - (o.spd || 0)) * (1 - Math.exp(-dt * 8));   /* [S437] 速度取平均：走／跑動作不會一下一下切換 */
+    if (mv > .004 && o.spd > .3) { let h = Math.atan2(nx - o.x, -(nz - o.z)); if (o.mv === 4) h += Math.PI; o.obj.rotation.y += wrapA(h - o.obj.rotation.y) * (1 - Math.exp(-dt * 12)); }   /* 轉身用轉的；倒退時面向不翻過去 */
     o.x = nx; o.z = nz; o.obj.position.copy(U(o.x, 0, o.z));
-    if (o.obj.userData.mixer) { setAnim(o.obj, mv / dt > 5.2 ? 'run' : mv / dt > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (mv / dt > .6) detTrail(o.obj, mv / dt, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
+    if (o.obj.userData.mixer) { setAnim(o.obj, o.spd > 5.2 ? 'run' : o.spd > .6 ? 'walk' : 'idle'); o.obj.userData.mixer.update(dt); try { detFace(o.obj, dt); } catch (e) {} try { if (o.spd > .6) detTrail(o.obj, o.spd, dt); } catch (e) {} try { detFly(o.obj, !!o.dt && o.obj.visible, 0, now); } catch (e) {} }   /* [S289] 別人的探測器：對方有開才飛出來，沒開就收起來（原本從沒收過，一直露在外面） */
   }
   pingBounce(me); for (const k in others) pingBounce(others[k]);
   stepSfx(now);
@@ -4534,7 +4555,7 @@ async function boot() {
   firstStateDone = true;
   { let busy = false; setInterval(async () => { if (busy || document.hidden || PAUSED || !due('st', EMBED ? 900 : 500)) return; busy = true; try { applyState(await api('/state')); } catch (e) {} busy = false; }, EMBED ? 900 : 500); }   /* [S60] 手機頁裡手機自己已在輪詢：小鎮畫面放慢到 0.9 秒一次，少一半請求與解析 */   /* [P132] 上一個請求沒回來就不再送，不疊請求 */
   /* [T17b] Blip 專用快速通道：伺服器有 GET /blip 才用（沒有就維持上面 /state 的 0.5 秒），每 0.25 秒一次，跟 Unity BlipSync 的回報節奏一樣 */
-  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED || !due('bl', 250)) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
+  { let busy2 = false; setInterval(async () => { if (busy2 || document.hidden || PAUSED || !due('bl', 250)) return; busy2 = true; try { const j = await api('/blip'); if (j && typeof j === 'object' && 'blip' in j) { BLIP_FAST = true; applyBlip(j.blip); } if (j && Array.isArray(j.pl)) peersFast(j.pl); } catch (e) {} busy2 = false; }, 250); }   /* [P132] 後段卡頓：原 120ms＝每秒 8 次請求疊在一起，改 250ms＋不重疊 */   // 狀態輪詢（秒）：Blip 走路、說話要跟 Unity 同步，所以 0.5 秒一次
   updateGrass(me.x, me.z, true); camPos.set(0, 0, 0);
   try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 6000))]); else renderer.compile(scene, cam); mark('compile'); const seenT = new Set(); scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) { const t = m[k]; if (t && !seenT.has(t)) { seenT.add(t); try { renderer.initTexture(t); } catch (e) {} } } }); }); } catch (e) {}   // 貼圖先全部送進顯卡，第一次看到樹和花叢才不會卡一下才長出來
   lt.textContent = '快好了，再等一下…'; parent.postMessage({ tunein: 'prog', p: 99 }, '*');
