@@ -2001,6 +2001,15 @@ function spotHop(o, now) {
     try { sfx && sfx.hop && sfx.hop(); } catch (e) {} spotPost(o, false); post({ tunein: 'spotHop', id: o.sp.id }); return true; }
   o.fleeAt = now + 1500; return false;
 }
+/* [S438] 最後一道防線：探測器沒開，畫面上就不准有聲音點（收下那 1.5 秒的動畫除外）。抓到就藏起來並回報 */
+function spotGuard(now) {
+  if (DET.on) return;
+  for (const o of SPOT.list) {
+    if (!o.g.visible || (o.got && o.tk && now - o.tk < 1600)) continue;
+    o.g.visible = false; o.vis = 0; o.shown = false;
+    if (now - (spotGuard.at || 0) > 5000) { spotGuard.at = now; post({ tunein: 'ballLeak', id: o.sp.id, got: o.got ? 1 : 0 }); }
+  }
+}
 function spotFrame(now) {
   const C = SPOT.cfg; if (!C || !SPOT.list.length || !me) return; const R = C.radius || 3.5; let best = null;
   SPOT.list.forEach(o => {
@@ -4525,7 +4534,7 @@ function frameBody(now) {
   renderer.shadowMap.autoUpdate = false;
   /* [S110] 隔一幀畫一次陰影會讓「重幀／輕幀」交替（影片逐幀分析：新畫面間隔 1,3,1,3… 偶數延遲自相關 +0.3~0.4），走路就卡卡閃現。改成：幀率夠高每幀畫；不夠高時只在「陰影相機跨到新的 2 公尺格」或每 SH.n 幀才畫，重幀少一半以上、也不再規律交替 */
   { const tk = SH.cell, mv = tk !== SH.k; SH.k = tk; renderer.shadowMap.needsUpdate = SHADOW_EVERY || (QG.fps || 60) >= 52 || (mv && (!IS_TOUCH || (fr % 3) === 0)) || !sun.shadow.map || (fr % SH.n) === 0; }
-  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; try { occHide(); } catch (e) {} renderer.render(scene, cam); renderer.info.render.frame++;   /* [S411] 身體分離的主因：three r170 在陰影那一步會把「這幀的骨架已更新」記到下一幀的編號上，下一幀若沒畫陰影（手機隔幀畫），身體就停在上一幀、眼睛耳機卻往前。畫完多加 1，下一幀一定重算骨架 */ try { occShow(); } catch (e) {} PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
+  try { tagsFrame(); } catch (e) {} { const tj = performance.now(); PERF.js += (tj - FRM.t - PERF.js) * .1; try { occHide(); } catch (e) {} try { spotGuard(now); } catch (e) {} renderer.render(scene, cam); renderer.info.render.frame++;   /* [S411] 身體分離的主因：three r170 在陰影那一步會把「這幀的骨架已更新」記到下一幀的編號上，下一幀若沒畫陰影（手機隔幀畫），身體就停在上一幀、眼睛耳機卻往前。畫完多加 1，下一幀一定重算骨架 */ try { occShow(); } catch (e) {} PERF.r += (performance.now() - tj - PERF.r) * .1; } try { npcPosFrame(now); } catch (e) {} try { qmFrame(now); } catch (e) {} glowFrame(); qGov(now, dt); sched();
   if (!readySent && READY_AT && fr >= READY_AT) { readySent = true; ownTryAppear(); document.getElementById('load').hidden = true; parent.postMessage({ tunein: 'ready' }, '*'); }
 }
 

@@ -2150,7 +2150,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   /* 串流頁提早載入：加入小鎮的當下就先開始連線（隱藏著連），玩家切到 Unity 畫面時已經接好，不用再等 */
   const T3 = new URLSearchParams(location.search).get('t3') !== '0';   // 預設：手機自己用 Three.js 畫小鎮（不再串流 Unity 畫面）；網址加 ?t3=0 可退回串流
   function uPid() { try { const fr = $('#uFrame'); fr && fr.contentWindow && fr.contentWindow.postMessage({ tunein: 'pid', pid: NET.pid, restore: !!NET.restored }, '*'); } catch (e) {} }
-  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=482&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
+  function uLoad(f) { if (f && !f.getAttribute('src')) f.setAttribute('src', T3 ? '/tunein/town3d.html?v=483&gate=1&pid=' + encodeURIComponent(NET.pid || '') + ((new URLSearchParams(location.search).get('server') || '') ? '&server=' + encodeURIComponent(new URLSearchParams(location.search).get('server')) : '') + (/[?&]perf=1/.test(location.search) ? '&perf=1' : '') + ((location.search.match(/[?&]fake=(\d+)/) || [])[1] ? '&fake=' + (location.search.match(/[?&]fake=(\d+)/) || [])[1] : '') : '/tunein/live.html?v=7&fit=cover&pid=' + encodeURIComponent(NET.pid || '')); }
   /* 小鎮裡種下的花、小鳥、太陽雨的聲音：town3d 每 0.25 秒回報附近的花，這裡用合成聲音庫播（只在小鎮畫面；不經過收聲音用的 A.bus，避免干擾判斷） */
   /* ═════════ [P28] 探測器＋調頻（子功能：CODEX 讀 sound_spots.json／TN 調頻小遊戲／detSet 開關／detHint 提示條／message 收 spotNear、detInfo） ═════════
      按「探測器」才聽得到小鎮裡微弱的聲音（左右耳辨方向）→ 走近 → 拖滑桿把聲音調到最清楚並穩住 → 收下變種子 */
@@ -2442,7 +2442,7 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   }
   function detSet(on, quiet) {
     if (on && tutActive() && tutIdx() < 2) { try { toast('先走走看，等等再教你', 'warn', 2200); } catch (x) {} return; }   /* [S290] 按了要有回應，不能悶不吭聲 */   /* [S282] 教學前兩步（找老闆、走走看）還不能開探測器，輪到「打開探測器」那步才開放 */
-    const wasOn = DETS.on; DETS.on = on; try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.still = Date.now();   /* [S337] 開機時重新計算「停了多久」 */ try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
+    const wasOn = DETS.on; DETS.on = on; if (!on) DETS.offAt = Date.now(); try { ctlCalc(); ctlSend(); } catch (x) {} if (on) DETS.still = Date.now();   /* [S337] 開機時重新計算「停了多久」 */ try { const b = $('#btnDet'); if (b) { b.setAttribute('aria-pressed', on); } detLabel(); } catch (x) {}
     if (on) { try { localStorage.setItem('tunein.det1', '1'); const bp = $('#btnDet'); bp && bp.classList.remove('sdx-pulse'); } catch (e) {} }
     toTown({ tunein: 'det', on }); clearTimeout(DETS.wd);
     if (!on) { if (wasOn && !quiet) dtOff(); try { clearTimeout(DETS.tm); tnClose(); spotHint(false); clearTimeout(hintTm); } catch (x) {} return; }
@@ -2538,7 +2538,14 @@ return { ENV: ENV, SND: SND, bind: bind, loop: loop, halt: halt };
   setInterval(() => { if (FC.ask && Date.now() - FC.askT > 4000) { FC.ask = ''; try { fcRender(); } catch (e) {} } try { if (FC.cur && FC.cur.id >= 0) fcRender(); } catch (e) {} }, 700);
   window.addEventListener('message', e => { const d = e.data; if (d && d.tunein === 'plantNear') { if (!FC.cur || FC.cur.id !== d.id) FC.ask = ''; FC.cur = d.id >= 0 ? d : null; try { fcRender(); } catch (x) {} } });
   window.addEventListener('message', e => {
-    const d = e.data; if (d && d.tunein === 'detInfo') { DETS.info = d; const hr = (CODEX.cfg && CODEX.cfg.hear) || 14; if (DETS.on && d.left > 0 && d.d >= 0) { if (d.d <= hr && !DETS.near) { DETS.near = true; dtFound(); } else if (d.d > hr + 3) DETS.near = false; } detHint(); return; } if (d && d.tunein === 'spotShared') { if (TN.on && TN.id === d.id && tnEl) { const s = tnEl.querySelector('.tn-sub'); s.textContent = '一起抓，你也收得到。'; try { popEl(s, 'bump'); } catch (x) {} } return; } if (d && d.tunein === 'spotGone') { toast('被別的玩家收走了，找下一個', '', 2600); return; } if (d && d.tunein === 'spotHop') { toast('它跳走了！再靠近一次就抓得到', '', 2600); return; } if (!d || d.tunein !== 'spotNear') return; TNC.near = d.on ? d.id : null; clearTimeout(TNC.offTm); if (d.on && DETS.on) tnOpen(d.id); else if (TN.on) { TNC.offTm = setTimeout(() => { if (TNC.near || !TN.on) return; const oid = TN.id; tnClose(); if (oid) TNC.cool[oid] = Math.max(TNC.cool[oid] || 0, Date.now() + 1500); detHint(); }, 1200); } else detHint();   /* [S172] 調頻中走出一點點距離不立刻關：離開超過 1.2 秒才關，關掉後 1.5 秒內不會又彈出來（原本在邊界會開開關關＋嗶嗶震動） */
+    const d = e.data;
+    /* [S438] 手機這邊已關閉、小鎮卻還當作開著（兩邊不同步）：補送一次「關閉」，並記錄 */
+    if (d && ((d.tunein === 'detInfo' && !DETS.on && Date.now() - (DETS.offAt || 0) > 900) || d.tunein === 'ballLeak')) {
+      if (!DETS.on) toTown({ tunein: 'det', on: false });
+      if (Date.now() - (DETS.logAt || 0) > 5000) { DETS.logAt = Date.now(); try { netPost('/detlog', { pid: NET.pid, m: (d.tunein === 'detInfo' ? 'desync' : 'ball ' + d.id + ' got' + d.got) + ' on' + (DETS.on ? 1 : 0) + ' off' + (DETS.offAt ? Math.round((Date.now() - DETS.offAt) / 1000) + 's' : '-') + ' tn' + (TN.on ? 1 : 0) + ' tut' + (tutActive() ? 1 : 0) }); } catch (x) {} }
+      return;
+    }
+    if (d && d.tunein === 'detInfo') { DETS.info = d; const hr = (CODEX.cfg && CODEX.cfg.hear) || 14; if (DETS.on && d.left > 0 && d.d >= 0) { if (d.d <= hr && !DETS.near) { DETS.near = true; dtFound(); } else if (d.d > hr + 3) DETS.near = false; } detHint(); return; } if (d && d.tunein === 'spotShared') { if (TN.on && TN.id === d.id && tnEl) { const s = tnEl.querySelector('.tn-sub'); s.textContent = '一起抓，你也收得到。'; try { popEl(s, 'bump'); } catch (x) {} } return; } if (d && d.tunein === 'spotGone') { toast('被別的玩家收走了，找下一個', '', 2600); return; } if (d && d.tunein === 'spotHop') { toast('它跳走了！再靠近一次就抓得到', '', 2600); return; } if (!d || d.tunein !== 'spotNear') return; TNC.near = d.on ? d.id : null; clearTimeout(TNC.offTm); if (d.on && DETS.on) tnOpen(d.id); else if (TN.on) { TNC.offTm = setTimeout(() => { if (TNC.near || !TN.on) return; const oid = TN.id; tnClose(); if (oid) TNC.cool[oid] = Math.max(TNC.cool[oid] || 0, Date.now() + 1500); detHint(); }, 1200); } else detHint();   /* [S172] 調頻中走出一點點距離不立刻關：離開超過 1.2 秒才關，關掉後 1.5 秒內不會又彈出來（原本在邊界會開開關關＋嗶嗶震動） */
   });
   const TSND = { sl: {}, rain: null, out: null, t: 0 };
   /* [S72] 一輪結束／再玩一次／3D 小鎮停止回報時：把所有還在循環的聲音（收集聲音的花、雨聲、合奏、風浪底）一次關乾淨，不會有「叮叮叮」留著。
